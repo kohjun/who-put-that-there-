@@ -2,7 +2,7 @@
 
 ## 현재 인수 지점
 
-0.8.5에서 GitHub Actions의 독립 검사와 Unity 테스트·Windows 배포 ZIP 생성 절차를 구성했다. GitHub에 게시한 뒤 [GITHUB_ACTIONS.md](GITHUB_ACTIONS.md)에 따라 소유자가 인증을 등록하고 첫 실행의 두 작업 및 ZIP을 확인해야 한다.
+0.8.5에서 GitHub Actions의 독립 검사와 Unity 테스트·Windows 배포 ZIP 생성 절차를 구성했다. 공개 저장소 main에 게시했다. [GITHUB_ACTIONS.md](GITHUB_ACTIONS.md)에 따라 소유자가 인증을 등록하고 Unity 작업과 Windows ZIP을 확인해야 한다.
 
 0.8.4 개발본에서 중도 퇴장에 따른 정산과 등수, 준비 취소, 중복 상태 전송을 수정했다. 완주·발판·카메라·입력 처리와 씬·프리팹·URP 검사를 보강했다. Phase 0~6의 소스에 Phase 7 연출과 Phase 8 최적화·Windows 검사 도구를 추가했다. 출시 준비는 진행 중이다. 독립 실행 가능한 논리·소켓 테스트와 Unity 참조 어셈블리를 사용한 외부 컴파일까지 확인했다. Unity Editor 배치 실행은 라이선스 검사에서 중지됐다. 실제 Play나 인터넷 서비스 검증이 완료된 릴리스로 간주하지 않는다.
 

@@ -10,7 +10,8 @@
 
 - Linux .NET SDK 8.0.428에서 잠금 파일로 복원하고 Release 빌드했다. 경고·오류 없이 순수 C# 테스트 156건과 CI 검증 도구 7건이 통과했다. TCP 2·16프로세스 방 및 모의 대전, 두 프로세스의 장치 연습을 실행했다. 기존 Unity 동봉 Mono 경로의 156건과 TCP 검사도 다시 확인했다.
 - actionlint로 워크플로를 검사했다. 인증 항목 유무와 이벤트·브랜치에 관한 셸 분기 48개, 가상 파일로 버전·에셋·XML·배포 검사를 확인했다. 고정한 GameCI 액션의 Node 진입점에서 Docker 호출을 기록해 Unity 버전, 테스트 모드, 경로와 메서드 인자를 대조했다. 모의 검사에 실제 계정은 쓰지 않았다.
-- GitHub에 처음 등록한 뒤 실행한 기록은 아직 없다. 실제 GitHub VM의 이미지 다운로드, Unity 인증과 좌석 반환, 패키지 복원, Editor 컴파일, Setup, Test Runner, Windows 빌드와 ZIP 다운로드를 확인해야 한다. 라이선스 미등록 상태의 독립 검사 성공만으로 Unity를 검증했다고 표시하지 않는다. Windows에서 실제 실행, Relay 방과 플레이 감각은 별도 확인한다.
+- [GitHub 첫 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/52090389937)은 독립 검사 단계에서 실패했다. 로그 다운로드가 제한되어 해당 실패의 세부 원인은 확인하지 못했다. 로컬에서 프로세스 처리 속도에 따라 재준비, 정산, 최종 순위 검사가 실패하는 문제를 각각 재현했다. 명단 패킷마다 기록을 대조하고 방장이 최종 결과를 확인한 뒤에만 대기실로 복귀하도록 검사 도구를 고쳤다. 지연된 참가자를 포함해 .NET 8과 Mono에서 재검사했다.
+- [현재 GitHub 실행 결과](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 두 작업을 각각 확인한다. 실제 GitHub VM의 이미지 다운로드, Unity 인증과 좌석 반환, 패키지 복원, Editor 컴파일, Setup, Test Runner, Windows 빌드와 ZIP 다운로드를 확인해야 한다. 라이선스 미등록 상태의 독립 검사 성공만으로 Unity를 검증했다고 표시하지 않는다. Windows에서 실제 실행, Relay 방과 플레이 감각은 별도 확인한다.
 
 ## 0.8.4 오류 재현과 수정
 

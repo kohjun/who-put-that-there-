@@ -4,6 +4,21 @@ using System.IO;
 using System.Numerics;
 using System.Threading;
 
+namespace WhoPutThatThere
+{
+    // 독립 실행 검사에만 포함한다. 실제 수신기가 명단을 적용한 직후의 상태를 관찰한다.
+    public sealed partial class RoomSession
+    {
+        internal void ObserveSmokeRoster(Action observe)
+        {
+            transport.Received += (_, bytes) =>
+            {
+                if (bytes.Length > 0 && bytes[0] == (byte)Packet.Roster) observe();
+            };
+        }
+    }
+}
+
 namespace WhoPutThatThere.Tools
 {
     // 서로 다른 프로세스가 TCP로만 게임 상태를 교환한다. 파일은 포트 번호를 전달할 때만 쓴다.
@@ -120,7 +135,35 @@ namespace WhoPutThatThere.Tools
             }
             else Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
             Wait(() => Room.State == RoomState.Lobby, "대기실 복귀");
-            Check(!Room.CanStart && Room.SnapshotTick == 0 && !Room.Players[1].Ready, "재준비");
+            if (Room.IsHost) ObserveLocalRoster();
+            Check(lobbySeen && !Room.CanStart && (Room.IsHost || !Room.Players[slot].Ready), "재준비");
+        }
+
+        // 한 번의 Poll 안에서 복귀와 다른 참가자의 준비, 정산과 다음 카드가 연달아 올 수 있다.
+        private static void ObserveLocalRoster()
+        {
+            if (Room.State == RoomState.Lobby && Room.RaceId == 1 && !lobbySeen)
+            {
+                Check(Room.SnapshotTick == 0 && Room.ReadyCount == 1 && Room.Players[0].Ready, "연습 후 준비 초기화");
+                lobbySeen = true;
+            }
+            if (Room.State == RoomState.RoundResult)
+            {
+                Check(Room.Round == settled + 1 && Room.Count == count, "라운드 정산 순서");
+                Check(Room.SnapshotTick == 30 && Room.FinishCount == count, "결과표의 마지막 틱과 완주 인원");
+                for (int i = 0; i < count; ++i)
+                    Check(Room.Players[i].Score == Room.Round * Math.Max(40, 100 - 20 * i) &&
+                          Room.Standings[i] == i, "점수·순위");
+                settled = Room.Round;
+            }
+            if (Room.State == RoomState.FinalResult)
+            {
+                Check(settled == RoomSession.MaxRounds && Room.Count == count, "최종 순위");
+                winner = Room.Standings[0];
+                winningScore = Room.Players[winner].Score;
+                Check(winner == 0 && winningScore == 100 * settled, "최종 우승자와 점수");
+                finalSeen = true;
+            }
         }
 
         private static void BuildRound(int round)
@@ -197,13 +240,21 @@ namespace WhoPutThatThere.Tools
                     Wait(() => player.Consume().Sequence == 31, "마지막 스냅샷 확인");
                 }
                 for (int i = 0; i < count; ++i) Room.SetResult(i, Room.Players[i].Pose, false, false, true);
+                Wait(() => Room.State == RoomState.RoundResult, "방장 정산");
+                ObserveLocalRoster();
+                Advance(7);
             }
-            else Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
-            Wait(() => Room.State == RoomState.RoundResult, "정산");
-            Check(Room.SnapshotTick == 30 && Room.FinishCount == count, "결과표의 마지막 틱과 완주 인원");
-            for (int i = 0; i < count; ++i)
-                Check(Room.Players[i].Score == round * Math.Max(40, 100 - 20 * i) && Room.Standings[i] == i, "점수·순위");
-            Advance(7);
+            else
+            {
+                Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
+                // 마지막 참가자의 수신만 늦춰 여러 상태가 한꺼번에 도착하는 경우도 검사한다.
+                if (count > 2 && slot == count - 1 && round == 1)
+                {
+                    Room.Poll(0);
+                    Thread.Sleep(80);
+                }
+                Wait(() => settled == round, "참가자 정산");
+            }
         }
 
         public static int Main(string[] args)
@@ -249,6 +300,7 @@ namespace WhoPutThatThere.Tools
                     DevicePractice(pair);
                     return 0;
                 }
+                if (!Room.IsHost) Room.ObserveSmokeRoster(ObserveLocalRoster);
                 Practice(pair);
                 if (id == 0)
                 {
@@ -257,17 +309,23 @@ namespace WhoPutThatThere.Tools
                 }
                 else Room.ToggleReady();
                 for (int r = 1; r <= RoomSession.MaxRounds; ++r) Round(r);
-                Wait(() => Room.State == RoomState.FinalResult, "최종 순위");
-                Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 30틱  대기실 복귀  장치 {Room.Devices.Count}  스냅샷 75  1위 {Room.Players[0].Score}점");
-                if (id == 0)
+                // 참가자가 너무 일찍 소켓을 닫아 방장이 최종 결과를 보기 전에 혼자 남는 상황을 막는다.
+                if (Room.IsHost)
                 {
-                    // 호스트 종료 전에 마지막 결과 패킷을 모두 전송한다.
-                    for (int i = 0; i < 100; ++i) { Room.Poll(.001); Thread.Sleep(1); }
+                    Wait(() => Room.State == RoomState.FinalResult, "방장 최종 순위");
+                    ObserveLocalRoster();
+                    Room.ReturnToLobby();
+                    Wait(() => Room.Count == 1, "최종 결과 수신 후 전원 퇴장");
                 }
+                else Wait(() => finalSeen && Room.State == RoomState.Lobby, "최종 순위와 복귀");
+                Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 30틱  대기실 복귀  장치 {count * settled}  스냅샷 75  1위 {winningScore}점");
                 return 0;
             }
             catch (Exception error)
             {
+                if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
+                    Console.Error.WriteLine($"::error::TCP {count}명 · 슬롯 {Room.LocalSlot} · " +
+                        (error is SmokeFailure ? error.Message : error.GetType().Name));
                 if (match) Console.Error.WriteLine("모의 대전 실패 · " +
                     (error is SmokeFailure ? error.Message : error.GetType().Name));
                 else Console.Error.WriteLine(error);
