@@ -20,6 +20,8 @@ def messages(folder):
         with path.open(errors="replace") as stream:
             for line in stream:
                 line = line.strip()
+                if line.startswith("Rebuilding Library because"):
+                    continue
                 if re.search(r"error (CS|BC|IL)\d+|^([\w.]+Exception|Exception|Unhandled exception|Shader error|BuildFailedException|Error building Player|error [^:]+:)|^.*[.]asmdef.*(missing|error)|^.*(compilation failed|scripts have compiler errors|could not be found|failed to resolve packages)|^\s*com\.unity\.[\w.]+:|^(?:at )?WhoPutThatThere\.[\w.]+[.:][\w.]+\(", line, re.I):
                     yield line
 

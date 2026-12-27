@@ -31,11 +31,11 @@ namespace WhoPutThatThere.EditorTools
             ProjectSetup.Required<SceneAsset>(ProjectSetup.ScenePath);
             var scene = SceneManager.GetSceneByPath(ProjectSetup.ScenePath);
             bool openedForCheck = !scene.isLoaded;
-            if (openedForCheck) scene = EditorSceneManager.OpenScene(ProjectSetup.ScenePath, OpenSceneMode.Additive);
+            if (openedForCheck) scene = EditorSceneManager.OpenPreviewScene(ProjectSetup.ScenePath);
             try { CheckScene(scene); }
             finally
             {
-                if (openedForCheck) EditorSceneManager.CloseScene(scene, true);
+                if (openedForCheck) EditorSceneManager.ClosePreviewScene(scene);
             }
         }
 

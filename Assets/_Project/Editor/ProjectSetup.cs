@@ -180,12 +180,12 @@ namespace WhoPutThatThere.EditorTools
             var existing = Existing<GameObject>(path);
             if (existing) return existing;
 
-            var previous = SceneManager.GetActiveScene();
-            var scene = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Additive);
+            // 최초 실행 시 이름 없는 씬이 열려 있어도 사용자 씬을 저장하거나 교체하지 않는다.
+            var scene = EditorSceneManager.NewPreviewScene();
             try
             {
-                SceneManager.SetActiveScene(scene);
                 var root = new GameObject(Path.GetFileNameWithoutExtension(path));
+                SceneManager.MoveGameObjectToScene(root, scene);
                 build(root);
                 var asset = PrefabUtility.SaveAsPrefabAsset(root, path);
                 if (!asset) throw new InvalidOperationException("프리팹 저장 실패 " + path);
@@ -193,8 +193,7 @@ namespace WhoPutThatThere.EditorTools
             }
             finally
             {
-                SceneManager.SetActiveScene(previous);
-                EditorSceneManager.CloseScene(scene, true);
+                EditorSceneManager.ClosePreviewScene(scene);
             }
         }
 
