@@ -140,8 +140,11 @@ jobs:
           artifactsPath: TestResults/Unity
       - name: 두 테스트 어셈블리의 실제 실행과 통과 확인
         run: |
-          python3 Tools/CI/verify.py tests EditMode TestResults/Unity/editmode-results.xml | tee -a "$GITHUB_STEP_SUMMARY"
-          python3 Tools/CI/verify.py tests PlayMode TestResults/Unity/playmode-results.xml | tee -a "$GITHUB_STEP_SUMMARY"
+          for mode in EditMode PlayMode; do
+            result="$(python3 Tools/CI/verify.py tests "$mode" "TestResults/Unity/${mode,,}-results.xml")"
+            echo "$result" >> "$GITHUB_STEP_SUMMARY"
+            echo "::notice::$result"
+          done
         shell: bash
       - name: Unity 결과 XML 보관
         if: "!cancelled() && steps.tests.outcome != 'skipped'"

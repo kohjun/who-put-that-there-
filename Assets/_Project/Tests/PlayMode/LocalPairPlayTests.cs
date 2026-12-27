@@ -270,6 +270,27 @@ namespace WhoPutThatThere.Tests
         }
 
         [UnityTest]
+        public IEnumerator LabToggleConsumesOneTransitionBeforeCameraHandoff()
+        {
+            host.OpenLab(true);
+            yield return null;
+            Assert.That(host.Lens.orthographic, Is.True);
+            int first = host.Room.RaceId;
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            Assert.That(host.ToggleLabPlay(), Is.False, "같은 입력으로 편집 모드에 즉시 복귀했습니다.");
+            yield return null;
+            Assert.That(host.Room.State, Is.EqualTo(RoomState.Racing));
+            Assert.That(host.Lens.orthographic, Is.False);
+            Assert.That(host.Runner(0).position.x, Is.EqualTo(trial.Course.Spawn.position.x).Within(.01f));
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            Assert.That(host.ToggleLabPlay(), Is.False, "주행 카메라가 남은 상태에서 다시 시작했습니다.");
+            yield return null;
+            Assert.That(host.Room.RaceId, Is.EqualTo(first + 2));
+            Assert.That(host.Room.State, Is.EqualTo(RoomState.Building));
+            Assert.That(host.Lens.orthographic, Is.True);
+        }
+
+        [UnityTest]
         public IEnumerator HostSendsCustomTrackAndNeutralDevicesBeforeTheDeal()
         {
             host.Host("방장", 0, 0);

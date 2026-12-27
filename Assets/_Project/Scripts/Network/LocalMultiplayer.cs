@@ -95,6 +95,24 @@ namespace WhoPutThatThere
             workshop = new CourseWorkshop(Room);
         }
 
+        // F5와 화면 버튼은 하나의 전환 경로를 쓴다. 실제 카메라와 조작이 인계되기 전에는
+        // 같은 프레임에 다시 들어온 입력으로 방금 시작한 주행을 종료할 수 없다.
+        public bool ToggleLabPlay()
+        {
+            if (!Room.IsLab) return false;
+            if (Room.State == RoomState.Building)
+            {
+                if (!building || building.Lab == null || building.Lab.DialogOpen || buildingRace != Room.RaceId)
+                    return false;
+                building.Lab.Deselect();
+                Room.SetLabPlaying(true);
+                return true;
+            }
+            if (Room.State != RoomState.Racing || race == null || race.RaceId != Room.RaceId) return false;
+            Room.SetLabPlaying(false);
+            return true;
+        }
+
         internal void ExitLab()
         {
             BackToSolo();
@@ -201,11 +219,10 @@ namespace WhoPutThatThere
             {
                 if (Room.IsLab)
                 {
-                    // 편집 단계의 단축키는 글자 입력과 충돌하지 않도록 편집기에서만 읽는다.
-                    if (Room.State == RoomState.Racing)
+                    if (Input.GetKeyDown(KeyCode.F5)) ToggleLabPlay();
+                    else if (Room.State == RoomState.Racing)
                     {
-                        if (Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.Escape) ||
-                            Input.GetKeyDown(KeyCode.F2)) Room.SetLabPlaying(false);
+                        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F2)) ToggleLabPlay();
                         else if (Input.GetKeyDown(KeyCode.T)) Room.SetLabPlaying(true);
                     }
                 }

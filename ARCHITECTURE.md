@@ -24,6 +24,14 @@
 
 완주 시 혼자 연습과 멀티플레이 호스트 모두 PlayerMotor.SettleAtGoal로 수평 속도와 예약 점프를 초기화하고 결승 영역 위에 착지시킨다. 탑승 위치는 마지막 지지 콜라이더가 여전히 활성 상태일 때만 적용한다.
 
+## 코스 제작 · 0.9.0
+
+1. `PauseMenu`에서 `LocalMultiplayer.OpenLab`으로 들어간다. `RoomSession.StartLab`은 연결을 열지 않고 한 명을 생성한다. 카드 6개와 시간 제한 없는 Building 상태에서 `SetLabPlaying`으로 Racing에 들어간다. 주행과 재시작 시 RaceId를 바꿔 기존 장치 효과를 정리하고 같은 `NetworkRace`와 `DeviceSimulation`으로 시험한다.
+2. `BuildController`가 카메라와 장치 조준을 담당한다. `WorkshopControls`가 지형 선택과 삭제, `WorkshopHud`가 도구함과 파일 창을 맡는다. `CourseWorkshop`의 직전 코스 사본은 40회까지 되돌릴 수 있다. `CourseLibrary`는 파일명을 슬롯 번호로만 결정하고 임시 파일 기록이 끝나면 교체한다.
+3. `CourseLayout`은 종류, 중심 좌표, 높이, 회전, 장치와 이름만 가진다. `CourseTerrain`과 `CourseTileMesh`가 실제 상판 메시와 충돌체를 만들고 이전 `RaceCourse`의 출발·결승 참조를 교체한다. 원래 코스에 돌아갈 때 숨겼던 객체와 참조를 복구한다. 실제 지형은 `BuildField`를 생성한 것과 같은 치수를 쓴다. 장치 높이와 겹침 여부는 새 지형에서 다시 계산한다.
+4. 디스크와 방 전송은 `CourseCodec` 버전 1을 공유한다. WPTT 헤더, UTF-8 이름, 최대 160조각과 사전 장치 160개만 읽으며 코스 최대 크기는 3,600바이트다. 장치 설정 여섯 벌과 패킷 종류를 합쳐도 4,096바이트 이하다. 경로와 실행 코드는 전달하지 않는다.
+5. 방장의 `SelectCourse`는 대기실에서만 허용된다. `RoomCourse`가 지형과 장치를 검증한 뒤 달라진 코스를 동기화하고 참가자 준비를 해제한다. 늦게 들어온 플레이어는 명단보다 먼저 코스를 받는다. 저장 맵은 상대 PC에 자동 기록하지 않는다. 설치 목록은 중립 장치(Owner −1, Round 0) 뒤에 각 라운드 승인분을 이어 붙인다. 탈락 원인의 1바이트 값 255는 귀속 장치가 없음을 뜻한다.
+
 ## 멀티플레이
 
 ### 시작과 종료
@@ -57,7 +65,7 @@ SoloTrial이 F2를 감지하면 같은 오브젝트에 LocalMultiplayer와 Multi
 - `RoomBuilding`은 RoomSession의 설치 처리 부분이다. 시작마다 독립적으로 섞은 3장과 방장 설정을 개인별 Deal로 전송한다. 30초 동안 카드를 바꿀 수 있다. Building에서 선택과 위치 확정을 함께 관리한다. 수신한 설정은 전체 검증 후 현재 방에서만 사용한다. 마감은 명단과 호스트의 시계 패킷을 따르며 카드 수신 시 연장하지 않는다.
 - `BuildController`는 로컬 카메라를 직교 투영으로 전환한다. `SkyBuildField.Read`가 실제 BoxCollider에서 지지면을 읽는다. `BuildField`가 0.5m 격자와 전체 면적, 왕복 경로, 보호 구역, 간격, 포털 입출구를 검사한다. 입구 미리보기는 공간을 점유하지 않는다. 출구 확정 전까지 입구를 재검사한다. `BuildGuides`는 커서 근처 9×9 칸의 유효한 중심과 경로를 그린다. 높이가 다른 상판 사이의 발판은 이동하는 전체 면적에서 가장 가까운 상판 높이, 동거리라면 두 극값의 중간 높이를 쓴다. 망치와 포털 출구는 수평 거리로 분리한다.
 - 호스트는 RaceId와 연결 슬롯, 배부 카드, 횟수, 좌표를 확인하고 높이와 소유자를 결정한다. 요청의 처리 순서대로 면적을 예약하고 Accepted를 전체에, Denied는 요청자에게만 전송한다. 전원 설치 또는 건너뛰기, 시간 만료, 퇴장을 처리한다.
-- `DevicePrefabBuilder`가 여섯 프리팹과 Resources/Devices 정의 에셋을 생성한다. `CourseDevices`가 실제 모델과 이동·가짜 발판의 충돌체를 만들고 프레임의 물리 위치를 동기화한다. 포털의 승인 순번마다 같은 쌍의 색을 정한다. 설치 전환 시 `LocalMultiplayer`는 카메라를 복구하고 이전 RaceId의 미리보기와 표시 객체를 정리한다. 이전 라운드의 설치 목록을 유지한 채 매 라운드 최대 16개, 한 게임 최대 80개다.
+- `DevicePrefabBuilder`가 여섯 프리팹과 Resources/Devices 정의 에셋을 생성한다. `CourseDevices`가 실제 모델과 이동·가짜 발판의 충돌체를 만들고 프레임의 물리 위치를 동기화한다. 포털의 승인 순번마다 같은 쌍의 색을 정한다. 설치 전환 시 `LocalMultiplayer`는 카메라를 복구하고 이전 RaceId의 미리보기와 표시 객체를 정리한다. 이전 라운드의 설치 목록을 유지한 채 매 라운드 최대 16개, 한 게임 최대 80개를 추가한다. 사전 장치 160개까지 합쳐 총 240개다.
 - `DeviceEffects.At`은 공통 틱으로 왕복 위치, 회전 각도, 경고와 붕괴를 계산한다. 클라이언트는 보정 틱에서 발판 접점을 복원하고 미승인 입력마다 발판 위치도 다시 계산한다. 관전 중에는 마지막 수신 시점 이후 최대 한 전송 간격까지 장치를 갱신한다. 가짜 바닥 발동 틱과 순간이동 일련번호를 상태에 포함해 출구까지 보간하는 현상을 방지한다.
 - `DeviceSimulation`은 이동 전 얼음 배율을 설정하고 이동 후 접촉 장치와 영향을 준 틱을 기록한다. 같은 틱은 가짜 바닥 → 점프 발판 → 망치 → 포털 순으로 처리한다. 호스트는 탑승 이동 전과 모터 이동 후의 실제 발 위치를 비교한다. 한 틱에 같은 종류를 여러 개 통과하면 점프 발판과 포털은 각각 처음 진입한 한 곳만 작동한다. 망치는 이동 선분과 회전을 함께 검사한다. 발사 속도에 타격 속도를 더하고 마지막 타격에 귀속한다. 쿨다운은 개인별이며 포털 쿨다운은 모든 쌍에 공통이다. 소유자도 동일하게 판정한다. `MultiplayerHud`는 내 로봇 또는 관전 대상의 최근 접촉과 설치자를 2초 동안 보여 준다. 연습에서 리스폰하면 표시용 접촉을 지운다.
 
@@ -72,7 +80,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ### 인터넷 전송
 
 - `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
-- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 준비 메시지와 정산 형식이 바뀌어 프로토콜 0x57500803만 받는다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 준비 메시지와 정산 형식이 바뀌어 프로토콜 0x57500900만 받는다.
 - RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
 - Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
 - LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
@@ -87,7 +95,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 
 ## Phase 8 · 패킷과 플랫폼
 
-- `RoomSnapshot`은 프로토콜 `0x57500803`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- `RoomSnapshot`은 프로토콜 `0x57500900`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. 향후 Steam 초대도 이 메서드에 넘길 수 있다. Steamworks SDK와 앱 ID 의존성은 없다.
 - `Tools/RoomSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
 
@@ -97,3 +105,4 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 - 인증 값은 main push 또는 main 수동 실행의 GameCI 단계에서만 주입한다. PR에서는 독립 검사만 수행한다. 라이선스를 사용하는 작업은 같은 동시 실행 그룹에서 하나씩 실행한다. GitHub 토큰 권한은 contents 읽기로 제한한다.
 - 같은 Ubuntu VM 안에서 Windows Mono 에디터 이미지를 재사용한다. `ProjectSetup.Setup`과 내부 `ProjectValidator.Check`가 씬, 프리팹, 장치, 설정을 준비한다. Test Runner의 all 모드는 PlayMode와 EditMode를 각각 실행한다. `Tools/CI/verify.py`에서 두 XML 집계와 게임 어셈블리를 대조하고 성공하면 `WindowsBuild.Create`가 실행된다. 로컬 Windows 명령의 별도 Setup 반복 검사도 유지한다.
 - `Builds/Windows64_*` 중 이번 작업이 생성한 폴더 하나만 허용한다. PE x64 실행 파일과 UnityPlayer, Mono·게임 어셈블리, 데이터를 확인해 별도 출력 폴더에 복사한다. 디버그 백업은 제외하고 한글 폰트 고지를 추가한다. 리포트와 플레이어는 서로 다른 아티팩트다. Unity가 생성한 에셋은 저장소로 자동 커밋하지 않는다.
+- `Tools/CI/cloud.py`가 수동 입력 `project_id` 또는 저장소 변수 `UNITY_PROJECT_ID`를 확인한다. 검사가 끝난 CI 작업 공간의 생성된 PlayerSettings에만 적용한다. `WindowsBuild.Create`에서 `Application.cloudProjectId`, 패키징 후 `globalgamemanagers`를 대조한다. 공개 ID가 없으면 Local, 있으면 UGS로 ZIP을 구분하며 서비스 활성화와 실제 접속은 별개다.

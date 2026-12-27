@@ -41,11 +41,23 @@ GitHub **Code** 탭의 `main` 최상위에 `.github/workflows/unity-windows.yml`
 
 [Unity 구독 관리](https://id.unity.com/en/subscriptions)에서 사용 자격과 할당된 시리얼을 확인하고 표의 Pro 열 세 항목만 등록한다. 로컬에서 해당 좌석을 점유 중이면 **Unity Hub → Preferences → Licenses → 해당 라이선스 → Return license**로 먼저 반환한다. Personal과 Pro 방식을 바꿀 때는 이전 방식의 Secret을 지운다. 별도 라이선스 서버는 이 구성의 대상에서 제외했다.
 
+## 인터넷용 ZIP 만들기
+
+이미 Unity 라이선스 등록과 로컬 빌드에 성공한 경우 아래 절차만 추가한다. Unity Cloud의 **Project ID**는 게임에 들어가는 공개 식별자다. 계정 비밀번호, API 키, 서비스 계정 정보, 조직 ID, 프로젝트 이름, Relay의 임시 방 코드를 여기에 넣지 않는다.
+
+1. 소유자가 [Unity Cloud](https://cloud.unity.com/)에 로그인한다. 조직을 선택하고 **Projects → New project**에서 `WhoPutThatThere`를 만들거나 기존 게임 프로젝트를 연다. **Project settings**의 **Project ID**를 복사한다. 하이픈을 포함한 UUID 형식이다. 조직 선택과 이용 약관, 해당 프로젝트의 연령·개인정보 관련 질문은 소유자가 직접 판단한다.
+2. 같은 프로젝트에서 **Products → Gaming Services → Multiplayer → Relay**를 열고 **Get started** 또는 **Set up Relay**가 나타나면 사용 조건과 비용을 확인하고 시작한다. [Relay 대시보드](https://dashboard.unity3d.com/relay)에서도 프로젝트를 선택할 수 있다. **Gaming Services → Authentication**에서 기본 환경을 확인한다. 게임은 익명 로그인으로 연결하므로 외부 로그인 제공자나 Steam 키를 추가할 필요가 없다.
+3. [GitHub의 Actions 변수](https://github.com/kohjun/who-put-that-there-/settings/variables/actions)에서 **Settings → Secrets and variables → Actions → Variables → New repository variable**을 누른다. **Name**에 `UNITY_PROJECT_ID`, **Value**에 복사한 Project ID를 넣고 **Add variable**을 누른다. 입력란이 **Name / Secret**이면 **Variables** 탭으로 옮긴다. 기존 라이선스 Secrets는 유지한다.
+4. [Unity Windows](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 **Run workflow → main**을 선택하고 **Windows x64 빌드** 체크를 유지한다. 변수를 저장했다면 Project ID 입력란은 비워 둔다. 한 번만 사용할 때는 3단계를 생략하고 수동 실행의 **이번 빌드만 사용할 공개 Unity Cloud Project ID**에 UUID를 넣을 수 있다. 이 입력이 저장된 변수보다 우선한다. **Run workflow**를 누른다. 변수 등록으로 기존 ZIP이 바뀌거나 빌드가 자동 실행되지는 않는다.
+5. 성공한 실행의 **Summary → Artifacts**에서 `WhoPutThatThere-Windows-x64-UGS-…`를 내려받는다. ZIP 전체를 친구에게 전달하고 양쪽 모두 압축을 푼다. 방장이 **멀티플레이 → 인터넷 → 닉네임과 색상 → 인터넷 방 만들기 → 맵 선택 → 코드 복사**를 누른다. 친구는 **인터넷 → 닉네임과 색상 → 붙여넣기 → 코드로 참가 → 준비**를 누른다. 이후 방장이 **5라운드 대전**을 시작한다.
+
+ID를 비우면 `-Local-` 빌드로 구분된다. UUID 형식이나 Unity 에디터와 최종 Windows 설정이 일치하지 않으면 배포가 중단된다. `-UGS-` 표시는 지정한 ID가 포함됐다는 뜻이다. 해당 프로젝트의 소유권이나 Relay 이용 권한은 로그인과 방 생성으로 별도 확인한다. 실제 플레이어가 인터넷 버튼을 누를 때 UGS 요청이 발생한다.
+
 ## 4. 실행하고 결과 받기
 
 1. [GitHub Actions](https://github.com/kohjun/who-put-that-there-/actions)에서 왼쪽 **Unity Windows → Run workflow**를 연다. **Branch**에서 **main**을 선택한다. **Unity 테스트 통과 후 Windows x64 빌드** 체크를 유지하고 초록색 **Run workflow**를 누른다. 체크를 해제하면 Unity 테스트까지만 실행한다. Secrets 변경만으로 새 실행이 시작되지는 않는다.
 2. 새 실행을 열어 **C# 및 로컬 멀티플레이 검사**와 **Unity 테스트 및 Windows x64** 두 작업을 확인한다. 회색으로 건너뛴 작업은 통과 건수에 넣지 않는다. Unity는 생성된 작업 폴더에서 Setup Project와 내부 Validate Project를 실행한다. 씬이나 프리팹을 미리 만들 필요가 없다.
-3. 실행 **Summary → Artifacts**에서 `Unity-Tests-실행번호-시도번호`에 해당하는 결과 XML과 `WhoPutThatThere-Windows-x64-실행번호-시도번호`를 내려받는다. 게임 ZIP은 **압축 풀기**로 모두 해제하고 **WhoPutThatThere.exe**를 실행한다. `UnityPlayer.dll`, `WhoPutThatThere_Data`, `MonoBleedingEdge`, 폰트 고지는 함께 보관한다.
+3. 실행 **Summary → Artifacts**에서 `Unity-Tests-실행번호-시도번호`에 해당하는 결과 XML과 `WhoPutThatThere-Windows-x64-Local-…` 또는 `WhoPutThatThere-Windows-x64-UGS-…`를 내려받는다. 게임 ZIP은 **압축 풀기**로 모두 해제하고 **WhoPutThatThere.exe**를 실행한다. `UnityPlayer.dll`, `WhoPutThatThere_Data`, `MonoBleedingEdge`, 폰트 고지는 함께 보관한다.
 4. 같은 버전으로 Windows에서 직접 한글, 입력, 3D 화면, 소리, 실행 종료와 두 창 접속을 확인한다. 현재 제공되는 빌드는 코드 서명과 Steam 배포 전 시험용이다. [SETUP.md](SETUP.md)의 UGS 연결을 적용한 프로젝트 설정이 빌드에 들어가야 인터넷 대전이 가능하다. 로컬 방은 UGS가 필요 없다.
 
 | 이벤트 | 실행 범위 |

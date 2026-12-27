@@ -1,6 +1,14 @@
 # Who Put That There? 검증과 제한
 
-## 최신 Windows 빌드
+## 0.9.0 장치 실험실과 사용자 맵
+
+- [GitHub Actions #7](https://github.com/kohjun/who-put-that-there-/actions/runs/52129540953)의 `c98946d`에서 Unity 컴파일, 생성 및 검사, EditMode와 PlayMode, Windows x64 Local ZIP 생성이 통과했다. 이후 키보드 F5를 편집기와 레이스가 같은 프레임에 두 번 읽는 문제가 발견됐다. 이 버전에서는 화면의 **F5 주행** 버튼을 쓴다. 후속 수정에서는 키 입력을 한 곳에서만 읽고 카메라가 바뀌기 전 중복 전환을 막는다.
+- Unity 동봉 Mono와 .NET 8에서 독립 검사 176건, Python 검사 12건과 actionlint가 통과했다. 2·16개 프로세스 TCP, 장치 연습 2개 프로세스, 로컬 모의 온라인 방에서 160개 사전 장치와 5라운드 추가분 최대 80개의 공유, 재경기를 확인했다. 16명이 실제로 인터넷에서 접속한 결과는 아니다.
+- 임시 디렉터리에서 6개 슬롯의 저장·재로딩과 변형된 파일 및 잘린 파일 13,198개를 확인했다. 유효한 변형 1,840개가 검사를 통과했고 나머지는 거부됐다. 검사 중 편집 중인 코스가 바뀌거나 예외가 누출된 경우는 없었다. 포함된 한글 폰트에서 런타임 문자열의 한글 355종을 확인했다.
+- 미완성 코스 저장도 허용한다. 방에 공유하기 전 주행으로 길과 점프를 확인한다. 바닥의 수평 겹침과 입체 교차로는 지원하지 않는다. 맵 제작은 개인 편집이고 대기실에서 한 맵을 공유한다. 경기 참가자는 지형을 동시에 편집하지 않으며 라운드마다 장치를 설치한다.
+- Unity Cloud 프로젝트 생성, Relay 설정, UGS 빌드와 두 인터넷 회선의 방 입장·대전이 남아 있다. 로컬용 빌드를 전달해도 인터넷 방에는 접속할 수 없다.
+
+## 0.8.5 첫 Windows 빌드
 
 - [GitHub Actions #6](https://github.com/kohjun/who-put-that-there-/actions/runs/52121074522)에서 커밋 `6ff3c07`의 Unity 6000.0.75f1 컴파일, Setup·Validate, EditMode·PlayMode, 두 XML 집계 검사, Windows x64 Mono 빌드, PE·런타임 검증, ZIP 보관이 모두 통과했다.
 - `WhoPutThatThere-Windows-x64-6-1.zip`은 40,161,775바이트다. GitHub가 보고한 SHA-256은 `af44d1a710f3ed06cf5f8ea5aca9a9e6b72a06117f399fdd358d07b89be61967`이다. 보관 만료 시 [빌드 절차](GITHUB_ACTIONS.md)에 따라 다시 실행한다.

@@ -100,11 +100,8 @@ namespace WhoPutThatThere
 
         internal void Exit() => game.ExitLab();
 
-        internal void Test()
-        {
-            Deselect();
-            Room.SetLabPlaying(true);
-        }
+        internal bool DialogOpen => hud.DialogOpen;
+        internal void Test() => game.ToggleLabPlay();
 
         internal bool HandleShortcuts()
         {
@@ -116,7 +113,6 @@ namespace WhoPutThatThere
                 return true;
             }
             if (Input.GetKeyDown(KeyCode.F2)) { hud.RequestExit(); return true; }
-            if (Input.GetKeyDown(KeyCode.F5)) { Test(); return true; }
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
             {
                 if (Input.GetKeyDown(KeyCode.Z)) Undo();

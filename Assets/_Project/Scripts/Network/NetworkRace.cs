@@ -88,6 +88,8 @@ namespace WhoPutThatThere
             int column = slot % 4;
             float x = (column % 2 == 0 ? -1 : 1) * (column < 2 ? 1f : 3f);
             Vector3 offset = new Vector3(x, 0, -1.55f * (slot / 4));
+            // 제작 중인 코스는 중앙 다리에 맞춰 시험한다. 실험실의 기본 점프 발판은 왼쪽 첫 칸에 있다.
+            if (room.IsLab && room.Layout.IsCustom) offset = Vector3.zero;
             runners[slot].Respawn(course.Spawn.TransformPoint(offset), course.Spawn.rotation);
         }
 
