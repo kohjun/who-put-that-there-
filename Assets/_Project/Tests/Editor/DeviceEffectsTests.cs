@@ -153,6 +153,26 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void FakeFloorDelayRoundsUpOnlyBeyondTheStoredTickBoundary()
+        {
+            // 한 틱부터 설정 가능한 최대 30초까지 경계의 바로 전·정각·바로 다음 float를 검사한다.
+            for (int tick = 1; tick <= 30 * RoomSession.TickRate; ++tick)
+            {
+                int bits = BitConverter.SingleToInt32Bits((float)((double)tick / RoomSession.TickRate));
+                for (int offset = -1; offset <= 1; ++offset)
+                {
+                    var spec = DeviceSpec.Default(DeviceKind.FakeFloor);
+                    spec.Delay = BitConverter.Int32BitsToSingle(bits + offset);
+                    var floor = Device(DeviceKind.FakeFloor, spec: spec);
+                    floor.TriggerTick = 0;
+                    int collapse = tick + (offset > 0 ? 1 : 0);
+                    Assert.That(floor.At(collapse - 1).Shaking, Is.True);
+                    Assert.That(floor.At(collapse).Solid, Is.False);
+                }
+            }
+        }
+
+        [Test]
         public void FakeFloorHasOneSharedWarningThenCollapsesAndRecovers()
         {
             var floor = Device(DeviceKind.FakeFloor);

@@ -160,7 +160,14 @@ namespace WhoPutThatThere
             return entry <= leave;
         }
 
-        internal static int Ticks(float seconds) => Math.Max(1, (int)Math.Ceiling(seconds * RoomSession.TickRate));
+        internal static int Ticks(float seconds)
+        {
+            // Mono가 중간 결과를 double로 보존하면 0.6f × 30은 18보다 조금 크다.
+            // 정수 틱의 시각을 설정값과 같은 float로 비교해 실제 초과분만 올림한다.
+            int whole = (int)((double)seconds * RoomSession.TickRate);
+            float boundary = (float)((double)whole / RoomSession.TickRate);
+            return Math.Max(1, seconds > boundary ? whole + 1 : whole);
+        }
 
         internal static Vector3 Forward(int rotation) => (rotation & 3) switch
         {
