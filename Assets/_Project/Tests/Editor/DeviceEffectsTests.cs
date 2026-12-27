@@ -1,0 +1,225 @@
+using System;
+using System.Numerics;
+using NUnit.Framework;
+
+namespace WhoPutThatThere.Tests
+{
+    public sealed class DeviceEffectsTests
+    {
+        private static DeviceEffects Device(DeviceKind kind, int rotation = 0, Vector3 position = default,
+            Vector3 exit = default, DeviceSpec? spec = null)
+        {
+            var placement = new PlacedDevice
+            {
+                Kind = kind, Rotation = rotation, Position = position, Exit = exit, Owner = 0, Round = 1
+            };
+            return new DeviceEffects(placement, spec ?? DeviceSpec.Default(kind));
+        }
+
+        private static RunnerPose Standing(float x = 0, float z = 0) =>
+            new RunnerPose { Position = new Vector3(x, 0f, z), Grounded = true };
+
+        [Test]
+        public void MovingPlatformReconstructsBothLegsFromAnyTick()
+        {
+            var start = new Vector3(2f, 0.7f, 32f);
+            var deck = Device(DeviceKind.MovingPlatform, 3, start);
+            Assert.That(deck.At(36).Position, Is.EqualTo(start - 3f * Vector3.UnitX));
+            Assert.That(deck.At(0).Position, Is.EqualTo(start));
+            Assert.That(deck.At(18).Position, Is.EqualTo(start - 1.5f * Vector3.UnitX));
+            Assert.That(deck.At(54).Position, Is.EqualTo(deck.At(18).Position));
+            Assert.That(deck.At(72).Position, Is.EqualTo(start));
+            Assert.That(deck.At(72).Solid, Is.True);
+        }
+
+        [TestCase(145f, 145f, 1)]
+        [TestCase(-145f, 215f, -1)]
+        public void HammerHitsOwnerAlongTangentAndStuns(float speed, float yaw, int sign)
+        {
+            var spec = DeviceSpec.Default(DeviceKind.RotatingHammer);
+            spec.AngularSpeed = speed;
+            var hammer = Device(DeviceKind.RotatingHammer, spec: spec);
+            Assert.That(hammer.At(30).Yaw, Is.EqualTo(yaw).Within(0.001f));
+            var runner = Standing(z: 1.5f);
+            int until = 0;
+            Assert.That(hammer.Apply(0, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.X, Is.EqualTo(spec.Force * sign).Within(0.001f));
+            Assert.That(runner.Vertical, Is.EqualTo(spec.Lift));
+            Assert.That(runner.Stun, Is.EqualTo(spec.Stun));
+            Assert.That(runner.Grounded, Is.False);
+        }
+
+        [Test]
+        public void HammerDetectsHeadBetweenTwoNonOverlappingEndsOfSweep()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.RotatingHammer);
+            spec.ArmLength = 6f;
+            spec.AngularSpeed = 720f;
+            var hammer = Device(DeviceKind.RotatingHammer, spec: spec);
+            // 30Hz 한 틱에 24도 회전한다. 12도 지점의 로봇은 양 끝에서는 닿지 않는다.
+            var runner = Standing(6f * (float)Math.Sin(Math.PI / 15), 6f * (float)Math.Cos(Math.PI / 15));
+            int until = 0;
+            Assert.That(hammer.Apply(0, 0, ref runner, ref until, true), Is.False);
+            Assert.That(hammer.Apply(1, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [TestCase(720f, .55f)]
+        [TestCase(-720f, -.55f)]
+        public void LongHammerCannotMissShaftCloseToPivot(float speed, float x)
+        {
+            var spec = DeviceSpec.Default(DeviceKind.RotatingHammer);
+            spec.ArmLength = 6f;
+            spec.AngularSpeed = speed;
+            var hammer = Device(DeviceKind.RotatingHammer, spec: spec);
+            var runner = Standing(x, .4f);
+            int until = 0;
+            // 자루와 캡슐 사이의 간격은 2cm에서 한 틱 뒤 약 -19cm가 된다.
+            Assert.That(hammer.Apply(0, 0, ref runner, ref until, true), Is.False);
+            Assert.That(hammer.Apply(1, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void HammerRespectsHeightAndSeparateCooldowns()
+        {
+            var hammer = Device(DeviceKind.RotatingHammer);
+            int until = 0;
+            var high = new RunnerPose { Position = new Vector3(0, 1.6f, 2.5f) };
+            Assert.That(hammer.Apply(0, 0, ref high, ref until, true), Is.False);
+            var runner = Standing(z: 2.5f);
+            Assert.That(hammer.Apply(0, 0, ref runner, ref until, true), Is.True);
+            runner = Standing(z: 2.5f);
+            Assert.That(hammer.Apply(1, 0, ref runner, ref until, true), Is.False);
+            Assert.That(hammer.Apply(1, 1, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void PortalClearsMomentumAndPreventsChainedTransitAcrossPairs()
+        {
+            var destination = new Vector3(4f, 0.35f, 8f);
+            var entry = Device(DeviceKind.TeleportPortal, exit: destination);
+            var other = Device(DeviceKind.TeleportPortal, position: destination);
+            var runner = Standing();
+            runner.Planar = runner.Velocity = Vector3.UnitZ * 12;
+            runner.Dive = 0.1f;
+            int until = 0;
+            Assert.That(entry.Apply(7, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Position, Is.EqualTo(destination + Vector3.UnitY * 0.1f));
+            Assert.That(runner.Planar, Is.EqualTo(Vector3.Zero));
+            Assert.That(runner.Velocity, Is.EqualTo(Vector3.Zero));
+            Assert.That(runner.Dive, Is.Zero);
+            Assert.That(until, Is.EqualTo(37));
+            Assert.That(other.Apply(36, 0, ref runner, ref until, true), Is.False);
+            Assert.That(other.Apply(37, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [TestCase(DeviceKind.TeleportPortal)]
+        [TestCase(DeviceKind.JumpPad)]
+        [TestCase(DeviceKind.FakeFloor)]
+        public void FastRunnerTriggersRotatedNarrowDeviceBetweenTicks(DeviceKind kind)
+        {
+            var spec = DeviceSpec.Default(kind);
+            spec.Width = .5f;
+            var device = Device(kind, 1, exit: Vector3.UnitZ * 8, spec: spec);
+            int until = 0;
+            // 폭 0.5m인 판을 한 틱에 1m 통과한다. 양 끝점은 모두 바깥에 있다.
+            var runner = Standing(.6f, .5f);
+            runner.Velocity = Vector3.UnitZ * RoomSession.TickRate;
+            Assert.That(device.Apply(1, 0, ref runner, ref until, true), Is.True);
+            if (kind == DeviceKind.TeleportPortal) Assert.That(runner.Position.Z, Is.EqualTo(8));
+            if (kind == DeviceKind.JumpPad) Assert.That(runner.Planar.X, Is.EqualTo(spec.Force));
+            if (kind == DeviceKind.FakeFloor) Assert.That(device.TriggerTick, Is.EqualTo(1));
+        }
+
+        [TestCase(DeviceKind.TeleportPortal)]
+        [TestCase(DeviceKind.JumpPad)]
+        [TestCase(DeviceKind.FakeFloor)]
+        public void SweepsDoNotTriggerOnDiagonalMissOrAirbornePass(DeviceKind kind)
+        {
+            var spec = DeviceSpec.Default(kind);
+            spec.Width = spec.Depth = .5f;
+            var device = Device(kind, spec: spec);
+            int until = 0;
+            // X와 Z가 각각 범위에 들어가지만 같은 시각에는 들어가지 않는다.
+            var runner = Standing(.2f, .8f);
+            runner.Velocity = new Vector3(1, 0, 1) * RoomSession.TickRate;
+            Assert.That(device.Apply(1, 0, ref runner, ref until, true), Is.False);
+            runner = Standing(z: .5f);
+            runner.Velocity = Vector3.UnitZ * RoomSession.TickRate;
+            runner.Grounded = false;
+            runner.Position.Y = kind == DeviceKind.TeleportPortal ? 1.51f : .01f;
+            Assert.That(device.Apply(2, 0, ref runner, ref until, true), Is.False);
+            Assert.That(until, Is.Zero);
+            Assert.That(device.TriggerTick, Is.EqualTo(-1));
+        }
+
+        [Test]
+        public void FakeFloorHasOneSharedWarningThenCollapsesAndRecovers()
+        {
+            var floor = Device(DeviceKind.FakeFloor);
+            int until = 0;
+            var runner = Standing();
+            Assert.That(floor.Apply(10, 0, ref runner, ref until, true), Is.True);
+            Assert.That(floor.Apply(15, 1, ref runner, ref until, true), Is.False);
+            Assert.That(floor.TriggerTick, Is.EqualTo(10));
+            var replica = Device(DeviceKind.FakeFloor);
+            replica.TriggerTick = floor.TriggerTick;
+            Assert.That(replica.At(9).Shaking, Is.False);
+            Assert.That(replica.At(27).Shaking && replica.At(27).Solid, Is.True);
+            Assert.That(replica.At(28).Solid, Is.False);
+            Assert.That(replica.At(117).Solid, Is.False);
+            Assert.That(replica.At(118).Solid, Is.True);
+            Assert.That(floor.Apply(118, 1, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void JumpPadUsesPlacementDirectionAndRejectsAirborneAndRepeatHits()
+        {
+            var pad = Device(DeviceKind.JumpPad, 1);
+            var runner = Standing();
+            runner.Grounded = false;
+            int until = 0;
+            Assert.That(pad.Apply(0, 0, ref runner, ref until, true), Is.False);
+            runner = Standing();
+            Assert.That(pad.Apply(0, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Velocity, Is.EqualTo(new Vector3(7, 14, 0)));
+            Assert.That(runner.Grounded, Is.False);
+            runner = Standing();
+            Assert.That(pad.Apply(22, 0, ref runner, ref until, true), Is.False);
+            Assert.That(pad.Apply(23, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void IceGripOnlyAppliesWhileStandingWithinRotatedFootprint()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.IceFloor);
+            spec.Width = 3f;
+            var ice = Device(DeviceKind.IceFloor, 1, spec: spec);
+            var runner = Standing(z: 1.25f);
+            Assert.That(ice.OnIce(runner), Is.True);
+            Assert.That(ice.OnIce(Standing(x: 1.25f)), Is.False);
+            runner.Grounded = false;
+            Assert.That(ice.OnIce(runner), Is.False);
+            runner = Standing();
+            runner.Position.Y = 0.35f;
+            Assert.That(ice.OnIce(runner), Is.False);
+            Assert.That(IceFloorLogic.Rate(10, true, spec.Steering, spec.Braking), Is.EqualTo(1.5f).Within(0.001f));
+            Assert.That(IceFloorLogic.Rate(10, false, spec.Steering, spec.Braking), Is.EqualTo(0.6f).Within(0.001f));
+            Assert.That(IceFloorLogic.Rate(10, false, 1, 1), Is.EqualTo(10));
+        }
+
+        [TestCase(DeviceKind.RotatingHammer)]
+        [TestCase(DeviceKind.TeleportPortal)]
+        [TestCase(DeviceKind.FakeFloor)]
+        [TestCase(DeviceKind.JumpPad)]
+        public void ClientCannotCommitHits(DeviceKind kind)
+        {
+            var device = Device(kind, exit: Vector3.UnitZ * 10f);
+            var runner = Standing();
+            int until = 0;
+            Assert.That(device.Apply(0, 0, ref runner, ref until, false), Is.False);
+            Assert.That(device.TriggerTick, Is.EqualTo(-1));
+            Assert.That(until, Is.Zero);
+            Assert.That(device.Apply(0, 0, ref runner, ref until, true), Is.True);
+        }
+    }
+}

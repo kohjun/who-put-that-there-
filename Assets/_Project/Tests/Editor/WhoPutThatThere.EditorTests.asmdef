@@ -1,0 +1,7 @@
+{
+  "name": "WhoPutThatThere.EditorTests",
+  "rootNamespace": "WhoPutThatThere.Tests",
+  "references": ["WhoPutThatThere", "WhoPutThatThere.Editor"],
+  "includePlatforms": ["Editor"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

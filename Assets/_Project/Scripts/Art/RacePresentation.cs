@@ -1,0 +1,111 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 렌더 프레임에서 이미 결정된 결과만 읽는다. 예측 보정 중에는 입력이나 판정을 재생하지 않는다.
+    [DisallowMultipleComponent]
+    public sealed class RacePresentation : MonoBehaviour
+    {
+        private SoloTrial practice;
+        private LocalMultiplayer multiplayer;
+        private SkyFactoryMotion factory;
+        private RaceParticles particles;
+        private bool racing, grounded, stunned;
+        private int finishedMask;
+        private float trailTimer;
+        private Vector3 lastFeet;
+
+        public static void Attach(SoloTrial trial)
+        {
+            if (!trial || !trial.Course) return;
+            if (!trial.TryGetComponent<RacePresentation>(out var view))
+                view = trial.gameObject.AddComponent<RacePresentation>();
+            if (view.practice) return;
+            view.practice = trial;
+            view.factory = new SkyFactoryMotion(trial.Course.transform);
+            var surface = trial.Course.GetComponentInChildren<MeshRenderer>();
+            if (surface && surface.sharedMaterial)
+                view.particles = new RaceParticles(view.transform, surface.sharedMaterial);
+        }
+
+        private void LateUpdate()
+        {
+            if (!practice || !practice.Runner) return;
+            if (!practice.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
+            var room = !practice.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
+            factory.Tick(Time.time, room?.State == RoomState.Building);
+            if (particles == null) return;
+
+            bool running = room != null ? room.State == RoomState.Racing
+                : practice.enabled && practice.Clock.State != TrialClock.Stage.Ready;
+            bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
+            if (!running && !result)
+            {
+                racing = false;
+                finishedMask = 0;
+                particles.Clear();
+                return;
+            }
+
+            var motor = practice.Runner;
+            Vector3 feet = motor.transform.position;
+            bool playing = false;
+            if (room == null)
+            {
+                playing = practice.Clock.State == TrialClock.Stage.Running;
+                if (!playing) Finish(0, feet);
+            }
+            else
+            {
+                for (int i = 0; i < room.Players.Length; i++)
+                {
+                    var member = room.Players[i];
+                    if (member == null) continue;
+                    if (i == room.LocalSlot) playing = running && !member.Done;
+                    if (member.FinishPlace <= 0 || (finishedMask & (1 << i)) != 0) continue;
+                    // 결과 화면으로 넘어간 프레임에는 캐릭터가 이미 출발점으로 돌아갈 수 있다.
+                    var p = member.Pose.Position;
+                    Finish(i, new Vector3(p.X, p.Y, p.Z));
+                }
+            }
+
+            if (playing)
+            {
+                bool continuous = racing && (feet - lastFeet).sqrMagnitude < 16f;
+                if (!racing) particles.Ring(feet, 12, 2f);
+                if (continuous && !grounded && motor.IsGrounded) particles.Ring(feet, 10, 1.8f);
+                if (continuous && grounded && !motor.IsGrounded && motor.Velocity.y > 2f)
+                    particles.Ring(lastFeet, 7, 1.2f);
+                if (!stunned && motor.IsStunned) particles.Ring(feet + Vector3.up * 1.4f, 15, 3.2f);
+
+                trailTimer -= Time.deltaTime;
+                if (trailTimer <= 0f && (motor.IsDiving || (motor.IsGrounded && motor.Velocity.sqrMagnitude > 44f)))
+                {
+                    particles.Trail(feet, -motor.transform.forward, motor.IsDiving);
+                    trailTimer = motor.IsDiving ? .026f : .065f;
+                }
+                grounded = motor.IsGrounded;
+                stunned = motor.IsStunned;
+                lastFeet = feet;
+            }
+            racing = playing;
+            particles.Tick(Time.deltaTime);
+        }
+
+        private void Finish(int slot, Vector3 position)
+        {
+            int bit = 1 << slot;
+            if ((finishedMask & bit) != 0) return;
+            finishedMask |= bit;
+            particles.Celebrate(position);
+        }
+
+        private void OnDisable()
+        {
+            factory?.Restore();
+            particles?.Clear();
+        }
+
+        private void OnDestroy() => particles?.Dispose();
+    }
+}

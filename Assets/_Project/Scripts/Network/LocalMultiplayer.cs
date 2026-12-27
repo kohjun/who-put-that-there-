@@ -1,0 +1,303 @@
+using System;
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 기존 연습 씬도 다시 생성할 필요 없이 F2로 이 진행자에게 입력 소유권을 넘긴다.
+    [DefaultExecutionOrder(40)]
+    public sealed class LocalMultiplayer : MonoBehaviour
+    {
+        private SoloTrial solo;
+        private TrialHud practiceHud;
+        private MultiplayerHud multiplayerHud;
+        private LocalPlayerInput controls;
+        private RaceCamera view;
+        private NetworkRace race;
+        private BuildController building;
+        private CourseDevices construction;
+        private int buildingRace;
+        private int spectatedTeleports;
+        private bool wasRunningInBackground;
+        private bool reset;
+        private float accumulated;
+
+        public RoomSession Room { get; } = new RoomSession();
+        private LocalPair pair;
+        public int Spectating { get; private set; } = -1;
+        public bool Busy => Room.Busy;
+        public string ConnectionStatus => Room.ConnectionStatus;
+        public string Message => Room.Message;
+        public bool Captured => controls.Captured;
+        public bool MenuOpen => controls.MenuOpen;
+        public Camera Lens { get; private set; }
+
+        public Transform Runner(int slot) => race?.DisplayRoot(slot);
+
+        public void Open(SoloTrial practice, LocalPlayerInput input, RaceCamera cameraRig)
+        {
+            solo = practice;
+            controls = input;
+            view = cameraRig;
+            Lens = view.GetComponent<Camera>();
+            practiceHud = solo.GetComponent<TrialHud>();
+            if (!multiplayerHud)
+            {
+                multiplayerHud = gameObject.AddComponent<MultiplayerHud>();
+                multiplayerHud.Configure(this, practiceHud.KoreanFont);
+            }
+
+            wasRunningInBackground = Application.runInBackground;
+            Application.runInBackground = true;
+            solo.enabled = false;
+            practiceHud.enabled = false;
+            controls.enabled = false;
+            ClosePause();
+            controls.ExternalSimulation = true;
+            multiplayerHud.enabled = true;
+            enabled = true;
+        }
+
+        private bool PrepareDevices()
+        {
+            var definitions = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < definitions.Length; i++)
+            {
+                var kind = (DeviceKind)i;
+                var asset = DeviceDefinition.Load(kind);
+                if (!asset || !asset.Prefab || !asset.Spec.Valid(kind))
+                {
+                    Room.Leave($"Setup Project에서 장치 설정을 확인하세요. {kind}");
+                    return false;
+                }
+                definitions[i] = asset.Spec;
+            }
+            var match = Resources.Load<MatchSettings>("MatchSettings");
+            Room.Scores = match ? match.Scores : new ScoreRules();
+            Room.ConfigureBuild(SkyBuildField.Read(solo.Course), definitions);
+            return true;
+        }
+
+        public void Host(string name, int color, int port)
+        {
+            if (!Busy && Room.State == RoomState.Menu && PrepareDevices()) Room.Host(name, color, port);
+        }
+
+        public void Join(string name, int color, int port)
+        {
+            if (!Busy && Room.State == RoomState.Menu && PrepareDevices()) Room.Join(name, color, port);
+        }
+
+        public void OpenLocalPair(int port, bool withDevices = false)
+        {
+            if (!isActiveAndEnabled || Busy || Room.State != RoomState.Menu || !PrepareDevices()) return;
+            pair = new LocalPair(Room, port, withDevices);
+            multiplayerHud.SetLocalPlayer(port == 0 ? LocalPair.HostName : LocalPair.ClientName,
+                port == 0 ? LocalPair.HostColor : LocalPair.ClientColor, port == 0 ? Room.Port : port);
+        }
+
+        public bool PresentInvite(string value)
+        {
+            if (!isActiveAndEnabled || !multiplayerHud || Busy || Room.State != RoomState.Menu ||
+                !RoomInvite.TryRead(value, out var code)) return false;
+            multiplayerHud.SetInvite(code);
+            return true;
+        }
+
+        public void HostOnline(string name, int color) => ConnectOnline(name, color, null);
+        public void JoinOnline(string name, int color, string code) => ConnectOnline(name, color, code ?? "");
+
+        // 두 창 인터넷 시험도 일반 빌드와 동일하게 사용자가 버튼을 눌러야 서비스에 접속한다.
+        public void OpenOnlineMenu(bool host)
+        {
+            if (!isActiveAndEnabled || Busy || Room.State != RoomState.Menu) return;
+            multiplayerHud.SetOnlinePlayer(host ? LocalPair.HostName : LocalPair.ClientName,
+                host ? LocalPair.HostColor : LocalPair.ClientColor);
+        }
+
+        private void ConnectOnline(string name, int color, string code)
+        {
+            if (Busy || Room.State != RoomState.Menu || !PrepareDevices()) return;
+            bool host = code == null;
+            _ = Room.ConnectOnlineAsync(host, name, color, async (token, report) =>
+            {
+                var link = await RelayRoomTransport.OpenAsync(host, code, token, report);
+                return (link, link.JoinCode);
+            });
+        }
+
+        public void StartMatch() => Room.StartMatch();
+        public void Rematch() => Room.Rematch();
+        public void ToggleReady() => Room.ToggleReady();
+        public void StartRace() => Room.StartRace();
+        public void ReturnToLobby()
+        {
+            Room.ReturnToLobby();
+            // 참가자의 F3은 방의 상태도, 현재 시점도 바꾸지 않는다.
+            if (Room.State == RoomState.Lobby) ClearRound();
+        }
+
+        public void Leave()
+        {
+            pair = null;
+            Room.Leave();
+            // OnGUI에서 나간 경우에도 다음 Update까지 카메라와 커서를 붙잡아 두지 않는다.
+            ClearRound();
+        }
+
+        public void BackToSolo()
+        {
+            enabled = false;
+            controls.ExternalSimulation = false;
+            controls.MovementEnabled = true;
+            controls.enabled = true;
+            solo.enabled = true;
+            practiceHud.enabled = true;
+            solo.Restart();
+        }
+
+        private void Update()
+        {
+            if (!Application.isFocused || controls.MenuOpen) reset = false;
+            if (Room.State == RoomState.Lobby && !Room.IsHost && Application.isFocused && Input.GetKeyDown(KeyCode.E))
+                Room.ToggleReady();
+            if (!controls.MenuOpen && Room.State >= RoomState.Building && Application.isFocused)
+            {
+                if (Input.GetKeyDown(KeyCode.F2)) Leave();
+                else if (Input.GetKeyDown(KeyCode.F3)) ReturnToLobby();
+                else if (Room.State == RoomState.Racing && !Room.IsMatch) reset |= Input.GetKeyDown(KeyCode.T);
+            }
+            Room.Poll(Time.unscaledDeltaTime);
+            if (pair != null)
+            {
+                pair.Advance(Time.unscaledDeltaTime);
+                if (!pair.Waiting) pair = null;
+            }
+            bool onTrack = Room.State == RoomState.Countdown || Room.State == RoomState.Racing;
+            if (race != null && (!onTrack || race.RaceId != Room.RaceId))
+                StopRace();
+            // 한 번의 Poll에서 이전 설치 종료와 다음 라운드 시작을 모두 받았을 수 있다.
+            if (construction != null && buildingRace != Room.RaceId) StopBuilding(false);
+            if (Room.State == RoomState.Building)
+            {
+                if (construction == null)
+                {
+                    view.enabled = false;
+                    solo.Runner.Respawn(solo.Course.Spawn.position, solo.Course.Spawn.rotation);
+                    if (!building) building = gameObject.AddComponent<BuildController>();
+                    building.enabled = true;
+                    building.Configure(Room, Lens, practiceHud.KoreanFont);
+                    buildingRace = Room.RaceId;
+                    construction = new CourseDevices(Room);
+                }
+                construction.AddApproved();
+                return;
+            }
+
+            if (construction != null) StopBuilding(onTrack);
+            if (!onTrack) return;
+            if (race == null)
+            {
+                race = new NetworkRace(Room, solo.Course, solo.Runner, construction);
+                construction = null; // 이후에는 레이스가 장치를 관리한다.
+                race.LocalRespawned += Snap;
+                Snap();
+                controls.MovementEnabled = false;
+                controls.enabled = true;
+            }
+
+            race.Synchronize();
+            if (Room.State == RoomState.Countdown) return;
+            var local = Room.Players[Room.LocalSlot];
+            controls.MovementEnabled = !local.Done;
+            accumulated += Mathf.Min(Time.unscaledDeltaTime, .2f);
+            while (accumulated >= NetworkRace.Step)
+            {
+                race.Simulate(controls.ConsumeCommand(), reset);
+                reset = false;
+                accumulated -= NetworkRace.Step;
+            }
+            race.Interpolate(Time.unscaledDeltaTime, accumulated / NetworkRace.Step);
+            // 방장의 완주와 관전 대상의 순간이동은 위 틱에서 발생할 수 있다.
+            // 보간까지 마친 표시 위치로 같은 프레임에 카메라를 옮긴다.
+            if (local.Done)
+            {
+                controls.MovementEnabled = false;
+                UpdateSpectator();
+            }
+        }
+
+        private void UpdateSpectator()
+        {
+            int direction = 0;
+            if (Application.isFocused && !controls.MenuOpen)
+            {
+                if (Input.GetKeyDown(KeyCode.LeftArrow)) direction = -1;
+                if (Input.GetKeyDown(KeyCode.RightArrow)) direction = 1;
+            }
+            int target = Room.SpectatorTarget(Spectating, direction);
+            var player = target >= 0 ? Room.Players[target] : null;
+            int teleports = player == null ? 0 : player.Respawns + player.Warps;
+            // 관전 대상이 포털을 통과했을 때도 카메라가 맵 전체를 가로질러 보간되지 않게 한다.
+            if (target == Spectating && teleports == spectatedTeleports) return;
+            Spectating = target;
+            spectatedTeleports = teleports;
+            view.Configure(target < 0 ? solo.Runner.transform : Runner(target));
+            view.Snap();
+        }
+
+        private void Snap()
+        {
+            controls.ClearCommands();
+            view.Snap();
+        }
+
+        private void StopBuilding(bool keepDevices)
+        {
+            if (building && building.enabled)
+            {
+                building.enabled = false;
+                if (view) view.enabled = true;
+            }
+            if (keepDevices) return;
+            construction?.Dispose();
+            construction = null;
+        }
+
+        private void StopRace()
+        {
+            if (controls) controls.enabled = false;
+            ClosePause();
+            Spectating = -1;
+            spectatedTeleports = 0;
+            race.Dispose();
+            race = null;
+            accumulated = 0;
+            reset = false;
+            if (!view || !solo || !solo.Runner || !solo.Course) return;
+            view.Configure(solo.Runner.transform);
+            solo.Runner.Respawn(solo.Course.Spawn.position, solo.Course.Spawn.rotation);
+            view.Snap();
+        }
+
+        private void ClosePause()
+        {
+            if (controls && controls.MenuOpen && TryGetComponent<PauseMenu>(out var menu))
+                menu.Close();
+        }
+
+        private void ClearRound()
+        {
+            StopBuilding(false);
+            if (race != null) StopRace();
+        }
+
+        private void OnDisable()
+        {
+            Leave();
+            if (multiplayerHud) multiplayerHud.enabled = false;
+            Application.runInBackground = wasRunningInBackground;
+        }
+
+        private void OnDestroy() => Room.Dispose();
+    }
+}

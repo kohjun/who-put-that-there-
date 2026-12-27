@@ -1,0 +1,11 @@
+{
+  "name": "WhoPutThatThere",
+  "rootNamespace": "WhoPutThatThere",
+  "references": [
+    "Unity.Collections",
+    "Unity.Networking.Transport",
+    "Unity.Services.Authentication",
+    "Unity.Services.Core",
+    "Unity.Services.Multiplayer"
+  ]
+}

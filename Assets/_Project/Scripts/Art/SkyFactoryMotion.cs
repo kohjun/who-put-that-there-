@@ -1,0 +1,79 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 한 번만 장식 노드를 찾는다. 원래 위치 기준으로 계산해 장시간 실행해도 드리프트가 누적되지 않는다.
+    internal sealed class SkyFactoryMotion
+    {
+        private readonly Transform horizon;
+        private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
+        private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
+        private readonly List<(Transform node, Vector3 basePoint)> steam = new List<(Transform, Vector3)>();
+
+        public SkyFactoryMotion(Transform course)
+        {
+            horizon = course.Find("07_Horizon");
+            var goal = course.Find("06_Packing/FinishPlaza/WindUpGear");
+            if (goal && !goal.GetComponentInChildren<Collider>(true))
+                gears.Add((goal, goal.localRotation));
+
+            // 수동 편집으로 판정 오브젝트가 들어간 그룹은 위치와 활성 상태를 건드리지 않는다.
+            if (!horizon || !horizon.gameObject.activeSelf || horizon.GetComponentInChildren<Collider>(true))
+            {
+                horizon = null;
+                return;
+            }
+            foreach (Transform child in horizon.GetComponentsInChildren<Transform>())
+            {
+                switch (child.name)
+                {
+                    case "Cloud": clouds.Add((child, child.localPosition)); break;
+                    case "WindUpGear": gears.Add((child, child.localRotation)); break;
+                    case "Steam" when child.localScale == Vector3.one:
+                        steam.Add((child, child.localPosition));
+                        break;
+                }
+            }
+        }
+
+        public void Tick(float time, bool building)
+        {
+            // 쿼터뷰에서 공장과 구름이 설치 영역을 가리지 않게 한다.
+            if (horizon && horizon.gameObject.activeSelf == building) horizon.gameObject.SetActive(!building);
+            if (building) return;
+            for (int i = 0; i < gears.Count; ++i)
+            {
+                var (node, rest) = gears[i];
+                if (node) node.localRotation = rest * Quaternion.AngleAxis(time * (i % 2 == 0 ? 25 : -18), Vector3.forward);
+            }
+            for (int i = 0; i < clouds.Count; ++i)
+            {
+                var (node, center) = clouds[i];
+                float phase = time * .26f + i * 2.2f;
+                if (node) node.localPosition = center + new Vector3(1.6f * Mathf.Sin(phase), .68f * Mathf.Cos(phase * 2), 0);
+            }
+            for (int i = 0; i < steam.Count; i++)
+            {
+                var (node, basePoint) = steam[i];
+                if (!node) continue;
+                float t = Mathf.Repeat(time * .32f + i * .39f, 1);
+                node.localPosition = basePoint + new Vector3(t * t * 2.4f, t * 6, 0);
+                node.localScale = Vector3.one * (2.3f * Mathf.Sin(t * Mathf.PI));
+            }
+        }
+
+        public void Restore()
+        {
+            if (horizon) horizon.gameObject.SetActive(true);
+            foreach (var (node, center) in clouds) if (node) node.localPosition = center;
+            foreach (var (node, rest) in gears) if (node) node.localRotation = rest;
+            foreach (var (node, basePoint) in steam)
+            {
+                if (!node) continue;
+                node.localPosition = basePoint;
+                node.localScale = Vector3.one;
+            }
+        }
+    }
+}

@@ -1,0 +1,328 @@
+#if UNITY_EDITOR
+using System;
+using System.Diagnostics;
+using System.Threading;
+using NUnit.Framework;
+using UnityEditor;
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace WhoPutThatThere.Tests
+{
+    public sealed class NetworkRaceTests
+    {
+        private RoomSession host, client;
+        private NetworkRace serverWorld, clientWorld;
+        private GameObject stage;
+        private RaceCourse course;
+
+        [SetUp]
+        public void Start()
+        {
+            host = new RoomSession();
+            client = new RoomSession();
+            host.Host("가람", 0, 0);
+            client.Join("하늘", 1, host.Port);
+            PollUntil(() => client.State == RoomState.Lobby);
+            StartRound(false);
+
+            // 두 화면의 모터가 같은 좌표계의 실제 발판을 사용한다. 플레이어끼리는 충돌하지 않는다.
+            stage = new GameObject("NetworkRaceFixture");
+            stage.transform.position = Vector3.right * 300;
+            course = Spawn<RaceCourse>("Environment/SkyFactory");
+            serverWorld = new NetworkRace(host, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            clientWorld = new NetworkRace(client, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            Physics.SyncTransforms();
+        }
+
+        private void StartRound(bool match)
+        {
+            client.ToggleReady();
+            PollUntil(() => host.CanStart);
+            if (match) host.StartMatch();
+            else host.StartRace();
+            PollUntil(() => client.State == RoomState.Building && client.Players[1].Cards.Length == 3);
+            host.SkipBuild();
+            client.SkipBuild();
+            PollUntil(() => client.State == (match ? RoomState.Countdown : RoomState.Racing));
+        }
+
+        private T Spawn<T>(string path) where T : Component
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/" + path + ".prefab");
+            Assert.That(prefab, Is.Not.Null, "Setup Project를 먼저 실행하세요.");
+            return Object.Instantiate(prefab, stage.transform, false).GetComponent<T>();
+        }
+
+        private void PollUntil(Func<bool> done)
+        {
+            var timer = Stopwatch.StartNew();
+            while (!done())
+            {
+                client.Poll(.001);
+                host.Poll(.001);
+                if (timer.ElapsedMilliseconds > 3000) Assert.Fail("네트워크 동기화 시간 초과");
+                Thread.Sleep(1);
+            }
+        }
+
+        [Test]
+        public void AllSixteenSlotsHaveDistinctSupportedSpawnPointsOnSkyFactory()
+        {
+            var more = new RoomSession[RoomSession.Capacity - 2];
+            try
+            {
+                host.ReturnToLobby();
+                PollUntil(() => client.State == RoomState.Lobby);
+                client.ToggleReady();
+                for (int i = 0; i < more.Length; i++)
+                {
+                    var next = more[i] = new RoomSession();
+                    next.Join("로봇" + i, i + 2, host.Port);
+                    PollUntil(() =>
+                    {
+                        next.Poll(.001);
+                        return next.State == RoomState.Lobby;
+                    });
+                    next.ToggleReady();
+                    next.Poll(.001);
+                }
+                PollUntil(() => host.CanStart && host.Count == RoomSession.Capacity);
+                var local = serverWorld.Runner(0);
+                serverWorld.Dispose();
+                host.StartLocalPractice();
+                serverWorld = new NetworkRace(host, course, local);
+                Physics.SyncTransforms();
+                for (int tick = 0; tick < 10; tick++) serverWorld.Simulate(default, false);
+                for (int i = 0; i < host.Count; i++)
+                {
+                    var motor = serverWorld.Runner(i);
+                    Assert.That(motor.IsGrounded, Is.True, "출발 광장 접지 " + i);
+                    Assert.That(host.Players[i].Falls, Is.Zero);
+                    for (int j = 0; j < i; j++)
+                        Assert.That(Vector3.Distance(motor.transform.position, serverWorld.Runner(j).transform.position),
+                            Is.GreaterThan(1f), "출발 간격 " + i + ", " + j);
+                }
+            }
+            finally
+            {
+                foreach (var peer in more) peer?.Dispose();
+            }
+        }
+
+        [Test]
+        public void TwoOwnersMoveJumpAndSeeEachOther()
+        {
+            Assert.That(clientWorld.Runner(0).GetComponent<CharacterController>().enabled, Is.False);
+            Assert.That(serverWorld.Runner(1).GetComponent<CharacterController>().enabled, Is.True);
+            Vector3 first = serverWorld.Runner(0).transform.position;
+            Vector3 second = clientWorld.Runner(1).transform.position;
+            for (int tick = 1; tick <= 14; tick++)
+            {
+                clientWorld.Simulate(new PlayerCommand(Vector3.forward, false, tick == 8, false), false);
+                client.Poll(.001);
+                host.Poll(.001);
+                serverWorld.Simulate(new PlayerCommand(Vector3.left, false, false, false), false);
+                if (tick % RoomSession.SnapshotInterval != 0) continue;
+                PollUntil(() => client.SnapshotTick == tick);
+                clientWorld.Synchronize();
+                clientWorld.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
+            }
+            var remote = clientWorld.Runner(0).transform;
+            var guest = serverWorld.Runner(1).transform;
+            Assert.That(remote.position.x, Is.LessThan(first.x - 1f));
+            Assert.That(guest.position.z, Is.GreaterThan(second.z + 1));
+            Assert.That(guest.position.y, Is.GreaterThan(second.y + .4f));
+            Assert.That(Vector3.Distance(remote.position, serverWorld.Runner(0).transform.position), Is.LessThan(.01f));
+            Assert.That(Vector3.Distance(guest.position, clientWorld.Runner(1).transform.position), Is.LessThan(.4f));
+        }
+
+        [Test]
+        public void LocalPracticeReplacesOldRaceWithoutCloningCameraOrInputAuthority()
+        {
+            var local = clientWorld.Runner(1);
+            host.ReturnToLobby();
+            PollUntil(() => client.State == RoomState.Lobby);
+            client.ToggleReady();
+            PollUntil(() => host.CanStart);
+            host.StartLocalPractice();
+            PollUntil(() => client.State == RoomState.Racing);
+            Vector3 original = local.transform.position;
+            clientWorld.Simulate(new PlayerCommand(Vector3.forward, true, false, true), false);
+            Assert.That(local.transform.position, Is.EqualTo(original), "이전 레이스에서 새 경기 입력을 보내면 안 됩니다.");
+            clientWorld.Dispose();
+            local.gameObject.SetActive(false);
+            var controls = local.gameObject.AddComponent<LocalPlayerInput>();
+            controls.enabled = false; // 실제 씬도 생성 중에는 외부 입력을 끈다.
+            var rig = new GameObject("OptionalCamera");
+            rig.SetActive(false);
+            rig.transform.SetParent(local.transform, false);
+            rig.AddComponent<RaceCamera>();
+            rig.AddComponent<AudioListener>();
+            local.gameObject.SetActive(true);
+
+            clientWorld = new NetworkRace(client, course, local);
+            var remote = clientWorld.Runner(0);
+            var copied = remote.GetComponent<LocalPlayerInput>();
+            Assert.That(!copied || !copied.enabled, Is.True);
+            Assert.That(remote.GetComponentInChildren<RaceCamera>(true).enabled, Is.False);
+            Assert.That(remote.GetComponentInChildren<Camera>(true).enabled, Is.False);
+            Assert.That(remote.GetComponentInChildren<AudioListener>(true).enabled, Is.False);
+            Assert.That(remote.GetComponent<CharacterController>().enabled, Is.False);
+            Assert.That(rig.GetComponent<Camera>().enabled, Is.True);
+            Assert.That(local.GetComponent<LocalPlayerInput>(), Is.SameAs(controls));
+        }
+
+        [Test]
+        public void HostBlendsOnlyTheModelAndClientSnapsOnRespawn()
+        {
+            var guest = serverWorld.Runner(1);
+            var from = guest.transform.position;
+            guest.ApplyKnockback(Vector3.forward * 8, 0);
+            serverWorld.Simulate(new PlayerCommand(Vector3.left, false, false, false), false);
+            var to = guest.transform.position;
+            Assert.That(to.z, Is.GreaterThan(from.z));
+            serverWorld.Interpolate(0, .5f);
+            Assert.That(Vector3.Distance(serverWorld.DisplayRoot(1).position, (from + to) * .5f), Is.LessThan(.001f));
+            Assert.That(guest.transform.position, Is.EqualTo(to));
+
+            var remote = clientWorld.Runner(0);
+            var start = remote.transform.position;
+            serverWorld.Simulate(new PlayerCommand(Vector3.left, false, false, false), false);
+            PollUntil(() => client.SnapshotTick == 2);
+            clientWorld.Synchronize();
+            clientWorld.Interpolate(NetworkRace.Step);
+            var target = serverWorld.Runner(0).transform;
+            Assert.That(Vector3.Distance(remote.transform.position, (start + target.position) * .5f), Is.LessThan(.001f));
+            float halfYaw = Mathf.DeltaAngle(0, target.eulerAngles.y) * .5f;
+            Assert.That(halfYaw, Is.LessThan(0f));
+            Assert.That(Mathf.DeltaAngle(remote.transform.eulerAngles.y, halfYaw), Is.EqualTo(0f).Within(.01f));
+
+            serverWorld.Simulate(default, false);
+            serverWorld.Simulate(default, true);
+            PollUntil(() => client.SnapshotTick == 4);
+            clientWorld.Synchronize();
+            clientWorld.Interpolate(0);
+            Assert.That(remote.transform.position, Is.EqualTo(start));
+        }
+
+        [Test]
+        public void GuestResetSnapsImmediatelyAndDoesNotRepeatWhenAcknowledged()
+        {
+            var local = clientWorld.Runner(1);
+            var spawn = local.transform.position;
+            local.Respawn(spawn + Vector3.forward * 30, Quaternion.identity);
+            int snaps = 0;
+            clientWorld.LocalRespawned += () => ++snaps;
+            clientWorld.Simulate(default, true);
+            Assert.That(local.transform.position, Is.EqualTo(spawn));
+            Assert.That(snaps, Is.EqualTo(1), "로컬 T 입력 프레임에 카메라를 함께 이동한다.");
+
+            PollUntil(() =>
+            {
+                serverWorld.Simulate(default, false);
+                return client.Players[1].Acknowledged >= 1;
+            });
+            clientWorld.Synchronize();
+            Assert.That(client.Players[1].Respawns, Is.EqualTo(1));
+            Assert.That(snaps, Is.EqualTo(1), "호스트 확인이 두 번째 시점 초기화를 일으키면 안 된다.");
+
+            serverWorld.Runner(1).Respawn(course.Spawn.position + Vector3.down * 15, Quaternion.identity);
+            PollUntil(() =>
+            {
+                serverWorld.Simulate(default, false);
+                return client.Players[1].Respawns == 2;
+            });
+            clientWorld.Synchronize();
+            Assert.That(snaps, Is.EqualTo(2), "자동 추락 복귀는 호스트 확인 후 적용한다.");
+        }
+
+        [Test]
+        public void LeavingWithInactiveModelStillReleasesRemoteRunners()
+        {
+            var local = clientWorld.Runner(1);
+            var remote = clientWorld.Runner(0);
+            var visual = local.GetComponentInChildren<RunnerVisual>();
+            visual.gameObject.SetActive(false);
+            Assert.DoesNotThrow(() => clientWorld.Dispose());
+            Assert.That(remote.gameObject.activeSelf, Is.False);
+            Assert.DoesNotThrow(() => clientWorld.Dispose());
+        }
+
+        [Test]
+        public void DiveThroughEdgeOfGoalSettlesInsteadOfRespawningAfterFinish()
+        {
+            var winner = serverWorld.Runner(0);
+            winner.Respawn(course.Goal.transform.position + new Vector3(9f, 1.5f, 0), Quaternion.identity);
+            serverWorld.Simulate(new PlayerCommand(Vector3.right, false, false, true), false);
+            Assert.That(host.Players[0].FinishPlace, Is.EqualTo(1));
+            float crossing = winner.transform.position.x;
+            for (int i = 1; i < 48; ++i) serverWorld.Simulate(default, false);
+            PollUntil(() => client.SnapshotTick == 48);
+            clientWorld.Synchronize();
+            clientWorld.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
+            Assert.That(winner.IsGrounded, Is.True);
+            Assert.That(winner.transform.position.x, Is.EqualTo(crossing).Within(.01f));
+            Assert.That(course.ContainsGoal(clientWorld.Runner(0).Center), Is.True);
+            Assert.That(client.Players[0].Respawns, Is.Zero);
+        }
+
+        [Test]
+        public void CountdownDoesNotMoveAndFirstTickResultReachesClientBeforeSettlement()
+        {
+            var local = serverWorld.Runner(0);
+            host.ReturnToLobby();
+            PollUntil(() => client.State == RoomState.Lobby);
+            StartRound(true);
+            serverWorld.Dispose();
+            serverWorld = new NetworkRace(host, course, local);
+            Vector3 start = local.transform.position;
+            serverWorld.Simulate(new PlayerCommand(Vector3.forward, true, false, true), false);
+            Assert.That(local.transform.position, Is.EqualTo(start));
+            host.Poll(RoomSession.CountdownDuration);
+            PollUntil(() => client.State == RoomState.Racing);
+            local.Respawn(course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
+            serverWorld.Runner(1).Respawn(course.Spawn.position + Vector3.down * 15, Quaternion.identity);
+            serverWorld.Simulate(default, false);
+            Assert.That(host.SnapshotTick, Is.EqualTo(1));
+            PollUntil(() => client.State == RoomState.RoundResult);
+            Assert.That(client.Players[0].FinishPlace, Is.EqualTo(1));
+            Assert.That(client.Players[0].Pose.Position, Is.EqualTo(local.CapturePose().Position));
+            Assert.That(client.Players[1].Eliminated, Is.True);
+            Assert.That(client.Players[1].Falls, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void HostAdjudicatesFallAndFinishAndRemovesDisconnectedPeer()
+        {
+            var runner = serverWorld.Runner(1);
+            runner.Respawn(course.Spawn.position + Vector3.down * 15, Quaternion.identity);
+            serverWorld.Simulate(default, false);
+            runner.Respawn(course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
+            serverWorld.Simulate(default, false);
+            PollUntil(() => client.SnapshotTick == 2);
+            clientWorld.Synchronize();
+            Assert.That(client.Players[1].Falls, Is.EqualTo(1));
+            Assert.That(client.Players[1].FinishPlace, Is.EqualTo(1));
+            Assert.That(course.ContainsGoal(clientWorld.Runner(1).Center), Is.True);
+
+            client.Leave();
+            PollUntil(() => host.State == RoomState.Lobby);
+            serverWorld.Dispose();
+            Assert.That(runner.gameObject.activeSelf, Is.False);
+        }
+
+        [TearDown]
+        public void Stop()
+        {
+            serverWorld?.Dispose();
+            clientWorld?.Dispose();
+            host?.Dispose();
+            client?.Dispose();
+            if (!stage) return;
+            stage.SetActive(false);
+            Object.Destroy(stage);
+        }
+    }
+}
+#endif

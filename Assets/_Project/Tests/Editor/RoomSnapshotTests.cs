@@ -1,0 +1,151 @@
+using System;
+using System.Diagnostics;
+using System.Numerics;
+using System.Threading;
+using NUnit.Framework;
+
+namespace WhoPutThatThere.Tests
+{
+    public sealed class RoomSnapshotTests
+    {
+        // 실제 TCP 전송 직전의 본문만 관찰하거나, 오류 검사를 위해 한 번 변형한다.
+        private sealed class Tap : IRoomTransport
+        {
+            private readonly LoopbackTransport link = LoopbackTransport.Listen(0);
+            public Func<byte[], byte[]> ChangeNext;
+            public int LastBytes { get; private set; }
+            public int Port => link.Port;
+            public event Action<int> Connected { add => link.Connected += value; remove => link.Connected -= value; }
+            public event Action<int> Disconnected { add => link.Disconnected += value; remove => link.Disconnected -= value; }
+            public event Action<int, byte[]> Received { add => link.Received += value; remove => link.Received -= value; }
+            public void Poll() => link.Poll();
+            public void Close(int peer) => link.Close(peer);
+            public void Dispose() => link.Dispose();
+
+            public bool Send(int peer, byte[] payload)
+            {
+                var change = ChangeNext;
+                ChangeNext = null;
+                LastBytes = payload.Length;
+                return link.Send(peer, change == null ? payload : change(payload));
+            }
+        }
+
+        private RoomSession host, guest;
+        private Tap tap;
+
+        [SetUp]
+        public void SetUp()
+        {
+            host = new RoomSession(0);
+            guest = new RoomSession();
+            tap = new Tap();
+            var field = new BuildField();
+            field.AddDeck(-10, 10, 10, 30, 0);
+            var specs = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < specs.Length; ++i) specs[i] = DeviceSpec.Default((DeviceKind)i);
+            host.ConfigureBuild(field, specs);
+            host.OpenOnline(tap, true, "test", "방장", 0);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            guest.Dispose();
+            host.Dispose();
+        }
+
+        private void Until(Func<bool> done)
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!done())
+            {
+                host.Poll(0);
+                guest.Poll(0);
+                if (timeout.ElapsedMilliseconds > 5000) Assert.Fail("스냅샷 검사 시간 초과");
+                Thread.Sleep(1);
+            }
+        }
+
+        private void StartRace()
+        {
+            guest.Join("참가", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby);
+            guest.ToggleReady();
+            Until(() => host.CanStart);
+            host.StartRace();
+            Until(() => guest.State == RoomState.Building);
+            host.Place(DeviceKind.JumpPad, 0, 20, 0, 0, 0);
+            guest.SkipBuild();
+            Until(() => guest.State == RoomState.Racing);
+            Assert.That(guest.Devices.Count, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void ZeroDefaultsReplacePriorSnapshotWithoutQuantizingMotion()
+        {
+            StartRace();
+            var pose = new RunnerPose
+            {
+                Position = new Vector3(-1.231f, 2.9765f, 20.001f), Yaw = 34.1234f,
+                Velocity = new Vector3(1.233f, -3f, 5.5f), Planar = new Vector3(1.234f, 0, 5.5001f),
+                Vertical = -3.14f, Coyote = .1f, Buffer = .14f, Dive = .2f, Stun = .4f,
+                Recovery = .11f, UsedDive = true, Grounded = true
+            };
+            host.SetResult(0, pose, false, false, false);
+            host.Publish(2);
+            int populated = tap.LastBytes;
+            Until(() => guest.SnapshotTick == 2);
+            Assert.That(guest.Players[0].Pose, Is.EqualTo(pose));
+
+            host.SetResult(0, default, false, false, false);
+            host.Publish(4);
+            Assert.That(tap.LastBytes, Is.LessThan(populated));
+            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 22바이트.
+            Assert.That(tap.LastBytes, Is.EqualTo(58));
+            Until(() => guest.SnapshotTick == 4);
+            Assert.That(guest.Players[0].Pose, Is.EqualTo(default(RunnerPose)));
+        }
+
+        [TestCase("short")]
+        [TestCase("extra")]
+        [TestCase("mask")]
+        [TestCase("nan")]
+        public void MalformedSnapshotDoesNotReusePriorBytes(string corruption)
+        {
+            StartRace();
+            host.SetResult(0, new RunnerPose { Velocity = Vector3.One }, false, false, false);
+            host.Publish(2);
+            Until(() => guest.SnapshotTick == 2);
+            tap.ChangeNext = bytes =>
+            {
+                switch (corruption)
+                {
+                    case "short": Array.Resize(ref bytes, bytes.Length - 1); break;
+                    case "extra": Array.Resize(ref bytes, bytes.Length + 1); break;
+                    case "mask": bytes[13] = 0x80; break; // 장치 1개인데 8번 비트가 켜져 있다.
+                    case "nan": bytes[22] = 0xc0; bytes[23] = 0x7f; break; // 첫 위치 X
+                }
+                return bytes;
+            };
+            host.SetResult(0, default, false, false, false);
+            host.Publish(4);
+            Until(() => guest.State == RoomState.Menu);
+            Assert.That(guest.Message, Does.Contain("호환"));
+        }
+
+        [TestCase(2, 6)]
+        [TestCase(1, 8)]
+        public void PreviousProtocolCannotJoin(int low, int high)
+        {
+            using var old = LoopbackTransport.Connect(host.Port);
+            byte[] reply = null;
+            // Hello와 이전 프로토콜 0x57500602, 0x57500801. 내용 해석 전에 버전을 대조해야 한다.
+            old.Connected += id => old.Send(id, new byte[] { 0, (byte)low, (byte)high, 0x50, 0x57 });
+            old.Received += (_, data) => reply = data;
+            Until(() => { old.Poll(); return reply != null; });
+            Assert.That(reply[0], Is.EqualTo(1)); // Reject
+            Assert.That(host.Count, Is.EqualTo(1));
+        }
+    }
+}

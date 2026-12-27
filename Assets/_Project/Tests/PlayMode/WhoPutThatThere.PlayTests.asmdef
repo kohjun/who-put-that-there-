@@ -1,0 +1,6 @@
+{
+  "name": "WhoPutThatThere.PlayTests",
+  "rootNamespace": "WhoPutThatThere.Tests",
+  "references": ["WhoPutThatThere"],
+  "optionalUnityReferences": ["TestAssemblies"]
+}

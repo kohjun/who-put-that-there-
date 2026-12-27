@@ -1,0 +1,249 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 선택 화면과 설치 화면은 BuildController의 입력 소유권을 공유한다.
+    internal sealed partial class BuildHud
+    {
+        private static readonly Color Ink = new Color32(28, 42, 79, 247);
+        private static readonly Color Shade = new Color32(12, 24, 51, 152);
+        private static readonly Color Gold = new Color32(255, 207, 65, 255);
+        private static readonly Color Mint = new Color32(115, 255, 217, 255);
+        private static readonly Color Paper = new Color32(255, 253, 239, 255);
+        private static readonly Color Red = new Color32(255, 123, 119, 255);
+
+        private readonly BuildController build;
+        private readonly Font font;
+        private GUIStyle label;
+        private int lastTime = -1, lastCount = -1, lastDone = -1;
+        private string timer, progress, denial, lastMessage;
+        private float scale, w, h, denialUntil;
+
+        internal BuildHud(BuildController controller, Font korean)
+        {
+            build = controller;
+            font = korean;
+        }
+
+        private static float Scale => Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+
+        // IMGUI보다 Update가 먼저 실행되므로 버튼을 누른 자리에 장치가 놓이지 않게 한다.
+        internal bool OverControls(Vector3 mouse) =>
+            mouse.y < (Time.unscaledTime < denialUntil ? 120 : 80) * Scale ||
+            mouse.y > Screen.height - 96 * Scale ||
+            (mouse.x < 330 * Scale && mouse.y > Screen.height - 165 * Scale);
+
+        internal void ShowNotice(string message)
+        {
+            denial = message;
+            denialUntil = string.IsNullOrEmpty(message) ? 0 : Time.unscaledTime + 2.5f;
+        }
+
+        internal void ClearNotice() => denialUntil = 0;
+
+        internal void Draw()
+        {
+            scale = Scale;
+            if (scale <= 0) return;
+            w = Screen.width / scale;
+            h = Screen.height / scale;
+            label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
+            var previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            try
+            {
+                // 호스트의 거절 사유와 현재 커서 위치의 판정을 구분한다.
+                if (lastMessage != build.Room.BuildMessage)
+                {
+                    lastMessage = build.Room.BuildMessage;
+                    if (!string.IsNullOrEmpty(lastMessage)) ShowNotice(lastMessage);
+                }
+                int selection = -1;
+                bool editing = build.CanEdit;
+                if (editing && build.Choosing)
+                    selection = DrawCards();
+                else if (Event.current.type == EventType.Repaint)
+                {
+                    if (editing) DrawZone();
+                    DrawStatus(editing);
+                }
+                bool skip = DrawHeader(editing);
+                if (Application.isFocused)
+                {
+                    if (skip) build.Room.SkipBuild();
+                    else if (selection >= 0) build.Select(selection);
+                }
+            }
+            finally { GUI.matrix = previous; }
+        }
+
+        private bool DrawHeader(bool editing)
+        {
+            var room = build.Room;
+            int seconds = Mathf.Max(0, Mathf.CeilToInt((float)room.BuildRemaining));
+            if (lastTime != seconds)
+            {
+                lastTime = seconds;
+                timer = BuildText.Timer(seconds);
+            }
+            if (lastCount != room.Count || lastDone != room.BuiltCount)
+            {
+                lastCount = room.Count;
+                lastDone = room.BuiltCount;
+                progress = BuildText.Progress(lastDone, lastCount, room.Round);
+            }
+            Box(24, 20, 302, 69, Ink, 19);
+            Text(24, 23, 302, 34, progress, 20, Paper);
+            Text(24, 55, 302, 27, room.IsHost ? BuildText.Host : BuildText.Guest, 15, Mint);
+            Box(w - 321, 20, 108, 64, seconds <= 5 ? Red : Gold, 21);
+            Text(w - 321, 20, 108, 64, timer, 27, Ink);
+            if (!editing) return false;
+            var skip = new Rect(w - 201, 20, 177, 64);
+            bool hover = skip.Contains(Event.current.mousePosition);
+            Box(skip.x, skip.y, skip.width, skip.height, hover ? Paper : Ink, 21);
+            Text(skip.x, skip.y, skip.width, skip.height, BuildText.Skip, 18, hover ? Ink : Paper);
+            return GUI.Button(skip, GUIContent.none, GUIStyle.none);
+        }
+
+        private int DrawCards()
+        {
+            Box(0, 0, w, h, Shade, 0);
+            float top = h / 2 - 125;
+            Text(0, top - 90, w, 62, BuildText.Pick, 33, Paper);
+            Text(0, top + 321, w, 40, BuildText.Tip, 18, Paper);
+            int chosen = -1;
+            var cards = build.Local.Cards;
+            for (int i = 0; i < cards.Length; ++i)
+            {
+                DeviceKind kind = cards[i];
+                var rect = new Rect(w / 2 - 510 + i * 350, top, 320, 298);
+                bool hover = rect.Contains(Event.current.mousePosition);
+                float x = rect.x, y = rect.y - (hover ? 7 : 0);
+                Color accent = hover ? Gold : Mint;
+                bool gap = kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor;
+                Box(x, y + 7, 320, 298, Shade, 28);
+                Box(x, y, 320, 298, accent, 28);
+                Box(x + 4, y + 4, 312, 290, Ink, 25);
+                Box(x + 19, y + 19, 36, 36, accent, 12);
+                Text(x + 19, y + 19, 36, 36, BuildText.Keys[i], 19, Ink);
+                if (Event.current.type == EventType.Repaint) DrawIcon(x + 160, y + 66, kind);
+                Text(x, y + 117, 320, 39, BuildText.Names[(int)kind], 25, Paper);
+                Text(x, y + 164, 320, 56, BuildText.Descriptions[(int)kind], 17, Paper);
+                Box(x + 78, y + 239, 164, 36, accent, 17);
+                Text(x + 78, y + 239, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 17, Ink);
+                if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) chosen = i;
+            }
+            return chosen;
+        }
+
+        private static void DrawIcon(float x, float y, DeviceKind kind)
+        {
+            switch (kind)
+            {
+                case DeviceKind.MovingPlatform:
+                    Box(x - 47, y + 4, 65, 20, Gold, 7);
+                    Box(x - 21, y - 18, 62, 7, Paper, 3);
+                    Line(new Vector2(x + 28, y - 28), new Vector2(x + 43, y - 14), Paper, 7);
+                    Line(new Vector2(x + 28, y), new Vector2(x + 43, y - 14), Paper, 7);
+                    break;
+                case DeviceKind.RotatingHammer:
+                    Line(new Vector2(x - 24, y + 24), new Vector2(x + 19, y - 18), Gold, 13);
+                    Line(new Vector2(x, y - 36), new Vector2(x + 39, y + 3), Red, 29);
+                    Box(x - 38, y + 10, 28, 28, Paper, 14);
+                    break;
+                case DeviceKind.TeleportPortal:
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        Box(x + side * 29 - 23, y - 34, 46, 68, side == 1 ? Gold : Mint, 23);
+                        Box(x + side * 29 - 14, y - 25, 28, 50, Ink, 14);
+                    }
+                    break;
+                case DeviceKind.FakeFloor:
+                    Box(x - 48, y - 17, 43, 18, Paper, 6);
+                    Box(x + 5, y - 3, 43, 18, Red, 6);
+                    Box(x - 3, y + 20, 11, 11, Gold, 4);
+                    break;
+                case DeviceKind.JumpPad:
+                    Box(x - 43, y + 18, 86, 15, Gold, 6);
+                    for (int j = -33; j <= -10; j += 23)
+                    {
+                        Line(new Vector2(x - 20, y + j + 16), new Vector2(x, y + j), Mint, 9);
+                        Line(new Vector2(x, y + j), new Vector2(x + 20, y + j + 16), Mint, 9);
+                    }
+                    break;
+                case DeviceKind.IceFloor:
+                    Box(x - 44, y - 26, 88, 52, Mint, 12);
+                    for (int j = -18; j <= 18; j += 18)
+                        Line(new Vector2(x + j - 10, y + 15), new Vector2(x + j + 10, y - 15), Paper, 8);
+                    break;
+            }
+        }
+
+        private void DrawStatus(bool editing)
+        {
+            Box(w / 2 - 294, 20, 588, 69, Ink, 19);
+            if (!editing)
+            {
+                string notice = build.Room.BuildPending ? BuildText.Pending :
+                    build.Local.Cards?.Length == 3 ? BuildText.Wait : BuildText.Dealing;
+                Text(w / 2 - 294, 20, 588, 69, notice, 20, Mint);
+                return;
+            }
+            string title = build.Kind == DeviceKind.TeleportPortal
+                ? build.PickingExit ? BuildText.Exit : BuildText.Entry
+                : BuildText.Names[(int)build.Kind];
+            string status = !build.HasTarget ? BuildText.Aim : !build.Valid ? build.Reason :
+                build.Kind == DeviceKind.TeleportPortal && !build.PickingExit ? BuildText.ConfirmEntry : BuildText.Valid;
+            Text(w / 2 - 294, 23, 588, 32, title, 20, Paper);
+            Text(w / 2 - 294, 55, 588, 27, status, 16, !build.HasTarget || build.Valid ? Mint : Red);
+            Box(w / 2 - 543, h - 69, 1086, 49, Ink, 22);
+            Text(w / 2 - 543, h - 69, 1086, 49, BuildText.Controls, 17, Paper);
+            if (Time.unscaledTime >= denialUntil) return;
+            Box(w / 2 - 252, h - 116, 504, 38, Red, 18);
+            Text(w / 2 - 252, h - 116, 504, 38, denial, 16, Ink);
+        }
+
+        private void Outline(Vector3 center, Vector3 right, Vector3 forward, Color color)
+        {
+            var a = ScreenPoint(center - right - forward);
+            var b = ScreenPoint(center + right - forward);
+            var c = ScreenPoint(center + right + forward);
+            var d = ScreenPoint(center - right + forward);
+            Line(a, b, color, 2);
+            Line(b, c, color, 2);
+            Line(c, d, color, 2);
+            Line(d, a, color, 2);
+        }
+
+        private Vector2 ScreenPoint(Vector3 world)
+        {
+            var position = build.Lens.WorldToScreenPoint(world);
+            return new Vector2(position.x / scale, h - position.y / scale);
+        }
+
+        private static void Line(Vector2 a, Vector2 b, Color color, float width)
+        {
+            var old = GUI.matrix;
+            Vector2 delta = b - a;
+            float angle = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
+            GUI.matrix = old * Matrix4x4.TRS(a, Quaternion.Euler(0, 0, angle), Vector3.one);
+            Box(-width / 2, -width / 2, delta.magnitude + width, width, color, width / 2);
+            GUI.matrix = old;
+        }
+
+        private static void Box(float x, float y, float width, float height, Color tint, float radius)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture,
+                ScaleMode.StretchToFill, true, 0, tint, 0, radius);
+        }
+
+        private void Text(float x, float y, float width, float height, string value, int size, Color tint)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            label.normal.textColor = tint;
+            label.fontSize = size;
+            GUI.Label(new Rect(x, y, width, height), value, label);
+        }
+    }
+}

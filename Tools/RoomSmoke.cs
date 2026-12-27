@@ -1,0 +1,279 @@
+using System;
+using System.Diagnostics;
+using System.IO;
+using System.Numerics;
+using System.Threading;
+
+namespace WhoPutThatThere.Tools
+{
+    // 서로 다른 프로세스가 TCP로만 게임 상태를 교환한다. 파일은 포트 번호를 전달할 때만 쓴다.
+    internal static partial class RoomSmoke
+    {
+        private static readonly RoomSession Room = new RoomSession(78);
+        private static int count;
+        private static bool match;
+
+        private sealed class SmokeFailure : Exception
+        {
+            public SmokeFailure(string message) : base(message) { }
+        }
+
+        private static void Check(bool valid, string step)
+        {
+            if (!valid) throw new SmokeFailure($"{step}  {Room.State}, {Room.Round}라운드 " + (match ? "" : Room.Message));
+        }
+
+        private static void Wait(Func<bool> ready, string step)
+        {
+            var timeout = Stopwatch.StartNew();
+            while (!ready())
+            {
+                Room.Poll(.001);
+                Check(Room.State != RoomState.Menu && timeout.ElapsedMilliseconds < 12000, step);
+                Thread.Sleep(1);
+            }
+        }
+
+        private static void Advance(int seconds)
+        {
+            if (!Room.IsHost) return;
+            for (int i = 0; i < seconds; ++i)
+            {
+                Room.Poll(1);
+                for (int j = 0; j < 5; ++j)
+                {
+                    Room.Poll(0);
+                    Thread.Sleep(1);
+                }
+            }
+        }
+
+        // 각 슬롯의 입력을 따로 대조한다. 시험용 위치와 점프·다이빙 값은 Unity 물리 결과가 아니다.
+        private static MoveInput ActionAt(int slot, int tick)
+        {
+            var buttons = tick == 5 ? MoveButtons.Jump : tick == 6 ? MoveButtons.Dive : MoveButtons.Sprint;
+            float x = (slot % 2 == 0 ? -1 : 1) * (slot + 1) / 16f;
+            return new MoveInput(tick, x, tick <= 16 ? .5f : -.5f, buttons);
+        }
+
+        private static RunnerPose Probe(MoveInput action) => new RunnerPose
+        {
+            Position = new Vector3(action.X * action.Sequence, action.Sequence == 6 ? 1 : 0,
+                                   action.Z * action.Sequence),
+            Velocity = new Vector3(action.X, 0, action.Z),
+            Yaw = action.X < 0 ? 315 : 45,
+            Grounded = action.Sequence != 6,
+            Dive = action.Buttons == MoveButtons.Dive ? .2f : 0
+        };
+
+        private static void Practice(LocalPair pair)
+        {
+            if (pair != null)
+                Wait(() => { pair.Advance(.001); return Room.State == RoomState.Racing; }, "두 창 자동 시작");
+            else
+            {
+                Wait(() => Room.State == RoomState.Lobby && Room.Count == count, "입장");
+                if (Room.IsHost)
+                {
+                    Wait(() => Room.CanStart, "연습 준비");
+                    Room.StartLocalPractice();
+                }
+                else Room.ToggleReady();
+                Wait(() => Room.State == RoomState.Racing, "장치 없이 연습");
+            }
+            Check(!Room.IsMatch && Room.Count == count && Room.Devices.Count == 0, "연습 상태");
+            int slot = Room.LocalSlot;
+            for (int tick = 1; tick <= 30; tick++)
+            {
+                if (Room.IsHost)
+                {
+                    for (int i = 0; i < count; ++i)
+                    {
+                        var action = ActionAt(i, tick);
+                        if (i != 0)
+                        {
+                            MoveInput received = default;
+                            Wait(() => (received = Room.Players[i].Consume()).Sequence == tick, "연습 입력");
+                            Check(action.Equals(received), "이동·점프·다이빙 및 입력 소유권");
+                            action = received;
+                        }
+                        Room.SetResult(i, Probe(action), false, false, false, tick);
+                    }
+                }
+                else Room.Submit(ActionAt(slot, tick));
+                if (tick % RoomSession.SnapshotInterval != 0) continue;
+                if (Room.IsHost) Room.Publish(tick);
+                else Wait(() => Room.SnapshotTick == tick, "연습 스냅샷");
+                for (int i = 0; i < count; i++)
+                {
+                    var player = Room.Players[i];
+                    Check(player.Pose.Equals(Probe(ActionAt(i, tick))), "연습 위치·회전·다이빙");
+                    Check(player.Acknowledged == (i == 0 ? 0 : tick), "입력 슬롯");
+                }
+            }
+
+            if (Room.IsHost)
+            {
+                for (int i = 1; i < count; i++)
+                    Wait(() => Room.Players[i].Consume().Sequence == 31, "연습 수신 확인");
+                Room.ReturnToLobby();
+            }
+            else Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
+            Wait(() => Room.State == RoomState.Lobby, "대기실 복귀");
+            Check(!Room.CanStart && Room.SnapshotTick == 0 && !Room.Players[1].Ready, "재준비");
+        }
+
+        private static void BuildRound(int round)
+        {
+            int slot = Room.LocalSlot;
+            Wait(() => Room.Round == round && Room.State == RoomState.Building &&
+                Room.Players[slot].Cards.Length == 3, "카드");
+            var hand = Room.Players[slot].Cards;
+            Check(hand[0] != hand[1] && hand[1] != hand[2] && hand[0] != hand[2], "서로 다른 카드 세 장");
+            if (!Room.IsHost) Check(Room.Players[0].Cards.Length == 0, "방장의 카드 비공개");
+            var kind = Array.Find(hand, k => k == DeviceKind.JumpPad || k == DeviceKind.RotatingHammer ||
+                k == DeviceKind.IceFloor);
+            if (kind == default) kind = DeviceKind.FakeFloor;
+            // 귀속 검사는 반경 3.5m 안에 다른 망치가 없도록 8명씩 두 줄에 배치한다.
+            int x = match ? -16 + slot % 8 * 4 : -18 + slot * 2;
+            int z = match ? 12 + ((round - 1) * 2 + slot / 8) * 8 : 16 + (round - 1) * 12;
+            if (kind == DeviceKind.FakeFloor) z += 3;
+            Check(Room.CanPlace(kind, x, z, 0, 0, 0, out var preview, out _), "선택한 카드 배치 가능");
+            Room.Place(kind, x, z, 0, 0, 0);
+            // 한 Poll에서 카운트다운과 출발을 연이어 수신할 수 있다.
+            Wait(() => Room.State == RoomState.Countdown || Room.State == RoomState.Racing, "설치");
+            Check(Room.Devices.Count == round * count && Room.BuiltCount == count && !Room.BuildPending, "장치 수");
+            int owners = 0;
+            for (int i = (round - 1) * count; i < Room.Devices.Count; i++)
+            {
+                var d = Room.Devices[i];
+                Check(d.Round == round, "장치 라운드");
+                if (d.Owner == slot) Check(d.Equals(preview), "미리보기와 설치 결과");
+                owners |= 1 << d.Owner;
+            }
+            Check(owners == (1 << count) - 1, "소유자");
+            Advance(3);
+            Wait(() => Room.State == RoomState.Racing, "출발");
+        }
+
+        private static void Round(int round)
+        {
+            BuildRound(round);
+            int slot = Room.LocalSlot;
+            // 스냅샷마다 실제 입력 2건을 보내고 승인 번호를 대조한다. 위치는 합성한 값이다.
+            for (int tick = 2; tick <= 30; tick += 2)
+            {
+                if (Room.IsHost)
+                {
+                    for (int i = 1; i < count; ++i)
+                    {
+                        var p = Room.Players[i];
+                        Wait(() => p.Acknowledged == tick || p.Consume().Sequence == tick, "명령");
+                    }
+                    for (int i = 0; i < count; ++i)
+                    {
+                        var pose = new RunnerPose { Grounded = true, Yaw = i * 20, Velocity = Vector3.UnitZ,
+                            Position = new Vector3(i, 0, tick * 2 + i) };
+                        Room.SetResult(i, pose, false, false, false, tick);
+                    }
+                    Room.Publish(tick);
+                }
+                else
+                {
+                    Room.Submit(new MoveInput(tick - 1, 0, 1, MoveButtons.Sprint));
+                    Room.Submit(new MoveInput(tick, 0, 1, MoveButtons.Sprint));
+                    Wait(() => Room.SnapshotTick == tick, "스냅샷");
+                    Check(Room.Players[slot].Acknowledged == tick, "승인");
+                }
+                for (int i = 0; i < count; ++i)
+                    Check(Room.Players[i].Pose.Position.Z == tick * 2 + i, "위치");
+            }
+            // 모든 참가자가 마지막 위치와 승인 순번을 대조한 뒤 정산으로 넘어간다.
+            if (Room.IsHost)
+            {
+                for (int i = 1; i < count; ++i)
+                {
+                    var player = Room.Players[i];
+                    Wait(() => player.Consume().Sequence == 31, "마지막 스냅샷 확인");
+                }
+                for (int i = 0; i < count; ++i) Room.SetResult(i, Room.Players[i].Pose, false, false, true);
+            }
+            else Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
+            Wait(() => Room.State == RoomState.RoundResult, "정산");
+            Check(Room.SnapshotTick == 30 && Room.FinishCount == count, "결과표의 마지막 틱과 완주 인원");
+            for (int i = 0; i < count; ++i)
+                Check(Room.Players[i].Score == round * Math.Max(40, 100 - 20 * i) && Room.Standings[i] == i, "점수·순위");
+            Advance(7);
+        }
+
+        public static int Main(string[] args)
+        {
+            try
+            {
+                count = int.Parse(args[0]);
+                int id = int.Parse(args[1]);
+                bool devices = args.Length > 3 && args[3] == "devices";
+                match = args.Length > 3 && args[3] == "match";
+                var field = new BuildField();
+                if (devices) field.AddDeck(-12, 12, 20, 32, .7f);
+                else if (match)
+                    for (int i = 0; i < 10; ++i) field.AddDeck(-18, 14, 11 + i * 8, 13 + i * 8, 0);
+                else for (int i = 0; i < 5; ++i) field.AddDeck(-20, 14, 15 + i * 12, 17 + i * 12, 0);
+                var specs = new DeviceSpec[DeviceSpec.Count];
+                for (int i = 0; i < specs.Length; i++) specs[i] = DeviceSpec.Default((DeviceKind)i);
+                if (devices && id == 0) CustomizeDevices(specs);
+                Room.ConfigureBuild(field, specs);
+                LocalPair pair = null;
+                if (match) OpenMockRoom(id, args[2]);
+                else if (count == 2)
+                {
+                    int port = 0;
+                    if (id != 0)
+                        Check(LocalPair.TryReadPort(new[] { LocalPair.JoinArgument, args[2] }, out port), "참가 포트");
+                    pair = new LocalPair(Room, port, devices && id == 0);
+                }
+                else if (id == 0) Room.Host("방장", 0, 0);
+                else Room.Join("로봇" + id, id, int.Parse(args[2]));
+                if (id == 0)
+                {
+                    Check(Room.Port != 0, "방 생성");
+                    File.WriteAllText(args[2], Room.Port.ToString());
+                }
+                if (match)
+                {
+                    RunMockMatch();
+                    return 0;
+                }
+                if (devices)
+                {
+                    DevicePractice(pair);
+                    return 0;
+                }
+                Practice(pair);
+                if (id == 0)
+                {
+                    Wait(() => Room.CanStart, "준비");
+                    Room.StartMatch();
+                }
+                else Room.ToggleReady();
+                for (int r = 1; r <= RoomSession.MaxRounds; ++r) Round(r);
+                Wait(() => Room.State == RoomState.FinalResult, "최종 순위");
+                Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 30틱  대기실 복귀  장치 {Room.Devices.Count}  스냅샷 75  1위 {Room.Players[0].Score}점");
+                if (id == 0)
+                {
+                    // 호스트 종료 전에 마지막 결과 패킷을 모두 전송한다.
+                    for (int i = 0; i < 100; ++i) { Room.Poll(.001); Thread.Sleep(1); }
+                }
+                return 0;
+            }
+            catch (Exception error)
+            {
+                if (match) Console.Error.WriteLine("모의 대전 실패 · " +
+                    (error is SmokeFailure ? error.Message : error.GetType().Name));
+                else Console.Error.WriteLine(error);
+                return 1;
+            }
+            finally { Room.Dispose(); }
+        }
+    }
+}

@@ -1,0 +1,99 @@
+# Who Put That There? 구조
+
+## 의존 방향
+
+- `Assets/_Project/Scripts/WhoPutThatThere.asmdef`는 런타임 코드다. UnityEditor는 참조하지 않는다. 온라인 어댑터에서만 Unity Transport, Collections, Core, Authentication과 Multiplayer Services API를 사용한다.
+- `Scripts/Network`의 방·전송·패킷과 RunnerPose는 순수 C#으로 작성했다. 좌표는 System.Numerics.Vector3를 사용하고 PlayerMotor에서 변환한다.
+- `Editor/WhoPutThatThere.Editor.asmdef`는 런타임과 URP를 참조한다. 씬을 직접 생성하는 코드는 플레이어 빌드에 들어가지 않는다.
+- `Tests/Editor`와 `Tests/PlayMode`는 별도 테스트 어셈블리다. 실제 생성 프리팹을 읽는 PlayMode 검사는 에디터에서만 실행한다.
+
+## 생성 경로
+
+`ProjectSetup.Setup`이 필수 폴더, 한글 폰트, URP 렌더러와 파이프라인, Product Name을 준비한다. 기존 URP 설정이 있으면 존중하고 다른 파이프라인이라면 중단한다. 임시 추가 씬에서 캐릭터와 맵을 각각 조립해 프리팹으로 저장한다. `Art`는 색상별 Lit 머티리얼을 공유하고 기본 도형의 콜라이더를 제거한다. 실제 지면에만 BoxCollider를 다시 붙인다.
+
+`CharacterBuilder`가 캡슐 아래의 별도 시각 모델을 만들고 `SkyFactoryBuilder`가 구역별 발판과 배경을 만든다. `RaceCourse`가 출발 Transform, 결승 BoxCollider, 추락 높이를 보관한다. 생성한 SkyFactory 씬은 프리팹 두 개, 로컬 입력, 메인 카메라와 AudioListener, 방향광, SoloTrial과 HUD를 연결한다. 빌드 목록에 씬을 등록하고 `ProjectValidator`가 필수 연결, URP, 폰트와 입력 모드를 검사한다. 재실행 시 기존 파일을 그대로 사용한다. 새 URP 렌더러에 패키지의 PostProcessData와 기본 리소스를 연결한다. 기존 파이프라인은 기본 렌더러 인덱스와 참조를 검사한다. Setup은 씬을 만들기 전에 플레이어와 맵 프리팹을 확인한다. 씬의 SoloTrial과 TrialHud는 같은 오브젝트에 있어야 한다. 장치 표식은 자신의 프리팹 안에 있어야 하며 발판 충돌체는 확정된 복제본이 생성한다.
+
+## 혼자 연습의 한 프레임
+
+1. `LocalPlayerInput`이 키보드와 마우스를 읽어 `RaceCamera.Look`의 수평각 기준으로 월드 방향을 계산한다. 점프와 다이빙은 누른 순간만 `PlayerCommand`에 담는다.
+2. `PlayerMotor.Simulate`가 한 프레임을 최대 1/60초 간격으로 나눠 보정한다. 발판의 로컬 접점을 월드로 변환해 탑승 이동을 적용하고, SphereCast로 경사와 접지를 판단한다. CharacterController.Move가 충돌을 해결한다. 2번 레이어는 플레이어끼리의 충돌과 바닥·카메라 검사에서 제외한다. 지형은 Default다.
+3. 지면에서 떨어진 직후의 점프 허용 시간과 착지 직전의 입력 보관 시간을 분리한다. `PlayerSurface`가 있으면 가속과 제동 배율을 사용한다. `ApplyKnockback`은 외부 속도 변화와 기절 시간을 주입한다. 이 두 확장점은 장치 구현 전에도 테스트할 수 있다.
+4. 실행 순서 30의 `SoloTrial`이 캡슐 중심의 이전·현재 위치로 결승선 통과를 확인한다. `TrialClock`은 Unity에 의존하지 않고 Ready → Running → Finished와 세션 최고 기록을 관리한다. 리스폰은 모터와 카메라 위치를 동시에 초기화한다. 재도전은 현재 기록과 추락 횟수도 초기화한다.
+5. `RunnerVisual`은 LateUpdate에서 속도와 상태에 맞춰 자세, 태엽, 눈, 착지 변형을 바꾼다. SetTint는 MaterialPropertyBlock을 사용한다. `RaceCamera`는 상하각을 제한하고 장애물 앞에서 즉시 거리를 좁힌 후 천천히 복귀한다.
+6. `TrialHud`는 IMGUI로 상태를 읽어 시간, 추락 횟수, 코스 진행률과 안내를 그린다. 진행률은 경로의 실제 길이 대신 출발점에서 결승까지의 수평축에 투영한 값이다. 한국어 문구는 `TrialText`에 모은다.
+
+완주 시 혼자 연습과 멀티플레이 호스트 모두 PlayerMotor.SettleAtGoal로 수평 속도와 예약 점프를 초기화하고 결승 영역 위에 착지시킨다. 탑승 위치는 마지막 지지 콜라이더가 여전히 활성 상태일 때만 적용한다.
+
+## 멀티플레이
+
+### 시작과 종료
+
+SoloTrial이 F2를 감지하면 같은 오브젝트에 LocalMultiplayer와 MultiplayerHud를 한 번 추가한다. 기존 씬을 유지하되 Setup Project로 장치와 점수 에셋을 추가해야 한다. 연습 진행과 HUD를 끄고 LocalPlayerInput을 외부 시뮬레이션 모드로 바꾼다. 대기실에서 커서를 풀고 게임 창이 비활성이어도 소켓 처리를 계속한다. 혼자 연습으로 복귀할 때 원래 입력과 HUD를 다시 켜고 세션 최고 기록을 유지한 채 출발점으로 돌아온다.
+
+- **LocalMultiplayer**가 방의 변화, 창 포커스와 틱을 관리한다. 레이스 때 기존 로컬 로봇과 카메라를 사용한다. **NetworkRace**는 같은 맵 위에 원격 로봇을 복제한다. 복제본은 비활성 부모 아래에서 입력을 끄고 제거한 후 표시한다. Client에서는 원격 캡슐도 끈다.
+- **RoomSession**이 Menu → Connecting → Lobby → Building → Countdown → Racing → RoundResult → FinalResult 상태를 관리한다. Host는 Lobby로 바로 들어간다. 슬롯 0은 방장, 1~15는 참가자다. 연결 ID와 슬롯은 별개다. 퇴장한 슬롯만 비워 남은 플레이어를 재배치하지 않는다. 재시작할 때 RaceId를 증가시켜 이전 경기 입력을 폐기한다.
+- **LoopbackTransport**는 IPv4 127.0.0.1 전용 TCP다. 메인 스레드의 Poll에서 연결·수신·송신을 진행하며 비차단 소켓을 사용한다. 프레임은 2바이트 big-endian 길이와 최대 4096바이트 본문이다. 송신 대기열은 연결당 32KiB다. 대기 연결을 포함한 소켓 수와 경기 인원 상한을 따로 제한한다.
+- **RoomProtocol**은 최초 접속 시 버전을 대조한다. 방 목록, 준비, 입장 거절, 입력, 상태, 생존 확인을 구분한다. 연결 후 참가 완료 전에는 로컬 5초 또는 인터넷 15초, 참가 후에는 12초를 기준으로 무응답을 정리한다. 유효한 통신이 있으면 기준 시각을 갱신한다. Unity의 비배속 프레임 시간으로 검사한다.
+
+### 로컬 두 창을 자동으로 연결하는 경로
+
+1. `LocalPairLauncher.Run`과 `RunDevicePair`가 현재 PC와 같은 빌드 대상을 확인하고 `LocalPlayerBuild.Create`로 저장된 SkyFactory 씬을 빌드한다. 빌드 경로와 실행 모드는 에디터 SessionState에 한 번만 보관한다. Play 진입 후 SoloTrial의 시작을 기다린 뒤 경로를 비운다.
+2. 에디터에서 `LocalMultiplayer.OpenLocalPair(0, withDevices)`가 실제 127.0.0.1 소켓을 연다. 포트 0을 넘겨 운영체제가 빈 포트를 할당한다. 그 소켓을 유지한 채 새 빌드에 `-wpttLocalJoin`과 할당된 포트 번호를 인자로 넘겨 실행한다.
+3. 로컬 플레이어 빌드에만 `WPTT_LOCAL_PLAYER`를 지정한다. 숫자 포트 1024~65535 하나를 받았을 때만 타이틀과 저장된 전체 화면 설정을 건너뛰고 참가한다. 키보드, 감도, 효과음 설정과 수동 실행 흐름은 유지한다.
+4. `LocalPair`가 첫 대기실에서 한 번만 참가자 준비를 요청한다. 두 명의 준비를 확인하면 방장이 일반 연습은 `StartLocalPractice`로 Racing부터, 장치 연습은 `StartRace`로 Building부터 시작한다. 참가자에게 별도 시작 권한이나 장치 목록을 인자로 주지 않는다. 방장은 45초 뒤 자동 시작 대기를 끝내고 대기실을 유지한다.
+5. 에디터 메뉴와 무관하게 준비된 로컬 방장은 같은 방식으로 2~16명 연습을 시작할 수 있다. F3으로 돌아간 뒤에는 기존 수동 준비·시작 흐름을 사용한다. 같은 소켓으로 장치 연습 또는 대전을 시작할 수 있다.
+
+### 입력과 상태 전파
+
+1. LocalPlayerInput이 카메라 기준 이동을 월드 방향으로 바꾸고 점프·다이빙을 다음 틱까지 보관한다. 서로 다른 프레임에서 누른 점프와 다이빙은 방향과 함께 최대 두 건을 차례로 전달한다. 포커스를 잃으면 보관한 조작을 비운다. 원격 복제본은 활성화 전에 카메라, AudioListener와 입력을 끄고 전역 커서 상태를 건드리지 않는다. 기존 연습 모드에서는 프레임별 직접 이동을 유지한다.
+2. 초당 30틱으로 MoveInput의 순번, 방향, 버튼을 보낸다. 호스트는 송신 연결에 맞는 슬롯만 사용한다. 입력 순서, 유한한 좌표 범위와 버튼을 검사하고 지연된 명령을 한 틱에 여러 번 실행하지 않는다. 새 입력이 없으면 최대 세 틱 동안 방향과 달리기만 유지한다. 여러 틱이 밀리면 같은 이동을 압축하되 최근 여섯 틱의 방향 전환과 서로 다른 틱의 점프·다이빙·복귀는 합치지 않는다.
+3. 호스트가 모든 PlayerMotor를 전진시키고 낙하, 수동 복귀, 결승 순서를 판정한다. 두 틱마다 한 번씩 모든 슬롯의 이동 상태와 처리한 명령 순번, 복귀 일련번호, 추락 횟수, 완주 순위를 한 프레임에 담아 배포한다. 대전의 완주·탈락 또는 `DeviceSimulation.LastActivationTick`이 기록된 틱에는 정규 전송 사이에도 보낸다. 새 붕괴 경고·발사·타격·순간이동이 여러 건이어도 한 틱에 한 번만 보낸다. 단순 접지와 재사용 대기 중인 접촉은 추가 전송하지 않는다. 대기실 정보는 참여자나 상태가 바뀔 때 갱신한다.
+4. 참가자는 자신의 이동을 먼저 예측한다. 호스트의 RunnerPose로 되돌린 후 아직 확인되지 않은 명령만 다시 적용한다. 재실행 이력은 최대 30틱이다. 원격 로봇은 두 상태 사이에서 위치와 수평각을 보간하고 속도·접지·다이빙·기절을 RunnerVisual에 전달한다. 호스트도 원격 캐릭터의 모델을 틱 사이에서 보간한다. 리스폰은 보간을 건너뛴다.
+5. 퇴장 시 해당 원격 모델을 제거한다. 방장 종료 시 연결과 예측 이력은 폐기한다. F3으로 대기실에 복귀할 때는 소켓과 닉네임을 유지한다. LocalMultiplayer는 설치 카메라와 관전, 일시정지 및 입력을 퇴장 프레임에 정리한다. 참가자의 연습 복귀 키 T는 즉시 카메라에 반영하고 같은 명령을 호스트가 확인할 때 다시 시점을 초기화하지 않는다.
+6. 준비 버튼은 직전 요청 값을 반전한다. 화면과 시작 조건에는 호스트가 확정한 준비 상태를 쓴다. Publish는 마지막 틱보다 큰 값만 보낸다. 결과 화면까지 해당 경기의 마지막 SnapshotTick을 유지한다.
+
+### 설치와 장치 판정
+
+- `RoomBuilding`은 RoomSession의 설치 처리 부분이다. 시작마다 독립적으로 섞은 3장과 방장 설정을 개인별 Deal로 전송한다. 30초 동안 카드를 바꿀 수 있다. Building에서 선택과 위치 확정을 함께 관리한다. 수신한 설정은 전체 검증 후 현재 방에서만 사용한다. 마감은 명단과 호스트의 시계 패킷을 따르며 카드 수신 시 연장하지 않는다.
+- `BuildController`는 로컬 카메라를 직교 투영으로 전환한다. `SkyBuildField.Read`가 실제 BoxCollider에서 지지면을 읽는다. `BuildField`가 0.5m 격자와 전체 면적, 왕복 경로, 보호 구역, 간격, 포털 입출구를 검사한다. 입구 미리보기는 공간을 점유하지 않는다. 출구 확정 전까지 입구를 재검사한다. `BuildGuides`는 커서 근처 9×9 칸의 유효한 중심과 경로를 그린다. 높이가 다른 상판 사이의 발판은 이동하는 전체 면적에서 가장 가까운 상판 높이, 동거리라면 두 극값의 중간 높이를 쓴다. 망치와 포털 출구는 수평 거리로 분리한다.
+- 호스트는 RaceId와 연결 슬롯, 배부 카드, 횟수, 좌표를 확인하고 높이와 소유자를 결정한다. 요청의 처리 순서대로 면적을 예약하고 Accepted를 전체에, Denied는 요청자에게만 전송한다. 전원 설치 또는 건너뛰기, 시간 만료, 퇴장을 처리한다.
+- `DevicePrefabBuilder`가 여섯 프리팹과 Resources/Devices 정의 에셋을 생성한다. `CourseDevices`가 실제 모델과 이동·가짜 발판의 충돌체를 만들고 프레임의 물리 위치를 동기화한다. 포털의 승인 순번마다 같은 쌍의 색을 정한다. 설치 전환 시 `LocalMultiplayer`는 카메라를 복구하고 이전 RaceId의 미리보기와 표시 객체를 정리한다. 이전 라운드의 설치 목록을 유지한 채 매 라운드 최대 16개, 한 게임 최대 80개다.
+- `DeviceEffects.At`은 공통 틱으로 왕복 위치, 회전 각도, 경고와 붕괴를 계산한다. 클라이언트는 보정 틱에서 발판 접점을 복원하고 미승인 입력마다 발판 위치도 다시 계산한다. 관전 중에는 마지막 수신 시점 이후 최대 한 전송 간격까지 장치를 갱신한다. 가짜 바닥 발동 틱과 순간이동 일련번호를 상태에 포함해 출구까지 보간하는 현상을 방지한다.
+- `DeviceSimulation`은 이동 전 얼음 배율을 설정하고 이동 후 접촉 장치와 영향을 준 틱을 기록한다. 같은 틱은 가짜 바닥 → 점프 발판 → 망치 → 포털 순으로 처리한다. 호스트는 탑승 이동 전과 모터 이동 후의 실제 발 위치를 비교한다. 한 틱에 같은 종류를 여러 개 통과하면 점프 발판과 포털은 각각 처음 진입한 한 곳만 작동한다. 망치는 이동 선분과 회전을 함께 검사한다. 발사 속도에 타격 속도를 더하고 마지막 타격에 귀속한다. 쿨다운은 개인별이며 포털 쿨다운은 모든 쌍에 공통이다. 소유자도 동일하게 판정한다. `MultiplayerHud`는 내 로봇 또는 관전 대상의 최근 접촉과 설치자를 2초 동안 보여 준다. 연습에서 리스폰하면 표시용 접촉을 지운다.
+
+### 경기와 점수
+
+`RoomMatch`가 호스트의 경과 시간으로 전이를 결정한다. StartRace는 시간 제한이 없는 연습 레이스다. StartMatch는 5라운드 대전이며 매번 설치 → 3초 카운트다운 → 최대 90초 레이스 → 7초 결과를 거친다. RoomSession.Round는 화면에 표시하는 라운드, RaceId는 이전 준비 메시지, 입력과 설치 요청을 걸러내는 증가 번호다. 점수와 장치는 다음 라운드까지 남고 귀속 기록과 충돌 대기 시간은 비운다.
+
+추락은 대전에서 한 번만 판정한다. 유효 시간 안이면 EliminatedBy에 장치 순번을 보관한다. 완주·탈락자의 입력은 무시하고 LocalMultiplayer가 남은 로봇의 표시 위치로 관전 카메라를 옮긴다. 전원 판정 완료 또는 시간 초과 시 ScoreRules.Settle이 라운드 시작 전 점수를 기준으로 계산한다. RoomSession.SpectatorTarget은 달리는 슬롯만 순환한다. 대상이 바뀌거나 순간이동하면 카메라를 새 위치에 맞춘다. 호스트가 누적 점수 내림차순과 슬롯 오름차순으로 순위를 정하고 Standings와 각 슬롯의 점수, 탈락 근거를 전송한다. RoundResult와 FinalResult 명단에만 TimedOut과 ScoreBreakdown 다섯 항목을 추가한다. RoundScore는 항목 합계다. MatchHud가 결과를 보여준다. Rematch는 같은 연결로 새 게임을 열고 ReturnToLobby는 준비 상태까지 초기화한다.
+
+FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전송한 순위보다 먼저 퇴장 처리가 일어나면 해당 완주 순서를 기존 명단에 실어 알린 뒤 퇴장을 알린다. 경기 중 나간 슬롯의 점수와 완주·탈락 판정은 호스트가 별도로 보관해 ScoreRules.Settle에 넘긴다. 점수는 현재 참가자에게만 지급하고 퇴장 기록은 정산 직후 비운다. 0.8.4는 이전 0.8.3의 패킷 형식을 유지한다.
+
+### 인터넷 전송
+
+- `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 준비 메시지와 정산 형식이 바뀌어 프로토콜 0x57500803만 받는다.
+- RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
+- Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
+- LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
+- 대기실과 세션 상태는 호스트가 관리한다. 별도 Lobby 서비스, 외부 매칭 서버, 호스트 이전, Steamworks 의존성은 없다. 접속 취소 또는 연습 복귀 시 늦게 도착한 연결을 폐기한다. 프로토콜은 클라이언트가 위치·점수·판정을 지정하지 못하게 한다.
+
+## Phase 7 · 로컬 연출과 메뉴
+
+- `SoloTrial.Start`가 기존 씬에 PauseMenu, RaceAudio, RacePresentation을 연결한다. PC 빌드의 첫 화면만 제목 메뉴다. PauseMenu가 LocalPlayerInput보다 먼저 Esc를 처리하고 보관된 입력을 비운다. 혼자 연습에서는 닫을 때 기존 timeScale을 복원한다. 대전에서는 빈 입력으로 네트워크 틱을 유지하고 경기 종료나 연결 해제 시 메뉴를 닫는다.
+- `GamePreferences`가 PlayerPrefs의 WhoPutThatThere 접두사로 감도, 상하 반전, 효과음과 PC 화면 설정을 보관한다. `RaceOrder`는 완주 순위를 우선하고 진행 중에는 Sky Factory의 +Z 좌표와 슬롯 번호를 사용한다. 이 순위는 점수 판정에 쓰지 않는다.
+- `RunnerVisual`은 보폭·태엽·선회와 충격 후 복원을 처리한다. 첫 기절 시 `ImpactRig`가 독립된 기준 몸체에 충돌체가 없는 Rigidbody 5개를 CharacterJoint로 연결한다. 표시용 회전만 모델에 섞고 회복하면 물리 오브젝트를 비활성화한다. 원격 로봇도 각 화면에서 따로 계산한다.
+- `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 96개 슬롯과 동적 메시를 재사용한다. `RaceAudio`는 `EffectSamples`로 32kHz 모노 클립 12개를 만들어 둔다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
+
+## Phase 8 · 패킷과 플랫폼
+
+- `RoomSnapshot`은 프로토콜 `0x57500803`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. 향후 Steam 초대도 이 메서드에 넘길 수 있다. Steamworks SDK와 앱 ID 의존성은 없다.
+- `Tools/RoomSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
+
+## GitHub Actions와 Windows 빌드
+
+- `.github/workflows/unity-windows.yml`의 checks 작업은 `Tools/CI/checks.sh`를 실행한다. .NET 8에서 NUnit 패키지 버전과 해시를 고정해 기존 LogicTestRunner와 RoomSmoke를 한 번에 컴파일한다. 인자 없는 CiChecks는 NUnit, 인자가 있는 CiChecks는 각 TCP 프로세스의 진입점이다. `WPTT_CHECKS_DLL`이 없으면 RunRoomSmoke는 기존 Unity 동봉 Mono로 컴파일한다.
+- 인증 값은 main push 또는 main 수동 실행의 GameCI 단계에서만 주입한다. PR에서는 독립 검사만 수행한다. 라이선스를 사용하는 작업은 같은 동시 실행 그룹에서 하나씩 실행한다. GitHub 토큰 권한은 contents 읽기로 제한한다.
+- 같은 Ubuntu VM 안에서 Windows Mono 에디터 이미지를 재사용한다. `ProjectSetup.Setup`과 내부 `ProjectValidator.Check`가 씬, 프리팹, 장치, 설정을 준비한다. Test Runner의 all 모드는 PlayMode와 EditMode를 각각 실행한다. `Tools/CI/verify.py`에서 두 XML 집계와 게임 어셈블리를 대조하고 성공하면 `WindowsBuild.Create`가 실행된다. 로컬 Windows 명령의 별도 Setup 반복 검사도 유지한다.
+- `Builds/Windows64_*` 중 이번 작업이 생성한 폴더 하나만 허용한다. PE x64 실행 파일과 UnityPlayer, Mono·게임 어셈블리, 데이터를 확인해 별도 출력 폴더에 복사한다. 디버그 백업은 제외하고 한글 폰트 고지를 추가한다. 리포트와 플레이어는 서로 다른 아티팩트다. Unity가 생성한 에셋은 저장소로 자동 커밋하지 않는다.

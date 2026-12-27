@@ -1,0 +1,127 @@
+namespace WhoPutThatThere
+{
+    // 장치의 설치 순서와 무관하게 바닥 → 발사 → 타격 → 순간이동 순으로 합성한다.
+    public sealed class DeviceSimulation
+    {
+        private readonly RoomSession room;
+        private readonly DeviceEffects[] effects;
+        private readonly int[] portalUntil = new int[RoomSession.Capacity];
+
+        // 접지 기록은 제외하고 새 작동이 있었던 틱만 즉시 전송에 쓴다.
+        public int LastActivationTick { get; private set; } = -1;
+
+        public DeviceSimulation(RoomSession room)
+        {
+            this.room = room;
+            effects = new DeviceEffects[room.Devices.Count];
+            for (int i = 0; i < effects.Length; i++)
+            {
+                var device = room.Devices[i];
+                effects[i] = new DeviceEffects(device, room.Spec(device.Kind)) { TriggerTick = room.TriggerTicks[i] };
+            }
+        }
+
+        public DeviceMotion Motion(int index, int tick)
+        {
+            effects[index].TriggerTick = room.TriggerTicks[index];
+            return effects[index].At(tick);
+        }
+
+        public void Grip(RunnerPose pose, out float steering, out float braking)
+        {
+            steering = braking = 1;
+            for (int i = 0; i < effects.Length; i++)
+            {
+                if (!effects[i].OnIce(pose)) continue;
+                var ice = room.Spec(DeviceKind.IceFloor);
+                steering = ice.Steering;
+                braking = ice.Braking;
+                return;
+            }
+        }
+
+        public bool Resolve(int tick, int slot, ref RunnerPose pose, out bool warped) =>
+            Resolve(tick, slot, DeviceEffects.Previous(tick, pose), ref pose, out warped);
+
+        // 이동 발판이 옮긴 거리까지 포함해 틱 시작 위치에서 검사한다.
+        // 반환값은 모터에 새 위치나 속도를 써야 하는지 나타낸다. 바닥 붕괴는 공용 상태만 바꾼다.
+        public bool Resolve(int tick, int slot, in RunnerPose start, ref RunnerPose pose, out bool warped)
+        {
+            warped = false;
+            if (!room.IsHost || room.State != RoomState.Racing || tick < 0 || (uint)slot >= RoomSession.Capacity)
+                return false;
+            var player = room.Players[slot];
+            if (player == null || player.Done) return false;
+            int last = -1;
+            int pad = -1, portal = -1;
+            float padAt = float.PositiveInfinity, portalAt = float.PositiveInfinity;
+            for (int i = 0; i < effects.Length; ++i)
+            {
+                var effect = effects[i];
+                switch (room.Devices[i].Kind)
+                {
+                    case DeviceKind.IceFloor:
+                    case DeviceKind.MovingPlatform:
+                        if (effect.SupportedBy(pose, tick)) last = i;
+                        break;
+                    case DeviceKind.FakeFloor:
+                        if (!effect.TouchFakeFloor(tick, start, pose, out bool triggered)) break;
+                        last = i;
+                        if (triggered)
+                        {
+                            room.TriggerTicks[i] = effect.TriggerTick;
+                            LastActivationTick = tick;
+                        }
+                        break;
+                    // 한 틱에 같은 종류의 장치를 여럿 지나도 가장 먼저 밟은 하나만 작동한다.
+                    case DeviceKind.JumpPad:
+                        if (effect.Ready(tick, slot))
+                            SelectFirst(i, effect.EntryTime(start, pose), ref pad, ref padAt);
+                        break;
+                    case DeviceKind.TeleportPortal:
+                        if (tick >= portalUntil[slot] && effect.Ready(tick, slot))
+                            SelectFirst(i, effect.EntryTime(start, pose), ref portal, ref portalAt);
+                        break;
+                }
+            }
+
+            bool changed = pad >= 0 && effects[pad].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _);
+            if (changed) last = pad;
+
+            // 망치마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 망치에 귀속한다.
+            float lastStrike = -1f;
+            for (int i = 0; i < effects.Length; ++i)
+            {
+                if (room.Devices[i].Kind != DeviceKind.RotatingHammer ||
+                    !effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime)) continue;
+                changed = true;
+                if (hitTime >= lastStrike)
+                {
+                    lastStrike = hitTime;
+                    last = i;
+                }
+            }
+            if (portal >= 0 && effects[portal].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _))
+            {
+                last = portal;
+                changed = true;
+                warped = true;
+                player.Warps++;
+            }
+            if (changed) LastActivationTick = tick;
+            if (last >= 0)
+            {
+                player.LastDevice = last;
+                player.LastDeviceTick = tick;
+            }
+            return changed;
+        }
+
+        private static void SelectFirst(int index, float entry, ref int selected, ref float earliest)
+        {
+            if (entry >= earliest) return;
+            selected = index;
+            earliest = entry;
+        }
+    }
+}

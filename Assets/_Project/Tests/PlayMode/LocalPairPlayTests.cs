@@ -1,0 +1,243 @@
+#if UNITY_EDITOR
+using System.Collections;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace WhoPutThatThere.Tests
+{
+    // 생성된 실제 씬에 호스트를 띄우고 두 번째 TCP 세션에서 움직임을 보낸다.
+    public sealed class LocalPairPlayTests
+    {
+        private const string ScenePath = "Assets/_Project/Scenes/SkyFactory.unity";
+        private Scene loaded;
+        private LocalMultiplayer host;
+        private RoomSession client;
+
+        private SoloTrial trial;
+
+        [UnitySetUp]
+        public IEnumerator LoadCourse()
+        {
+            var scene = SceneManager.GetSceneByPath(ScenePath);
+            if (!scene.IsValid() || !scene.isLoaded)
+            {
+                yield return SceneManager.LoadSceneAsync(ScenePath, LoadSceneMode.Additive);
+                loaded = scene = SceneManager.GetSceneByPath(ScenePath);
+            }
+            yield return null;
+            trial = null;
+            foreach (var root in scene.GetRootGameObjects())
+                if (root.TryGetComponent(out trial)) break;
+            Assert.That(trial && trial.didStart, Is.True, "Setup Project로 생성한 연습 씬을 확인하세요.");
+            trial.OpenMultiplayer();
+            host = trial.GetComponent<LocalMultiplayer>();
+            client = new RoomSession();
+        }
+
+        [UnityTest]
+        public IEnumerator SkyFactoryOpensTwoSlotsAndRestoresSoloAfterDisconnect()
+        {
+            var input = trial.Runner.GetComponent<LocalPlayerInput>();
+            host.OpenLocalPair(0);
+            Assert.That(host.Room.IsHost, Is.True, host.Message);
+            var guest = new LocalPair(client, host.Room.Port);
+            double deadline = Time.realtimeSinceStartupAsDouble + 10;
+            while (client.State != RoomState.Racing || !client.Players[1].Pose.Grounded)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), client.Message);
+                client.Poll(Time.unscaledDeltaTime);
+                guest.Advance(Time.unscaledDeltaTime);
+                yield return null;
+            }
+            Assert.That(host.Runner(0), Is.SameAs(trial.Runner.transform));
+            Assert.That(host.Runner(1), Is.Not.Null);
+            Assert.That(host.Runner(1).GetComponentInParent<LocalPlayerInput>(), Is.Null);
+            Assert.That(input.enabled && input.ExternalSimulation, Is.True);
+            Assert.That(host.Room.Devices.Count, Is.Zero);
+
+            var before = client.Players[1].Pose.Position;
+            client.Submit(new MoveInput(1, 0, 1, MoveButtons.Jump));
+            while (client.Players[1].Acknowledged == 0)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), client.Message);
+                client.Poll(Time.unscaledDeltaTime);
+                yield return null;
+            }
+            var after = client.Players[1].Pose;
+            Assert.That(after.Grounded, Is.False);
+            Assert.That(after.Position.Y, Is.GreaterThan(before.Y));
+            Assert.That(after.Position.Z, Is.GreaterThan(before.Z));
+            Assert.That(host.Room.Players[0].Acknowledged, Is.Zero);
+
+            client.Leave();
+            while (host.Room.State != RoomState.Lobby)
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline), host.Message);
+                yield return null;
+            }
+            Assert.That(host.Runner(1), Is.Null);
+            host.BackToSolo();
+            Assert.That(trial.enabled && input.enabled && !input.ExternalSimulation, Is.True);
+            Assert.That(trial.Runner.transform.position, Is.EqualTo(trial.Course.Spawn.position));
+        }
+
+        private IEnumerator Until(System.Func<bool> ready)
+        {
+            double deadline = Time.realtimeSinceStartupAsDouble + 10;
+            while (!ready())
+            {
+                Assert.That(Time.realtimeSinceStartupAsDouble, Is.LessThan(deadline),
+                    $"대전 대기 시간 초과  {host.Room.State}  {client.State}  {client.Message}");
+                client.Poll(Time.unscaledDeltaTime);
+                yield return null;
+            }
+        }
+
+        // 대기 시간만 단축한다. 이동, 추락과 결승 판정은 실제 NetworkRace에서 수행한다.
+        private void AdvanceClock(double seconds)
+        {
+            client.Poll(seconds);
+            client.Poll(0);
+            host.Room.Poll(seconds);
+        }
+
+        [UnityTest]
+        public IEnumerator LeavingBuildAndSpectatorModesReleasesTheirViewsImmediately()
+        {
+            host.Host("방장", 0, 0);
+            client.Join("손님", 1, host.Room.Port);
+            yield return Until(() => client.State == RoomState.Lobby);
+            client.ToggleReady();
+            yield return Until(() => host.Room.CanStart);
+            host.StartRace();
+            yield return Until(() => client.State == RoomState.Building && host.Lens.orthographic);
+            host.ReturnToLobby();
+            // 버튼을 누른 프레임 안에 시점도 복구되어야 한다.
+            Assert.That(host.Lens.orthographic, Is.False);
+            Assert.That(host.Lens.GetComponent<RaceCamera>().enabled, Is.True);
+            Assert.That(host.GetComponent<BuildController>().enabled, Is.False);
+            yield return Until(() => client.State == RoomState.Lobby);
+            client.ToggleReady();
+            yield return Until(() => host.Room.CanStart);
+            host.Room.StartLocalPractice();
+            yield return Until(() => client.State == RoomState.Racing && host.Runner(1));
+
+            var input = trial.Runner.GetComponent<LocalPlayerInput>();
+            trial.Runner.Respawn(trial.Course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
+            yield return Until(() => host.Room.Players[0].Done);
+            Assert.That(host.Spectating, Is.EqualTo(1));
+            Assert.That(input.MovementEnabled, Is.False);
+            host.Leave();
+            Assert.That(host.Spectating, Is.EqualTo(-1));
+            Assert.That(host.Runner(1), Is.Null);
+            Assert.That(input.enabled || input.Captured, Is.False);
+            host.BackToSolo();
+            Assert.That(input.enabled && input.MovementEnabled && !input.ExternalSimulation, Is.True);
+            Assert.That(trial.Runner.transform.position, Is.EqualTo(trial.Course.Spawn.position));
+        }
+
+        [UnityTest]
+        public IEnumerator ChangingModesClosesThePriorMenuBeforeInputIsReenabled()
+        {
+            host.OpenLocalPair(0);
+            var guest = new LocalPair(client, host.Room.Port);
+            yield return Until(() =>
+            {
+                guest.Advance(Time.unscaledDeltaTime);
+                return client.State == RoomState.Racing && host.Runner(1);
+            });
+            var menu = trial.GetComponent<PauseMenu>();
+            var input = trial.Runner.GetComponent<LocalPlayerInput>();
+            float original = Time.timeScale;
+            menu.SendMessage("OpenMenu", false);
+            Assert.That(menu.IsOpen && input.MenuOpen, Is.True);
+            Assert.That(Time.timeScale, Is.EqualTo(original));
+            host.BackToSolo();
+            Assert.That(menu.IsOpen || input.MenuOpen, Is.False);
+            Assert.That(trial.enabled && input.enabled, Is.True);
+
+            try
+            {
+                menu.SendMessage("OpenMenu", false);
+                Assert.That(Time.timeScale, Is.Zero);
+                trial.OpenMultiplayer();
+                Assert.That(Time.timeScale, Is.EqualTo(original));
+                Assert.That(menu.IsOpen || input.MenuOpen, Is.False);
+                Assert.That(host.Room.State, Is.EqualTo(RoomState.Menu));
+            }
+            finally
+            {
+                if (menu.IsOpen) menu.SendMessage("Close");
+                Time.timeScale = original;
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator FiveRoundsSwitchCamerasAndResetOnRematch()
+        {
+            host.Host("방장", 0, 0);
+            client.Join("친구", 1, host.Room.Port);
+            yield return Until(() => client.State == RoomState.Lobby);
+            client.ToggleReady();
+            yield return Until(() => host.Room.CanStart);
+            host.StartMatch();
+            int total = 0;
+            for (int round = 1; round <= RoomSession.MaxRounds; ++round)
+            {
+                yield return Until(() => client.State == RoomState.Building && client.Round == round &&
+                    client.Players[1].Cards.Length == 3 && host.Lens.orthographic);
+                Assert.That(host.Spectating, Is.EqualTo(-1));
+                if (round == 1)
+                {
+                    var deck = System.Array.Find(host.Room.Players[0].Cards, k =>
+                        k != DeviceKind.FakeFloor && k != DeviceKind.MovingPlatform);
+                    host.Room.Place(deck, 0, 30, 0, 8, 30);
+                }
+                else host.Room.SkipBuild();
+                client.SkipBuild();
+                yield return Until(() => client.State == RoomState.Countdown && host.Runner(1));
+                Assert.That(host.Lens.orthographic, Is.False);
+                Assert.That(client.Devices.Count, Is.EqualTo(1));
+                Assert.That(client.Devices[0].Round, Is.EqualTo(1));
+                AdvanceClock(RoomSession.CountdownDuration);
+                yield return Until(() => client.State == RoomState.Racing);
+
+                trial.Runner.Respawn(Vector3.up * (trial.Course.FallY - 2), Quaternion.identity);
+                yield return Until(() => host.Spectating == 1 && client.Players[0].Eliminated);
+                Assert.That(client.Players[0].Respawns, Is.Zero);
+                var other = host.Runner(1).GetComponentInParent<PlayerMotor>();
+                other.Respawn(trial.Course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
+                yield return Until(() => client.State == RoomState.RoundResult && host.Runner(1) == null);
+                Assert.That(host.Spectating, Is.EqualTo(-1));
+                Assert.That(client.Players[1].FinishPlace, Is.EqualTo(1));
+                total += host.Room.Scores.First + host.Room.Scores.SoleBonus;
+                Assert.That(client.Players[1].Score, Is.EqualTo(total));
+                AdvanceClock(RoomSession.ResultsDuration);
+            }
+
+            yield return Until(() => client.State == RoomState.FinalResult);
+            Assert.That(client.Standings, Is.EqualTo(host.Room.Standings));
+            host.Rematch();
+            yield return Until(() => client.State == RoomState.Building && host.Lens.orthographic);
+            Assert.That(client.Round, Is.EqualTo(1));
+            Assert.That(client.Devices, Is.Empty);
+            Assert.That(client.Players[1].Score, Is.Zero);
+            host.ReturnToLobby();
+            yield return Until(() => client.State == RoomState.Lobby && !host.Lens.orthographic);
+            Assert.That(client.ReadyCount, Is.EqualTo(1));
+            Assert.That(host.Room.CanStart, Is.False);
+        }
+
+        [UnityTearDown]
+        public IEnumerator Cleanup()
+        {
+            client?.Dispose();
+            if (host && host.enabled) host.BackToSolo();
+            if (loaded.IsValid() && loaded.isLoaded) yield return SceneManager.UnloadSceneAsync(loaded);
+            loaded = default;
+        }
+    }
+}
+#endif

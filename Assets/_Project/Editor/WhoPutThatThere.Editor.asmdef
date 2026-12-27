@@ -1,0 +1,10 @@
+{
+  "name": "WhoPutThatThere.Editor",
+  "rootNamespace": "WhoPutThatThere.EditorTools",
+  "references": [
+    "WhoPutThatThere",
+    "Unity.RenderPipelines.Core.Runtime",
+    "Unity.RenderPipelines.Universal.Runtime"
+  ],
+  "includePlatforms": ["Editor"]
+}

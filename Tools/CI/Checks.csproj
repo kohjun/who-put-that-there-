@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>9.0</LangVersion>
+    <OutputType>Exe</OutputType>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <StartupObject>WhoPutThatThere.Tools.CiChecks</StartupObject>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Scripts>../../Assets/_Project/Scripts</Scripts>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NUnit" Version="3.14.0" />
+    <Compile Include="CiChecks.cs;../LogicTestRunner.cs;../RoomSmoke.cs;../DeviceSmoke.cs;../MatchSmoke.cs" />
+    <Compile Include="../../Assets/_Project/Tests/Editor/*Tests.cs" Exclude="../../Assets/_Project/Tests/Editor/SetupTests.cs" />
+    <Compile Include="$(Scripts)/Network/IRoomTransport.cs;$(Scripts)/Network/LocalPair.cs;$(Scripts)/Network/Room*.cs;$(Scripts)/Network/LoopbackTransport.cs;$(Scripts)/Network/RunnerPose.cs" />
+    <Compile Include="$(Scripts)/Building/Rules/*.cs;$(Scripts)/Devices/Logic/*.cs;$(Scripts)/Scoring/ScoreRules.cs" />
+    <Compile Include="$(Scripts)/UI/TrialText.cs;$(Scripts)/GameModes/TrialClock.cs;$(Scripts)/GameModes/RaceOrder.cs;$(Scripts)/Audio/EffectSamples.cs;$(Scripts)/Platform/RoomInvite.cs" />
+  </ItemGroup>
+</Project>

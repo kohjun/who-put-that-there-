@@ -1,0 +1,133 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    [DisallowMultipleComponent, RequireComponent(typeof(Camera))]
+    public sealed class RaceCamera : MonoBehaviour
+    {
+        [SerializeField] private Transform target;
+        [SerializeField, Min(0f)] private float pivotHeight = 1.22f;
+        [SerializeField, Min(0.1f)] private float distance = 5.4f;
+        [SerializeField, Min(0f)] private float sensitivity = 2.1f;
+        [SerializeField] private bool invertY;
+        [SerializeField] private float initialPitch = 18f;
+        [SerializeField] private float minPitch = -24f;
+        [SerializeField] private float maxPitch = 72f;
+        [SerializeField, Min(0f)] private float followTime = 0.07f;
+        [SerializeField, Min(0f)] private float restoreTime = 0.16f;
+        [SerializeField] private LayerMask obstacleLayers = 1;
+        [SerializeField, Min(0.01f)] private float probeRadius = 0.24f;
+        [SerializeField, Min(0f)] private float clearance = 0.06f;
+
+        public float Yaw { get; private set; }
+        public float Sensitivity
+        {
+            get => sensitivity;
+            set => sensitivity = Mathf.Max(0, value);
+        }
+        public bool InvertY
+        {
+            get => invertY;
+            set => invertY = value;
+        }
+
+        private Camera lens;
+        private float pitch;
+        private Vector3 pivot;
+        private Vector3 pivotVelocity;
+        private float currentDistance;
+        private float distanceVelocity;
+        private bool initialized;
+
+        public void Configure(Transform followTarget)
+        {
+            target = followTarget;
+            initialized = false;
+        }
+
+        private void OnEnable() => Snap();
+
+        /// <summary>리스폰 때 이전 위치에서 맵을 가로지르는 카메라 이동을 막는다.</summary>
+        public void Snap()
+        {
+            if (!target) return;
+            if (!lens) lens = GetComponent<Camera>();
+            pivot = target.position + Vector3.up * pivotHeight;
+            pivotVelocity = Vector3.zero;
+            Yaw = target.eulerAngles.y;
+            pitch = Mathf.Clamp(initialPitch, minPitch, maxPitch);
+            distanceVelocity = 0f;
+            currentDistance = distance;
+            initialized = true;
+            Place(0f);
+        }
+
+        public void Look(Vector2 delta)
+        {
+            if (!initialized) Snap();
+            // 축 값은 프레임당 마우스 변위이므로 deltaTime을 다시 곱하지 않는다.
+            Yaw = Mathf.Repeat(Yaw + delta.x * sensitivity, 360f);
+            pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * sensitivity, minPitch, maxPitch);
+        }
+
+        private void LateUpdate()
+        {
+            if (!target) return;
+            if (!initialized)
+            {
+                Snap();
+                return;
+            }
+            if (Time.deltaTime <= 0f) return;
+            Place(Time.deltaTime);
+        }
+
+        private void Place(float dt)
+        {
+            Vector3 focus = target.position + Vector3.up * pivotHeight;
+            if (dt > 0f)
+                pivot = Vector3.SmoothDamp(pivot, focus, ref pivotVelocity, followTime,
+                    Mathf.Infinity, dt);
+
+            // 근평면의 네 귀퉁이까지 포함하는 구를 사용해 화면 가장자리가 벽을 뚫지 않게 한다.
+            float halfHeight = lens.nearClipPlane * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
+            float radius = Mathf.Max(probeRadius, Mathf.Sqrt(lens.nearClipPlane * lens.nearClipPlane
+                + halfHeight * halfHeight * (1f + lens.aspect * lens.aspect)));
+
+            // 넉백이나 급격한 낙하로 추적점이 지형 너머로 뒤처지면 즉시 복귀한다.
+            Vector3 lag = pivot - focus;
+            if (lag.sqrMagnitude > 0f && Physics.SphereCast(focus, radius, lag.normalized,
+                out _, lag.magnitude, obstacleLayers, QueryTriggerInteraction.Ignore))
+            {
+                pivot = focus;
+                pivotVelocity = Vector3.zero;
+            }
+
+            Quaternion rotation = Quaternion.Euler(pitch, Yaw, 0f);
+            Vector3 back = rotation * Vector3.back;
+            float safeDistance = distance;
+            if (Physics.SphereCast(pivot, radius, back, out RaycastHit hit,
+                distance + clearance, obstacleLayers, QueryTriggerInteraction.Ignore))
+                safeDistance = Mathf.Max(0f, hit.distance - clearance);
+
+            // SphereCast는 시작 구체가 이미 겹친 벽을 건너뛸 수 있다. 벽 바로 앞에서
+            // 시점을 돌려도 카메라 중심이 반대편으로 넘어가지 않게 남은 구간을 검사한다.
+            if (Physics.Raycast(pivot, back, out hit, safeDistance, obstacleLayers, QueryTriggerInteraction.Ignore))
+                safeDistance = Mathf.Max(0f, hit.distance - radius - clearance);
+
+            // 장애물에 접근하면 즉시 당기고, 장애물이 사라질 때만 부드럽게 복원한다.
+            if (dt <= 0f || safeDistance <= currentDistance)
+            {
+                currentDistance = safeDistance;
+                distanceVelocity = 0f;
+            }
+            else
+            {
+                currentDistance = Mathf.SmoothDamp(currentDistance, safeDistance,
+                    ref distanceVelocity, restoreTime, Mathf.Infinity, dt);
+            }
+
+            transform.SetPositionAndRotation(pivot + back * currentDistance, rotation);
+        }
+    }
+}

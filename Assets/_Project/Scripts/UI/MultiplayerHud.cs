@@ -1,0 +1,455 @@
+using System.Globalization;
+using UnityEngine;
+using Copy = WhoPutThatThere.MultiplayerText;
+
+namespace WhoPutThatThere
+{
+    [DisallowMultipleComponent]
+    public sealed class MultiplayerHud : MonoBehaviour
+    {
+        [SerializeField] private LocalMultiplayer game;
+        [SerializeField] private Font font;
+
+        internal static readonly Color Ink = new Color32(28, 42, 79, 247);
+        internal static readonly Color Well = new Color32(49, 68, 111, 255);
+        internal static readonly Color Gold = new Color32(255, 207, 65, 255);
+        internal static readonly Color Mint = new Color32(115, 255, 217, 255);
+        internal static readonly Color Paper = new Color32(255, 253, 239, 255);
+        internal static readonly Color Muted = new Color32(170, 193, 222, 255);
+        internal static readonly Color Shade = new Color32(12, 24, 51, 131);
+
+        private string nickname = "";
+        private string portText = "7777";
+        private bool online;
+        private string joinCode = "";
+        private string lastCode, validCode = "";
+        private float copyUntil, pasteUntil;
+        private bool copied, pasted, hideMessage;
+        private MatchHud match;
+        private int colorIndex;
+        private GUIStyle label, field;
+        private readonly GUIContent measure = new GUIContent();
+        private readonly Rect[] nameplates = new Rect[RoomSession.Capacity];
+        private readonly string[] seats = new string[RoomSession.Capacity];
+        private int lastPort = -1, lastLobbyCount = -1, lastReady = -1, lastRaceCount = -1, lastFalls = -1, lastPlace = -1;
+        private string roomInfo, runnerInfo, result, readiness, occupancy;
+
+        internal string Seat(int slot) => seats[slot];
+
+        public void Configure(LocalMultiplayer session, Font korean)
+        {
+            game = session;
+            font = korean;
+            label = field = null;
+            for (int i = 0; i < seats.Length; ++i)
+                seats[i] = (i + 1).ToString("00", CultureInfo.InvariantCulture);
+            match = new MatchHud(this, game);
+        }
+
+        private void OnGUI()
+        {
+            if (!game || !font) return;
+            var room = game.Room;
+            if (room.State == RoomState.Building || game.MenuOpen) return;
+            bool running = room.State == RoomState.Racing || room.State == RoomState.Countdown;
+            if (running && Event.current.type != EventType.Repaint) return;
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            if (scale <= 0) return;
+            float w = Screen.width / scale, h = Screen.height / scale;
+            if (label == null)
+            {
+                // 입력 및 수신한 닉네임은 서식 태그가 없는 일반 텍스트로 그린다.
+                label = new GUIStyle { font = font, richText = false, clipping = TextClipping.Clip };
+                field = new GUIStyle(label)
+                {
+                    fontSize = 22, alignment = TextAnchor.MiddleLeft,
+                    padding = new RectOffset(15, 15, 0, 0)
+                };
+                field.normal.textColor = field.focused.textColor = Paper;
+                field.active.textColor = field.hover.textColor = Paper;
+            }
+
+            var previous = GUI.matrix;
+            GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
+            try
+            {
+                if (running)
+                {
+                    bool board = room.IsMatch && Application.isFocused && Input.GetKey(KeyCode.Tab);
+                    if (!board) DrawNames(room, w, h, scale);
+                    if (room.IsMatch) match.DrawRace(w, h);
+                    else DrawPractice(room, w, h);
+                    if (room.State == RoomState.Racing && !board)
+                        DrawDeviceContact(room);
+                    return;
+                }
+                if (room.State == RoomState.RoundResult || room.State == RoomState.FinalResult)
+                {
+                    match.DrawResults(w, h);
+                    return;
+                }
+
+                Panel(0, 0, w, h, Shade, 0);
+                bool lobby = room.State == RoomState.Lobby;
+                bool connecting = room.State == RoomState.Connecting || game.Busy;
+                float width = lobby ? 1056 : 784;
+                float height = lobby ? 648 : connecting ? 276 : 552;
+                GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
+                try
+                {
+                    Panel(0, 0, width, height, Ink, 32);
+                    if (lobby) DrawLobby(room);
+                    else if (connecting) DrawConnecting();
+                    else DrawMenu();
+                }
+                finally { GUI.EndGroup(); }
+            }
+            finally { GUI.matrix = previous; }
+        }
+
+        internal void SetLocalPlayer(string name, int color, int port)
+        {
+            online = false;
+            nickname = name;
+            colorIndex = color;
+            portText = port.ToString(CultureInfo.InvariantCulture);
+            hideMessage = false;
+        }
+
+        internal void SetOnlinePlayer(string name, int color)
+        {
+            nickname = name;
+            colorIndex = color;
+            SetInvite(string.Empty);
+            hideMessage = false;
+        }
+
+        internal void SetInvite(string code)
+        {
+            online = true;
+            joinCode = code;
+            RoomInvite.TryRead(code, out validCode);
+            pasteUntil = copyUntil = 0;
+            hideMessage = true;
+        }
+
+        private void DrawMenu()
+        {
+            Text(40, 27, 240, 46, MatchText.Menu, 32, Paper, true);
+            Text(40, 76, 265, 30, Copy.Subtitle, 16, Mint, true);
+            bool localTab = Button(309, 38, 119, 45, MatchText.Local, online ? Well : Mint);
+            bool onlineTab = Button(438, 38, 119, 45, MatchText.Internet, online ? Mint : Well);
+            bool solo = Button(587, 38, 157, 45, Copy.Solo, Well);
+            float split = online ? 382 : 555;
+            Text(40, 125, 260, 30, Copy.Name, 18, Paper, true);
+            Text(split, 125, 120, 30, online ? MatchText.Code : Copy.Port, 18, Paper, true);
+            bool clear = online && Button(552, 119, 86, 32, MatchText.Clear, Well, joinCode.Length > 0);
+            bool paste = online && Button(650, 119, 94, 32, MatchText.Paste, Mint);
+            string name = Field(40, split - 60, "nickname", nickname, 12);
+            if (name != nickname) hideMessage = true;
+            nickname = name;
+            if (online)
+            {
+                // 너무 긴 붙여넣기를 유효한 16자리 코드로 잘라서 참가하지 않는다.
+                string code = Field(split, 744 - split, "code", joinCode, RoomInvite.MaxLength + 1);
+                if (code != joinCode)
+                {
+                    joinCode = code;
+                    RoomInvite.TryRead(code, out validCode);
+                    pasteUntil = 0;
+                    hideMessage = true;
+                }
+            }
+            else
+            {
+                string entered = Field(split, 744 - split, "port", portText, 6);
+                if (entered != portText) hideMessage = true;
+                portText = entered;
+            }
+            Text(40, 238, 230, 32, Copy.Color, 18, Paper, true);
+            Text(382, 238, 362, 32, Copy.AutoColor, 16, Muted);
+            for (int i = 0; i < RoomSession.Capacity; i++)
+            {
+                var cell = new Rect(40 + i * 44, 282, 44, 44);
+                if (GUI.Button(cell, GUIContent.none, GUIStyle.none)) colorIndex = i;
+                if (i == colorIndex || cell.Contains(Event.current.mousePosition))
+                    Panel(cell.x + 1, 283, 42, 42, i == colorIndex ? Paper : Muted, 21);
+                Panel(cell.x + 4, 286, 36, 36, Ink, 18);
+                Panel(cell.x + 6, 288, 32, 32, RunnerColors.Get(i), 16);
+                if (i == colorIndex) Panel(cell.x + 17, 299, 10, 10, Ink, 5);
+            }
+
+            bool validPort = int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
+                && port >= 1024 && port <= 65535;
+            bool validName = RoomProtocol.ValidName(nickname);
+            Text(40, 347, 704, 36, online ? MatchText.Help : Copy.Help, 16, Muted);
+            bool pasteNotice = online && Time.unscaledTime < pasteUntil;
+            string warning = pasteNotice ? pasted ? MatchText.Pasted : MatchText.InvalidClipboard :
+                !online && !validPort ? Copy.PortError :
+                online && joinCode.Length > 0 && validCode.Length == 0 ? MatchText.InvalidCode :
+                !validName ? nickname.Length == 0 ? Copy.EnterName : Copy.NameError :
+                hideMessage ? string.Empty : game.Message;
+            Text(40, 383, 704, 36, warning, 17, pasteNotice && pasted ? Mint : Gold);
+            bool host = Button(40, 442, 342, 68, online ? MatchText.Create : Copy.Host, Gold,
+                validName && (online || validPort));
+            bool join = Button(402, 442, 342, 68, online ? MatchText.Join : Copy.Join, Mint,
+                validName && (online ? validCode.Length > 0 : validPort));
+
+            // 현재 화면의 컨트롤 ID가 모두 발급된 뒤에만 상태를 전환한다.
+            if (localTab || onlineTab || solo || host || join || paste || clear) GUI.FocusControl(null);
+            if (host || join)
+            {
+                hideMessage = false;
+                pasteUntil = copyUntil = 0;
+            }
+            if (paste)
+            {
+                // 붙여넣기는 입력란만 채운다. 정상 코드여도 사용자가 참가를 눌러야 한다.
+                pasted = DesktopInvites.Paste(game);
+                pasteUntil = Time.unscaledTime + 2.5f;
+            }
+            else if (clear) SetInvite(string.Empty);
+            else if (localTab || onlineTab)
+            {
+                if (online != onlineTab) hideMessage = true;
+                online = onlineTab;
+                pasteUntil = 0;
+            }
+            else if (solo) game.BackToSolo();
+            else if (host && online) game.HostOnline(nickname.Trim(), colorIndex);
+            else if (join && online) game.JoinOnline(nickname.Trim(), colorIndex, validCode);
+            else if (host) game.Host(nickname.Trim(), colorIndex, port);
+            else if (join) game.Join(nickname.Trim(), colorIndex, port);
+        }
+
+        private string Field(float x, float width, string id, string value, int maxChars)
+        {
+            bool focused = GUI.GetNameOfFocusedControl() == id;
+            Panel(x, 162, width, 56, focused ? Mint : Well, 14);
+            Panel(x + 2, 164, width - 4, 52, Well, 12);
+            field.fontSize = id == "code" ? 19 : 22;
+            GUI.SetNextControlName(id);
+            return GUI.TextField(new Rect(x, 162, width, 56), value, maxChars, field);
+        }
+
+        private void DrawConnecting()
+        {
+            Text(40, 37, 704, 56, Copy.Connecting, 30, Paper);
+            string message = game.Busy ? game.ConnectionStatus : game.Message;
+            Text(40, 98, 704, 40, string.IsNullOrEmpty(message) ? Copy.WaitingForResponse : message, 18, Mint);
+            bool cancel = Button(40, 172, 342, 64, Copy.Cancel, Gold);
+            bool solo = Button(402, 172, 342, 64, Copy.Solo, Well);
+            if (cancel) game.Leave();
+            else if (solo) game.BackToSolo();
+        }
+
+        private void DrawLobby(RoomSession room)
+        {
+            string code = room.IsOnline ? room.JoinCode : null;
+            int readyCount = room.ReadyCount;
+            if (lastPort != room.Port || lastLobbyCount != room.Count || lastCode != code || lastReady != readyCount)
+            {
+                if (lastCode != code) copyUntil = 0;
+                lastPort = room.Port;
+                lastLobbyCount = room.Count;
+                lastReady = readyCount;
+                lastCode = code;
+                roomInfo = room.IsOnline ? MatchText.OnlineInfo(code) : Copy.RoomInfo(lastPort);
+                readiness = Copy.Readiness(readyCount, room.Count);
+                occupancy = Copy.Occupancy(room.Count);
+            }
+            Text(36, 17, 117, 50, Copy.Lobby, 32, Paper, true);
+            Panel(158, 24, 89, 38, Well, 15);
+            Text(158, 24, 89, 38, room.IsOnline ? MatchText.Internet : MatchText.Local, 16, Mint);
+            Text(260, 18, 141, 50, occupancy, 17, Paper);
+            Text(406, 18, 138, 50, readiness, 17, Gold);
+            Text(36, 69, 508, 36, roomInfo, 21, Mint, true);
+
+            bool copyNotice = room.IsOnline && Time.unscaledTime < copyUntil;
+            bool copy = room.IsOnline && Button(548, 38, 148, 46,
+                copyNotice && copied ? MatchText.Copied : MatchText.CopyCode, Mint, !string.IsNullOrEmpty(code));
+            bool solo = Button(710, 38, 148, 46, Copy.Solo, Well);
+            bool leave = Button(872, 38, 148, 46, Copy.Leave, Well);
+            for (int i = 0; i < room.Players.Length; i++)
+            {
+                var player = room.Players[i];
+                float x = 36 + i % 2 * 500, y = 121 + i / 2 * 50;
+                bool self = i == room.LocalSlot;
+                Panel(x, y, 484, 42, self ? Paper : Well, 12);
+                Text(x + 6, y, 36, 42, Seat(i), 15, self ? Ink : Muted);
+                if (player == null)
+                {
+                    Text(x + 54, y, 250, 42, Copy.Open, 16, Muted, true);
+                    continue;
+                }
+                Panel(x + 48, y + 7, 28, 28, Ink, 14);
+                Panel(x + 51, y + 10, 22, 22, RunnerColors.Get(player.Color), 11);
+                Text(x + 86, y, 240, 42, player.Name, 18, self ? Ink : Paper, true);
+                if (self) Text(x + 327, y, 38, 42, Copy.Me, 16, Ink);
+                string state = i == 0 ? Copy.Leader : player.Ready ? Copy.Ready : Copy.Waiting;
+                Panel(x + 371, y + 6, 104, 30, Ink, 14);
+                Text(x + 371, y + 6, 104, 30, state, 16, i == 0 ? Gold : player.Ready ? Mint : Muted);
+            }
+            var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
+            bool ready = me != null && me.Ready;
+            string hint = room.Count < 2 ? Copy.NeedPlayers :
+                !room.IsHost && !ready ? Copy.ReadyAction :
+                readyCount < room.Count ? Copy.NeedReady : room.IsHost ? Copy.AllReady : Copy.StartSoon;
+            string note = copyNotice ? copied ? MatchText.SendInvite : MatchText.CopyFailed :
+                !string.IsNullOrEmpty(game.Message) ? game.Message :
+                room.IsHost ? room.Count < 2 ? Copy.HostHint : Copy.HostClosing : Copy.GuestHint;
+            Text(36, 537, 383, 35, hint, 18, Paper, true);
+            Text(36, 575, 383, 32, note, 16, copyNotice && copied ? Mint : Gold, true);
+
+            bool quick = room.IsHost && !room.IsOnline &&
+                Button(428, 541, 183, 64, Copy.QuickPractice, Well, room.CanStart);
+            bool practice = room.IsHost && Button(624, 541, 173, 64, MatchText.Practice, Well, room.CanStart);
+            string action = room.IsHost ? MatchText.Start : ready ? Copy.ToggleOff : Copy.ToggleOn;
+            bool activate = Button(810, 541, 210, 64, action, room.IsHost ? Gold : Mint,
+                room.IsHost ? room.CanStart : me != null);
+            if (copy)
+            {
+                copied = DesktopInvites.Copy(room);
+                copyUntil = Time.unscaledTime + 2;
+            }
+            else if (leave) game.Leave();
+            else if (solo) game.BackToSolo();
+            else if (quick) room.StartLocalPractice();
+            else if (practice) game.StartRace();
+            else if (activate && room.IsHost) game.StartMatch();
+            else if (activate) game.ToggleReady();
+        }
+
+        // 내 캐릭터 또는 관전 대상에게 마지막으로 작용한 장치를 호스트의 기록으로 보여 준다.
+        private void DrawDeviceContact(RoomSession room)
+        {
+            int slot = game.Spectating >= 0 ? game.Spectating : room.LocalSlot;
+            if ((uint)slot >= room.Players.Length) return;
+            var runner = room.Players[slot];
+            if (runner == null || runner.Done || (uint)runner.LastDevice >= room.Devices.Count ||
+                room.SnapshotTick - runner.LastDeviceTick > RoomSession.TickRate * 2) return;
+
+            var device = room.Devices[runner.LastDevice];
+            var owner = room.Players[device.Owner];
+            bool self = device.Owner == slot;
+            string name = self ? MatchText.Self : owner?.Name ?? MatchText.Departed;
+            var color = owner != null ? RunnerColors.Get(owner.Color) : Muted;
+            Panel(24, 166, 278, 72, Ink, 18);
+            Panel(41, 189, 24, 24, color, 12);
+            Text(80, 170, 212, 34, BuildText.Names[(int)device.Kind], 19, self ? Gold : Mint, true);
+            Text(80, 204, 212, 28, name, 15, Paper, true);
+        }
+
+        private void DrawPractice(RoomSession room, float w, float h)
+        {
+            var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
+            if (me == null) return;
+            if (lastFalls != me.Falls || lastRaceCount != room.Count)
+            {
+                lastFalls = me.Falls;
+                lastRaceCount = room.Count;
+                runnerInfo = Copy.RunnerInfo(lastFalls, lastRaceCount);
+            }
+            if (lastPlace != me.FinishPlace)
+            {
+                lastPlace = me.FinishPlace;
+                result = Copy.Finish(lastPlace);
+            }
+            Panel(24, 24, 340, 72, Ink, 20);
+            Panel(42, 45, 30, 30, RunnerColors.Get(me.Color), 15);
+            Text(86, 29, 263, 34, me.Name, 20, Paper, true);
+            Text(86, 62, 263, 26, MatchText.Practice, 15, Mint, true);
+            Panel(w - 266, 24, 242, 56, Ink, 19);
+            Text(w - 266, 24, 242, 56, runnerInfo, 18, Gold);
+            if (lastPlace > 0)
+            {
+                Panel(w / 2 - 140, 24, 280, 58, Gold, 24);
+                Text(w / 2 - 140, 24, 280, 58, result, 25, Ink);
+                match.DrawSpectator(w, h, result);
+            }
+            if (!game.Captured && !me.Done)
+            {
+                Panel(w / 2 - 240, 107, 480, 42, Gold, 21);
+                Text(w / 2 - 240, 107, 480, 42, Copy.Resume, 17, Ink);
+            }
+            Panel(w / 2 - 306, h - 72, 612, 48, Ink, 20);
+            string controls = me.Done ? room.IsHost ? Copy.HostFinishedControls : Copy.FinishedControls :
+                room.IsHost ? Copy.HostControls : Copy.Controls;
+            Text(w / 2 - 306, h - 72, 612, 48, controls, 17, Paper);
+        }
+
+        private void DrawNames(RoomSession room, float w, float h, float scale)
+        {
+            var camera = game.Lens;
+            if (!camera) return;
+            int visible = 0;
+            for (int i = 0; i < room.Players.Length; i++)
+            {
+                var player = room.Players[i];
+                if (player == null || i == room.LocalSlot || player.Eliminated || i == game.Spectating) continue;
+                var runner = game.Runner(i);
+                if (!runner) continue;
+                Vector3 screen = camera.WorldToScreenPoint(runner.position + Vector3.up * 1.97f);
+                if (screen.z <= camera.nearClipPlane || screen.z > camera.farClipPlane) continue;
+                label.fontSize = 15;
+                measure.text = player.Name;
+                float width = label.CalcSize(measure).x + 40f;
+                var box = new Rect(screen.x / scale - width / 2, h - screen.y / scale - 28, width, 28);
+                if (screen.x < 0 || screen.x >= Screen.width ||
+                    box.yMax > h - (game.Spectating >= 0 ? 163 : 78)) continue;
+                box.x = Mathf.Clamp(box.x, 8, w - width - 8);
+                // 출발할 때 몰려 있는 로봇의 이름표를 위쪽 빈 줄로 민다.
+                for (int j = 0; j < visible; j++)
+                {
+                    if (!box.Overlaps(nameplates[j])) continue;
+                    box.y = nameplates[j].y - 30;
+                    j = -1;
+                }
+                if (box.y < 100) continue;
+                nameplates[visible++] = box;
+                Panel(box.x, box.y, width, 28, Ink, 13);
+                Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
+                Text(box.x + 27, box.y, width - 32, 28, player.Name, 15, Paper, true);
+            }
+        }
+
+        internal bool Button(float x, float y, float w, float h, string text, Color color, bool enabled = true)
+        {
+            var rect = new Rect(x, y, w, h);
+            bool hover = enabled && rect.Contains(Event.current.mousePosition);
+            float offset = hover && GUIUtility.hotControl != 0 ? 3 : 0;
+            var fill = !enabled ? Well : hover ? Color.Lerp(color, Paper, .18f) : color;
+            Panel(x, y + 4, w, h, Shade, 18);
+            Panel(x, y + offset, w, h, fill, 18);
+            Text(x, y + offset, w, h, text, h > 50 ? 22 : 17, !enabled ? Muted : color == Well ? Paper : Ink);
+            // 준비 상태나 코드 유효성이 바뀌어도 뒤따르는 입력란의 IMGUI ID를 보존한다.
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && enabled;
+            try { return GUI.Button(rect, GUIContent.none, GUIStyle.none); }
+            finally { GUI.enabled = previous; }
+        }
+
+        internal static void Panel(float x, float y, float w, float h, Color color, float radius)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture, ScaleMode.StretchToFill,
+                true, 0, color, 0, radius);
+        }
+
+        internal void Text(float x, float y, float w, float h, string text, int size, Color color, bool left = false)
+        {
+            if (string.IsNullOrEmpty(text) || Event.current.type != EventType.Repaint) return;
+            label.fontSize = size;
+            label.normal.textColor = color;
+            label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
+            // 최대 길이 닉네임과 점수가 옆 열을 침범하지 않도록 긴 문자열만 실측한다.
+            if (text.Length * size >= w)
+            {
+                measure.text = text;
+                float measured = label.CalcSize(measure).x;
+                if (measured > w) label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (w - 2) / measured));
+            }
+            GUI.Label(new Rect(x, y, w, h), text, label);
+        }
+    }
+}

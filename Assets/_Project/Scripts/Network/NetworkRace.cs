@@ -1,0 +1,287 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using NVector3 = System.Numerics.Vector3;
+using Object = UnityEngine.Object;
+
+namespace WhoPutThatThere
+{
+    // 방 하나의 레이스만 담당한다. 호스트는 모든 모터를, 참가자는 자신의 모터만 시뮬레이션한다.
+    public sealed class NetworkRace : IDisposable
+    {
+        public const float Step = 1f / RoomSession.TickRate;
+        private const float BlendTime = Step * RoomSession.SnapshotInterval;
+        private readonly RoomSession room;
+        private readonly RaceCourse course;
+        private readonly CourseDevices devices;
+        private int predictedTick;
+        private readonly PlayerMotor[] runners = new PlayerMotor[RoomSession.Capacity];
+        private readonly Transform[] presentation = new Transform[RoomSession.Capacity];
+        private readonly int[] respawns = new int[RoomSession.Capacity];
+        private readonly RunnerPose[] blendFrom = new RunnerPose[RoomSession.Capacity];
+        private readonly Queue<MoveInput> predictions = new Queue<MoveInput>();
+        private readonly int local;
+        private int tick;
+        private int lastSnapshot;
+        private float blendAge;
+        public int RaceId { get; }
+        public event Action LocalRespawned;
+
+        public NetworkRace(RoomSession session, RaceCourse map, PlayerMotor localRunner, CourseDevices placed = null)
+        {
+            room = session;
+            devices = placed ?? new CourseDevices(session);
+            devices.BeginRace();
+            local = room.LocalSlot;
+            course = map;
+            RaceId = room.RaceId;
+            // 비활성 부모 아래 복제해서 소유자 입력의 OnEnable이 한 번도 실행되지 않게 한다.
+            var staging = new GameObject("RemoteStaging");
+            staging.SetActive(false);
+            for (int slot = 0; slot < runners.Length; slot++)
+            {
+                var member = room.Players[slot];
+                if (member == null) continue;
+                var motor = localRunner;
+                if (slot != local)
+                {
+                    motor = Object.Instantiate(localRunner, staging.transform, false);
+                    motor.name = "RemoteRunner_" + slot;
+                    var copied = motor.GetComponent<LocalPlayerInput>();
+                    if (copied)
+                    {
+                        copied.enabled = false;
+                        Object.Destroy(copied);
+                    }
+                    // 비활성 상태에서 권한 구성을 끝내야 복제 직후에도 로컬 카메라나 물리를 건드리지 않는다.
+                    foreach (var camera in motor.GetComponentsInChildren<RaceCamera>(true)) camera.enabled = false;
+                    foreach (var lens in motor.GetComponentsInChildren<Camera>(true)) lens.enabled = false;
+                    foreach (var listener in motor.GetComponentsInChildren<AudioListener>(true)) listener.enabled = false;
+                    motor.GetComponent<CharacterController>().enabled = room.IsHost;
+                    motor.transform.SetParent(null, true);
+                }
+                runners[slot] = motor;
+                Spawn(slot);
+                var model = motor.GetComponentInChildren<RunnerVisual>();
+                model.SetTint(RunnerColors.Get(member.Color));
+                if (room.IsHost && slot != local)
+                {
+                    // 호스트의 판정 캡슐은 현재 틱에 두고 모델만 직전 틱에서 보간한다.
+                    var pivot = new GameObject("RemotePresentation").transform;
+                    pivot.SetParent(motor.transform, false);
+                    model.transform.SetParent(pivot, false);
+                    presentation[slot] = pivot;
+                    blendFrom[slot] = motor.CapturePose();
+                }
+            }
+            Object.Destroy(staging);
+        }
+
+        public PlayerMotor Runner(int slot) => runners[slot];
+
+        public Transform DisplayRoot(int slot) =>
+            presentation[slot] ? presentation[slot] : runners[slot]?.transform;
+
+        private void Spawn(int slot)
+        {
+            // 4열 4행, 앞줄 중앙 두 칸부터 배정한다.
+            int column = slot % 4;
+            float x = (column % 2 == 0 ? -1 : 1) * (column < 2 ? 1f : 3f);
+            Vector3 offset = new Vector3(x, 0, -1.55f * (slot / 4));
+            runners[slot].Respawn(course.Spawn.TransformPoint(offset), course.Spawn.rotation);
+        }
+
+        // 수신 처리가 끝난 뒤, 다음 입력을 예측하기 전에 호출한다.
+        public void Synchronize()
+        {
+            bool updated = !room.IsHost && room.SnapshotTick != lastSnapshot;
+            if (updated)
+            {
+                predictedTick = room.SnapshotTick;
+                devices.SetTick(predictedTick);
+            }
+            for (int i = 0; i < runners.Length; ++i)
+            {
+                var motor = runners[i];
+                if (!motor) continue;
+                var member = room.Players[i];
+                if (member == null)
+                {
+                    Remove(i);
+                    continue;
+                }
+                if (!updated) continue;
+
+                int discontinuities = member.Respawns + member.Warps;
+                int newRelocations = discontinuities - respawns[i];
+                respawns[i] = discontinuities;
+                if (i == local)
+                {
+                    motor.RestorePose(member.Pose);
+                    // 직접 누른 T는 예측 시점에 이미 카메라를 옮겼다. 응답이 늦게 도착해도
+                    // 그 사이 플레이어가 조정한 시점과 새로 누른 버튼을 다시 초기화하지 않는다.
+                    while (predictions.Count > 0 && predictions.Peek().Sequence <= member.Acknowledged)
+                    {
+                        var confirmed = predictions.Dequeue();
+                        if (!room.IsMatch && (confirmed.Buttons & MoveButtons.Reset) != 0) --newRelocations;
+                    }
+                    if (member.Done) predictions.Clear();
+                    foreach (var pending in predictions) Predict(pending);
+                    if (newRelocations > 0) LocalRespawned?.Invoke();
+                }
+                else
+                {
+                    if (newRelocations > 0) motor.DisplayPose(member.Pose);
+                    blendFrom[i] = motor.CapturePose();
+                }
+            }
+            if (!updated) return;
+            lastSnapshot = room.SnapshotTick;
+            blendAge = 0;
+        }
+
+        public void Interpolate(float delta, float fraction = 1f)
+        {
+            if (room.IsHost)
+            {
+                for (int slot = 0; slot < presentation.Length; slot++)
+                {
+                    if (!presentation[slot]) continue;
+                    var from = blendFrom[slot];
+                    var target = runners[slot].transform;
+                    presentation[slot].SetPositionAndRotation(
+                        Vector3.Lerp(PlayerMotor.ToUnity(from.Position), target.position, fraction),
+                        Quaternion.Euler(0, Mathf.LerpAngle(from.Yaw, target.eulerAngles.y, fraction), 0));
+                }
+                return;
+            }
+            if (lastSnapshot == 0) return;
+            blendAge += delta;
+            float t = Mathf.Clamp01(blendAge / BlendTime);
+            for (int i = 0; i < runners.Length; i++)
+            {
+                if (i == local || !runners[i]) continue;
+                var pose = room.Players[i].Pose;
+                pose.Position = NVector3.Lerp(blendFrom[i].Position, pose.Position, t);
+                pose.Yaw = Mathf.LerpAngle(blendFrom[i].Yaw, pose.Yaw, t);
+                runners[i].DisplayPose(pose);
+            }
+        }
+
+        public void Simulate(PlayerCommand command, bool reset)
+        {
+            // 카운트다운이나 이전 레이스의 호출은 입력 순번도 소비하지 않는다.
+            if (room.State != RoomState.Racing || room.RaceId != RaceId || !runners[local]) return;
+            tick++;
+            var buttons = (command.Sprint ? MoveButtons.Sprint : 0) |
+                          (command.JumpPressed ? MoveButtons.Jump : 0) |
+                          (command.DivePressed ? MoveButtons.Dive : 0) |
+                          (reset ? MoveButtons.Reset : 0);
+            var input = new MoveInput(tick, command.Direction.x, command.Direction.z, buttons);
+            if (room.IsHost)
+            {
+                devices.SetTick(tick);
+                bool resolved = false;
+                for (int i = 0; i < runners.Length; ++i)
+                {
+                    var player = room.Players[i];
+                    if (!runners[i] || player == null) continue;
+                    bool done = player.Done;
+                    HostStep(i, i == local ? input : player.Consume());
+                    resolved |= !done && player.Done;
+                }
+                // 한 틱에 여러 명이 장치를 밟거나 피격돼도 완성된 상태를 한 번만 보낸다.
+                if (tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
+                    devices.Simulation.LastActivationTick == tick) room.Publish(tick);
+            }
+            else if (!room.Players[local].Done)
+            {
+                room.Submit(input);
+                predictions.Enqueue(input);
+                // 호스트가 장시간 응답하지 않아도 재실행 비용은 제한한다.
+                if (predictions.Count > RoomSession.TickRate) predictions.Dequeue();
+                Predict(input);
+                if (reset && !room.IsMatch) LocalRespawned?.Invoke();
+            }
+            else if (predictedTick < lastSnapshot + RoomSession.SnapshotInterval)
+            {
+                // 관전자는 입력을 보내지 않는다. 패킷 사이에도 왕복·회전·붕괴는 한 틱씩 진행한다.
+                devices.SetTick(++predictedTick);
+            }
+        }
+
+        private void HostStep(int slot, MoveInput input)
+        {
+            var motor = runners[slot];
+            var start = motor.CapturePose();
+            if (slot != local) blendFrom[slot] = start;
+            var player = room.Players[slot];
+            if (player.Eliminated || (player.Done && motor.IsGrounded)) return;
+            bool active = !player.Done;
+            bool reset = !room.IsMatch && active && (input.Buttons & MoveButtons.Reset) != 0;
+            Vector3 before = motor.Center;
+            if (!reset) devices.Move(motor, active ? ToCommand(input) : default);
+            bool fell = motor.transform.position.y < course.FallY;
+            bool finished = active && !reset && !fell && course.CrossedGoal(before, motor.Center);
+            if ((fell && !room.IsMatch) || reset)
+            {
+                Spawn(slot);
+                if (slot == local) LocalRespawned?.Invoke();
+                else blendFrom[slot] = motor.CapturePose();
+            }
+            var pose = motor.CapturePose();
+            if (finished)
+            {
+                pose = motor.SettleAtGoal(course.Goal);
+            }
+            else if (active && !reset && !fell &&
+                     devices.Simulation.Resolve(tick, slot, start, ref pose, out bool warped))
+            {
+                motor.RestorePose(pose);
+                if (warped)
+                {
+                    if (slot == local) LocalRespawned?.Invoke();
+                    else blendFrom[slot] = pose;
+                }
+            }
+            room.SetResult(slot, pose, fell, reset, finished, tick);
+        }
+
+        private void Predict(MoveInput input)
+        {
+            // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
+            devices.SetTick(++predictedTick);
+            if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
+            else devices.Move(runners[local], ToCommand(input));
+        }
+
+        private static PlayerCommand ToCommand(MoveInput input) =>
+            new PlayerCommand(new Vector3(input.X, 0f, input.Z),
+                (input.Buttons & MoveButtons.Sprint) != 0, (input.Buttons & MoveButtons.Jump) != 0,
+                (input.Buttons & MoveButtons.Dive) != 0);
+
+        private void Remove(int slot)
+        {
+            if (slot != local && runners[slot])
+            {
+                runners[slot].gameObject.SetActive(false);
+                Object.Destroy(runners[slot].gameObject);
+            }
+            runners[slot] = null;
+            presentation[slot] = null;
+        }
+
+        public void Dispose()
+        {
+            devices.Dispose();
+            if (runners[local])
+            {
+                runners[local].SetGrip(1, 1);
+                // 씬 전환 시 로봇 모델이 먼저 비활성화되더라도 원격 캐릭터 정리를 끝낸다.
+                var model = runners[local].GetComponentInChildren<RunnerVisual>(true);
+                if (model) model.ClearTint();
+            }
+            for (int i = 0; i < runners.Length; ++i) Remove(i);
+        }
+    }
+}

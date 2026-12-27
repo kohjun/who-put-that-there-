@@ -1,0 +1,24 @@
+using System.Numerics;
+
+namespace WhoPutThatThere
+{
+    /// <summary>한 틱을 끝낸 뒤 재시뮬레이션에 필요한 상태. 전송 방식과는 독립적이다.</summary>
+    public struct RunnerPose
+    {
+        public Vector3 Position;
+        public float Yaw;
+
+        // Velocity는 실제 변위에서 얻는 연출용 속도다. 충돌 전의 수평·수직 속도도 보존한다.
+        public Vector3 Velocity;
+        public Vector3 Planar;
+        public float Vertical;
+
+        public float Coyote;
+        public float Buffer;
+        public float Stun;
+        public float Dive;
+        public float Recovery;
+        public bool Grounded;
+        public bool UsedDive;
+    }
+}

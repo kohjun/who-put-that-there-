@@ -1,0 +1,67 @@
+# Who Put That There? GitHub Actions 실행 안내
+
+목표는 `main`에 코드를 올렸을 때 GitHub에서 Unity 컴파일, EditMode와 PlayMode 검사, Windows x64 빌드를 순서대로 통과한 ZIP을 받는 것이다. 워크플로 이름은 **Unity Windows**다. GitHub가 제공하는 Ubuntu VM에서 Unity 6000.0.75f1과 Windows Build Support (Mono)가 들어 있는 GameCI 이미지를 사용한다. 집 PC는 빌드 중 켜 둘 필요가 없다.
+
+## 1. 저장소에 처음 올리기
+
+GitHub **Code** 탭의 `main` 최상위에 `.github/workflows/unity-windows.yml`, `Assets`, `Packages`, `ProjectSettings`, `Tools`가 이미 있으면 2번으로 간다.
+
+1. 상용 소스 공개 여부를 결정한다. 공개 저장소의 소스와 실행 로그는 공개되고 읽기 권한이 있는 로그인 사용자는 빌드도 받을 수 있다. 기존 빈 저장소를 비공개로 전환하려면 **Settings → General → Danger Zone → Change repository visibility → Change visibility → Make private**에서 GitHub의 확인 절차를 마치고 상단 **Private** 표시를 확인한다.
+2. [GitHub Desktop](https://desktop.github.com/)에 로그인한다. **File → Clone repository… → URL**에서 자신의 빈 저장소 URL을 입력하고 새 폴더에 **Clone**한다. 이 프로젝트의 기존 주소는 `https://github.com/kohjun/who-put-that-there-.git`이다.
+3. ZIP의 압축을 풀고 `WhoPutThatThere` **안의 모든 파일과 폴더**를 방금 복제한 폴더 바로 아래에 복사한다. 탐색기 **보기 → 표시 → 숨긴 항목**을 켜고 `.github`, `.gitattributes`, `.gitignore`도 포함한다. 복제한 폴더의 `.git`은 그대로 둔다. `WhoPutThatThere/Assets`처럼 한 단계 더 중첩되면 워크플로를 찾지 못한다.
+4. GitHub Desktop의 **Changes**에서 위 파일, `Tools/CI/Checks.csproj`, `Tools/CI/packages.lock.json`을 확인한다. `.ulf`, `.alf`, 계정 정보, `Library`, `Builds`는 포함하면 안 된다. 현재 브랜치를 `main`으로 맞춘 뒤 **Summary**에 첫 커밋 설명을 쓰고 **Commit to main** 다음 **Publish branch** 또는 **Push origin**을 누른다.
+5. GitHub **Code** 탭에서 `.github/workflows/unity-windows.yml`을 확인한다. 첫 push 때 Unity 인증 항목이 모두 비어 있으면 독립 검사만 실행된다. 계정 등록 후 4번 절차로 전체 실행을 시작한다.
+
+## 2. Actions 허용 및 비용 확인
+
+- [저장소 Settings → Actions → General](https://github.com/kohjun/who-put-that-there-/settings/actions)에서 **Actions permissions**를 확인한다. 기본 설정으로 액션을 실행할 수 있으면 그대로 둔다. 조직이 선별 허용을 사용한다면 GitHub 소유 액션인 `actions/checkout`, `actions/setup-dotnet`, `actions/upload-artifact`와 워크플로에 고정한 `game-ci/unity-builder`, `game-ci/unity-test-runner`를 허용한다. 조직 정책이 막으면 관리자 확인이 필요하다.
+- **Workflow permissions**는 **Read repository contents and packages permissions**로 충분하다. 별도 GitHub 토큰과 PR 쓰기 권한은 필요 없다. 포크 PR에 비밀 값 전송을 허용하지 않는다. 워크플로와 게임 코드를 신뢰하는 사람에게만 쓰기 권한을 준다. 다른 사람의 변경을 `main`으로 병합하기 전에 실행 코드와 워크플로도 검토한다.
+- 비공개 저장소는 계정의 Actions 실행 시간과 아티팩트 저장량을 사용한다. 계정 **Settings → Billing and licensing → Usage**와 **Budgets and alerts**에서 잔여량과 한도를 확인한다. Windows 작업은 실행당 최대 90분, 독립 검사는 최대 15분이다. 기본 보관 기간은 7일이다.
+
+## 3. Unity 인증을 GitHub에 한 번 등록하기
+
+[GameCI 공식 활성화 절차](https://game.ci/docs/github/activation/)에 따라 본인 계정과 사용 조건에 맞는 한 가지 방식을 고른다. Unity 로그인 정보는 GitHub의 **Repository secrets**에서만 입력한다. 채팅, 코드, 커밋, Issues, Variables, 수동 실행 입력란에 남기지 않는다.
+
+### Unity Personal을 쓸 때
+
+1. [Unity Hub](https://unity.com/download)에 Unity ID로 로그인한다. **톱니바퀴 Preferences → Licenses → Add → Get a free personal license**를 선택하고 약관과 계정 자격을 확인한다. 이미 목록에 Personal이 있어도 파일이 없다면 Add 절차를 확인한다. 클라우드 빌드만을 위해 로컬 Editor나 Windows 모듈을 설치할 필요는 없다.
+2. Windows에서 **Win + R**을 눌러 `%ProgramData%\Unity`를 연다. `Unity_lic.ulf`를 메모장으로 열고 **Ctrl+A → Ctrl+C**로 XML 전체를 복사한다. macOS는 `/Library/Application Support/Unity/Unity_lic.ulf`, Linux는 `~/.local/share/unity3d/Unity/Unity_lic.ulf` 경로다. 경로, 파일명, Base64로 변환한 문자열을 붙이면 인증에 실패한다.
+3. [저장소 Settings → Secrets and variables → Actions](https://github.com/kohjun/who-put-that-there-/settings/secrets/actions)에서 **Secrets → Repository secrets → New repository secret**을 누른다. 아래 표의 이름을 **Name**, 값을 **Secret**에 입력하고 **Add secret**을 각각 누른다. 일반 텍스트 변수인 **Variables**에는 등록하지 않는다.
+
+| Name | Personal | 시리얼을 사용하는 Pro |
+| --- | --- | --- |
+| `UNITY_LICENSE` | 방금 복사한 .ulf 전체 | 등록하지 않음 |
+| `UNITY_EMAIL` | 해당 Unity ID의 로그인 이메일 | 시리얼에 할당된 Unity ID의 로그인 이메일 |
+| `UNITY_PASSWORD` | 같은 Unity 계정의 비밀번호 | 같은 Unity 계정의 비밀번호 |
+| `UNITY_SERIAL` | 등록하지 않음 | 할당받은 Unity 시리얼 |
+
+4. Personal은 위 세 항목을 등록한 뒤 GameCI 안내에 따라 Hub에서 로그아웃해 로컬 사용 좌석을 반환한다. 작업 중인 프로젝트를 먼저 저장하고 에디터를 닫는다. 인증 파일을 복사한 클립보드도 비운다. 계정 정책이 자동 로그인을 제한하면 관리자 또는 Unity 지원에 확인한다. 보안 설정을 낮추지 않는다.
+
+### Pro 시리얼을 쓸 때
+
+[Unity 구독 관리](https://id.unity.com/en/subscriptions)에서 사용 자격과 할당된 시리얼을 확인하고 표의 Pro 열 세 항목만 등록한다. 로컬에서 해당 좌석을 점유 중이면 **Unity Hub → Preferences → Licenses → 해당 라이선스 → Return license**로 먼저 반환한다. Personal과 Pro 방식을 바꿀 때는 이전 방식의 Secret을 지운다. 별도 라이선스 서버는 이 구성의 대상에서 제외했다.
+
+## 4. 실행하고 결과 받기
+
+1. [GitHub Actions](https://github.com/kohjun/who-put-that-there-/actions)에서 왼쪽 **Unity Windows → Run workflow**를 연다. **Branch**에서 **main**을 선택한다. **Unity 테스트 통과 후 Windows x64 빌드** 체크를 유지하고 초록색 **Run workflow**를 누른다. 체크를 해제하면 Unity 테스트까지만 실행한다. Secrets 변경만으로 새 실행이 시작되지는 않는다.
+2. 새 실행을 열어 **C# 및 로컬 멀티플레이 검사**와 **Unity 테스트 및 Windows x64** 두 작업을 확인한다. 회색으로 건너뛴 작업은 통과 건수에 넣지 않는다. Unity는 생성된 작업 폴더에서 Setup Project와 내부 Validate Project를 실행한다. 씬이나 프리팹을 미리 만들 필요가 없다.
+3. 실행 **Summary → Artifacts**에서 `Unity-Tests-실행번호-시도번호`에 해당하는 결과 XML과 `WhoPutThatThere-Windows-x64-실행번호-시도번호`를 내려받는다. 게임 ZIP은 **압축 풀기**로 모두 해제하고 **WhoPutThatThere.exe**를 실행한다. `UnityPlayer.dll`, `WhoPutThatThere_Data`, `MonoBleedingEdge`, 폰트 고지는 함께 보관한다.
+4. 같은 버전으로 Windows에서 직접 한글, 입력, 3D 화면, 소리, 실행 종료와 두 창 접속을 확인한다. 현재 제공되는 빌드는 코드 서명과 Steam 배포 전 시험용이다. [SETUP.md](SETUP.md)의 UGS 연결을 적용한 프로젝트 설정이 빌드에 들어가야 인터넷 대전이 가능하다. 로컬 방은 UGS가 필요 없다.
+
+| 이벤트 | 실행 범위 |
+| --- | --- |
+| `main` 대상 PR | Unity 인증 없이 .NET 8, NUnit, TCP, 검증 도구 테스트 |
+| `main` push · 등록 전 | 독립 검사만 실행하고 Summary에 Unity 미실행을 표시 |
+| `main` push · 등록 후 | 독립 검사 → Unity 컴파일·프로젝트 생성 → PlayMode 및 EditMode → Windows x64 ZIP |
+| 수동 실행 | `main`만 허용. 인증이 없거나 불완전하면 오류로 중단. Windows 빌드는 체크박스로 선택 |
+
+## 5. 실행이 실패하면
+
+- **Unity Windows가 안 보임** — 기본 브랜치 `main`의 최상위 경로, Actions 허용 정책과 첫 push 성공 여부를 확인한다. GitHub 웹 업로드에서 숨긴 폴더가 빠질 수 있다.
+- **인증 오류 / 198 / No valid Unity Editor license** — Secrets가 통합 이름 그대로 3개인지, 해당 계정의 .ulf 전체 또는 Pro 시리얼인지 확인한다. 사용 중인 좌석과 조직의 인증 정책을 확인한다. 정상 종료 때 GameCI가 반환을 요청한다. 실행을 강제 취소한 후에는 좌석 상태를 확인한다.
+- **이미지 다운로드 실패** — Docker Hub 요청 제한, 네트워크 또는 디스크 용량을 확인한다. 임시 제한이 해제되면 실행 화면 **Re-run jobs → Re-run failed jobs**를 누른다. 버전을 바꿀 때는 이미지 해시도 함께 갱신한다.
+- **컴파일 / 패키지 오류** — 처음 빨간색으로 표시된 단계에서 첫 `error CS`나 UPM 오류를 찾는다. GitHub VM의 패키지 복원은 로컬 Library에 의존하지 않는다.
+- **테스트 실패 / Windows ZIP 누락** — 실행 로그 및 생성된 XML에서 실패 항목을 찾는다. 결과 누락, 0건, 건너뜀, 모드가 다른 어셈블리, 잘못된 x64 파일과 필수 DLL 누락은 빌드를 차단한다. 첫 단계가 중단되면 결과 XML이 생기지 않을 수 있다. 빌드가 꺼진 수동 실행도 확인한다.
+- **민감한 정보** — 로그를 공유하기 전에 계정 정보, 시리얼과 토큰을 가린다. 값이 노출되면 즉시 교체하고 이전 실행 로그와 산출물 접근 범위를 확인한다.
+
+로컬에서 GitHub의 첫 작업을 재현하려면 Linux, .NET 8 SDK, Python 3.9 이상이 있는 환경의 프로젝트 루트에서 `bash Tools/CI/checks.sh`를 실행한다. Windows 에디터로 전체 검증하는 기존 `VerifyWindows.cmd` 사용법은 [SETUP.md](SETUP.md)에 있다.
