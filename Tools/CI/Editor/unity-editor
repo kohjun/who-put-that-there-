@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+# 인증이나 반환은 원래 실행기에 그대로 넘긴다. 프로젝트 메서드의 출력만 이 러너에 남긴다.
+folder=/opt/wptt-diagnostics:
+export PATH="${PATH//$folder/}"
+for arg in "$@"; do
+    case "$arg" in
+        WhoPutThatThere.EditorTools.ProjectSetup.Setup|WhoPutThatThere.EditorTools.WindowsBuild.Create)
+            set -o pipefail
+            umask 022
+            mkdir -p "$GITHUB_WORKSPACE/TestResults"
+            unity-editor "$@" 2>&1 | tee "$GITHUB_WORKSPACE/TestResults/${arg##*.}.log"
+            exit $?
+            ;;
+    esac
+done
+exec unity-editor "$@"
