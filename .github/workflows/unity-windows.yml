@@ -11,6 +11,10 @@ on:
         description: Unity 테스트 통과 후 Windows x64 빌드
         type: boolean
         default: true
+      project_id:
+        description: "이번 빌드만 사용할 공개 Unity Cloud Project ID (선택, 비우면 UNITY_PROJECT_ID 변수 사용)"
+        type: string
+        required: false
 
 permissions:
   contents: read
@@ -76,6 +80,12 @@ jobs:
       - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
         with:
           persist-credentials: false
+      - name: 인터넷 방용 Unity Cloud Project ID 형식 확인
+        id: cloud
+        if: github.event_name == 'push' || inputs.build_windows
+        env:
+          UNITY_PROJECT_ID: ${{ inputs.project_id || vars.UNITY_PROJECT_ID }}
+        run: python3 Tools/CI/cloud.py prepare
       - name: Unity 버전과 작업 공간 확인
         run: |
           grep -qx 'm_EditorVersion: 6000\.0\.75f1' ProjectSettings/ProjectVersion.txt || {
@@ -144,6 +154,9 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
 
+      - name: 생성한 Unity 프로젝트에 Windows 빌드용 Cloud 설정 적용
+        if: github.event_name == 'push' || inputs.build_windows
+        run: python3 Tools/CI/cloud.py configure
       - name: Windows x64 Mono 빌드
         if: github.event_name == 'push' || inputs.build_windows
         id: player
@@ -157,16 +170,18 @@ jobs:
           versioning: None
           allowDirtyBuild: true
           buildMethod: WhoPutThatThere.EditorTools.WindowsBuild.Create
+          customParameters: -wpttVerifyProject
       - name: Windows 실행 파일과 런타임 확인
         if: steps.player.outcome == 'success'
         run: |
           python3 Tools/CI/verify.py package Builds "$RUNNER_TEMP/WindowsPlayer"
+          python3 Tools/CI/cloud.py verify --player "$RUNNER_TEMP/WindowsPlayer"
           install -Dm644 Assets/_Project/Art/Fonts/OFL.txt "$RUNNER_TEMP/WindowsPlayer/ThirdPartyNotices/NotoSansKR-OFL.txt"
       - name: Windows 플레이어 ZIP 보관
         if: steps.player.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: WhoPutThatThere-Windows-x64-${{ github.run_number }}-${{ github.run_attempt }}
+          name: WhoPutThatThere-Windows-x64-${{ steps.cloud.outputs.mode }}-${{ github.run_number }}-${{ github.run_attempt }}
           path: ${{ runner.temp }}/WindowsPlayer/
           if-no-files-found: error
           retention-days: 7

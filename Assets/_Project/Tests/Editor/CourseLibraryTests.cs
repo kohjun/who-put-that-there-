@@ -1,0 +1,85 @@
+using System;
+using System.IO;
+using NUnit.Framework;
+
+namespace WhoPutThatThere.Tests
+{
+    public sealed class CourseLibraryTests
+    {
+        private string root;
+        private CourseLibrary library;
+
+        [SetUp]
+        public void Create()
+        {
+            root = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString("N"));
+            library = new CourseLibrary(root);
+        }
+
+        [TearDown]
+        public void Cleanup()
+        {
+            if (Directory.Exists(root)) Directory.Delete(root, true);
+        }
+
+        [Test]
+        public void SaveDoesNotReplaceAnOccupiedSlotWithoutConfirmation()
+        {
+            var original = CourseLibrary.Showcase();
+            Assert.That(library.Save(0, original, false, out string reason), Is.True, reason);
+            Assert.That(library.Save(0, CourseLayout.Template(), false, out _), Is.False);
+            Assert.That(library.Read(0, out var saved, out reason), Is.True, reason);
+            Assert.That(saved.Name, Is.EqualTo(original.Name));
+            Assert.That(saved.Devices.Count, Is.EqualTo(6));
+            Assert.That(library.Save(0, CourseLayout.Template(), true, out reason), Is.True, reason);
+            Assert.That(library.Read(0, out saved, out reason), Is.True, reason);
+            Assert.That(saved.IsCustom, Is.True);
+            Assert.That(library.Exists(1), Is.False);
+            Assert.That(Directory.GetFiles(Path.Combine(root, "Courses")).Length, Is.EqualTo(1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => library.Exists(-1));
+            Assert.Throws<ArgumentOutOfRangeException>(() => library.Exists(CourseLibrary.Slots));
+        }
+
+        [Test]
+        public void CorruptOrOversizedMapDoesNotReplaceTheActiveMap()
+        {
+            Assert.That(library.Save(1, CourseLayout.Template(), false, out _), Is.True);
+            var path = Path.Combine(root, "Courses", "Course2.wptt");
+            foreach (var data in new[] { new byte[] { 0, 1 }, new byte[CourseCodec.MaxBytes + 1] })
+            {
+                File.WriteAllBytes(path, data);
+                Assert.That(library.Read(1, out var layout, out _), Is.False);
+                Assert.That(layout, Is.Null);
+            }
+        }
+
+        [Test]
+        public void EditingTerrainPreservesDevicesAndUndoHistoryAcrossTestRuns()
+        {
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(CourseLayout.Template(), out string reason), Is.True, reason);
+            var editor = new CourseWorkshop(room);
+            room.Place(DeviceKind.JumpPad, 0, 13, 0, 0, 0);
+            Assert.That(room.Devices.Count, Is.EqualTo(1));
+            var unsupported = room.Layout.Clone();
+            Assert.That(unsupported.RemoveAt(unsupported.IndexAt(0, 13)), Is.True);
+            Assert.That(editor.Change(unsupported, out _), Is.False);
+            Assert.That(editor.CanUndo, Is.False);
+            var changed = room.Layout.Clone();
+            Assert.That(changed.Put(CourseTile.At(TileKind.Step, -10, 13, 1), out _), Is.True);
+            Assert.That(editor.Change(changed, out reason), Is.True, reason);
+            Assert.That(editor.Dirty, Is.True);
+            room.SetLabPlaying(true);
+            room.SetLabPlaying(false);
+            Assert.That(editor.Save(library, 4, "../", false, out _), Is.False);
+            Assert.That(editor.Save(library, 4, "스타트 공장", false, out reason), Is.True, reason);
+            Assert.That(editor.Dirty, Is.False);
+            Assert.That(editor.Undo(out reason), Is.True, reason);
+            Assert.That(room.Layout.IndexAt(-10, 13), Is.EqualTo(-1));
+            Assert.That(room.Devices.Count, Is.EqualTo(1));
+            Assert.That(library.Read(4, out var saved, out _), Is.True);
+            Assert.That(saved.Name, Is.EqualTo("스타트 공장"));
+            Assert.That(saved.IndexAt(-10, 13), Is.GreaterThanOrEqualTo(0));
+        }
+    }
+}

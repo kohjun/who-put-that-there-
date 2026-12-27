@@ -46,13 +46,15 @@ namespace WhoPutThatThere
             if (previewParts != null && valid != previousValidity)
             {
                 foreach (var part in previewParts)
-                    part.sharedMaterial = valid ? allowedPreview : blockedPreview;
+                    part.sharedMaterial = PreviewMaterial(valid);
                 previousValidity = valid;
             }
             SetSurface(solid, shaking, tick);
         }
 
         protected virtual void SetSurface(bool solid, bool shaking, int tick) { }
+
+        internal Material PreviewMaterial(bool valid) => valid ? allowedPreview : blockedPreview;
 
         private void MakePreview()
         {

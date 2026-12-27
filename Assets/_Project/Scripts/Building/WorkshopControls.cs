@@ -1,0 +1,228 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // UI, 마우스 좌표와 편집 명령을 연결한다. 변경을 승인하기 전에는 실제 충돌체를 만들지 않는다.
+    internal sealed class WorkshopControls
+    {
+        private readonly BuildController build;
+        private readonly CourseTerrain terrain;
+        private readonly BuildHud hud;
+        private readonly LocalMultiplayer game;
+        internal readonly CourseWorkshop Edits;
+        private RoomSession Room => game.Room;
+        internal CourseLibrary Library => game.Library;
+        internal bool TerrainTab { get; private set; }
+        internal int Tool { get; private set; } = -1;
+        internal bool Erasing { get; private set; }
+        internal int Height { get; private set; }
+        private int rotation;
+        private CourseTile? lastTile;
+        private CourseLayout lastLayout;
+        private int lastDeviceCount;
+        private bool valid;
+        private string hint;
+        internal string Hint { get; private set; }
+        internal int EraseDevice { get; private set; } = -1;
+        internal int EraseTile { get; private set; } = -1;
+
+        internal WorkshopControls(BuildController controller, LocalMultiplayer session, CourseTerrain view,
+            CourseWorkshop changes, BuildHud panel)
+        {
+            build = controller;
+            terrain = view;
+            hud = panel;
+            game = session;
+            Edits = changes;
+            TerrainTab = Room.Layout.IsCustom;
+        }
+
+        internal void HideCursor()
+        {
+            terrain.HidePreview();
+            Hint = null;
+            EraseDevice = EraseTile = -1;
+        }
+
+        internal void Deselect()
+        {
+            HideCursor();
+            build.ClearPreview();
+            lastTile = null;
+            Erasing = false;
+            Tool = -1;
+            hud.ClearNotice();
+        }
+
+        internal void SetTab(bool terrainTab)
+        {
+            Deselect();
+            TerrainTab = terrainTab && Room.Layout.IsCustom;
+        }
+
+        internal void Choose(int index)
+        {
+            Deselect();
+            Tool = index;
+            rotation = 0;
+            if (!TerrainTab) build.Select(index);
+            else if ((TileKind)index == TileKind.Start) build.Focus(8);
+            else if ((TileKind)index == TileKind.Finish) build.Focus(103);
+        }
+
+        internal void AdjustHeight(int delta) =>
+            Height = Mathf.Clamp(Height + delta, CourseLayout.MinHeight, CourseLayout.MaxHeight);
+
+        internal void Erase()
+        {
+            Deselect();
+            Erasing = true;
+        }
+
+        internal void Undo()
+        {
+            Deselect();
+            if (!Edits.Undo(out string error)) hud.ShowNotice(error);
+            if (!Room.Layout.IsCustom) TerrainTab = false;
+        }
+
+        internal bool Replace(CourseLayout next, bool loaded)
+        {
+            if (!Edits.Change(next, out string error, loaded))
+            {
+                hud.ShowNotice(error);
+                return false;
+            }
+            SetTab(next.IsCustom);
+            build.Focus(28);
+            return true;
+        }
+
+        internal void Exit() => game.ExitLab();
+
+        internal void Test()
+        {
+            Deselect();
+            Room.SetLabPlaying(true);
+        }
+
+        internal bool HandleShortcuts()
+        {
+            if (!Application.isFocused) return false;
+            bool escape = Input.GetKeyDown(KeyCode.Escape);
+            if (hud.DialogOpen)
+            {
+                if (escape) hud.CloseDialog();
+                return true;
+            }
+            if (Input.GetKeyDown(KeyCode.F2)) { hud.RequestExit(); return true; }
+            if (Input.GetKeyDown(KeyCode.F5)) { Test(); return true; }
+            if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
+            {
+                if (Input.GetKeyDown(KeyCode.Z)) Undo();
+                if (Input.GetKeyDown(KeyCode.S)) hud.RequestSave();
+                return true;
+            }
+            if (Input.GetMouseButtonDown(1) || escape)
+            {
+                if (build.PickingExit) build.Cancel();
+                else Deselect();
+                return true;
+            }
+            if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.X)) { Erase(); return true; }
+            for (int i = 0; i < 6; ++i)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { Choose(i); return true; }
+            return false;
+        }
+
+        internal bool UseTool(bool inWorld, Vector3 mouse, bool canClick)
+        {
+            if (!Erasing && !TerrainTab) return false;
+            if (Input.GetKeyDown(KeyCode.R)) { rotation = (rotation + 1) % 4; canClick = false; }
+            if (Input.GetKeyDown(KeyCode.PageUp)) { AdjustHeight(1); canClick = false; }
+            if (Input.GetKeyDown(KeyCode.PageDown)) { AdjustHeight(-1); canClick = false; }
+            if (!inWorld || (!Erasing && Tool < 0)) { HideCursor(); return true; }
+            var ray = build.Lens.ScreenPointToRay(mouse);
+            if (ray.direction.y >= 0) return true;
+            bool click = canClick && Input.GetMouseButtonDown(0);
+            if (Erasing) PickErase(ray, click);
+            else PickTile(ray, click);
+            return true;
+        }
+
+        private void PickTile(Ray ray, bool confirm)
+        {
+            float height = Tool >= (int)TileKind.Start ? 0 : Height;
+            var at = ray.GetPoint((height - ray.origin.y) / ray.direction.y);
+            var tile = CourseTile.At((TileKind)Tool, Mathf.RoundToInt(at.x), Mathf.RoundToInt(at.z), Height, rotation);
+            // 광장 위치도 실제로 보이는 영역에서만 이동한다.
+            bool onGate = !tile.IsGate || (Mathf.Abs(at.z - tile.Z) <= CourseLayout.GateSize * .5f && Mathf.Abs(at.x - tile.X) <= 1);
+            if (lastLayout != Room.Layout || !lastTile.HasValue || !lastTile.Value.Equals(tile) ||
+                lastDeviceCount != Room.Devices.Count)
+            {
+                lastLayout = Room.Layout;
+                lastTile = tile;
+                lastDeviceCount = Room.Devices.Count;
+                valid = lastLayout.CanPut(tile, out hint);
+                if (valid && lastDeviceCount > 0)
+                {
+                    var candidate = lastLayout.Clone();
+                    valid = candidate.Put(tile, out hint) && Room.CanUseLayout(candidate, out hint);
+                }
+                if (valid) hint = WorkshopText.Position(tile);
+            }
+            Hint = onGate ? hint : WorkshopText.MoveGate;
+            terrain.Preview(tile, valid && onGate);
+            if (!confirm || !valid || !onGate) return;
+            var changed = Room.Layout.Clone();
+            if (!changed.Put(tile, out string error) || !Edits.Change(changed, out error)) hud.ShowNotice(error);
+            else HideCursor();
+        }
+
+        private void PickErase(Ray ray, bool confirm)
+        {
+            EraseDevice = EraseTile = -1;
+            // 장치에는 모두 물리 콜라이더가 있지 않다. 배치에 썼던 상판과 입·출구를 직접 검사한다.
+            for (int i = Room.Devices.Count - 1; i >= 0; --i)
+            {
+                var d = Room.Devices[i];
+                var spec = Room.Spec(d.Kind);
+                if (Hit(ray, d.Position, spec, d.Rotation) ||
+                    d.Kind == DeviceKind.TeleportPortal && Hit(ray, d.Exit, spec, d.Rotation))
+                {
+                    EraseDevice = i;
+                    break;
+                }
+            }
+            if (EraseDevice >= 0)
+            {
+                Hint = BuildText.Names[(int)Room.Devices[EraseDevice].Kind] + WorkshopText.Remove;
+                if (!confirm) return;
+                var before = Room.Layout.Clone();
+                if (Room.RemoveLabDevice(EraseDevice)) Edits.Remember(before);
+            }
+            else
+            {
+                int index = Room.Layout.IsCustom ? terrain.Pick(ray) : -1;
+                if (index < 0 || Room.Layout.Tiles[index].IsGate)
+                {
+                    Hint = WorkshopText.EraseTip;
+                    return;
+                }
+                EraseTile = index;
+                Hint = Room.Layout.Tiles[index].Label + WorkshopText.Remove;
+                if (!confirm) return;
+                var changed = Room.Layout.Clone();
+                if (changed.RemoveAt(index) && !Edits.Change(changed, out string reason)) hud.ShowNotice(reason);
+            }
+            HideCursor();
+        }
+
+        private static bool Hit(Ray ray, System.Numerics.Vector3 center, DeviceSpec spec, int turn)
+        {
+            var point = ray.GetPoint((center.Y - ray.origin.y) / ray.direction.y);
+            return Mathf.Abs(point.x - center.X) <= (turn % 2 == 0 ? spec.Width : spec.Depth) * .5f &&
+                   Mathf.Abs(point.z - center.Z) <= (turn % 2 == 0 ? spec.Depth : spec.Width) * .5f;
+        }
+    }
+}

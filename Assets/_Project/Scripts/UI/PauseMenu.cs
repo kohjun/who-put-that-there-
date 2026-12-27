@@ -48,11 +48,15 @@ namespace WhoPutThatThere
                 return;
             }
             if (!Input.GetKeyDown(KeyCode.Escape)) return;
+            if (input.ExternalSimulation && TryGetComponent<LocalMultiplayer>(out var game) && game.Room.IsLab)
+                return;
             if (!IsOpen) OpenMenu(false);
             else if (page != Page.Home) page = Page.Home;
             else if (title) page = Page.Quit;
             else Close();
         }
+
+        internal void ShowTitle() => OpenMenu(true);
 
         private void OpenMenu(bool initial)
         {
@@ -93,7 +97,7 @@ namespace WhoPutThatThere
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
             float w = Screen.width / scale, h = Screen.height / scale;
-            float height = page == Page.Settings ? 592 : page == Page.Home ? 512 : 300;
+            float height = page == Page.Settings ? 592 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
             var matrix = GUI.matrix;
             int depth = GUI.depth;
             GUI.depth = -100;
@@ -134,12 +138,21 @@ namespace WhoPutThatThere
             bool resume = !title && Button(48, 165, 584, Copy.Resume, Gold);
             bool practice = Button(48, 249, 284, !title && !multiplayer ? Copy.Retry : Copy.Solo, title ? Gold : Mint);
             bool rooms = Button(348, 249, 284, Copy.Multi, Mint);
-            bool settings = Button(48, 333, 284, Copy.Settings, Well);
-            bool quit = Button(348, 333, 284, Copy.Quit, Well);
+            bool lab = !multiplayer && Button(48, 333, 284, WorkshopText.Lab, Gold);
+            bool editor = !multiplayer && Button(348, 333, 284, WorkshopText.Editor, Mint);
+            float bottom = multiplayer ? 333 : 417;
+            bool settings = Button(48, bottom, 284, Copy.Settings, Well);
+            bool quit = Button(348, bottom, 284, Copy.Quit, Well);
             bool saved = Time.unscaledTime < savedUntil;
-            Text(0, 426, 680, 42, saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
+            Text(0, bottom + 93, 680, 42, saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
 
             if (resume) Close();
+            else if (lab || editor)
+            {
+                Close();
+                solo.OpenMultiplayer();
+                solo.GetComponent<LocalMultiplayer>().OpenLab(editor);
+            }
             else if (practice || rooms)
             {
                 if (multiplayer) page = practice ? Page.LeaveForSolo : Page.LeaveForMenu;

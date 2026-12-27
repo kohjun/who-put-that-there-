@@ -4,12 +4,12 @@ using System.Text;
 
 namespace WhoPutThatThere
 {
-    internal enum Packet : byte { Hello, Reject, Roster, Ready, Input, Snapshot, Heartbeat, Deal, BuildRequest, Accepted, Denied, Clock }
+    internal enum Packet : byte { Hello, Reject, Roster, Ready, Input, Snapshot, Heartbeat, Deal, BuildRequest, Accepted, Denied, Clock, Course }
 
     // TCP 프레임 안에서는 고정 순서의 little-endian 필드를 사용한다.
     internal static class RoomProtocol
     {
-        public const int Version = 0x57500803;
+        public const int Version = 0x57500900;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         public static bool ValidName(string name)
@@ -18,6 +18,16 @@ namespace WhoPutThatThere
             foreach (char c in name)
                 if (!char.IsLetterOrDigit(c) && c != ' ' && c != '-' && c != '_') return false;
             return true;
+        }
+
+        // 최대 240개 장치의 순번을 1바이트로 유지한다. 255는 장치 귀속이 없는 경우다.
+        public static void WriteCause(BinaryWriter writer, int index) =>
+            writer.Write(index < 0 ? byte.MaxValue : (byte)index);
+
+        public static int ReadCause(BinaryReader reader)
+        {
+            byte value = reader.ReadByte();
+            return value == byte.MaxValue ? -1 : value;
         }
 
         public static void WriteSpec(BinaryWriter w, DeviceSpec spec)

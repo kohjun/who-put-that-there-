@@ -41,13 +41,17 @@ namespace WhoPutThatThere
                 throw new ArgumentException("장치 정의 수를 확인하세요.", nameof(definitions));
             for (int i = 0; i < definitions.Length; ++i)
                 if (!definitions[i].Valid((DeviceKind)i)) throw new ArgumentException("장치 설정을 확인하세요.");
-            field = map;
+            skyField = field = map;
             Array.Copy(definitions, localSpecs, definitions.Length);
         }
 
-        private void ClearBuild(bool keepDevices = false)
+        private void ClearBuild(bool keepDevices = false, bool loadPreset = false)
         {
-            if (!keepDevices) devices.Clear();
+            if (!keepDevices)
+            {
+                devices.Clear();
+                if (loadPreset && Layout != null) devices.AddRange(Layout.Devices);
+            }
             Array.Fill(TriggerTicks, -1);
             foreach (var player in Players)
             {
@@ -61,7 +65,7 @@ namespace WhoPutThatThere
 
         private void BeginBuild()
         {
-            ClearBuild(Round > 1);
+            ClearBuild(Round > 1, true);
             State = RoomState.Building;
             deadline = now + BuildDuration;
             SendRoster();
@@ -106,12 +110,17 @@ namespace WhoPutThatThere
         private bool CheckRequest(int slot, PlacedDevice request, bool entryOnly,
             out PlacedDevice result, out string reason)
         {
-            request.Owner = slot;
+            request.Owner = IsLab ? -1 : slot;
             request.Round = Round;
             result = request;
             reason = "지금은 설치할 수 없습니다.";
             if (State != RoomState.Building || BuildRemaining <= 0 || slot < 0 ||
                 Players[slot] == null || Players[slot].Built) return false;
+            if (IsLab && devices.Count >= MaxPresetDevices)
+            {
+                reason = $"기본 장치는 최대 {MaxPresetDevices}개까지 배치할 수 있습니다.";
+                return false;
+            }
             reason = "받은 카드 중 하나를 선택하세요.";
             if (Array.IndexOf(Players[slot].Cards, request.Kind) < 0) return false;
             return field.Validate(request, specs, devices, entryOnly, out result, out reason);
@@ -126,6 +135,17 @@ namespace WhoPutThatThere
         {
             if (State != RoomState.Building || BuildPending || Players[LocalSlot].Built) return;
             BuildMessage = string.Empty;
+            if (IsLab)
+            {
+                if (skip) return;
+                if (CheckRequest(0, request, false, out var placed, out string reason))
+                {
+                    devices.Add(placed);
+                    Layout.Devices.Add(placed);
+                }
+                else BuildMessage = reason;
+                return;
+            }
             if (IsHost)
             {
                 ResolveBuild(LocalSlot, skip, request);
@@ -217,6 +237,17 @@ namespace WhoPutThatThere
             Broadcast(output.ToArray());
         }
 
+        private static DeviceSpec[] ReadDefinitions(BinaryReader reader)
+        {
+            var definitions = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < definitions.Length; ++i)
+            {
+                definitions[i] = RoomProtocol.ReadSpec(reader);
+                if (!definitions[i].Valid((DeviceKind)i)) throw new InvalidDataException();
+            }
+            return definitions;
+        }
+
         private void ReadBuildUpdate(Packet kind, BinaryReader r)
         {
             if (State != RoomState.Building || r.ReadInt32() != RaceId) throw new InvalidDataException();
@@ -232,12 +263,7 @@ namespace WhoPutThatThere
                             throw new InvalidDataException();
                     }
                     // 다른 방의 설정을 로컬 설정에 덮어쓰지 않는다. 검증을 마친 전체 묶음만 사용한다.
-                    var received = new DeviceSpec[DeviceSpec.Count];
-                    for (int i = 0; i < received.Length; ++i)
-                    {
-                        received[i] = RoomProtocol.ReadSpec(r);
-                        if (!received[i].Valid((DeviceKind)i)) throw new InvalidDataException();
-                    }
+                    var received = ReadDefinitions(r);
                     Players[LocalSlot].Cards = cards;
                     specs = received;
                     // 설치 마감은 직전 명단의 시각을 따른다. 카드 수신 지연만큼 다시 늘리지 않는다.

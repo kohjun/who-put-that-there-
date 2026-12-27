@@ -48,7 +48,7 @@ namespace WhoPutThatThere
             if (!host && !RoomInvite.TryRead(code, out code))
                 throw new InvalidOperationException("참가 코드의 영문과 숫자를 확인하세요.");
             if (!RoomInvite.HasProject(Application.cloudProjectId))
-                throw new InvalidOperationException("Unity Cloud 연결이 필요합니다. 프로젝트 소유자가 Services 연결 후 다시 빌드하세요.");
+                throw new InvalidOperationException("이 빌드에는 Unity Cloud 연결이 없습니다. 방장에게 UGS 빌드 ZIP을 받아 주세요.");
 
             var failure = "Unity 서비스 초기화에 실패했습니다. 프로젝트 연결과 인터넷을 확인하세요.";
             RelayRoomTransport room = null;

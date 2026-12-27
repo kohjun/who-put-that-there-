@@ -16,6 +16,8 @@ namespace WhoPutThatThere
         internal Camera Lens { get; private set; }
         internal RoomPlayer Local => Room.Players[Room.LocalSlot];
         internal bool Choosing => selection < 0;
+        internal WorkshopControls Lab { get; private set; }
+        internal int Selection => selection;
         internal DeviceKind Kind => Local.Cards[selection];
         public bool PickingExit { get; private set; }
         internal Vector3 Entrance { get; private set; }
@@ -24,7 +26,7 @@ namespace WhoPutThatThere
         internal bool Valid { get; private set; }
         internal string Reason { get; private set; }
         internal int Rotation { get; private set; }
-        internal bool CanEdit => Active && Local.Cards?.Length == 3 && !Local.Built &&
+        internal bool CanEdit => Active && Local.Cards?.Length == (Room.IsLab ? DeviceSpec.Count : 3) && !Local.Built &&
             !Room.BuildPending && Room.BuildRemaining > 0;
 
         private BuildHud hud;
@@ -52,6 +54,20 @@ namespace WhoPutThatThere
             ApplyView();
         }
 
+        internal void AttachWorkshop(LocalMultiplayer game, CourseTerrain terrain, CourseWorkshop edits)
+        {
+            Lab = new WorkshopControls(this, game, terrain, edits, hud);
+            if (Room.RaceId == 1) Focus(28);
+        }
+
+        internal void Focus(float z, bool overview = false)
+        {
+            pivot = new Vector3(-3, 0, z);
+            yaw = 0;
+            zoom = overview ? 76 : 27;
+            ApplyView();
+        }
+
         private bool Active => Lens && Room != null && Room.State == RoomState.Building &&
             (uint)Room.LocalSlot < Room.Players.Length && Local != null;
 
@@ -66,8 +82,10 @@ namespace WhoPutThatThere
             if (!Active) return;
             HasTarget = false;
             if (Local.Built && !Choosing) ClearPreview();
+            if (Lab != null && Lab.HandleShortcuts()) return;
             if (!Application.isFocused)
             {
+                Lab?.HideCursor();
                 if (ghost) ghost.gameObject.SetActive(false);
                 return;
             }
@@ -76,6 +94,7 @@ namespace WhoPutThatThere
             bool inWorld = Lens.pixelRect.Contains(mouse) && !hud.OverControls(mouse);
             MoveView(mouse, inWorld);
             if (!CanEdit) return;
+            if (Lab != null && Lab.UseTool(inWorld, mouse, Time.frameCount != focusFrame)) return;
             if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape))
             {
                 Cancel();
@@ -83,6 +102,7 @@ namespace WhoPutThatThere
             }
             int key = Input.GetKeyDown(KeyCode.Alpha1) ? 0 : Input.GetKeyDown(KeyCode.Alpha2) ? 1 :
                 Input.GetKeyDown(KeyCode.Alpha3) ? 2 : -1;
+            if (Lab != null) key = -1;
             if (key >= 0) Select(key);
             if (Choosing) return;
             bool rotating = Input.GetKeyDown(KeyCode.R);
@@ -186,6 +206,15 @@ namespace WhoPutThatThere
         {
             // 높은 피스톤 사이에서는 y=0 평면만 쓰면 클릭한 점과 한 칸 이상 어긋난다.
             // 근처 후보의 실제 높이에서 광선과 만나는 칸을 찾는다.
+            if (Room.Layout?.IsCustom == true)
+            {
+                // 단차가 큰 사용자 코스에서 실제 지지면 높이의 0.5 m 단위 교점부터 검사한다.
+                for (float y = CourseLayout.MaxHeight; y >= CourseLayout.MinHeight; y -= .5f)
+                {
+                    var cell = Snap(ray.GetPoint((y - ray.origin.y) / ray.direction.y));
+                    if (CheckPoint(cell, out var target, out _) && Mathf.Approximately(target.y, y)) return target;
+                }
+            }
             Vector3 center = Snap(ground);
             float half = BuildField.Grid * .5f;
             float nearest = float.PositiveInfinity;
@@ -258,7 +287,21 @@ namespace WhoPutThatThere
                 return true;
             }
             var start = PickingExit ? Entrance : Target;
+            var previous = Lab != null ? Room.Layout.Clone() : null;
             Room.Place(Kind, start.x, start.z, Rotation, PickingExit ? Target.x : 0, PickingExit ? Target.z : 0);
+            if (previous != null && previous.Devices.Count < Room.Devices.Count)
+            {
+                Lab.Edits.Remember(previous);
+                int repeat = selection;
+                int rotation = Rotation;
+                if (PickingExit)
+                {
+                    ClearPreview();
+                    Select(repeat);
+                    Rotation = rotation;
+                }
+                HasTarget = false;
+            }
             if (!Active || Local.Built) ClearPreview();
             return true;
         }
@@ -275,7 +318,7 @@ namespace WhoPutThatThere
             Destroy(view.gameObject);
         }
 
-        private void ClearPreview()
+        internal void ClearPreview()
         {
             Remove(ghost);
             Remove(entranceGhost);
@@ -288,6 +331,8 @@ namespace WhoPutThatThere
         private void OnDisable()
         {
             ClearPreview();
+            Lab?.HideCursor();
+            Lab = null;
             if (!Lens) return;
             Lens.orthographic = oldOrthographic;
             Lens.orthographicSize = oldSize;

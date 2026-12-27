@@ -230,6 +230,72 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.Room.CanStart, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator DeviceLabBuildsAllSixAndRestoresTheOriginalRace()
+        {
+            var spawn = trial.Course.Spawn;
+            var goal = trial.Course.Goal;
+            host.OpenLab(false);
+            yield return null;
+            Assert.That(host.Room.IsLab, Is.True, host.Message);
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(DeviceSpec.Count));
+            Assert.That(host.Lens.orthographic, Is.True);
+            var controller = host.GetComponent<BuildController>();
+            controller.Select((int)DeviceKind.JumpPad);
+            Assert.That(controller.AimAt(new Vector3(3, 0, 13), true), Is.True);
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(7));
+            Assert.That(host.Room.RemoveLabDevice(0), Is.True);
+            yield return null;
+            Assert.That(host.Room.SetLabLayout(CourseLayout.Template(), out var reason), Is.True, reason);
+            yield return null;
+            Assert.That(trial.Course.Goal, Is.Not.SameAs(goal));
+            Assert.That(goal.gameObject.activeInHierarchy, Is.False);
+            for (int i = 0; i < 2; i++)
+            {
+                host.Room.SetLabPlaying(true);
+                yield return null;
+                Assert.That(host.Lens.orthographic, Is.False);
+                Assert.That(host.Runner(0), Is.SameAs(trial.Runner.transform));
+                Assert.That(trial.Runner.GetComponent<LocalPlayerInput>().enabled, Is.True);
+                host.Room.SetLabPlaying(false);
+                yield return null;
+                Assert.That(host.Lens.orthographic, Is.True);
+            }
+            host.BackToSolo();
+            Assert.That(trial.Course.Spawn, Is.SameAs(spawn));
+            Assert.That(trial.Course.Goal, Is.SameAs(goal));
+            Assert.That(goal.gameObject.activeInHierarchy, Is.True);
+            Assert.That(trial.enabled, Is.True);
+            Assert.That(host.Lens.orthographic, Is.False);
+        }
+
+        [UnityTest]
+        public IEnumerator HostSendsCustomTrackAndNeutralDevicesBeforeTheDeal()
+        {
+            host.Host("방장", 0, 0);
+            client.Join("친구", 1, host.Room.Port);
+            yield return Until(() => client.State == RoomState.Lobby);
+            var layout = CourseLayout.Template();
+            layout.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.IceFloor, Position = new System.Numerics.Vector3(0, 0, 13)
+            });
+            Assert.That(host.Room.SelectCourse(layout, out var reason), Is.True, reason);
+            yield return Until(() => client.Layout != null && client.RaceId == host.Room.RaceId);
+            Assert.That(client.Layout.Tiles.Count, Is.EqualTo(layout.Tiles.Count));
+            client.ToggleReady();
+            yield return Until(() => host.Room.CanStart);
+            host.StartMatch();
+            yield return Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == 3);
+            Assert.That(client.Devices.Count, Is.EqualTo(1));
+            Assert.That(client.Devices[0].Owner, Is.EqualTo(-1));
+            Assert.That(client.Devices[0].Position, Is.EqualTo(host.Room.Devices[0].Position));
+            host.Room.SkipBuild();
+            client.SkipBuild();
+            yield return Until(() => client.State == RoomState.Countdown && host.Runner(1));
+            Assert.That(trial.Course.Goal.transform.position.z, Is.EqualTo(111).Within(.01f));
+        }
+
         [UnityTearDown]
         public IEnumerator Cleanup()
         {

@@ -16,6 +16,11 @@ namespace WhoPutThatThere
         private BuildController building;
         private CourseDevices construction;
         private int buildingRace;
+        private CourseTerrain terrain;
+        private CourseLayout applied;
+        private CourseWorkshop workshop;
+        private int renderedDevices;
+        public CourseLibrary Library { get; private set; }
         private int spectatedTeleports;
         private bool wasRunningInBackground;
         private bool reset;
@@ -36,6 +41,8 @@ namespace WhoPutThatThere
         public void Open(SoloTrial practice, LocalPlayerInput input, RaceCamera cameraRig)
         {
             solo = practice;
+            Library ??= new CourseLibrary(Application.persistentDataPath);
+            terrain ??= new CourseTerrain(solo.Course);
             controls = input;
             view = cameraRig;
             Lens = view.GetComponent<Camera>();
@@ -75,6 +82,23 @@ namespace WhoPutThatThere
             Room.Scores = match ? match.Scores : new ScoreRules();
             Room.ConfigureBuild(SkyBuildField.Read(solo.Course), definitions);
             return true;
+        }
+
+        public void OpenLab(bool custom)
+        {
+            if (Busy || Room.State != RoomState.Menu || !PrepareDevices()) return;
+            if (!Room.StartLab(custom ? CourseLayout.Template() : CourseLibrary.Showcase(), out string reason))
+            {
+                Room.Leave(reason);
+                return;
+            }
+            workshop = new CourseWorkshop(Room);
+        }
+
+        internal void ExitLab()
+        {
+            BackToSolo();
+            if (TryGetComponent<PauseMenu>(out var menu)) menu.ShowTitle();
         }
 
         public void Host(string name, int color, int port)
@@ -140,8 +164,21 @@ namespace WhoPutThatThere
         {
             pair = null;
             Room.Leave();
+            workshop = null;
             // OnGUI에서 나간 경우에도 다음 Update까지 카메라와 커서를 붙잡아 두지 않는다.
             ClearRound();
+            ApplyLayout(null);
+        }
+
+        private void ApplyLayout(CourseLayout layout)
+        {
+            if (ReferenceEquals(layout, applied)) return;
+            applied = layout;
+            if (!solo || !solo.Course) return;
+            terrain.Apply(layout);
+            if (!solo.Runner) return;
+            solo.Runner.Respawn(solo.Course.Spawn.position, solo.Course.Spawn.rotation);
+            if (view && view.enabled) view.Snap();
         }
 
         public void BackToSolo()
@@ -162,7 +199,17 @@ namespace WhoPutThatThere
                 Room.ToggleReady();
             if (!controls.MenuOpen && Room.State >= RoomState.Building && Application.isFocused)
             {
-                if (Input.GetKeyDown(KeyCode.F2)) Leave();
+                if (Room.IsLab)
+                {
+                    // 편집 단계의 단축키는 글자 입력과 충돌하지 않도록 편집기에서만 읽는다.
+                    if (Room.State == RoomState.Racing)
+                    {
+                        if (Input.GetKeyDown(KeyCode.F5) || Input.GetKeyDown(KeyCode.Escape) ||
+                            Input.GetKeyDown(KeyCode.F2)) Room.SetLabPlaying(false);
+                        else if (Input.GetKeyDown(KeyCode.T)) Room.SetLabPlaying(true);
+                    }
+                }
+                else if (Input.GetKeyDown(KeyCode.F2)) Leave();
                 else if (Input.GetKeyDown(KeyCode.F3)) ReturnToLobby();
                 else if (Room.State == RoomState.Racing && !Room.IsMatch) reset |= Input.GetKeyDown(KeyCode.T);
             }
@@ -177,6 +224,9 @@ namespace WhoPutThatThere
                 StopRace();
             // 한 번의 Poll에서 이전 설치 종료와 다음 라운드 시작을 모두 받았을 수 있다.
             if (construction != null && buildingRace != Room.RaceId) StopBuilding(false);
+            // 대기실·연결 종료 시에도 바뀐 코스의 충돌체와 시작점을 즉시 맞춘다.
+            bool changed = !ReferenceEquals(applied, Room.Layout);
+            ApplyLayout(Room.Layout);
             if (Room.State == RoomState.Building)
             {
                 if (construction == null)
@@ -186,10 +236,17 @@ namespace WhoPutThatThere
                     if (!building) building = gameObject.AddComponent<BuildController>();
                     building.enabled = true;
                     building.Configure(Room, Lens, practiceHud.KoreanFont);
+                    if (Room.IsLab) building.AttachWorkshop(this, terrain, workshop);
                     buildingRace = Room.RaceId;
                     construction = new CourseDevices(Room);
                 }
+                else if (Room.IsLab && (changed || renderedDevices > Room.Devices.Count))
+                {
+                    // 편집기는 삭제와 되돌리기를 허용한다. 경기 중에는 승인된 순번을 유지한다.
+                    construction.Dispose();
+                }
                 construction.AddApproved();
+                renderedDevices = Room.Devices.Count;
                 return;
             }
 
@@ -298,6 +355,10 @@ namespace WhoPutThatThere
             Application.runInBackground = wasRunningInBackground;
         }
 
-        private void OnDestroy() => Room.Dispose();
+        private void OnDestroy()
+        {
+            terrain?.Dispose();
+            Room.Dispose();
+        }
     }
 }

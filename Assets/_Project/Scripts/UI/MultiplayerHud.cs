@@ -27,6 +27,8 @@ namespace WhoPutThatThere
         private bool copied, pasted, hideMessage;
         private MatchHud match;
         private int colorIndex;
+        private CourseShelf coursePicker;
+        private string courseWarning;
         private GUIStyle label, field;
         private readonly GUIContent measure = new GUIContent();
         private readonly Rect[] nameplates = new Rect[RoomSession.Capacity];
@@ -92,13 +94,15 @@ namespace WhoPutThatThere
                 Panel(0, 0, w, h, Shade, 0);
                 bool lobby = room.State == RoomState.Lobby;
                 bool connecting = room.State == RoomState.Connecting || game.Busy;
+                if (!lobby || !room.IsHost) coursePicker = null;
                 float width = lobby ? 1056 : 784;
                 float height = lobby ? 648 : connecting ? 276 : 552;
                 GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
                 try
                 {
                     Panel(0, 0, width, height, Ink, 32);
-                    if (lobby) DrawLobby(room);
+                    if (coursePicker != null) DrawCoursePicker(room);
+                    else if (lobby) DrawLobby(room);
                     else if (connecting) DrawConnecting();
                     else DrawMenu();
                 }
@@ -182,7 +186,9 @@ namespace WhoPutThatThere
             bool validPort = int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
                 && port >= 1024 && port <= 65535;
             bool validName = RoomProtocol.ValidName(nickname);
-            Text(40, 347, 704, 36, online ? MatchText.Help : Copy.Help, 16, Muted);
+            bool configured = !online || RoomInvite.HasProject(Application.cloudProjectId);
+            Text(40, 347, 704, 36, !configured ? "로컬 빌드입니다. 인터넷 방에는 UGS 버전 ZIP이 필요합니다." :
+                online ? MatchText.Help : Copy.Help, 16, configured ? Muted : Gold);
             bool pasteNotice = online && Time.unscaledTime < pasteUntil;
             string warning = pasteNotice ? pasted ? MatchText.Pasted : MatchText.InvalidClipboard :
                 !online && !validPort ? Copy.PortError :
@@ -270,10 +276,16 @@ namespace WhoPutThatThere
                 copyNotice && copied ? MatchText.Copied : MatchText.CopyCode, Mint, !string.IsNullOrEmpty(code));
             bool solo = Button(710, 38, 148, 46, Copy.Solo, Well);
             bool leave = Button(872, 38, 148, 46, Copy.Leave, Well);
+            Panel(36, 110, 984, 48, Well, 13);
+            Text(55, 110, 75, 48, "코스", 16, Muted, true);
+            Text(129, 110, 396, 48, room.Layout?.Name ?? WorkshopText.Sky, 19, Gold, true);
+            Text(526, 110, 325, 48, room.Layout == null ? "기본 코스" :
+                $"사전 장치 {room.Layout.Devices.Count}개    ·    자동 공유", 16, Paper);
+            bool choose = room.IsHost && Button(862, 114, 149, 38, "맵 선택", Mint);
             for (int i = 0; i < room.Players.Length; i++)
             {
                 var player = room.Players[i];
-                float x = 36 + i % 2 * 500, y = 121 + i / 2 * 50;
+                float x = 36 + i % 2 * 500, y = 168 + i / 2 * 45;
                 bool self = i == room.LocalSlot;
                 Panel(x, y, 484, 42, self ? Paper : Well, 12);
                 Text(x + 6, y, 36, 42, Seat(i), 15, self ? Ink : Muted);
@@ -314,10 +326,41 @@ namespace WhoPutThatThere
             }
             else if (leave) game.Leave();
             else if (solo) game.BackToSolo();
+            else if (choose)
+            {
+                coursePicker = new CourseShelf(game.Library);
+                courseWarning = string.Empty;
+            }
             else if (quick) room.StartLocalPractice();
             else if (practice) game.StartRace();
             else if (activate && room.IsHost) game.StartMatch();
             else if (activate) game.ToggleReady();
+        }
+
+        private void DrawCoursePicker(RoomSession room)
+        {
+            Text(32, 34, 992, 50, "함께 달릴 맵 선택", 30, Gold);
+            Text(32, 88, 992, 44, WorkshopText.LobbyTip, 18, Paper);
+            bool sky = Button(62, 151, 300, 60, WorkshopText.Sky, Mint);
+            bool lab = Button(378, 151, 300, 60, WorkshopText.Lab, Gold);
+            bool template = Button(694, 151, 300, 60, WorkshopText.Template, Mint);
+            Text(62, 234, 932, 44, "내가 저장한 맵", 18, Mint, true);
+            int slot = -1;
+            for (int i = 0; i < CourseLibrary.Slots; ++i)
+            {
+                if (Button(62 + (i % 2) * 476, 282 + i / 2 * 66, 456, 49, coursePicker.Labels[i],
+                    Well, coursePicker.Available[i])) slot = i;
+            }
+            Text(40, 478, 976, 38, courseWarning, 16, Gold);
+            if (Button(346, 542, 364, 57, "대기실로 돌아가기", Well))
+            {
+                coursePicker = null;
+                return;
+            }
+            if (slot < 0 && !sky && !lab && !template) return;
+            CourseLayout selected = lab ? CourseLibrary.Showcase() : template ? CourseLayout.Template() : null;
+            if (slot >= 0 && !game.Library.Read(slot, out selected, out courseWarning)) return;
+            if (room.SelectCourse(selected, out courseWarning)) coursePicker = null;
         }
 
         // 내 캐릭터 또는 관전 대상에게 마지막으로 작용한 장치를 호스트의 기록으로 보여 준다.
@@ -330,9 +373,9 @@ namespace WhoPutThatThere
                 room.SnapshotTick - runner.LastDeviceTick > RoomSession.TickRate * 2) return;
 
             var device = room.Devices[runner.LastDevice];
-            var owner = room.Players[device.Owner];
+            var owner = device.Owner < 0 ? null : room.Players[device.Owner];
             bool self = device.Owner == slot;
-            string name = self ? MatchText.Self : owner?.Name ?? MatchText.Departed;
+            string name = device.Owner < 0 ? WorkshopText.Neutral : self ? MatchText.Self : owner?.Name ?? MatchText.Departed;
             var color = owner != null ? RunnerColors.Get(owner.Color) : Muted;
             Panel(24, 166, 278, 72, Ink, 18);
             Panel(41, 189, 24, 24, color, 12);
@@ -344,6 +387,20 @@ namespace WhoPutThatThere
         {
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             if (me == null) return;
+            if (room.IsLab)
+            {
+                Panel(24, 24, 328, 72, Ink, 20);
+                Text(40, 30, 296, 32, room.Layout.Name, 21, Gold);
+                Text(40, 59, 296, 27, WorkshopText.Testing, 16, Mint);
+                Panel(w / 2 - 335, h - 80, 670, 54, Ink, 20);
+                Text(w / 2 - 335, h - 80, 670, 54, WorkshopText.TestKeys, 18, Paper);
+                if (me.Done || !game.Captured)
+                {
+                    Panel(w / 2 - 220, 32, 440, 58, Gold, 21);
+                    Text(w / 2 - 220, 32, 440, 58, me.Done ? WorkshopText.Complete : Copy.Resume, 20, Ink);
+                }
+                return;
+            }
             if (lastFalls != me.Falls || lastRaceCount != room.Count)
             {
                 lastFalls = me.Falls;

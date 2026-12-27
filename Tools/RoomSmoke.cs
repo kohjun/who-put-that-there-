@@ -185,9 +185,10 @@ namespace WhoPutThatThere.Tools
             Room.Place(kind, x, z, 0, 0, 0);
             // 한 Poll에서 카운트다운과 출발을 연이어 수신할 수 있다.
             Wait(() => Room.State == RoomState.Countdown || Room.State == RoomState.Racing, "설치");
-            Check(Room.Devices.Count == round * count && Room.BuiltCount == count && !Room.BuildPending, "장치 수");
+            int preset = match ? RoomSession.MaxPresetDevices : 0;
+            Check(Room.Devices.Count == preset + round * count && Room.BuiltCount == count && !Room.BuildPending, "장치 수");
             int owners = 0;
-            for (int i = (round - 1) * count; i < Room.Devices.Count; i++)
+            for (int i = preset + (round - 1) * count; i < Room.Devices.Count; i++)
             {
                 var d = Room.Devices[i];
                 Check(d.Round == round, "장치 라운드");
@@ -267,9 +268,7 @@ namespace WhoPutThatThere.Tools
                 match = args.Length > 3 && args[3] == "match";
                 var field = new BuildField();
                 if (devices) field.AddDeck(-12, 12, 20, 32, .7f);
-                else if (match)
-                    for (int i = 0; i < 10; ++i) field.AddDeck(-18, 14, 11 + i * 8, 13 + i * 8, 0);
-                else for (int i = 0; i < 5; ++i) field.AddDeck(-20, 14, 15 + i * 12, 17 + i * 12, 0);
+                else if (!match) for (int i = 0; i < 5; ++i) field.AddDeck(-20, 14, 15 + i * 12, 17 + i * 12, 0);
                 var specs = new DeviceSpec[DeviceSpec.Count];
                 for (int i = 0; i < specs.Length; i++) specs[i] = DeviceSpec.Default((DeviceKind)i);
                 if (devices && id == 0) CustomizeDevices(specs);

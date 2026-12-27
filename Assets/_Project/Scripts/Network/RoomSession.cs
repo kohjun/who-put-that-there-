@@ -56,6 +56,7 @@ namespace WhoPutThatThere
         {
             writer = new BinaryWriter(output, RoomProtocol.Utf8, true);
             packetReader = new BinaryReader(incoming, RoomProtocol.Utf8, true);
+            skyField = field;
             specs = localSpecs;
             for (int i = 0; i < specs.Length; i++) specs[i] = DeviceSpec.Default((DeviceKind)i);
         }
@@ -135,6 +136,9 @@ namespace WhoPutThatThere
             transport?.Dispose();
             transport = null;
             lastSeen.Clear();
+            field = skyField;
+            IsLab = false;
+            Layout = null;
             ClearBuild();
             specs = localSpecs;
             Array.Clear(Players, 0, Players.Length);
@@ -311,6 +315,7 @@ namespace WhoPutThatThere
                 while (Array.Exists(Players, p => p?.Color == shade)) shade = (shade + 1) % Capacity;
                 Players[free] = new RoomPlayer { Name = name, Color = shade, Peer = peer };
                 Count++;
+                if (Layout != null) SendCourse(peer);
                 SendRoster();
                 return;
             }
@@ -376,6 +381,7 @@ namespace WhoPutThatThere
 
         private void ReadHost(Packet kind, BinaryReader r)
         {
+            if (kind == Packet.Course) { ReadCourse(r); return; }
             if (kind == Packet.Reject) { Leave(r.ReadString()); return; }
             if (kind == Packet.Deal || kind == Packet.Accepted || kind == Packet.Denied || kind == Packet.Clock)
             {
@@ -421,9 +427,10 @@ namespace WhoPutThatThere
                     seen &= ~(1 << slot);
                     Standings[i] = slot;
                 }
-                if (state == RoomState.Lobby && State != RoomState.Lobby)
+                if (state == RoomState.Lobby && (State != RoomState.Lobby || race != RaceId))
                     requestedReady = Players[local].Ready;
-                if (state == RoomState.Lobby || race != RaceId) ClearBuild(round > 1);
+                if (state == RoomState.Lobby || race != RaceId)
+                    ClearBuild(round > 1, state == RoomState.Building);
                 Round = round;
                 if (state != RoomState.Building) BuildPending = false;
                 LocalSlot = local;
@@ -459,7 +466,7 @@ namespace WhoPutThatThere
 
         public void ReturnToLobby()
         {
-            if (!IsHost || State < RoomState.Building) return;
+            if (IsLab || !IsHost || State < RoomState.Building) return;
             IsMatch = false;
             deadline = Round = 0;
             ClearBuild();
@@ -516,6 +523,7 @@ namespace WhoPutThatThere
             if (!IsHost || State != RoomState.Racing || tick <= SnapshotTick) return;
             SnapshotTick = tick;
             publishedFinishes = FinishCount;
+            if (IsLab) return;
             Begin(Packet.Snapshot);
             writer.Write(RaceId);
             writer.Write(tick);

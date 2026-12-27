@@ -75,7 +75,7 @@ namespace WhoPutThatThere
             if ((fields & Fields.Respawns) != 0) writer.Write(player.Respawns);
             if ((fields & Fields.Falls) != 0) writer.Write(player.Falls);
             if ((fields & Fields.Finished) != 0) writer.Write((byte)player.FinishPlace);
-            if ((fields & Fields.Eliminated) != 0) writer.Write((sbyte)player.EliminatedBy);
+            if ((fields & Fields.Eliminated) != 0) RoomProtocol.WriteCause(writer, player.EliminatedBy);
             if ((fields & Fields.Warps) != 0) writer.Write(player.Warps);
             if ((fields & Fields.LastDevice) != 0)
             {
@@ -103,7 +103,7 @@ namespace WhoPutThatThere
             player.Falls = (fields & Fields.Falls) != 0 ? ReadCount(reader) : 0;
             player.FinishPlace = (fields & Fields.Finished) != 0 ? reader.ReadByte() : 0;
             player.Eliminated = (fields & Fields.Eliminated) != 0;
-            player.EliminatedBy = player.Eliminated ? reader.ReadSByte() : -1;
+            player.EliminatedBy = player.Eliminated ? RoomProtocol.ReadCause(reader) : -1;
             player.Warps = (fields & Fields.Warps) != 0 ? ReadCount(reader) : 0;
             bool touched = (fields & Fields.LastDevice) != 0;
             player.LastDevice = touched ? reader.ReadByte() : -1;

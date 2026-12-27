@@ -115,7 +115,7 @@ namespace WhoPutThatThere
                 row.Cause = row.TimedOut ? Copy.TimeEnded : row.Eliminated ? Copy.Fall : Copy.None;
                 if (!row.Eliminated || (uint)row.Device >= room.Devices.Count) continue;
                 var device = room.Devices[row.Device];
-                string owner = device.Owner == slot ? Copy.Self : room.Players[device.Owner]?.Name ?? Copy.Departed;
+                string owner = device.Owner < 0 ? WorkshopText.Neutral : device.Owner == slot ? Copy.Self : room.Players[device.Owner]?.Name ?? Copy.Departed;
                 row.Cause = Copy.Cause(owner, BuildText.Names[(int)device.Kind]);
             }
             if (state != RoomState.RoundResult && state != RoomState.FinalResult) return;

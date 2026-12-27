@@ -6,7 +6,7 @@ namespace WhoPutThatThere
     public sealed partial class RoomSession
     {
         public const int MaxRounds = 5;
-        public const int MaxDevices = Capacity * MaxRounds;
+        public const int MaxDevices = MaxPresetDevices + Capacity * MaxRounds;
         public const double CountdownDuration = 3, RaceDuration = 90, ResultsDuration = 7;
 
         public int Round { get; private set; }
@@ -123,7 +123,7 @@ namespace WhoPutThatThere
             writer.Write(player.Score);
             writer.Write((byte)player.FinishPlace);
             writer.Write(player.Eliminated);
-            writer.Write((sbyte)player.EliminatedBy);
+            RoomProtocol.WriteCause(writer, player.EliminatedBy);
             if (!Settled(State)) return;
             writer.Write(player.TimedOut);
             var breakdown = player.Breakdown;
@@ -139,7 +139,7 @@ namespace WhoPutThatThere
             player.Score = reader.ReadInt32();
             player.FinishPlace = reader.ReadByte();
             player.Eliminated = reader.ReadBoolean();
-            player.EliminatedBy = reader.ReadSByte();
+            player.EliminatedBy = RoomProtocol.ReadCause(reader);
             player.TimedOut = Settled(state) && reader.ReadBoolean();
             if (player.FinishPlace > Capacity || player.EliminatedBy < -1 || player.EliminatedBy >= devices.Count ||
                 (player.Eliminated && player.FinishPlace != 0) ||

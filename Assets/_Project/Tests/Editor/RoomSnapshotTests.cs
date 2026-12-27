@@ -134,13 +134,44 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Message, Does.Contain("호환"));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void InvalidCourseFramesDisconnectWithoutKeepingPartialTerrain(bool replayDuringRace)
+        {
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby);
+            byte[] captured = null;
+            tap.ChangeNext = bytes =>
+            {
+                captured = (byte[])bytes.Clone();
+                if (!replayDuringRace) Array.Resize(ref bytes, bytes.Length - 1);
+                return bytes;
+            };
+            Assert.That(host.SelectCourse(CourseLayout.Template(), out _), Is.True);
+            if (replayDuringRace)
+            {
+                Until(() => guest.RaceId == host.RaceId);
+                guest.ToggleReady();
+                Until(() => host.CanStart);
+                host.StartMatch();
+                Until(() => guest.State == RoomState.Building);
+                tap.ChangeNext = _ => captured;
+                host.SkipBuild();
+            }
+            Until(() => guest.State == RoomState.Menu);
+            Assert.That(guest.Message, Does.Contain("호환"));
+            Assert.That(guest.Layout, Is.Null);
+            Assert.That(guest.Devices, Is.Empty);
+        }
+
         [TestCase(2, 6)]
         [TestCase(1, 8)]
+        [TestCase(3, 8)]
         public void PreviousProtocolCannotJoin(int low, int high)
         {
             using var old = LoopbackTransport.Connect(host.Port);
             byte[] reply = null;
-            // Hello와 이전 프로토콜 0x57500602, 0x57500801. 내용 해석 전에 버전을 대조해야 한다.
+            // Hello와 이전 프로토콜 0x57500602, 0x57500801, 0x57500803. 내용 해석 전에 버전을 대조해야 한다.
             old.Connected += id => old.Send(id, new byte[] { 0, (byte)low, (byte)high, 0x50, 0x57 });
             old.Received += (_, data) => reply = data;
             Until(() => { old.Poll(); return reply != null; });

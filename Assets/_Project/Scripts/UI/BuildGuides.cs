@@ -33,6 +33,7 @@ namespace WhoPutThatThere
                 DrawCells();
                 DrawTarget();
             }
+            if (build.Lab != null) return;
             Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
             Text(24, 97, 302, 36, BuildText.Cells, 16, Mint);
             if (tracks) Text(24, 125, 302, 36, BuildText.Tracks, 16, Gold);

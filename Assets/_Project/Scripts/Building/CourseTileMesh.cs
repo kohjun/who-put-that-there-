@@ -1,0 +1,121 @@
+using System.Collections.Generic;
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 같은 모양은 메시를 공유한다. 윗판, 테두리, 기계, 표식의 네 색을 한 렌더러로 묶는다.
+    internal sealed class CourseTileMesh
+    {
+        private const int Top = 0, Rim = 1, Ink = 2, Mark = 3;
+        private readonly List<Vector3> points = new List<Vector3>();
+        private readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
+
+        public Mesh Make(TileKind kind)
+        {
+            var tile = new CourseTile { Kind = kind };
+            float w = tile.Width, d = tile.Depth;
+            Block(Top, 0, 0, 0, w, d, .54f, .15f);
+            Block(Rim, 0, -.54f, 0, w - .08f, d - .08f, .24f, .19f);
+            Block(Ink, 0, -.78f, 0, w - .4f, d - .4f, .24f, .22f);
+            if (kind == TileKind.Finish) Arch();
+            else
+            {
+                float size = kind == TileKind.Bridge ? .65f : 1;
+                Chevron(0, 0, size);
+                if (kind == TileKind.Bridge || tile.IsGate) Chevron(0, 2, size);
+                Stripe(Mark, 0, d / 2 - .32f, w - .48f, .25f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Stripe(Rim, side * (w / 2 - .21f), 0, .14f, d - 1.5f);
+                    if (!tile.IsGate) continue;
+                    Chevron(5 * side, 4, 1);
+                    Stripe(Ink, side * 4, -2.2f, .19f, 8);
+                    for (int i = 0; i < 4; i++)
+                    for (int j = 0; j < 2; j++)
+                        Stripe(Mark, side * (1 + 2 * j), -1.55f * i - .48f, 1.38f, .16f);
+                }
+            }
+
+            var mesh = new Mesh { name = "Workshop" + kind };
+            mesh.SetVertices(points);
+            mesh.subMeshCount = faces.Length;
+            for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
+            mesh.RecalculateNormals();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private void Arch()
+        {
+            for (int i = 0; i < 16; i++)
+            {
+                float x = i - 7.5f, z = i % 2 - .5f;
+                Stripe(Ink, x, z, 1, 1);
+                Stripe(Mark, x, -z, 1, 1);
+            }
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * 8.35f;
+                Block(Rim, x, 5.8f, 0, .9f, .9f, 6.35f, .13f);
+                Block(Ink, x, .58f, 0, 1.2f, 1.2f, 1.12f, .22f);
+                Block(Mark, x, 6.2f, 0, 1, 1, .7f, .23f);
+                Chevron(side * 3.6f, -4, 1);
+            }
+            Block(Rim, 0, 5.8f, 0, 16, .82f, 1.18f, .14f);
+            for (int i = -5; i <= 5; ++i)
+                Block(i % 2 == 0 ? Mark : Ink, i * 1.36f, 5.34f, -.43f, 1.1f, .2f, .4f, .04f);
+        }
+
+        private void Chevron(float x, float z, float scale)
+        {
+            for (int side = -1; side <= 1; side += 2)
+                Stripe(Rim, x + side * .48f * scale, z, 1.17f * scale, .31f * scale, side * 30);
+        }
+
+        private void Stripe(int color, float x, float z, float width, float depth, float yaw = 0)
+        {
+            var p = new Vector3(x, .018f, z);
+            var turn = Quaternion.Euler(0, yaw, 0);
+            Vector3 a = turn * Vector3.right * (width / 2), b = turn * Vector3.forward * (depth / 2);
+            Quad(color, p - a - b, p - a + b, p + a + b, p + a - b);
+        }
+
+        // 장난감의 모서리를 깎아 빛을 받는 면을 만든다. 발판의 충돌 크기는 전체 사각형이다.
+        private void Block(int color, float x, float y, float z, float width, float depth, float thickness, float bevel)
+        {
+            float l = x - width / 2, r = x + width / 2;
+            float b = z - depth / 2, f = z + depth / 2;
+            var ring = new[]
+            {
+                new Vector3(l + bevel, y, b), new Vector3(l, y, b + bevel),
+                new Vector3(l, y, f - bevel), new Vector3(l + bevel, y, f),
+                new Vector3(r - bevel, y, f), new Vector3(r, y, f - bevel),
+                new Vector3(r, y, b + bevel), new Vector3(r - bevel, y, b)
+            };
+            var down = Vector3.down * thickness;
+            int first = points.Count;
+            points.AddRange(ring);
+            foreach (var v in ring) points.Add(v + down);
+            for (int i = 2; i < 8; ++i)
+            {
+                faces[color].Add(first); faces[color].Add(first + i - 1); faces[color].Add(first + i);
+                faces[color].Add(first + 8); faces[color].Add(first + 8 + i); faces[color].Add(first + 7 + i);
+            }
+            for (int i = 0; i < ring.Length; ++i)
+            {
+                var a = ring[i];
+                var c = ring[(i + 1) % ring.Length];
+                Quad(color, a, a + down, c + down, c);
+            }
+        }
+
+        private void Quad(int color, Vector3 a, Vector3 b, Vector3 c, Vector3 d)
+        {
+            int i = points.Count;
+            points.Add(a); points.Add(b); points.Add(c); points.Add(d);
+            faces[color].Add(i); faces[color].Add(i + 1); faces[color].Add(i + 2);
+            faces[color].Add(i); faces[color].Add(i + 2); faces[color].Add(i + 3);
+        }
+    }
+}

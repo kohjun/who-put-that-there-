@@ -11,6 +11,24 @@ namespace WhoPutThatThere.Tools
         private static int countdown, settled, winner, winningScore;
         private static bool finalSeen, lobbySeen;
 
+        // 방장만 만든 지형을 전송한다. 각 4×4 상판의 왼쪽은 기본 장치 2개, 오른쪽은 경기 중 설치 칸이다.
+        private static CourseLayout CreateTestCourse()
+        {
+            var course = CourseLayout.Empty();
+            course.Name = "시험 조립 라인";
+            for (int i = 0; i < RoomSession.Capacity * RoomSession.MaxRounds; ++i)
+            {
+                int x = -17 + i % 8 * 4, z = 12 + i / 8 * 8;
+                course.Tiles.Add(CourseTile.At(TileKind.Step, x, z));
+                for (int offset = -1; offset <= 1; offset += 2)
+                    course.Devices.Add(new PlacedDevice
+                    {
+                        Kind = DeviceKind.JumpPad, Position = new Vector3(x - 1, 0, z + offset), Owner = -1
+                    });
+            }
+            return course;
+        }
+
         private static void OpenMockRoom(int id, string argument)
         {
             // UGS 인증·Relay 할당은 호출하지 않는다. 방 규칙에는 로컬 TCP와 시험용 식별자만 넘긴다.
@@ -23,6 +41,7 @@ namespace WhoPutThatThere.Tools
             if (!host) link.Received += (_, _) => ObserveMatch();
             else
             {
+                Check(Room.SelectCourse(CreateTestCourse(), out _), "사용자 코스 선택");
                 Room.StartMatch();
                 Check(Room.State == RoomState.Lobby && !Room.CanStart && Room.ReadyCount == 1, "혼자 대전 시작 차단");
             }
@@ -30,7 +49,7 @@ namespace WhoPutThatThere.Tools
 
         private static void ObserveMatch()
         {
-            if (Room.State == RoomState.Countdown) countdown = Room.RaceId;
+            if (Room.State == RoomState.Countdown) countdown = Room.RaceId - 1; // 첫 변경 번호는 코스 선택에 사용한다.
             if (Room.State == RoomState.RoundResult && settled < Room.Round)
             {
                 Check(Room.Round == settled + 1 && Room.Count == count, "누락 없는 라운드 정산");
@@ -56,6 +75,8 @@ namespace WhoPutThatThere.Tools
         private static void RunMockMatch()
         {
             Wait(() => Room.State == RoomState.Lobby && Room.Count == count, "전원 입장");
+            Check(Room.Layout?.Name == "시험 조립 라인" && Room.Layout.Tiles.Count == 82 &&
+                  Room.Layout.Devices.Count == RoomSession.MaxPresetDevices && Room.RaceId == 1, "방장 코스 자동 수신");
             int slot = Room.LocalSlot;
             if (Room.IsHost)
             {
@@ -94,9 +115,11 @@ namespace WhoPutThatThere.Tools
                 ObserveMatch();
                 Room.Rematch();
             }
-            Wait(() => finalSeen && Room.State == RoomState.Building && Room.RaceId == 6 &&
+            Wait(() => finalSeen && Room.State == RoomState.Building && Room.RaceId == 7 &&
                 Room.Players[slot].Cards.Length == 3, "재대전 카드");
-            Check(Room.Round == 1 && Room.Devices.Count == 0, "재대전 장치 초기화");
+            Check(Room.Round == 1 && Room.Devices.Count == RoomSession.MaxPresetDevices, "재대전 장치 초기화");
+            for (int i = 0; i < Room.Devices.Count; ++i)
+                Check(Room.Devices[i].Owner == -1 && Room.Devices[i].Equals(Room.Layout.Devices[i]), "기본 장치만 복구");
             for (int i = 0; i < count; i++)
             {
                 var p = Room.Players[i];
@@ -114,7 +137,7 @@ namespace WhoPutThatThere.Tools
             }
             Wait(() => lobbySeen, "모의 대전 대기실 복귀");
             Console.WriteLine($"모의 온라인 대전 통과 · 로컬 TCP · PID {Process.GetCurrentProcess().Id} · 슬롯 {slot} · " +
-                $"5라운드 장치 {count * 5}개 · 추락·시간 초과·귀속·정산 · 1위 슬롯 {winner} {winningScore}점 · 재대전·복귀");
+                $"사용자 맵 기본 {RoomSession.MaxPresetDevices}개 + 5라운드 장치 {count * 5}개 · 추락·시간 초과·귀속·정산 · 1위 슬롯 {winner} {winningScore}점 · 재대전·복귀");
         }
 
         // 실제 참가자 입력을 확인한 후에만 호스트 시계를 진행한다. 전송 지연으로 상태 검사를 건너뛰지 않는다.
@@ -144,7 +167,7 @@ namespace WhoPutThatThere.Tools
                 _ => -1
             };
             if (owner < 0) return -1;
-            for (int i = 0; i < count; i++)
+            for (int i = RoomSession.MaxPresetDevices; i < RoomSession.MaxPresetDevices + count; i++)
                 if (Room.Devices[i].Round == 1 && Room.Devices[i].Owner == owner) return i;
             throw new SmokeFailure("지난 라운드 장치 누락");
         }

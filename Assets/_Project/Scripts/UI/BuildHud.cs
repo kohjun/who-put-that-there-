@@ -28,7 +28,9 @@ namespace WhoPutThatThere
         private static float Scale => Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
 
         // IMGUI보다 Update가 먼저 실행되므로 버튼을 누른 자리에 장치가 놓이지 않게 한다.
-        internal bool OverControls(Vector3 mouse) =>
+        internal bool OverControls(Vector3 mouse) => build.Lab != null ?
+            DialogOpen || mouse.x < 242 * Scale || mouse.y > Screen.height - 96 * Scale ||
+            mouse.y < (Time.unscaledTime < denialUntil ? 165 : 113) * Scale :
             mouse.y < (Time.unscaledTime < denialUntil ? 120 : 80) * Scale ||
             mouse.y > Screen.height - 96 * Scale ||
             (mouse.x < 330 * Scale && mouse.y > Screen.height - 165 * Scale);
@@ -57,6 +59,11 @@ namespace WhoPutThatThere
                 {
                     lastMessage = build.Room.BuildMessage;
                     if (!string.IsNullOrEmpty(lastMessage)) ShowNotice(lastMessage);
+                }
+                if (build.Lab != null)
+                {
+                    DrawWorkshop(build.Lab);
+                    return;
                 }
                 int selection = -1;
                 bool editing = build.CanEdit;
