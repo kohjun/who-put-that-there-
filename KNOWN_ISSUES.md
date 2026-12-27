@@ -1,6 +1,12 @@
 # Who Put That There? 검증과 제한
 
-## 현재 상태와 원인
+## 최신 Windows 빌드
+
+- [GitHub Actions #6](https://github.com/kohjun/who-put-that-there-/actions/runs/52121074522)에서 커밋 `6ff3c07`의 Unity 6000.0.75f1 컴파일, Setup·Validate, EditMode·PlayMode, 두 XML 집계 검사, Windows x64 Mono 빌드, PE·런타임 검증, ZIP 보관이 모두 통과했다.
+- `WhoPutThatThere-Windows-x64-6-1.zip`은 40,161,775바이트다. GitHub가 보고한 SHA-256은 `af44d1a710f3ed06cf5f8ea5aca9a9e6b72a06117f399fdd358d07b89be61967`이다. 보관 만료 시 [빌드 절차](GITHUB_ACTIONS.md)에 따라 다시 실행한다.
+- 이 개발 환경의 네트워크 정책으로 GitHub 파일 저장소가 다운로드를 거절했다. 다운로드본의 독립 해시 확인, Windows에서 직접 실행, 실제 인터넷 대전 및 조작감 확인은 남아 있다. GameCI가 사용하는 Node 20에 대해 GitHub가 Node 24 강제 전환 경고를 표시했으며 이번 실행은 성공했다.
+
+## 클라우드 작업 공간에서 에디터를 직접 실행할 때
 
 - Linux Unity 6000.0.75f1을 현재 클라우드에 설치하고 버전을 확인했다. 프로젝트 복사본에서 배치 모드로 ProjectSetup.Setup 실행을 시도했다. 쓰기 가능한 홈으로 재시험해도 `No valid Unity Editor license found. Please activate your license.`와 종료 코드 198이 나왔다. 현재 에디터 사용 권한이 없어 프로젝트 컴파일과 Setup 실행 전에 중지됐다.
 - 이 환경은 Unity 공식 다운로드와 패키지 호스트에 대한 직접 접근이 제한돼 있다. 공개 GameCI 이미지의 해당 버전 에디터 레이어를 SHA-256으로 확인하고 설치했다. 네트워크 설정 초안과 설치 스크립트의 적용·게시, 새 환경에서의 복원은 별도 확인이 필요하다. 라이선스·UGS 계정 연결은 이 초안에 포함되지 않는다.
@@ -9,12 +15,11 @@
 ## 0.8.5 GitHub Actions 검증 범위
 
 - [Unity 첫 생성 오류](https://github.com/kohjun/who-put-that-there-/actions/runs/52119233199)는 저장하지 않은 씬이 열린 상태의 Additive 생성에서 발생했다. 미리보기 씬으로 분리해 [후속 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/52119913673)에서 컴파일·Setup·에셋 검사가 통과했다.
-- 같은 실행에서 가짜 바닥 관련 테스트 4건이 실패했다. Unity 동봉 Mono의 중간 정밀도 설정을 바꿔 `MONO_ENV_OPTIONS=--optimize=-float32 bash Tools/RunLogicTests.sh`로 동일한 4건을 재현했다. 0.6f를 30Hz에서 19틱으로 올림하던 문제를 수정하고 틱 경계 회귀 검사를 추가했다.
-
-- Linux .NET SDK 8.0.428에서 잠금 파일로 복원하고 Release 빌드했다. 경고·오류 없이 순수 C# 테스트 156건과 CI 검증 도구 7건이 통과했다. TCP 2·16프로세스 방 및 모의 대전, 두 프로세스의 장치 연습을 실행했다. 기존 Unity 동봉 Mono 경로의 156건과 TCP 검사도 다시 확인했다.
+- 같은 실행에서 가짜 바닥 관련 테스트 4건이 실패했다. Unity 동봉 Mono의 중간 정밀도 설정을 바꿔 `MONO_ENV_OPTIONS=--optimize=-float32 bash Tools/RunLogicTests.sh`로 동일한 4건을 재현했다. 0.6f를 30Hz에서 19틱으로 올림하던 문제를 수정하고 틱 경계 회귀 검사를 추가했다. 수정 후 Unity 동봉 Mono 기본 설정과 위 중간 정밀도 설정 모두 독립 테스트 157건이 통과했다.
+- 수정 전 Linux .NET SDK 8.0.428에서 잠금 파일로 복원하고 Release 빌드했다. 경고·오류 없이 순수 C# 테스트 156건과 CI 검증 도구 7건이 통과했다. TCP 2·16프로세스 방 및 모의 대전, 두 프로세스의 장치 연습을 실행했다. 기존 Unity 동봉 Mono 경로의 156건과 TCP 검사도 다시 확인했다.
 - actionlint로 워크플로를 검사했다. 인증 항목 유무와 이벤트·브랜치에 관한 셸 분기 48개, 가상 파일로 버전·에셋·XML·배포 검사를 확인했다. 고정한 GameCI 액션의 Node 진입점에서 Docker 호출을 기록해 Unity 버전, 테스트 모드, 경로와 메서드 인자를 대조했다. 모의 검사에 실제 계정은 쓰지 않았다.
 - [GitHub 첫 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/52090389937)은 독립 검사 단계에서 실패했다. 로그 다운로드가 제한되어 해당 실패의 세부 원인은 확인하지 못했다. 로컬에서 프로세스 처리 속도에 따라 재준비, 정산, 최종 순위 검사가 실패하는 문제를 각각 재현했다. 명단 패킷마다 기록을 대조하고 방장이 최종 결과를 확인한 뒤에만 대기실로 복귀하도록 검사 도구를 고쳤다. 지연된 참가자를 포함해 .NET 8과 Mono에서 재검사했다.
-- [현재 GitHub 실행 결과](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 두 작업을 각각 확인한다. Unity 테스트 두 모드 통과, Windows 빌드와 ZIP 다운로드, 좌석 반환을 별도로 확인한다. 라이선스 미등록 상태의 독립 검사 성공만으로 Unity를 검증했다고 표시하지 않는다. Windows에서 실제 실행, Relay 방과 플레이 감각은 별도 확인한다.
+- [현재 GitHub 실행 결과](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 두 작업을 각각 확인한다. 사용 좌석 반환은 Unity 계정에서 별도 확인한다. 라이선스 미등록 상태의 독립 검사 성공만으로 Unity를 검증했다고 표시하지 않는다. Windows에서 실제 실행, Relay 방과 플레이 감각은 별도 확인한다.
 
 ## 0.8.4 오류 재현과 수정
 

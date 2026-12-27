@@ -2,15 +2,14 @@
 
 ## 0.8.5 개발 중 · GitHub Actions
 
+- [GitHub Actions #6](https://github.com/kohjun/who-put-that-there-/actions/runs/52121074522)에서 Unity EditMode와 PlayMode 검사를 통과한 첫 Windows x64 Mono 시험 빌드를 생성했다.
 - Unity와 독립 .NET에서 장치 시간의 올림 결과가 달라지는 문제를 수정했다. 30Hz 기본 가짜 바닥의 흔들림은 18틱, 복구 시간은 90틱이다. 정수 틱 양쪽의 인접한 float 값을 검사한다.
-
 - Unity가 저장되지 않은 초기 씬을 열고 시작할 때 추가 씬 생성이 거절되는 문제를 수정했다. 프리팹은 미리보기 씬에서 생성하고, 열려 있지 않은 Sky Factory 씬 검사에도 미리보기 씬을 사용한다.
 - 재실행 시 컴파일·에디터·테스트 실패 원인을 확인할 수 있도록 GitHub Actions에 오류 요약을 추가했다. 인증·반환은 기존 GameCI가 처리하며 진단 원본 로그는 배포 파일에서 제외한다.
-
 - main push 및 수동 실행에 Unity 6000.0.75f1의 Setup Project, Unity Test Runner 두 모드, Windows x64 빌드와 ZIP 보관 절차를 추가했다. [등록과 실행 방법](GITHUB_ACTIONS.md)을 작성했다.
 - PR과 Unity 인증 등록 전에도 .NET 8로 순수 C#과 로컬 소켓 검사를 실행한다. 기존 Unity 동봉 Mono 실행 경로도 유지했다.
 - GitHub main에 처음 게시했다. TCP 독립 검사에서 여러 상태가 동시에 수신되거나 참가자가 방장보다 먼저 종료될 때의 오판을 수정했다. 16프로세스 검사에서 한 참가자의 수신을 일부러 늦춰 검증한다.
-- XML의 모드별 게임 테스트 실행, Windows x64 형식과 필수 파일을 검사한다. 빌드 ZIP에 한글 폰트 사용 고지를 포함한다. Unity에서 프로젝트 생성까지 실행한 기록과 검증 범위는 KNOWN_ISSUES.md에서 확인한다.
+- XML의 모드별 게임 테스트 실행, Windows x64 형식과 필수 파일을 검사한다. 빌드 ZIP에 한글 폰트 사용 고지를 포함한다. 실제 빌드 기록과 검증 범위는 KNOWN_ISSUES.md에서 확인한다.
 
 ## 0.8.4 개발 중 · 오류 수정과 회귀 검사
 
