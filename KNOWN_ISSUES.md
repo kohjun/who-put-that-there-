@@ -1,8 +1,14 @@
 # Who Put That There? 검증과 제한
 
+## 0.9.0 인터넷용 Windows 빌드
+
+- [GitHub Actions #9](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171)에서 커밋 `4b03f11`에 소유자가 전달한 Project ID를 일회성 입력으로 지정했다. Unity 6000.0.75f1 컴파일, Setup·Validate, EditMode 184건, PlayMode 62건, Windows x64 Mono 빌드와 패키징이 통과했다. [Unity 테스트 XML](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171/artifacts/18047814944)도 별도 보관한다.
+- [WhoPutThatThere-Windows-x64-UGS-9-1.zip](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171/artifacts/18048603466)은 40,179,830바이트다. GitHub가 보고한 SHA-256은 `d88b69bbf58c8f1d0f61099208ff9ff59272c90c8d1d73790854e436bfe3c7ae`이며 보관 기한은 2027년 1월 4일 21시 25분(한국 시간)까지다. 클라우드에서 ZIP 다운로드가 거절돼 별도 해시 대조와 Windows 실행은 미검증이다.
+- 자동 테스트는 Cloud 설정 적용 전에 실행한다. 이후 빌드 시 Unity의 `Application.cloudProjectId`와 요청한 값이 일치하고 최종 `globalgamemanagers`에도 같은 ID가 들어간 것을 확인했다. EXE와 UnityPlayer.dll의 x64 형식, 게임 어셈블리 및 Mono 필수 파일도 검사했다. 익명 로그인, 코드 발급과 친구의 참가, 실제 두 PC에서의 5라운드와 재경기는 별도 확인이 필요하다.
+
 ## 0.9.0 장치 실험실과 사용자 맵
 
-- 최신 시험판은 [GitHub Actions #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)의 `dbd83ae`다. [Windows x64 Local ZIP](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18011005893)과 [Unity 테스트 XML](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18009508201)을 GitHub 로그인 후 받을 수 있다. ZIP 보관 기한은 2027년 1월 4일 09시 36분(한국 시간)까지다. 기한이 지나면 [수동 빌드 절차](GITHUB_ACTIONS.md)에 따라 새로 생성한다.
+- 로컬 시험판은 [GitHub Actions #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)의 `dbd83ae`다. [Windows x64 Local ZIP](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18011005893)과 [Unity 테스트 XML](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18009508201)을 GitHub 로그인 후 받을 수 있다. ZIP 보관 기한은 2027년 1월 4일 09시 36분(한국 시간)까지다. 기한이 지나면 [수동 빌드 절차](GITHUB_ACTIONS.md)에 따라 새로 생성한다.
 - Unity 6000.0.75f1에서 Setup·Validate, EditMode 184건, PlayMode 62건과 Windows x64 Mono 빌드가 통과했다. 주행 전환 중복 호출 방지, 기본 예제 점프 완주, 출발 16칸과 결승 이동, 맵 복원, 실제 씬의 Host와 TCP 참가자 간 맵 수신 검사가 포함된다. 테스트는 입력 명령과 메서드를 사용한다. 키보드·마우스 실조작과 한글 입력, Windows 실제 실행은 미확인이다.
 - `WhoPutThatThere-Windows-x64-Local-8-1.zip`은 40,179,738바이트이며 GitHub가 보고한 SHA-256은 `dcea4e98aa4f66c249487fd4d425417b31b8c625bec489726b1632798c9ed82c`이다. GitHub에서 패키징 전 EXE와 UnityPlayer.dll의 PE x64 형식, Mono와 게임 어셈블리를 검사했다. 클라우드에서 ZIP 재다운로드가 거절되어 다운로드본의 독립 해시 검사는 남아 있다.
 
@@ -10,7 +16,7 @@
 - Unity 동봉 Mono와 .NET 8에서 독립 검사 176건, Python 검사 12건과 actionlint가 통과했다. 2·16개 프로세스 TCP, 장치 연습 2개 프로세스, 로컬 모의 온라인 방에서 160개 사전 장치와 5라운드 추가분 최대 80개의 공유, 재경기를 확인했다. 16명이 실제로 인터넷에서 접속한 결과는 아니다.
 - 임시 디렉터리에서 6개 슬롯의 저장·재로딩과 변형된 파일 및 잘린 파일 13,198개를 확인했다. 유효한 변형 1,840개가 검사를 통과했고 나머지는 거부됐다. 검사 중 편집 중인 코스가 바뀌거나 예외가 누출된 경우는 없었다. 포함된 한글 폰트에서 런타임 문자열의 한글 355종을 확인했다.
 - 미완성 코스 저장도 허용한다. 방에 공유하기 전 주행으로 길과 점프를 확인한다. 바닥의 수평 겹침과 입체 교차로는 지원하지 않는다. 맵 제작은 개인 편집이고 대기실에서 한 맵을 공유한다. 경기 참가자는 지형을 동시에 편집하지 않으며 라운드마다 장치를 설치한다.
-- Unity Cloud 프로젝트 생성, Relay 설정, UGS 빌드와 두 인터넷 회선의 방 입장·대전이 남아 있다. 로컬용 빌드를 전달해도 인터넷 방에는 접속할 수 없다.
+- 소유자가 Unity Cloud 프로젝트 생성과 Relay 설정 완료를 알렸다. 이 작업 환경에서 Unity Authentication과 Relay 서비스에 연결을 시도하면 HTTPS 프록시가 요청을 차단한다. 실제 서비스의 권한이나 활성화 여부를 판정할 수 없으므로 인터넷 방은 UGS 빌드로 두 PC에서 확인한다. 로컬용 빌드는 인터넷 방을 지원하지 않는다.
 
 ## 0.8.5 첫 Windows 빌드
 

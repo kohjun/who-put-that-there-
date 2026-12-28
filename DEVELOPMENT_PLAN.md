@@ -2,9 +2,11 @@
 
 ## 현재 인수 지점
 
+[인터넷용 Windows 빌드 #9](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171)에서 EditMode 184건, PlayMode 62건과 UGS Project ID 포함 검사가 통과했다. 다음 검증 대상은 다른 네트워크의 Windows 두 PC에서 익명 로그인, Relay 코드 발급·참가, 맵 공유와 대전이다.
+
 0.9.0의 [Windows 로컬 빌드 #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)은 Unity EditMode 184건, PlayMode 62건 및 실행 파일 검사를 통과했다. F5 입력 중복을 고친 버전이다.
 
-0.9.0에서 시간 제한 없는 장치 실험실, 빈 맵·예제 편집, 편집과 주행 전환, 저장 6칸, 방장 맵 선택과 참가자 자동 수신을 추가했다. Unity Cloud 프로젝트가 없어 인터넷 연결은 소유자 설정을 기다리고 있다. GitHub의 [인터넷용 ZIP 만들기](GITHUB_ACTIONS.md#인터넷용-zip-만들기)를 따르면 같은 코드로 UGS 버전을 빌드할 수 있다.
+0.9.0에서 시간 제한 없는 장치 실험실, 빈 맵·예제 편집, 편집과 주행 전환, 저장 6칸, 방장 맵 선택과 참가자 자동 수신을 추가했다. 소유자가 Unity Cloud 프로젝트를 생성하고 Relay 설정을 마쳤다. 이후 인터넷용 빌드를 만들 때는 [인터넷용 ZIP 만들기](GITHUB_ACTIONS.md#인터넷용-zip-만들기)에 따라 같은 Project ID를 전달한다.
 
 0.8.5의 첫 Windows x64 Mono 시험 빌드를 [GitHub Actions #6](https://github.com/kohjun/who-put-that-there-/actions/runs/52121074522)에서 생성했다. 컴파일과 Unity 두 테스트 모드, 배포 파일 검증이 통과했다. 다음 단계는 Windows에서 압축을 풀고 실제 기기와 네트워크에서 조작·화면·접속을 검사하는 것이다.
 
@@ -18,7 +20,7 @@
 | 3 · 장치 설치 | Run Device Pair, 개인 카드 3장, 설치 격자·경로, 높이·출구·경합 검사와 재선택, 승인 순서 동기화 | Unity 두 창에서 마우스 선택, 높은 틈, 입구 선점, 카메라 전환 확인 |
 | 4 · 기본 장치 | 6종의 경로 판정·합성·발동 상태·소유자 표시. 독립 프로세스 2개에서 양쪽 각 6종, 한 방 6세션에서 동시 설치와 점수 확인 | NetworkDeviceTests와 실제 탑승·붕괴·타격·마찰·포털 체감 확인 |
 | 5 · 대전 | 5회 설치 누적, 카운트다운, 시간 제한·조기 종료, 관전 대상 전환, 시간 초과와 추락 구분, 항목별 점수, 최종 순위와 재경기. 2~16개 프로세스에서 모의 대전 시험 | 실제 캐릭터로 관전과 결과 확인, 3명 이상에서 완주자·탈락자 퇴장 후 보너스와 남은 순위 확인 |
-| 6 · 인터넷 연결 | 익명 인증과 Relay DTLS, 참가 코드, 접속 제한 시간과 취소, 전송 재시도, Check Online Setup과 Run Online Pair. SDK 참조 컴파일 확인 | 프로젝트 소유자의 UGS 연결 후 서로 다른 인터넷에서 2인 플레이, 종료·재입장 |
+| 6 · 인터넷 연결 | 익명 인증과 Relay DTLS, 참가 코드, 접속 제한 시간과 취소, 전송 재시도, Check Online Setup과 Run Online Pair. UGS Windows 빌드와 ID 포함 검사 통과 | 서로 다른 인터넷에서 2인 플레이, 종료·재입장 |
 | 7 · 연출 | 보폭과 선회, 기절 시 부분 래그돌, 색종이·궤적, 효과음 12종, 공장 배경, 타이틀·설정·종료 확인, 진행 순위 | 실제 동작·프레임·효과음과 해상도 점검, 추가 언어와 화면 개선 |
 | 8 · 출시 준비 | 독립 스냅샷 크기와 할당 감소, 2·10·16 프로세스 시험, Windows x64 빌드, GitHub Actions와 로컬 자동 검사, 초대 코드 입력 분리 | Windows 실기, Relay 2인 및 실제 10~16인 성능, Steamworks SDK 및 배포 검증 |
 

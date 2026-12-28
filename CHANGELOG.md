@@ -2,6 +2,7 @@
 
 ## 0.9.0 · 장치 실험실과 사용자 맵
 
+- [GitHub Actions #9](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171)에서 소유자의 Project ID를 지정한 Windows x64 UGS ZIP을 만들었다. 최종 플레이어의 ID를 확인했다. 실제 Relay 방 생성과 두 PC 간 플레이는 미검증이다.
 - [GitHub Actions #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)에서 EditMode 184건과 PlayMode 62건을 통과하고 Windows x64 Local 플레이어 ZIP을 생성했다.
 - 편집과 주행이 같은 F5 입력을 두 번 읽던 문제를 수정했다. 사용자 코스 시험 시 로봇이 출발 광장 중앙에서 출발하도록 맞췄다.
 - 타이틀과 혼자 연습의 Esc 메뉴에서 바로 들어가는 장치 실험실을 추가했다. 미리 배치한 장치 6종, 반복 설치, 지우개, 실행 취소, 편집과 주행 전환을 지원한다.
