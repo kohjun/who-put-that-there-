@@ -2,8 +2,9 @@
 
 ## 현재 인수 지점
 
-0.9.0에서 시간 제한 없는 장치 실험실, 빈 맵·예제 편집, 편집과 주행 전환, 저장 6칸, 방장 맵 선택과 참가자 자동 수신을 추가했다. Unity Cloud 프로젝트가 없어 인터넷 연결은 소유자 설정을 기다리고 있다. GitHub의 [인터넷용 ZIP 만들기](GITHUB_ACTIONS.md#인터넷용-zip-만들기)를 따르면 같은 코드로 UGS 버전을 빌드할 수 있다.
+0.9.0의 [Windows 로컬 빌드 #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)은 Unity EditMode 184건, PlayMode 62건 및 실행 파일 검사를 통과했다. F5 입력 중복을 고친 버전이다.
 
+0.9.0에서 시간 제한 없는 장치 실험실, 빈 맵·예제 편집, 편집과 주행 전환, 저장 6칸, 방장 맵 선택과 참가자 자동 수신을 추가했다. Unity Cloud 프로젝트가 없어 인터넷 연결은 소유자 설정을 기다리고 있다. GitHub의 [인터넷용 ZIP 만들기](GITHUB_ACTIONS.md#인터넷용-zip-만들기)를 따르면 같은 코드로 UGS 버전을 빌드할 수 있다.
 
 0.8.5의 첫 Windows x64 Mono 시험 빌드를 [GitHub Actions #6](https://github.com/kohjun/who-put-that-there-/actions/runs/52121074522)에서 생성했다. 컴파일과 Unity 두 테스트 모드, 배포 파일 검증이 통과했다. 다음 단계는 Windows에서 압축을 풀고 실제 기기와 네트워크에서 조작·화면·접속을 검사하는 것이다.
 

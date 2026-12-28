@@ -2,6 +2,10 @@
 
 ## 0.9.0 장치 실험실과 사용자 맵
 
+- 최신 시험판은 [GitHub Actions #8](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326)의 `dbd83ae`다. [Windows x64 Local ZIP](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18011005893)과 [Unity 테스트 XML](https://github.com/kohjun/who-put-that-there-/actions/runs/52190691326/artifacts/18009508201)을 GitHub 로그인 후 받을 수 있다. ZIP 보관 기한은 2027년 1월 4일 09시 36분(한국 시간)까지다. 기한이 지나면 [수동 빌드 절차](GITHUB_ACTIONS.md)에 따라 새로 생성한다.
+- Unity 6000.0.75f1에서 Setup·Validate, EditMode 184건, PlayMode 62건과 Windows x64 Mono 빌드가 통과했다. 주행 전환 중복 호출 방지, 기본 예제 점프 완주, 출발 16칸과 결승 이동, 맵 복원, 실제 씬의 Host와 TCP 참가자 간 맵 수신 검사가 포함된다. 테스트는 입력 명령과 메서드를 사용한다. 키보드·마우스 실조작과 한글 입력, Windows 실제 실행은 미확인이다.
+- `WhoPutThatThere-Windows-x64-Local-8-1.zip`은 40,179,738바이트이며 GitHub가 보고한 SHA-256은 `dcea4e98aa4f66c249487fd4d425417b31b8c625bec489726b1632798c9ed82c`이다. GitHub에서 패키징 전 EXE와 UnityPlayer.dll의 PE x64 형식, Mono와 게임 어셈블리를 검사했다. 클라우드에서 ZIP 재다운로드가 거절되어 다운로드본의 독립 해시 검사는 남아 있다.
+
 - [GitHub Actions #7](https://github.com/kohjun/who-put-that-there-/actions/runs/52129540953)의 `c98946d`에서 Unity 컴파일, 생성 및 검사, EditMode와 PlayMode, Windows x64 Local ZIP 생성이 통과했다. 이후 키보드 F5를 편집기와 레이스가 같은 프레임에 두 번 읽는 문제가 발견됐다. 이 버전에서는 화면의 **F5 주행** 버튼을 쓴다. 후속 수정에서는 키 입력을 한 곳에서만 읽고 카메라가 바뀌기 전 중복 전환을 막는다.
 - Unity 동봉 Mono와 .NET 8에서 독립 검사 176건, Python 검사 12건과 actionlint가 통과했다. 2·16개 프로세스 TCP, 장치 연습 2개 프로세스, 로컬 모의 온라인 방에서 160개 사전 장치와 5라운드 추가분 최대 80개의 공유, 재경기를 확인했다. 16명이 실제로 인터넷에서 접속한 결과는 아니다.
 - 임시 디렉터리에서 6개 슬롯의 저장·재로딩과 변형된 파일 및 잘린 파일 13,198개를 확인했다. 유효한 변형 1,840개가 검사를 통과했고 나머지는 거부됐다. 검사 중 편집 중인 코스가 바뀌거나 예외가 누출된 경우는 없었다. 포함된 한글 폰트에서 런타임 문자열의 한글 355종을 확인했다.
