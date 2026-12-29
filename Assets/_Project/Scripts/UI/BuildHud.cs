@@ -113,7 +113,7 @@ namespace WhoPutThatThere
                 if (build.Choosing)
                 {
                     Box(w / 2 - 250, 20, 500, 69, Ink, 20);
-                    Text(w / 2 - 250, 20, 500, 69, Balance(), 24, Gold);
+                    DrawWallet(w / 2);
                 }
                 else
                 {
@@ -146,13 +146,13 @@ namespace WhoPutThatThere
                 bool hover = rect.Contains(Event.current.mousePosition);
                 float x = rect.x, y = rect.y - (hover ? 7 : 0);
                 Color accent = hover ? Gold : Mint;
-                bool gap = kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor || kind == DeviceKind.BlinkPlatform;
+                bool gap = DeviceShelf.NeedsGap(kind);
                 Box(x, y + 7, 320, 298, Shade, 28);
                 Box(x, y, 320, 298, accent, 28);
                 Box(x + 4, y + 4, 312, 290, Ink, 25);
                 Box(x + 19, y + 19, 36, 36, accent, 12);
                 Text(x + 19, y + 19, 36, 36, BuildText.Keys[i], 19, Ink);
-                if (Event.current.type == EventType.Repaint) DrawIcon(x + 160, y + 66, kind);
+                DeviceIcons.Draw(new Rect(x + 103, y + 6, 114, 114), kind);
                 Text(x, y + 117, 320, 39, BuildText.Names[(int)kind], 25, Paper);
                 Text(x, y + 164, 320, 56, BuildText.Descriptions[(int)kind], 17, Paper);
                 Box(x + 78, y + 239, 164, 36, accent, 17);
@@ -160,159 +160,6 @@ namespace WhoPutThatThere
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) chosen = i;
             }
             return chosen;
-        }
-
-        private static void DrawIcon(float x, float y, DeviceKind kind)
-        {
-            switch (kind)
-            {
-                case DeviceKind.MovingPlatform:
-                    Box(x - 47, y + 4, 65, 20, Gold, 7);
-                    Box(x - 21, y - 18, 62, 7, Paper, 3);
-                    Line(new Vector2(x + 28, y - 28), new Vector2(x + 43, y - 14), Paper, 7);
-                    Line(new Vector2(x + 28, y), new Vector2(x + 43, y - 14), Paper, 7);
-                    break;
-                case DeviceKind.RotatingHammer:
-                    Line(new Vector2(x - 24, y + 24), new Vector2(x + 19, y - 18), Gold, 13);
-                    Line(new Vector2(x, y - 36), new Vector2(x + 39, y + 3), Red, 29);
-                    Box(x - 38, y + 10, 28, 28, Paper, 14);
-                    break;
-                case DeviceKind.TeleportPortal:
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        Box(x + side * 29 - 23, y - 34, 46, 68, side == 1 ? Gold : Mint, 23);
-                        Box(x + side * 29 - 14, y - 25, 28, 50, Ink, 14);
-                    }
-                    break;
-                case DeviceKind.FakeFloor:
-                    Box(x - 48, y - 17, 43, 18, Paper, 6);
-                    Box(x + 5, y - 3, 43, 18, Red, 6);
-                    Box(x - 3, y + 20, 11, 11, Gold, 4);
-                    break;
-                case DeviceKind.JumpPad:
-                    Box(x - 43, y + 18, 86, 15, Gold, 6);
-                    for (int j = -33; j <= -10; j += 23)
-                    {
-                        Line(new Vector2(x - 20, y + j + 16), new Vector2(x, y + j), Mint, 9);
-                        Line(new Vector2(x, y + j), new Vector2(x + 20, y + j + 16), Mint, 9);
-                    }
-                    break;
-                case DeviceKind.Fan:
-                    for (int i = 0; i < 4; ++i)
-                    {
-                        float angle = i * Mathf.PI * .5f + .4f;
-                        Vector2 blade = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
-                        Line(new Vector2(x,y) + blade * 7, new Vector2(x,y) + blade * 27, Mint, 17);
-                    }
-                    Box(x - 9, y - 9, 18, 18, Gold, 9);
-                    break;
-                case DeviceKind.Conveyor:
-                    Box(x - 46, y + 2, 92, 24, Gold, 12);
-                    for (int j = -30; j <= 30; j += 20)
-                        Box(x + j - 7, y + 7, 14, 14, Ink, 7);
-                    Arrow(new Vector2(x - 36, y - 13), new Vector2(x + 36, y - 13), Mint);
-                    break;
-                case DeviceKind.Cannon:
-                    Line(new Vector2(x - 29, y + 7), new Vector2(x + 8, y - 10), Red, 30);
-                    Box(x - 32, y + 1, 32, 32, Gold, 16);
-                    Box(x + 24, y - 34, 22, 22, Paper, 11);
-                    break;
-                case DeviceKind.Mine:
-                    Box(x - 40, y, 80, 25, Red, 12);
-                    Box(x - 16, y - 10, 32, 10, Paper, 4);
-                    for (int j = -1; j <= 1; ++j)
-                        Line(new Vector2(x + j * 17, y - 18), new Vector2(x + j * 27, y - 30), Gold, 5);
-                    break;
-                case DeviceKind.Turntable:
-                    Box(x - 34, y - 34, 68, 68, Mint, 34);
-                    Box(x - 21, y - 21, 42, 42, Ink, 21);
-                    Box(x - 9, y - 9, 18, 18, Gold, 9);
-                    Head(new Vector2(x + 25, y - 7), Vector2.up, Ink, 12);
-                    break;
-                case DeviceKind.Pendulum:
-                    Box(x - 43, y - 34, 86, 10, Gold, 5);
-                    Line(new Vector2(x, y - 29), new Vector2(x + 22, y + 13), Paper, 6);
-                    Box(x + 3, y - 5, 38, 38, Red, 19);
-                    break;
-                case DeviceKind.Punch:
-                    Box(x - 43, y - 14, 34, 28, Mint, 6);
-                    Box(x - 19, y - 26, 58, 47, Red, 21);
-                    Box(x - 8, y + 7, 25, 22, Gold, 10);
-                    break;
-                case DeviceKind.Crusher:
-                    Box(x - 8, y - 29, 16, 21, Gold, 3);
-                    Box(x - 40, y - 12, 80, 19, Red, 5);
-                    Box(x - 40, y + 23, 80, 8, Paper, 3);
-                    break;
-                case DeviceKind.ElectricFloor:
-                    Line(new Vector2(x + 7, y - 29), new Vector2(x - 13, y + 2), Gold, 12);
-                    Box(x - 17, y - 6, 35, 12, Gold, 4);
-                    Line(new Vector2(x + 14, y), new Vector2(x - 8, y + 29), Gold, 12);
-                    break;
-                case DeviceKind.SpeedPad:
-                    for (int j = -29; j <= 15; j += 22)
-                    {
-                        Line(new Vector2(x + j, y - 21), new Vector2(x + j + 15, y), Mint, 9);
-                        Line(new Vector2(x + j, y + 21), new Vector2(x + j + 15, y), Mint, 9);
-                    }
-                    break;
-                case DeviceKind.Banana:
-                    Box(x - 6, y - 27, 12, 38, Gold, 6);
-                    for (int j = -1; j <= 1; ++j)
-                        Line(new Vector2(x, y + 3), new Vector2(x + 31 * j, y + (j == 0 ? 30 : 16)), Gold, 13);
-                    break;
-                case DeviceKind.BlackHole:
-                    Box(x - 30, y - 30, 60, 60, Paper, 30);
-                    Box(x - 24, y - 24, 48, 48, Ink, 24);
-                    for (int j = -1; j <= 1; j += 2)
-                        Arrow(new Vector2(x + j * 49, y), new Vector2(x + j * 13, y), Mint);
-                    break;
-                case DeviceKind.Lava:
-                    Box(x - 39, y + 6, 78, 20, Red, 8);
-                    for (int j = -1; j <= 1; ++j)
-                        Box(x + 21 * j - 7, y - (j == 0 ? 30 : 14), 14, 29, Gold, 7);
-                    break;
-                case DeviceKind.BlinkPlatform:
-                    for (int j = -1; j <= 1; ++j)
-                        Box(x + j * 29 - 12, y - 7, 24, 14, j == 0 ? Mint : Paper, 7);
-                    Box(x - 38, y + 17, 76, 6, Mint, 3);
-                    break;
-                case DeviceKind.Laser:
-                    Box(x - 43, y - 19, 21, 38, Gold, 5);
-                    Box(x - 23, y - 4, 66, 8, Red, 4);
-                    Box(x - 23, y - 1, 66, 2, Paper, 1);
-                    break;
-                case DeviceKind.Saw:
-                    for (int i = 0; i < 8; ++i)
-                    {
-                        float angle = i * Mathf.PI * .25f;
-                        var tooth = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 27;
-                        Box(x + tooth.x - 6, y + tooth.y - 6, 12, 12, Gold, 3);
-                    }
-                    Box(x - 24, y - 24, 48, 48, Red, 24);
-                    Box(x - 8, y - 8, 16, 16, Ink, 8);
-                    break;
-                case DeviceKind.StickyFloor:
-                    Box(x - 39, y + 3, 78, 24, Mint, 10);
-                    Box(x - 31, y - 20, 22, 22, Mint, 11);
-                    Box(x + 6, y - 28, 15, 15, Mint, 8);
-                    break;
-                case DeviceKind.Bumper:
-                    Box(x + 15, y - 31, 15, 62, Mint, 7);
-                    Line(new Vector2(x - 27, y - 22), new Vector2(x + 9, y), Paper, 7);
-                    Arrow(new Vector2(x + 9, y), new Vector2(x - 27, y + 22), Gold);
-                    break;
-                case DeviceKind.MovingWall:
-                    Box(x - 11, y - 29, 22, 58, Gold, 5);
-                    for (int j = -1; j <= 1; j += 2)
-                        Arrow(new Vector2(x + j * 16, y), new Vector2(x + j * 42, y), Paper);
-                    break;
-                case DeviceKind.IceFloor:
-                    Box(x - 44, y - 26, 88, 52, Mint, 12);
-                    for (int j = -18; j <= 18; j += 18)
-                        Line(new Vector2(x + j - 10, y + 15), new Vector2(x + j + 10, y - 15), Paper, 8);
-                    break;
-            }
         }
 
         private void DrawStatus(bool editing)
@@ -331,8 +178,9 @@ namespace WhoPutThatThere
             if (build.Room.CreditBuild) title = PurchaseLabel(title);
             string status = !build.HasTarget ? BuildText.Aim : !build.Valid ? build.Reason :
                 build.Kind == DeviceKind.TeleportPortal && !build.PickingExit ? BuildText.ConfirmEntry : BuildText.Valid;
-            Text(w / 2 - 294, 23, 588, 32, title, 20, Paper);
-            Text(w / 2 - 294, 55, 588, 27, status, 16, !build.HasTarget || build.Valid ? Mint : Red);
+            DeviceIcons.Draw(new Rect(w / 2 - 288, 24, 60, 60), build.Kind);
+            Text(w / 2 - 223, 23, 508, 32, title, 19, Paper);
+            Text(w / 2 - 223, 55, 508, 27, status, 16, !build.HasTarget || build.Valid ? Mint : Red);
             Box(w / 2 - 543, h - 69, 1086, 49, Ink, 22);
             Text(w / 2 - 543, h - 69, 1086, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 17, Paper);
             if (Time.unscaledTime >= denialUntil) return;

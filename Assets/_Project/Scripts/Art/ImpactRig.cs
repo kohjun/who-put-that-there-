@@ -55,19 +55,22 @@ namespace WhoPutThatThere
 
         public void Begin(Vector3 localImpact)
         {
+            bool chained = Active;
             root.SetActive(true);
             Vector3 kick = Vector3.ClampMagnitude(localImpact, 16f);
             Vector3 spread = Mathf.Clamp01(kick.magnitude * .1f) * new Vector3(3, 1, 5);
             for (int i = 0; i < bones.Length; ++i)
             {
                 var body = bodies[i];
+                // 연속 피격에는 직전 관절 운동량 일부를 이어받고, 기절이 풀린 뒤에는 초기화한다.
+                var followThrough = chained ? body.angularVelocity * .32f : Vector3.zero;
                 body.position = bones[i].localPosition;
                 body.rotation = Quaternion.RotateTowards(Quaternion.identity, bones[i].localRotation, i == 0 ? 18 : 48);
                 body.linearVelocity = Vector3.zero;
                 // 관절에 전달된 충격을 질량 중심 기준의 회전으로 바꾼다.
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
                 Vector3 twist = Vector3.Cross(body.rotation * body.centerOfMass, -kick) * 4f;
-                body.angularVelocity = Vector3.ClampMagnitude(twist + side * spread, 14);
+                body.angularVelocity = Vector3.ClampMagnitude(followThrough + twist + side * spread, 14);
                 body.WakeUp();
             }
         }

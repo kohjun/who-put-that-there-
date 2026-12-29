@@ -47,6 +47,15 @@ namespace WhoPutThatThere
         internal const string OptionsHint = "설정이 바뀌면 참가자들이 다시 준비해야 해요.";
         internal const string Cancel = "취소";
         internal const string Apply = "적용";
+        internal const string RaceClock = "남은 시간";
+        internal const string RetryAtStart = "떨어지면 출발점에서 다시 시작해요. 시간 안에 완주하세요!";
+        internal const string RetryAtCheckpoint = "체크포인트를 밟아 두면 떨어져도 거기서 다시 시작해요.";
+        internal const string DropOut = "추락 시 탈락";
+        internal const string StartPoint = "복귀   ·   출발점";
+        internal const string SavedPoint = "복귀   ·   체크포인트";
+        internal static string RespawnCount(int count, int? height) => height.HasValue ?
+            $"높이 {height}m   ·   재도전 {count}회" : $"재도전  {count}회";
+        internal static string HitReward(int gain) => $"함정 적중   +{gain}";
         internal const string Checkpoint = "체크포인트 저장";
         internal const string ReturnStart = "출발점에서 재도전";
         internal const string ReturnPoint = "체크포인트에서 재도전";

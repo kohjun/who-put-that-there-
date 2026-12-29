@@ -15,6 +15,26 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void PracticeSceneIsWired() => ProjectValidator.Check();
 
+        [Test]
+        public void ShopAtlasIsImportableAndUsesOneDistinctCellPerDevice()
+        {
+            var texture = DeviceIcons.Atlas;
+            Assert.That(texture, Is.Not.Null);
+            Assert.That(AssetDatabase.GetAssetPath(texture), Is.EqualTo(ProjectSetup.IconPath));
+            var importer = (TextureImporter)AssetImporter.GetAtPath(ProjectSetup.IconPath);
+            Assert.That(importer.npotScale, Is.EqualTo(TextureImporterNPOTScale.None));
+            Assert.That(importer.alphaIsTransparency, Is.True);
+            Assert.That(DeviceIcons.Columns * DeviceIcons.Rows, Is.EqualTo(DeviceSpec.Count));
+            Assert.That(BuildText.Names.Length, Is.EqualTo(DeviceSpec.Count));
+            Assert.That(BuildText.Descriptions.Length, Is.EqualTo(DeviceSpec.Count));
+            for (int i = 0; i < DeviceSpec.Count; ++i)
+            {
+                var uv = DeviceIcons.Uv((DeviceKind)i);
+                Assert.That(uv.x * texture.width, Is.EqualTo(i % 5 * 192).Within(.01f));
+                Assert.That((1f - uv.yMax) * texture.height, Is.EqualTo(i / 5 * 192).Within(.01f));
+            }
+        }
+
         private static T ComponentIn<T>(Scene scene) where T : Component =>
             scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<T>(true)).Single();
 

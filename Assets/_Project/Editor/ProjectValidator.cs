@@ -14,6 +14,9 @@ namespace WhoPutThatThere.EditorTools
         public static void Check()
         {
             CheckSettings();
+            var icons = ProjectSetup.Required<Texture2D>(ProjectSetup.IconPath);
+            Require(icons.width == 960 && icons.height == 960,
+                "장치 아이콘 이미지의 원본 해상도(960×960)와 NPOT 설정(None)을 확인하세요.");
             var rules = ProjectSetup.Required<MatchSettings>(ProjectSetup.MatchPath).Scores;
             Require(rules != null && rules.CreditSeconds >= 0 && rules.CreditSeconds <= RoomSession.RaceDuration &&
                 rules.TrapCap >= 0 && rules.Hit >= 0 && rules.Hit <= ushort.MaxValue &&

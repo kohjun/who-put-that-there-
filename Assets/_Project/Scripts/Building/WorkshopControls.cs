@@ -286,6 +286,18 @@ namespace WhoPutThatThere
             {
                 if (Input.GetKeyDown(KeyCode.M)) { BeginTransform(false); return true; }
                 if (Input.GetKeyDown(KeyCode.C)) { BeginTransform(true); return true; }
+                if (Input.GetKeyDown(KeyCode.N)) { BeginTransform(true, 3); return true; }
+                if (Copying && (Input.GetKeyDown(KeyCode.Minus) || Input.GetKeyDown(KeyCode.KeypadMinus)))
+                {
+                    AdjustCopies(-1);
+                    return true;
+                }
+                if (Copying && (Input.GetKeyDown(KeyCode.Equals) || Input.GetKeyDown(KeyCode.Plus) ||
+                    Input.GetKeyDown(KeyCode.KeypadPlus)))
+                {
+                    AdjustCopies(1);
+                    return true;
+                }
                 if (Input.GetKeyDown(KeyCode.Delete)) { if (!Transforming) DeleteGroup(); return true; }
                 if (Input.GetKeyDown(KeyCode.R)) { RotateSelection(); return true; }
             }

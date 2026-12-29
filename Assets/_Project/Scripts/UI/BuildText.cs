@@ -6,8 +6,10 @@ namespace WhoPutThatThere
         internal const string Skip = "설치 건너뛰기";
         internal const string Done = "설치 완료";
         internal const string TooExpensive = "남은 설치 코인이 부족해요.";
-        internal const string ShopTip = "숫자 키 또는 클릭으로 선택    ·    남은 설치 코인으로 계속 설치하거나 ‘설치 완료’를 누르세요. 잔액은 이월되지 않아요.";
+        internal const string ShopTip = "1~9  선택    ·    [  ]  페이지 이동    ·    다 놓으면 ‘설치 완료’를 누르세요. 남은 설치 코인은 이월되지 않아요.";
         internal const string ShopControls = "F  비행 전환   WASD  이동   Space / Z  상하   휠 클릭 드래그  시점     R  회전     좌클릭  확정     우클릭 / Esc  한 단계 취소     Tab  장치 목록";
+        internal static readonly string[] Groups = { "전체", "이동 장치", "바닥 함정", "공격 장치" };
+        internal const string EmptyGroup = "이 분류에는 남은 설치 코인으로 살 수 있는 장치가 없어요.";
         internal static readonly string[] ShopKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
         internal const string Wait = "다른 플레이어의 설치를 기다리고 있어요.";
         internal const string Dealing = "장치 카드를 받고 있어요.";

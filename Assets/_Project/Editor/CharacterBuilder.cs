@@ -73,7 +73,8 @@ namespace WhoPutThatThere.EditorTools
             var rightArm = Arm(1);
             var visual = body.gameObject.AddComponent<RunnerVisual>();
             visual.Configure(motor, head, eyes, key, leftArm, rightArm, Leg(-1), Leg(1), panels.ToArray());
-            foreach (var child in body.GetComponentsInChildren<Transform>())
+            visual.PrepareSignal();
+            foreach (var child in body.GetComponentsInChildren<Transform>(true))
                 child.gameObject.layer = parent.gameObject.layer;
         }
 

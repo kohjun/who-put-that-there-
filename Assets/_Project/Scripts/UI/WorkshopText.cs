@@ -15,10 +15,13 @@ namespace WhoPutThatThere
         internal const string DragGroundHelp = "지형과 구조물의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소";
         internal const string Protected = "출발과 결승은 지형 탭에서 자유롭게 옮길 수 있어요.";
         internal const string Pick = "   ·   클릭·드래그로 선택   /   Shift로 추가";
-        internal const string SelectKeys = "클릭·드래그   선택    Shift   추가    Alt   바닥만    M   이동    C   복사    R   회전    Del   삭제    Esc   취소";
+        internal const string SelectKeys = "드래그 선택    Shift 추가    Alt 바닥만    M 이동    C 복사    N 반복    R 회전    Del 삭제    Esc 취소";
         internal const string PositionHelp = "미리보기가 초록색이면 클릭하여 확정하세요.";
         internal const string TransformKeys = "좌클릭   확정     우클릭 / Esc   취소     R   회전     PageUp / PageDown   높이     WASD   이동     휠   확대";
-        internal static string Transform(bool copy, int dx, int dz, int turn, int dy) =>
+        internal const string CopyKeys = "마우스 첫 복사 위치    − / + 개수    PgUp / Dn 높이    R 회전    좌클릭 모두 놓기    Esc 취소";
+        internal const string DeviceCopyKeys = "첫 복사 위치의 상판을 가리키세요.    − / + 개수    R 회전    좌클릭 모두 놓기    Esc 취소";
+        internal static string Transform(bool copy, int dx, int dz, int turn, int dy, int copies) => copies > 1 ?
+            $"복사본 {copies}개    ·    간격 X {dx * .5f}m    Z {dz * .5f}m    높이 {dy}m씩    ·    회전 {turn * 90}°" :
             $"{(copy ? "복사" : "이동")}    X {dx * .5f} m    Z {dz * .5f} m    회전 {turn * 90}°    높이 변화 {dy} m";
         internal const string Connected = "연결   ·   ";
         internal const string MoveGate = "원하는 위치에 광장을 배치하세요.";

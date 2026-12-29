@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -8,16 +9,22 @@ namespace WhoPutThatThere
     {
         private readonly List<int> tiles = new List<int>();
         private readonly List<int> devices = new List<int>();
+        // 순서가 필요한 회전 중심은 목록을 유지하고, 드래그와 매 프레임의 외곽선 검사는 번호로 바로 조회한다.
+        private readonly bool[] tileFlags = new bool[CourseLayout.MaxTiles];
+        private readonly bool[] deviceFlags = new bool[CourseCodec.MaxDevices];
+        internal const int MaxCopies = 16;
 
         public int TileCount => tiles.Count;
         internal int FirstTile => TileCount == 0 ? -1 : tiles[0];
         public int DeviceCount => devices.Count;
         public int Count => TileCount + DeviceCount;
-        public bool HasTile(int i) => tiles.Contains(i);
-        public bool HasDevice(int i) => devices.Contains(i);
+        public bool HasTile(int i) => (uint)i < tileFlags.Length && tileFlags[i];
+        public bool HasDevice(int i) => (uint)i < deviceFlags.Length && deviceFlags[i];
 
         public void Clear()
         {
+            if (TileCount != 0) Array.Clear(tileFlags, 0, tileFlags.Length);
+            if (DeviceCount != 0) Array.Clear(deviceFlags, 0, deviceFlags.Length);
             tiles.Clear();
             devices.Clear();
         }
@@ -26,9 +33,12 @@ namespace WhoPutThatThere
         internal void CopyFrom(CourseSelection source)
         {
             if (source == this) return;
-            Clear();
+            tiles.Clear();
+            devices.Clear();
             tiles.AddRange(source.tiles);
             devices.AddRange(source.devices);
+            source.tileFlags.CopyTo(tileFlags, 0);
+            source.deviceFlags.CopyTo(deviceFlags, 0);
         }
 
         private static bool Selectable(CourseLayout source, int index) =>
@@ -36,15 +46,19 @@ namespace WhoPutThatThere
 
         public bool ToggleTile(CourseLayout source, int index)
         {
-            if (!Selectable(source, index)) return false;
-            if (!tiles.Remove(index)) tiles.Add(index);
+            if (!Selectable(source, index) || index >= tileFlags.Length) return false;
+            if (tileFlags[index]) tiles.Remove(index);
+            else tiles.Add(index);
+            tileFlags[index] = !tileFlags[index];
             return true;
         }
 
         public bool ToggleDevice(CourseLayout source, int index)
         {
-            if ((uint)index >= source.Devices.Count) return false;
-            if (!devices.Remove(index)) devices.Add(index);
+            if ((uint)index >= source.Devices.Count || index >= deviceFlags.Length) return false;
+            if (deviceFlags[index]) devices.Remove(index);
+            else devices.Add(index);
+            deviceFlags[index] = !deviceFlags[index];
             return true;
         }
 
@@ -53,9 +67,19 @@ namespace WhoPutThatThere
         {
             int before = Count;
             for (int i = tiles.Count - 1; i >= 0; --i)
-                if (!Selectable(source, tiles[i]) || !layers.Contains(source.Tiles[tiles[i]].Height)) tiles.RemoveAt(i);
+            {
+                int index = tiles[i];
+                if (Selectable(source, index) && layers.Contains(source.Tiles[index].Height)) continue;
+                tileFlags[index] = false;
+                tiles.RemoveAt(i);
+            }
             for (int i = devices.Count - 1; i >= 0; --i)
-                if ((uint)devices[i] >= source.Devices.Count || !layers.Contains(source.Devices[devices[i]])) devices.RemoveAt(i);
+            {
+                int index = devices[i];
+                if ((uint)index < source.Devices.Count && layers.Contains(source.Devices[index])) continue;
+                deviceFlags[index] = false;
+                devices.RemoveAt(i);
+            }
             return Count != before;
         }
 
@@ -106,50 +130,76 @@ namespace WhoPutThatThere
             return new Vector3(pivot.X + x + offset.X, point.Y + offset.Y, pivot.Z + z + offset.Z);
         }
 
-        // 잘못된 위치도 빨간 미리보기를 그릴 수 있게 후보를 돌려준다.
-        // 후보가 유효해도 장치 간격·지지면·높이는 RoomSession에서 다시 검사한 뒤 한 번에 반영한다.
+        // 기존 단일 이동·복사 호출은 그대로 유지한다. 실제 편집 미리보기에서는 방의 전체 검사를 한 번만 거친다.
         public bool TryTransform(CourseLayout source, bool copy, int dxHalf, int dzHalf, int turns, int dy,
-            out CourseLayout candidate, out string reason, float maxHeight = float.PositiveInfinity, bool currentOnly = false)
+            out CourseLayout candidate, out string reason, float maxHeight = float.PositiveInfinity, bool currentOnly = false) =>
+            Compose(source, copy, 1, dxHalf, dzHalf, turns, dy, new LayerFilter(maxHeight, currentOnly),
+                out candidate, out reason) && candidate.Validate(out reason);
+
+        internal int CopyLimit(CourseLayout source)
+        {
+            if (Count == 0) return 0;
+            int limit = MaxCopies;
+            if (TileCount > 0) limit = Math.Min(limit, (CourseLayout.MaxTiles - source.Tiles.Count) / TileCount);
+            if (DeviceCount > 0) limit = Math.Min(limit, (CourseCodec.MaxDevices - source.Devices.Count) / DeviceCount);
+            return Math.Max(0, limit);
+        }
+
+        // 복사본의 방향은 동일하다. 원본으로부터의 간격만 배수로 계산해 긴 계단도 누적 오차가 없다.
+        internal bool Compose(CourseLayout source, bool copy, int copies, int dxHalf, int dzHalf, int turns, int dy,
+            LayerFilter layers, out CourseLayout candidate, out string reason)
         {
             candidate = null;
             if (!CheckSelection(source, out reason)) return false;
+            if (!float.IsPositiveInfinity(layers.Ceiling))
+            {
+                reason = "숨긴 층의 조각이나 장치는 다시 선택하세요.";
+                foreach (int i in tiles) if (!layers.Contains(source.Tiles[i].Height)) return false;
+                foreach (int i in devices) if (!layers.Contains(source.Devices[i])) return false;
+            }
             reason = "조각은 1m 단위로 이동하세요.";
             if (TileCount > 0 && ((dxHalf | dzHalf) & 1) != 0) return false;
-            if (copy)
-            {
-                reason = "조각과 장치는 각각 최대 160개까지 배치할 수 있습니다.";
-                if (source.Tiles.Count + TileCount > CourseLayout.MaxTiles ||
-                    source.Devices.Count + DeviceCount > CourseCodec.MaxDevices) return false;
-            }
+            reason = "반복 횟수나 남은 공간을 확인하세요. 조각과 장치는 각각 160개까지 놓을 수 있습니다.";
+            if (copies < 1 || (copy ? copies > CopyLimit(source) : copies != 1)) return false;
+            reason = "복사 간격이 맵 경계를 넘습니다.";
+            if (Math.Abs((long)dy) > CourseLayout.MaxHeight - CourseLayout.MinHeight ||
+                Math.Abs((long)dxHalf) > (CourseLayout.MaxX - CourseLayout.MinX) * 2 ||
+                Math.Abs((long)dzHalf) > (CourseLayout.MaxZ - CourseLayout.MinZ) * 2) return false;
 
             turns &= 3;
-            var pivot = Pivot(source, maxHeight, currentOnly);
-            var offset = new Vector3(dxHalf * BuildField.Grid, dy, dzHalf * BuildField.Grid);
-            candidate = source.Clone();
-            for (int i = 0; i < source.Tiles.Count; ++i)
+            var pivot = Pivot(source, layers.Ceiling, layers.Single);
+            var step = new Vector3(dxHalf * BuildField.Grid, dy, dzHalf * BuildField.Grid);
+            candidate = source.Clone(copy ? TileCount * copies : 0, copy ? DeviceCount * copies : 0);
+            for (int n = 1; n <= copies; ++n)
             {
-                if (!HasTile(i)) continue;
-                var tile = source.Tiles[i];
-                var point = Transform(new Vector3(tile.X, 0, tile.Z), pivot, turns, offset);
-                tile.X = (int)point.X;
-                tile.Z = (int)point.Z;
-                tile.Height += dy;
-                tile.Rotation = (tile.Rotation + turns) % 4;
-                if (copy) candidate.Tiles.Add(tile);
-                else candidate.Tiles[i] = tile;
+                var offset = step * n;
+                // 순번은 선택 순서가 아니라 원본 파일 순서를 따른다. 포털의 양 끝도 같은 변환을 사용한다.
+                for (int i = 0; i < source.Tiles.Count; ++i)
+                {
+                    if (!HasTile(i)) continue;
+                    var tile = source.Tiles[i];
+                    var point = Transform(new Vector3(tile.X, 0, tile.Z), pivot, turns, offset);
+                    tile.X = (int)point.X;
+                    tile.Z = (int)point.Z;
+                    tile.Height += dy * n;
+                    tile.Rotation = (tile.Rotation + turns) % 4;
+                    if (copy) candidate.Tiles.Add(tile);
+                    else candidate.Tiles[i] = tile;
+                }
+                for (int i = 0; i < source.Devices.Count; ++i)
+                {
+                    if (!HasDevice(i)) continue;
+                    var device = source.Devices[i];
+                    device.Position = Transform(device.Position, pivot, turns, offset);
+                    if (device.Kind == DeviceKind.TeleportPortal)
+                        device.Exit = Transform(device.Exit, pivot, turns, offset);
+                    device.Rotation = (device.Rotation + turns) % 4;
+                    if (copy) candidate.Devices.Add(device);
+                    else candidate.Devices[i] = device;
+                }
             }
-            for (int i = 0; i < source.Devices.Count; ++i)
-            {
-                if (!HasDevice(i)) continue;
-                var device = source.Devices[i];
-                device.Position = Transform(device.Position, pivot, turns, offset);
-                if (device.Kind == DeviceKind.TeleportPortal)
-                    device.Exit = Transform(device.Exit, pivot, turns, offset);
-                device.Rotation = (device.Rotation + turns) % 4;
-                if (copy) candidate.Devices.Add(device);
-                else candidate.Devices[i] = device;
-            }
-            return candidate.Validate(out reason);
+            reason = string.Empty;
+            return true;
         }
     }
 }

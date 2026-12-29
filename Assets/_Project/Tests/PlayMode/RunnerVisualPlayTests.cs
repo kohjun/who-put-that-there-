@@ -81,13 +81,102 @@ namespace WhoPutThatThere.Tests
             runner.RestorePose(new RunnerPose { Position = Origin, Grounded = true });
             visual.Animate(Frame);
             runner.ApplyKnockback(new Vector3(side * 10, 5, 0), .3f);
+            var before = runner.CapturePose();
             for (int i = 0; i < 4; ++i) visual.Animate(Frame);
             Assert.That(visual.RagdollActive, Is.True);
             Assert.That(visual.transform.up.x * side, Is.LessThan(-.05f));
+            var sparks = visual.transform.Find("StunSparks");
+            var mast = visual.transform.Find("Head/SignalBeacon/Mast");
+            var bulb = mast.Find("Bulb").GetComponent<Renderer>();
+            var tint = new MaterialPropertyBlock();
+            bulb.GetPropertyBlock(tint);
+            Assert.That(tint.GetColor("_BaseColor").r, Is.GreaterThan(.9f));
+            Assert.That(sparks.gameObject.activeSelf, Is.True);
+            Assert.That((mast.localRotation * Vector3.up).x * side, Is.LessThan(-.1f));
+            Assert.That(runner.CapturePose(), Is.EqualTo(before));
             runner.Respawn(PlayerMotor.ToUnity(Origin), Quaternion.identity);
             visual.Animate(Frame);
             Assert.That(visual.RagdollActive, Is.False);
             Assert.That(visual.transform.up.x, Is.EqualTo(0f).Within(.001f));
+            Assert.That(sparks.gameObject.activeSelf, Is.False);
+            Assert.That(Quaternion.Angle(mast.localRotation, Quaternion.identity), Is.LessThan(.01f));
+            bulb.GetPropertyBlock(tint);
+            Assert.That(tint.GetColor("_BaseColor").g, Is.GreaterThan(.9f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ReplicaBindsSignalsOnceWithOrWithoutExistingDecoration(bool legacy)
+        {
+            var staging = new GameObject("ReplicaStaging");
+            staging.SetActive(false);
+            try
+            {
+                var copy = Object.Instantiate(runner, staging.transform, false);
+                copy.GetComponent<CharacterController>().enabled = false;
+                var model = copy.GetComponentInChildren<RunnerVisual>(true);
+                var head = model.transform.Find("Head");
+                if (legacy)
+                {
+                    head.Find("SignalBeacon").SetParent(staging.transform, false);
+                    model.transform.Find("StunSparks").SetParent(staging.transform, false);
+                }
+                staging.SetActive(true);
+                model.PrepareSignal();
+                model.PrepareSignal();
+                Assert.That(head.childCount, Is.EqualTo(visual.transform.Find("Head").childCount));
+                Assert.That(model.transform.childCount, Is.EqualTo(visual.transform.childCount));
+                var beacon = head.Find("SignalBeacon");
+                Assert.That(beacon.GetComponentsInChildren<Collider>(true), Is.Empty);
+                Assert.That(model.transform.Find("StunSparks").GetComponentsInChildren<Collider>(true), Is.Empty);
+                var bulb = beacon.Find("Mast/Bulb");
+                var shared = visual.transform.Find("Head/SignalBeacon/Mast/Bulb");
+                Assert.That(bulb.GetComponent<Renderer>().sharedMaterial,
+                    Is.SameAs(shared.GetComponent<Renderer>().sharedMaterial));
+                copy.DisplayPose(new RunnerPose { Position = Origin, Grounded = true });
+                model.Animate(Frame);
+                float baseline = bulb.localScale.y;
+                copy.DisplayPose(new RunnerPose { Position = Origin, Velocity = Vec.UnitY * 7, Vertical = 7 });
+                for (int i = 0; i < 6; ++i) model.Animate(Frame);
+                Assert.That(bulb.localScale.y, Is.GreaterThan(1.2f * baseline));
+                Assert.That(shared.localScale.y, Is.EqualTo(baseline).Within(.001f));
+                Assert.That(copy.GetComponent<CharacterController>().enabled, Is.False);
+            }
+            finally
+            {
+                staging.SetActive(false);
+                Object.Destroy(staging);
+            }
+        }
+
+        [Test]
+        public void ReplacementMeshesSkipOptionalDecorationsWithoutDisablingMovement()
+        {
+            var staging = new GameObject("ReplacementModel");
+            staging.SetActive(false);
+            try
+            {
+                var copy = Object.Instantiate(runner, staging.transform, false);
+                var model = copy.GetComponentInChildren<RunnerVisual>(true);
+                var head = model.transform.Find("Head");
+                head.Find("SignalBeacon").SetParent(staging.transform, false);
+                model.transform.Find("StunSparks").SetParent(staging.transform, false);
+                var replacement = head.Find("Mark").GetComponent<MeshFilter>().sharedMesh;
+                var visor = head.Find("Visor").GetComponent<MeshFilter>();
+                visor.sharedMesh = replacement;
+                staging.SetActive(true);
+                copy.RestorePose(new RunnerPose { Position = Origin, Velocity = Vec.UnitZ * 12, Dive = .2f });
+                model.Animate(Frame);
+                Assert.That(model.transform.up.z, Is.GreaterThan(.85f));
+                Assert.That(visor.sharedMesh, Is.SameAs(replacement));
+                Assert.That(head.Find("SignalBeacon"), Is.Null);
+                Assert.That(model.transform.Find("StunSparks"), Is.Null);
+            }
+            finally
+            {
+                staging.SetActive(false);
+                Object.Destroy(staging);
+            }
         }
     }
 }

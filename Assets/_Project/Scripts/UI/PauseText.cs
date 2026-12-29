@@ -4,6 +4,11 @@ namespace WhoPutThatThere
     {
         internal const string Title = "Who Put That There?";
         internal const string Motto = "Build together. Regret together.";
+        internal const string Choose = "무엇부터 할까요?";
+        internal const string SoloHint = "스카이 팩토리에서 혼자 기록에 도전하세요.";
+        internal const string MultiHint = "친구와 방을 만들거나 참가 코드로 입장하세요.";
+        internal const string LabHint = "장치를 자유롭게 놓고 직접 뛰어 보세요.";
+        internal const string EditorHint = "나만의 코스를 만들고 맵 코드로 공유하세요.";
         internal const string Paused = "일시정지";
         internal const string Menu = "게임 메뉴";
         internal const string Hint = "F2   멀티플레이      ·      Esc   종료 확인";

@@ -31,10 +31,11 @@ namespace WhoPutThatThere
         private float measureAfter;
         private bool tied;
         private ReportHud report;
-        private int saved = -1, falls;
-        private string restart, protection;
-        private int protectionSeconds;
-        private float restartUntil, rewardUntil;
+        private readonly RecoveryStatus recovery = new RecoveryStatus();
+        private int protectionSeconds, chaseSeconds, retries = -1;
+        private string protection, retryCount, countdownHint;
+        private int? retryHeight;
+        private float rewardUntil;
         private int lastHits;
         private string reward;
         private int raceId = -1, round = -1, seconds = -1;
@@ -57,33 +58,18 @@ namespace WhoPutThatThere
             bool changed = reset || state != room.State || order != room.Standings;
             if (reset)
             {
-                eventCount = falls = 0;
-                saved = -1;
-                restartUntil = rewardUntil = 0;
-                lastHits = 0;
+                eventCount = lastHits = 0;
+                rewardUntil = 0;
+                chaseSeconds = room.Options.FinishLimit(room.Layout);
+                countdownHint = room.EliminationRace ? Copy.EliminationHint :
+                    RecoveryStatus.HasCheckpoint(room.Layout) ? Copy.RetryAtCheckpoint : Copy.RetryAtStart;
             }
             var runner = room.Players[room.LocalSlot];
-            // 보호 시간은 호스트의 마지막 판정 틱을 기준으로 표시한다. 복귀 알림과 독립적으로 만료된다.
-            int protectedTicks = Mathf.Max(0, runner.ProtectedUntil - room.SnapshotTick);
-            int left = (protectedTicks + RoomSession.TickRate - 1) / RoomSession.TickRate;
-            if (left != protectionSeconds)
-            {
-                protectionSeconds = left;
-                protection = left > 0 ? Copy.Protection(left) : null;
-            }
             if (runner.HitPoints > lastHits)
             {
-                reward = $"함정 적중   +{runner.HitPoints - lastHits}";
+                reward = Copy.HitReward(runner.HitPoints - lastHits);
                 rewardUntil = Time.unscaledTime + 1.6f;
                 lastHits = runner.HitPoints;
-            }
-            if (!room.EliminationRace && (saved != runner.CheckpointIndex || falls != runner.Falls))
-            {
-                saved = runner.CheckpointIndex;
-                restart = falls == runner.Falls ? Copy.Checkpoint :
-                    saved < 0 ? Copy.ReturnStart : Copy.ReturnPoint;
-                falls = runner.Falls;
-                restartUntil = Time.unscaledTime + 2f;
             }
             int remaining = Mathf.Max(0, Mathf.CeilToInt((float)room.Remaining));
             if (changed || seconds != remaining)
@@ -186,27 +172,33 @@ namespace WhoPutThatThere
             ui.Text(84, 27, 250, 35, local.Player.Name, 20, Paper, true);
             ui.Text(84, 61, 250, 30, points, 17, Mint, true);
             Panel(w - 321, 22, 297, 76, Ink, 19);
-            ui.Text(w - 321, 28, 297, 35, roundText, 22, Gold);
-            ui.Text(w - 321, 62, 297, 28, progress, 16, Paper);
-            bool countdown = state == RoomState.Countdown;
-            if (countdown)
+            ui.Text(w - 321, 24, 297, 32, roundText, 21, Gold);
+            ui.Text(w - 321, 54, 297, 25, progress, 16, Paper);
+            int rounds = room.Options.Rounds;
+            float step = 246f / rounds;
+            for (int i = 0; i < rounds; ++i)
+                Panel(w - 293 + step * i, 84, step - 5, 5, i == round - 1 ? Gold : i < round ? Mint : Well, 3);
+
+            if (state == RoomState.Countdown)
             {
-                Panel(w / 2 - 90, h * .37f - 90, 180, 180, Ink, 90);
-                ui.Text(0, h * .37f - 75, w, 110, clock, 84, Gold);
-                ui.Text(0, h * .37f + 32, w, 34, Copy.Ready, 19, Mint);
+                float mid = w * .5f, y = h * .37f;
+                Panel(mid - 90, y - 90, 180, 180, Ink, 90);
+                ui.Text(0, y - 81, w, 110, clock, 82, Gold);
+                ui.Text(0, y + 26, w, 32, Copy.Ready, 19, Mint);
+                for (int i = 0; i < 3; ++i)
+                    Panel(mid - 26 + i * 21, y + 62, 10, 10, i < seconds ? Gold : Well, 5);
+                Panel(mid - 288, y + 104, 576, 40, Ink, 17);
+                ui.Text(mid - 288, y + 104, 576, 40, countdownHint, 17, Paper);
             }
             else
             {
-                Panel(w / 2 - 98, 22, 196, 66, Ink, 28);
-                ui.Text(w / 2 - 98, 22, 196, 66, clock, 35, seconds <= 10 ? Coral : Gold);
+                DrawClock(w * .5f);
                 DrawLog(w);
                 if (Time.unscaledTime < rewardUntil)
                 {
                     Panel(24, 246, 181, 40, Gold, 16);
                     ui.Text(24, 246, 181, 40, reward, 18, Ink);
                 }
-                if (room.Options.ShortFinish && room.FinishCount > 0)
-                    ui.Text(w / 2 - 194, 87, 388, 30, Copy.LastChase, 17, Gold);
                 if (!local.Player.Done)
                 {
                     if (room.BoostActive)
@@ -214,18 +206,15 @@ namespace WhoPutThatThere
                         Panel(w / 2 - 230, 154, 460, 36, Gold, 15);
                         ui.Text(w / 2 - 230, 154, 460, 36, Copy.Boost, 17, Ink);
                     }
-                    if (protection != null || Time.unscaledTime < restartUntil)
-                    {
-                        Panel(w / 2 - 159, h - 125, 318, 40, Mint, 16);
-                        ui.Text(w / 2 - 159, h - 125, 318, 40, protection ?? restart, 18, Ink);
-                    }
+                    Panel(24, 106, 324, 49, Ink, 17);
                     int place = RaceOrder.Position(room, room.LocalSlot);
                     if (place > 0 && place <= ranks.Length)
                     {
-                        Panel(24, 106, 181, 48, Ink, 18);
-                        ui.Text(32, 106, 90, 48, Copy.Live, 15, Muted);
-                        ui.Text(118, 106, 76, 48, ranks[place - 1], 23, Gold);
+                        ui.Text(30, 106, 78, 49, Copy.Live, 15, Muted);
+                        ui.Text(108, 106, 53, 49, ranks[place - 1], 22, Gold);
                     }
+                    Panel(166, 116, 2, 29, Well, 1);
+                    DrawRecovery(w, h, local.Player);
                 }
                 if (local.Player.Done) DrawSpectator(w, h, local.State);
                 if (!game.Captured && !local.Player.Done)
@@ -236,6 +225,67 @@ namespace WhoPutThatThere
             }
             Panel(w / 2 - 306, h - 72, 612, 48, Ink, 20);
             ui.Text(w / 2 - 306, h - 72, 612, 48, room.IsHost ? Copy.HostKeys : Copy.Keys, 17, Paper);
+        }
+
+        private void DrawClock(float mid)
+        {
+            // 첫 완주 뒤에는 방장이 적용한 추격 제한을 기준으로 눈금을 바꾼다.
+            bool chase = chaseSeconds > 0 && room.FinishCount > 0;
+            int limit = chase ? chaseSeconds : room.Options.RaceSeconds;
+            float fraction = Mathf.Clamp01((float)room.Remaining / limit);
+            Color tint = seconds <= 10 ? Coral : chase ? Gold : Mint;
+            Panel(mid - 168, 22, 336, 76, Ink, 20);
+            ui.Text(mid - 162, 29, 180, 48, chase ? Copy.LastChase : Copy.RaceClock, 17, tint);
+            ui.Text(mid + 19, 26, 130, 51, clock, 34, seconds <= 10 ? Coral : Paper);
+            Panel(mid - 140, 79, 280, 7, Well, 4);
+            if (fraction > 0) Panel(mid - 140, 79, 280 * fraction, 7, tint, 4);
+        }
+
+        internal void DrawRecovery(float w, float h, RoomPlayer runner)
+        {
+            if (room.EliminationRace)
+            {
+                ui.Text(172, 106, 170, 49, Copy.DropOut, 16, Coral);
+                return;
+            }
+            int duration = room.IsMatch ? room.Options.RecoverySeconds * RoomSession.TickRate : RoomSession.RecoveryTicks;
+            recovery.Refresh(runner, room.RaceId, room.SnapshotTick, duration, room.Layout);
+            if (runner.Respawns != retries || retryHeight != recovery.Height)
+            {
+                retries = runner.Respawns;
+                retryHeight = recovery.Height;
+                retryCount = Copy.RespawnCount(retries, retryHeight);
+            }
+            if (!room.IsMatch) Panel(24, 106, 324, 49, Ink, 17);
+            float left = room.IsMatch ? 171 : 24;
+            float width = 348 - left;
+            ui.Text(left, 108, width, 24, recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint, 15, Mint);
+            ui.Text(left, 130, width, 21, retryCount, 14, Paper);
+
+            if (recovery.SecondsLeft != protectionSeconds)
+            {
+                protectionSeconds = recovery.SecondsLeft;
+                protection = protectionSeconds > 0 ? Copy.Protection(protectionSeconds) : null;
+            }
+            string notice = recovery.Message switch
+            {
+                RecoveryStatus.Notice.Saved => Copy.Checkpoint,
+                RecoveryStatus.Notice.Start => Copy.ReturnStart,
+                RecoveryStatus.Notice.Checkpoint => Copy.ReturnPoint,
+                _ => null
+            };
+            if (notice == null && protection == null) return;
+            bool both = notice != null && protection != null;
+            float span = both ? 452 : 250;
+            float x = (w - span) * .5f, y = h - 137;
+            Panel(x, y, span, 48, Ink, 17);
+            if (notice != null) ui.Text(x, y, both ? 232 : span, 48, notice, 17, Mint);
+            if (protection == null) return;
+            float start = both ? x + 232 : x;
+            float size = both ? 220 : span;
+            ui.Text(start, y + 1, size, 32, protection, 17, Gold);
+            Panel(start + 22, y + 35, size - 44, 5, Well, 3);
+            Panel(start + 22, y + 35, (size - 44) * recovery.Fraction, 5, Gold, 3);
         }
 
         private void DrawLog(float width)

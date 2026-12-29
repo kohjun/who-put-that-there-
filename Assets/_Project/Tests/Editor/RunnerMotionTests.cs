@@ -99,6 +99,77 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SideSlipUsesLocalHeadingAndSettlesWhenControlReturns()
+        {
+            var motion = new RunnerMotion();
+            for (int i = 0; i < 45; ++i) motion.Step(Ground(11, 90), Dt, Stride);
+            Assert.That(motion.Slip, Is.InRange(-1f, -.99f));
+            for (int i = 0; i < 45; ++i) motion.Step(Ground(11, 270), Dt, Stride);
+            Assert.That(motion.Slip, Is.InRange(.99f, 1f));
+            for (int i = 0; i < 45; ++i) motion.Step(Ground(11), Dt, Stride);
+            Assert.That(Math.Abs(motion.Slip), Is.LessThan(.001f));
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void EachJumpAndStunRecoveryPlaysOnceEvenWhenSnapshotsRepeat(int fps)
+        {
+            float dt = 1f / fps;
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), dt, Stride);
+            var rising = Air(7);
+            for (int jump = 0; jump < 2; ++jump)
+            {
+                rising.AirJumpUsed = jump == 1;
+                float peak = 0;
+                for (int i = 0; i < fps / 3; ++i)
+                {
+                    motion.Step(rising, dt, Stride);
+                    peak = Math.Max(peak, motion.Launch);
+                }
+                Assert.That(peak, Is.InRange(.96f, 1f));
+                Assert.That(motion.Launch, Is.Zero);
+            }
+            var hit = Ground();
+            hit.Stun = .5f;
+            for (int i = 0; i < fps; ++i) motion.Step(hit, dt, Stride);
+            Assert.That(motion.GetUp, Is.Zero);
+            float bend = 0;
+            for (int i = 0; i < fps; ++i)
+            {
+                motion.Step(Ground(), dt, Stride);
+                bend = Math.Max(bend, motion.GetUp);
+            }
+            Assert.That(bend, Is.InRange(.96f, 1f));
+            Assert.That(motion.GetUp, Is.Zero);
+        }
+
+        [Test]
+        public void LateJumpTuckStopsOnDiveAndHitCancelsGetUpUntilReset()
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), Dt, Stride);
+            motion.Step(Air(-1), Dt, Stride);
+            motion.Step(Air(7), Dt, Stride);
+            Assert.That(motion.Launch, Is.Positive);
+            var diving = Air(6);
+            diving.Dive = .2f;
+            motion.Step(diving, Dt, Stride);
+            Assert.That(motion.Launch, Is.Zero);
+            var hit = Ground();
+            hit.Stun = .3f;
+            motion.Step(hit, Dt, Stride);
+            motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.GetUp, Is.Positive);
+            motion.Step(hit, Dt, Stride);
+            Assert.That(motion.GetUp, Is.Zero);
+            motion.Step(default, Dt, Stride);
+            Assert.That(motion.GetUp, Is.Zero);
+            Assert.That(motion.Launch, Is.Zero);
+        }
+
+        [Test]
         public void StunConsumesVelocityChangeOnceInLocalCoordinates()
         {
             var motion = new RunnerMotion();

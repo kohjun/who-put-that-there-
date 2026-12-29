@@ -159,7 +159,8 @@ namespace WhoPutThatThere
             Box(248, h - 100, w - 264, 84, Ink, 20);
             bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
             Text(260, h - 96, w - 288, 39, status, 18, invalid ? Red : Mint);
-            string keys = lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys : Copy.Camera + "       " + Copy.Place;
+            string keys = lab.Copying ? (lab.Group.TileCount == 0 ? Copy.DeviceCopyKeys : Copy.CopyKeys) :
+                lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys : Copy.Camera + "       " + Copy.Place;
             Text(260, h - 57, w - 288, 34, keys, 15, Paper);
             DrawNotice();
 
@@ -217,13 +218,7 @@ namespace WhoPutThatThere
                     Box(51 - width / 2, center - 1 - length / 2, width, length, tile.IsGate ? Gold : Mint, 3);
                     if (tile.IsGate) Text(30, center - 17, 42, 34, i == 4 ? "S" : "F", 17, Ink);
                 }
-                else
-                {
-                    var matrix = GUI.matrix;
-                    GUI.matrix *= Matrix4x4.TRS(new Vector3(51, center, 0), Quaternion.identity, Vector3.one * .34f);
-                    DrawIcon(0, 0, (DeviceKind)i);
-                    GUI.matrix = matrix;
-                }
+                else DeviceIcons.Draw(new Rect(31, center - 20, 40, 40), (DeviceKind)i);
             }
             Text(74, center - 19, 146, 21, Copy.Keys[key] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
                 15, chosen || hover ? Ink : Paper);

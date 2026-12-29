@@ -540,6 +540,69 @@ namespace WhoPutThatThere.Tests
             Assert.That(VisibleEnds().Length, Is.EqualTo(2));
         }
 
+        [UnityTest]
+        public IEnumerator RepeatGroupUpdatesThePreviewAndCommitsFourStepsAsOneChange()
+        {
+            host.OpenLab(true);
+            yield return null;
+            var build = host.GetComponent<BuildController>();
+            var lab = build.Lab;
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 0, 32));
+            map.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.IceFloor, Position = new System.Numerics.Vector3(0, 0, 32)
+            });
+            Assert.That(lab.Replace(map, false), Is.True);
+            yield return null;
+            build.ToggleLayers(true);
+            lab.SelectTool();
+            Ray At(int x) => new Ray(new Vector3(x, 40, 32), Vector3.down);
+            lab.AimSelection(At(0), true, false, false);
+            lab.AimSelection(At(0), true, true, true);
+            Assert.That(lab.Group.Count, Is.EqualTo(2));
+            lab.BeginTransform(true, 3);
+            lab.AimSelection(At(0), true, false, false);
+            Assert.That(lab.PreviewValid, Is.False);
+            lab.StopTransform();
+            Assert.That(host.Room.Layout.Tiles.Count, Is.EqualTo(3));
+            lab.BeginTransform(true, 3);
+            lab.ShiftHeight(2);
+            lab.AimSelection(At(12), false, false, false);
+            Assert.That(lab.PreviewValid, Is.True, lab.Hint);
+            Assert.That(lab.Preview.Devices.Count, Is.EqualTo(4));
+            lab.AimSelection(new Ray(new Vector3(12, 1, 32), Vector3.down), true, false, false);
+            Assert.That(lab.PreviewValid || !lab.Transforming, Is.False, "카메라 뒤로는 배치할 수 없습니다.");
+            lab.AimSelection(At(12), false, false, false);
+            lab.AdjustCopies(1);
+            Assert.That(lab.Preview, Is.Null);
+            lab.AimSelection(At(12), false, false, false);
+            Assert.That(lab.PreviewValid, Is.True, lab.Hint);
+            var bytes = CourseCodec.Encode(lab.Preview);
+            Assert.That(host.Room.Layout.Tiles.Count, Is.EqualTo(3));
+            lab.AimSelection(At(12), true, false, false);
+            Assert.That(CourseCodec.Encode(host.Room.Layout), Is.EqualTo(bytes));
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(5));
+            Assert.That(lab.Height, Is.EqualTo(8));
+            Assert.That(lab.Group.Count, Is.EqualTo(2));
+            Assert.That(lab.Group.HasTile(6) && lab.Group.HasDevice(4), Is.True);
+            Assert.That(lab.Copies, Is.EqualTo(1));
+            yield return null;
+            lab.Undo();
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(1));
+            Assert.That(host.Room.Layout.Tiles.Count, Is.EqualTo(3));
+            lab.Redo();
+            Assert.That(CourseCodec.Encode(host.Room.Layout), Is.EqualTo(bytes));
+            yield return null;
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            yield return null;
+            for (int i = 1; i <= 4; ++i)
+            {
+                Assert.That(Physics.Raycast(At(i * 12), out var hit, 50, 1, QueryTriggerInteraction.Ignore), Is.True);
+                Assert.That(hit.point.y, Is.EqualTo(i * 2).Within(.02f));
+            }
+        }
+
         [UnityTearDown]
         public IEnumerator Cleanup()
         {

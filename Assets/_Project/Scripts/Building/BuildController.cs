@@ -6,9 +6,32 @@ namespace WhoPutThatThere
     [DisallowMultipleComponent]
     public sealed partial class BuildController : MonoBehaviour
     {
-        internal const int ShopSize = 9, ShopPages = (DeviceSpec.Count + ShopSize - 1) / ShopSize;
+        internal const int ShopSize = DeviceShelf.PageSize;
+        private readonly DeviceShelf shelf = new DeviceShelf();
+        internal DeviceShelf Shelf
+        {
+            get
+            {
+                shelf.Refresh(Local.Cards, Local.Credits, shelf.Group, shelf.AffordableOnly);
+                ShopPage = Mathf.Min(ShopPage, shelf.PageCount - 1);
+                return shelf;
+            }
+        }
+
+        internal void FilterShop(ShopGroup group, bool affordableOnly)
+        {
+            if (!CanEdit || !Choosing || !Room.CreditBuild) return;
+            shelf.Refresh(Local.Cards, Local.Credits, group, affordableOnly);
+            ShopPage = 0;
+            hud.ClearNotice();
+        }
+
         internal int ShopPage { get; private set; }
-        internal void TurnPage(int direction) => ShopPage = (ShopPage + direction + ShopPages) % ShopPages;
+        internal void TurnPage(int direction)
+        {
+            int pages = Room.CreditBuild ? Shelf.PageCount : (DeviceSpec.Count + ShopSize - 1) / ShopSize;
+            ShopPage = (ShopPage + direction + pages) % pages;
+        }
 
         [SerializeField, Range(45, 85)] private float pitch = 64f;
         [SerializeField, Min(1)] private float turnSpeed = 95f;
@@ -53,6 +76,7 @@ namespace WhoPutThatThere
             oldSize = lens.orthographicSize;
             oldOrthographic = lens.orthographic;
             ShopPage = 0;
+            shelf.Refresh(System.Array.Empty<DeviceKind>(), 0, ShopGroup.All, false);
             BeginView(terrain);
         }
 
@@ -115,7 +139,8 @@ namespace WhoPutThatThere
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i)) key = i;
                 if (Choosing && Input.GetKeyDown(KeyCode.LeftBracket)) TurnPage(-1);
                 if (Choosing && Input.GetKeyDown(KeyCode.RightBracket)) TurnPage(1);
-                if (key >= 0) key += ShopPage * ShopSize;
+                // 필터를 바꾼 후에도 마우스와 숫자 키는 같은 목록을 사용한다.
+                if (key >= 0) key = Shelf.Index(ShopPage, key);
             }
             if (key >= 0) Select(key);
             if (Choosing) return;
@@ -178,7 +203,7 @@ namespace WhoPutThatThere
         {
             if (!CanEdit || Choosing || ray.direction.y >= -.001f) { if (ghost) ghost.gameObject.SetActive(false); return false; }
             Vector3 point = GroundPoint(ray);
-            if (Kind == DeviceKind.MovingPlatform || Kind == DeviceKind.FakeFloor || Kind == DeviceKind.BlinkPlatform)
+            if (DeviceShelf.NeedsGap(Kind))
                 point = BridgePoint(ray, point);
             else if (Physics.Raycast(ray, out RaycastHit hit, Lens.farClipPlane, 1, QueryTriggerInteraction.Ignore))
                 point = hit.point;

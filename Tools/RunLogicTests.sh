@@ -19,5 +19,5 @@ for file in Assets/_Project/Tests/Editor/*Tests.cs; do
 done
 "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/LogicTests.exe" \
     Tools/LogicTestRunner.cs "${tests[@]}" "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
-    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite}.cs
+    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite}.cs
 "$mono/bin/mono" "$work/LogicTests.exe"

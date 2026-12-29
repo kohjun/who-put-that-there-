@@ -53,9 +53,11 @@ namespace WhoPutThatThere
             return true;
         }
 
-        private bool ApplyCourse(CourseLayout source, DeviceSpec[] definitions, out string reason)
+        private bool ApplyCourse(CourseLayout source, DeviceSpec[] definitions, out string reason, bool keepLayers = false)
         {
             if (!ResolveCourse(source, definitions, out var resolved, out var map, out reason)) return false;
+            // 레이아웃과 판정장을 바꾸기 직전에 한 번만 검사한다. 거부 시 현재 맵과 이력을 그대로 유지한다.
+            if (keepLayers && source?.IsCustom == true && !source.KeepsDeviceLayers(resolved, out reason)) return false;
             specs = definitions;
             field = map;
             Layout = resolved;
@@ -120,11 +122,13 @@ namespace WhoPutThatThere
             return true;
         }
 
-        public bool SetLabLayout(CourseLayout layout, out string reason)
+        public bool SetLabLayout(CourseLayout layout, out string reason) => SetLabLayout(layout, out reason, false);
+
+        internal bool SetLabLayout(CourseLayout layout, out string reason, bool keepLayers)
         {
             reason = "편집 모드에서 코스를 변경하세요.";
             if (!IsLab || State != RoomState.Building || layout == null) return false;
-            if (!ApplyCourse(layout, localSpecs, out reason)) return false;
+            if (!ApplyCourse(layout, localSpecs, out reason, keepLayers)) return false;
             devices.Clear();
             devices.AddRange(Layout.Devices);
             BuildMessage = string.Empty;

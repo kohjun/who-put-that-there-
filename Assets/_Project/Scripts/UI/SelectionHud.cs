@@ -22,19 +22,29 @@ namespace WhoPutThatThere
             bool moving = lab.Transforming;
             Box(26, 129, 196, 68, Well, 13);
             string title = lab.Drag.Dragging ? "영역 선택 중" : !moving ? "선택한 항목" :
-                lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
+                lab.Copies > 1 ? "반복 복사" : lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
             Text(26, 132, 196, 30, title, 17, Gold);
             Text(26, 161, 196, 30, groupCount, 16, Paper);
             bool move = Chip(26, 203, 94, 39, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
-            bool copy = Chip(128, 203, 94, 39, "복사  C", moving && lab.Copying ? Gold : Mint, active);
-            bool rotate = Chip(26, 248, 196, 39, "오른쪽으로 90°   R", Well, active);
+            bool copy = Chip(128, 203, 94, 39, "복사  C", lab.Copying && lab.Copies == 1 ? Gold : Mint, active && lab.CopyLimit >= 1);
+            bool rotate = Chip(26, 248, 94, 39, "회전  R", Well, active);
+            bool repeat = Chip(128, 248, 94, 39, "반복  N", lab.Copies > 1 ? Gold : Mint, active && lab.CopyLimit >= 2);
             bool lower = Chip(26, 293, 94, 39, "높이 −1", Well, active && group.TileCount > 0);
             bool raise = Chip(128, 293, 94, 39, "높이 +1", Well, active && group.TileCount > 0);
             bool delete = Chip(26, 338, 94, 39, "삭제  Del", Red, active && !moving);
             bool cancel = Chip(128, 338, 94, 39, moving ? "변경 취소" : "선택 해제", Well, active);
-            if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
+            if (lab.Copying)
+            {
+                bool fewer = Chip(26, 384, 38, 36, "−", Well, lab.Copies > 1, 22);
+                Text(64, 384, 120, 36, $"복사본 {lab.Copies}개", 16, Gold);
+                bool more = Chip(184, 384, 38, 36, "+", Well, lab.Copies < lab.CopyLimit, 22);
+                if (fewer || more) lab.AdjustCopies(fewer ? -1 : 1);
+                Text(26, 425, 196, 36, $"조각 +{group.TileCount * lab.Copies}   ·   장치 +{group.DeviceCount * lab.Copies}", 15, Mint);
+            }
+            else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
             else if (!moving) Text(26, 397, 196, 36, "조각 한 개를 골라 크기 변경", 14, Muted);
-            if (move || copy) lab.BeginTransform(copy);
+            if (repeat) lab.BeginTransform(true, 3);
+            else if (move || copy) lab.BeginTransform(copy);
             else if (rotate) lab.RotateSelection();
             else if (lower || raise) lab.ShiftHeight(lower ? -1 : 1);
             else if (delete) lab.DeleteGroup();
@@ -57,13 +67,19 @@ namespace WhoPutThatThere
             {
                 if (!selected.HasTile(i)) continue;
                 TraceTile(source.Tiles[i], Gold, false);
-                if (next != null) TraceTile(next.Tiles[lab.Copying ? copyTile++ : i], preview, true);
+                if (next == null) continue;
+                int first = lab.Copying ? copyTile++ : i;
+                for (int n = 0; n < lab.Copies; n++)
+                    TraceTile(next.Tiles[first + n * selected.TileCount], preview, true);
             }
             for (int i = 0; i < source.Devices.Count; i++)
             {
                 if (!selected.HasDevice(i)) continue;
                 TraceDevice(source.Devices[i], Gold, false);
-                if (next != null) TraceDevice(next.Devices[lab.Copying ? copyDevice++ : i], preview, true, source.Devices[i]);
+                if (next == null) continue;
+                int first = lab.Copying ? copyDevice++ : i;
+                for (int n = 0; n < lab.Copies; n++)
+                    TraceDevice(next.Devices[first + n * selected.DeviceCount], preview, true, source.Devices[i]);
             }
             if ((uint)lab.HoverTile < source.Tiles.Count && !selected.HasTile(lab.HoverTile))
                 TraceTile(source.Tiles[lab.HoverTile], Paper, false);

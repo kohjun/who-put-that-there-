@@ -104,8 +104,13 @@ namespace WhoPutThatThere
                 Math.Max(CourseLayout.LayerSpacing, lower.Headroom + upper.Underhang);
         }
 
-        internal bool Overlaps(CourseTile other) =>
-            Math.Abs(X - other.X) < (Width + other.Width) / 2 && Math.Abs(Z - other.Z) < (Depth + other.Depth) / 2;
+        internal bool Overlaps(CourseTile other)
+        {
+            // 두 조각이 최대 크기여도 닿지 않는 경우 회전별 폭·길이를 계산하지 않는다.
+            int dx = Math.Abs(X - other.X), dz = Math.Abs(Z - other.Z);
+            int limit = Math.Max(MaxSpan, CourseLayout.GateSize);
+            return dx < limit && dz < limit && dx < (Width + other.Width) / 2 && dz < (Depth + other.Depth) / 2;
+        }
 
         // 경사와 계단은 로컬 +Z 쪽이 높다. 상판의 진행 방향과 물리 경사를 같은 값으로 만든다.
         public float SurfaceHeight(float x, float z)
@@ -206,9 +211,13 @@ namespace WhoPutThatThere
             return map;
         }
 
-        public CourseLayout Clone()
+        public CourseLayout Clone() => Clone(0, 0);
+
+        internal CourseLayout Clone(int extraTiles, int extraDevices)
         {
             var copy = new CourseLayout { Name = Name, IsCustom = IsCustom };
+            copy.Tiles.Capacity = Tiles.Count + extraTiles;
+            copy.Devices.Capacity = Devices.Count + extraDevices;
             copy.Tiles.AddRange(Tiles);
             copy.Devices.AddRange(Devices);
             return copy;

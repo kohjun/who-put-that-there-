@@ -37,6 +37,17 @@ namespace WhoPutThatThere
         [SerializeField, Range(0, 50)] private float fallFlail = 31f;
         [SerializeField, Range(0, 40)] private float heavyLandingBend = 29f;
 
+        [Header("태엽 로봇의 반동")]
+        [Tooltip("도약과 공중 점프 직후 다리를 앞으로 접는 각도")]
+        [SerializeField, Range(0, 45)] private float jumpTuck = 25f;
+        [Tooltip("지면에서 기절이 풀릴 때 몸을 숙이고 일어나는 각도")]
+        [SerializeField, Range(0, 30)] private float standBend = 16f;
+        [Tooltip("옆으로 미끄러질 때 반대 방향으로 기우는 각도")]
+        [SerializeField, Range(0, 25)] private float balanceLean = 13f;
+        [Tooltip("태엽과 안테나가 충격, 방향 전환과 도약에 따라 튀는 정도")]
+        [SerializeField, Range(0, 1.5f)] private float springResponse = 1f;
+        [SerializeField] private bool showSignals = true;
+
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private MaterialPropertyBlock tint;
         private Vector3 rest, leftArmScale, rightArmScale;
@@ -44,6 +55,8 @@ namespace WhoPutThatThere
         private float keyAngle, footOffset, breathPhase;
         private RunnerMotion motion;
         private Hinge torso, recoil, neck, arms, knees;
+        private Hinge winding, mastPitch, mastRoll;
+        private RunnerSignal signal;
         private ImpactRig impact;
         public bool RagdollActive => impact?.Active == true;
 
@@ -97,6 +110,9 @@ namespace WhoPutThatThere
             suitPanels = panels;
         }
 
+        // 새 프리팹은 생성할 때, 기존 프리팹은 플레이 인스턴스에만 장식을 연결한다.
+        public void PrepareSignal() => signal ??= RunnerSignal.Attach(transform, head);
+
         // 공유 머티리얼과 다른 플레이어의 색을 바꾸지 않는다.
         public void SetTint(Color color)
         {
@@ -123,6 +139,7 @@ namespace WhoPutThatThere
             // 기본 로봇의 타원형 밑창이 있는 경우만 높이를 보정한다.
             leftSole = leftLeg ? leftLeg.Find("Sole") : null;
             rightSole = rightLeg ? rightLeg.Find("Sole") : null;
+            PrepareSignal();
         }
 
         private void LateUpdate() => Animate(Time.deltaTime);
@@ -137,6 +154,7 @@ namespace WhoPutThatThere
             if (reset)
             {
                 torso = recoil = neck = arms = knees = default;
+                winding = mastPitch = mastRoll = default;
                 footOffset = keyAngle = 0;
                 breathPhase = Mathf.Repeat(pose.Position.X * .31f + pose.Position.Z * .73f, Mathf.PI * 2);
             }
@@ -154,7 +172,8 @@ namespace WhoPutThatThere
             float landing = motion.Landing;
             float recovery = motion.Recovery;
             keyAngle = Mathf.Repeat(keyAngle + speed * dt * keyDegreesPerMetre, 360f);
-            key.localRotation = Quaternion.Euler(0, 0, keyAngle);
+            float windup = winding.Step(dt, 205, 48) + motion.Launch * 36f - landing * 23f + motion.GetUp * 24f;
+            key.localRotation = Quaternion.Euler(0, 0, keyAngle + windup * springResponse);
 
             // 급출발과 급정지에는 서로 반대 방향의 기울기를 주고, 시선은 회전을 앞선다.
             float pitch = Mathf.Min(speed * 1.25f, 12f) + motion.Drive * driveLean +
@@ -205,17 +224,29 @@ namespace WhoPutThatThere
                 hip = -pitch + rise * 8f;
                 kick = 24f + rise * 16f;
                 squash = -Mathf.Max(0, rise) * .038f;
+                // 도약 직후 무릎을 모으면서 팔을 당긴 다음 정점에서 활짝 편다.
+                float tuck = jumpTuck * motion.Launch;
+                hip -= tuck;
+                arm -= tuck * 2f;
+                spread -= tuck;
+                kick -= tuck * .62f;
                 float wind = Mathf.Clamp01((motion.FallSpeed - 10f) / 17f) * fallFlail;
                 armSwing = Mathf.Sin(time * 16f + breathPhase) * wind;
                 kick += Mathf.Cos(time * 14f + breathPhase) * wind * .65f;
             }
             else
             {
-                float bend = motion.HardLanding * heavyLandingBend;
+                // 높은 곳에서 떨어져 기절이 동시에 풀려도 접히는 각도를 중첩하지 않는다.
+                float bend = Mathf.Max(motion.HardLanding * heavyLandingBend, motion.GetUp * standBend);
                 pitch += bend;
                 hip -= bend * 1.35f;
                 arm -= bend * 1.7f;
-                squash += motion.HardLanding * .065f;
+                squash += Mathf.Max(motion.HardLanding * .065f, motion.GetUp * standBend * .003f);
+                float balance = motion.Slip * balanceLean;
+                roll += balance;
+                spread += Mathf.Abs(balance) * 2.55f;
+                armSwing += balance * 1.6f;
+                kick *= 1f - Mathf.Clamp01(Mathf.Abs(balance) * .04f);
             }
 
             // 발과 캡슐이 먼저 밀린다. 상체는 관성으로 뒤에 남다가 기절이 풀릴 때 원래 자세로 돌아온다.
@@ -244,11 +275,17 @@ namespace WhoPutThatThere
                 impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
             }
             float blink = Mathf.Abs(Mathf.Repeat(time + breathPhase, 3.4f) - 1.1f);
-            eyes.localScale = new Vector3(1, motion.Stunned ? .18f : Mathf.Clamp(blink * 14f, .08f, 1), 1);
+            float open = Mathf.Clamp(blink * 14f, .08f, 1);
+            float brace = Mathf.Max(landing, motion.GetUp);
+            eyes.localScale = new Vector3(1, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f), 1);
 
             float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);
             AlignFeet(squash, lift - lower, stepping && down < .2f, blend);
+            // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
+            float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
+            float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f;
+            signal?.Animate(head, motion, lag * springResponse, sway * springResponse, time, showSignals);
         }
 
         // 두 다리가 교차할 때만 살짝 뜨고, 다리를 벌렸을 때는 낮은 발이 닿도록 한다.
@@ -288,6 +325,9 @@ namespace WhoPutThatThere
             neck.Hit(-45f * hit.x);
             arms.Hit(97f * hit.x);
             knees.Hit(-72f * hit.x);
+            winding.Hit(55f * hit.x - 39f * hit.z + 28f * hit.y);
+            mastRoll.Hit(73f * hit.x);
+            mastPitch.Hit(-73f * hit.z - 19f * hit.y);
         }
 
         private static void Pose(Transform joint, float pitch, float roll, float blend, float yaw = 0)

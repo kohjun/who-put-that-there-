@@ -16,6 +16,9 @@ namespace WhoPutThatThere
         public float Recovery { get; private set; }
         public float HardLanding { get; private set; }
         public float StepRise { get; private set; }
+        public float Slip { get; private set; }
+        public float Launch { get; private set; }
+        public float GetUp { get; private set; }
         public float FallSpeed { get; private set; }
         public Vector3 KnockTilt { get; private set; }
         public bool Hanging { get; private set; }
@@ -25,10 +28,20 @@ namespace WhoPutThatThere
         public bool Hit { get; private set; }
         public Vector3 Impact { get; private set; }
 
-        private bool sampled, wasWaiting;
+        private bool sampled, wasWaiting, usedAirJump;
         private float yaw, turnRate, acceleration, previousStun;
         private float descent, landingAge, landingStrength, recoveryTime;
+        private float launchTime, standTime;
         private Vector3 previousVelocity, impactAxis;
+
+        // 상태가 바뀔 때만 시작하는 한 번의 반동. 동일한 네트워크 프레임을 여러 번 그려도
+        // 처음부터 재생하지 않는다. 입력 이력이나 게임 시뮬레이션에는 기록하지 않는다.
+        private static float Pulse(ref float remaining, float duration, bool trigger, bool active, float dt)
+        {
+            if (trigger) remaining = duration;
+            remaining = active ? Math.Max(0, remaining - dt) : 0;
+            return remaining > 0 ? (float)Math.Sin((1 - remaining / duration) * Math.PI) : 0;
+        }
 
         // 리스폰, 포털 및 카운트다운의 정지 자세는 지면 판정 전에도 바로 세운다.
         // 반환값이 참이면 보간하던 이전 뼈대도 초기화한다.
@@ -42,6 +55,7 @@ namespace WhoPutThatThere
             sampled = true;
             wasWaiting = waiting;
             bool previousContact = Grounded;
+            bool wasHanging = Hanging, wasStunned = Stunned;
             Grounded = pose.Grounded || waiting;
             // 같은 상태를 다시 수신하면 한 번만 재생한다. 회복 중 다른 망치가
             // 기절 시간을 연장하고 속도까지 바꾼 경우에는 새 충격으로 본다.
@@ -54,12 +68,12 @@ namespace WhoPutThatThere
 
             var velocity = pose.Velocity;
             float speed = (float)Math.Sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z);
+            float angle = pose.Yaw * ((float)Math.PI / 180);
+            float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
             if (Hit)
             {
                 // 이미 달리던 속도를 빼서 진행 방향과 실제 충격 방향을 구분한다.
                 Vector3 change = velocity - previousVelocity;
-                float angle = pose.Yaw * ((float)Math.PI / 180);
-                float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
                 Impact = new Vector3(change.X * c - change.Z * s, change.Y, change.Z * c + change.X * s);
                 var direction = new Vector3(Impact.X, 0, Impact.Z);
                 impactAxis = direction / Math.Max(10f, direction.Length());
@@ -75,6 +89,13 @@ namespace WhoPutThatThere
             if (!Stunned && KnockTilt.LengthSquared() < .00001f) KnockTilt = Vector3.Zero;
             bool stepping = Grounded && !Diving && !Stunned;
             bool continuous = stepping && previousContact && !reset;
+            // 발끝을 벗어난 뒤의 점프 유예와 접지 프레임을 건너뛴 점프 발판도 포함한다.
+            bool takeoff = !reset && Math.Max(pose.Vertical, velocity.Y) > 2f &&
+                (previousContact || wasHanging || (pose.AirJumpUsed && !usedAirJump) ||
+                 (previousVelocity.Y <= 0 && velocity.Y > 3f));
+            usedAirJump = pose.AirJumpUsed;
+            Launch = Pulse(ref launchTime, .19f, takeoff, !Grounded && !Diving && !Hanging && !Stunned, dt);
+            GetUp = Pulse(ref standTime, .31f, wasStunned, stepping, dt);
             if (dt > 0)
             {
                 // 각도 변화와 가속을 시간으로 평활화한 뒤 제한한다. 30Hz 자세를 여러
@@ -85,13 +106,15 @@ namespace WhoPutThatThere
                 float targetAcceleration = continuous ? (speed - Speed) / dt : 0;
                 turnRate += (targetTurn - turnRate) * filter;
                 acceleration += (targetAcceleration - acceleration) * filter;
+                // 빙판이나 벨트에서 몸이 바라보는 방향과 실제 이동이 다르면 팔로 균형을 잡는다.
+                float sideways = (velocity.X * c - velocity.Z * s) / 6f;
+                Slip += ((stepping ? Math.Clamp(sideways, -1, 1) : 0) - Slip) * filter;
                 // 경사 구간의 실제 변위를 사용한다. 옆으로 미끄러질 때와 착지
                 // 직후의 급격한 높이 변화는 앞뒤 기울기로 오인하지 않는다.
                 float grade = 0, travelSpeed = speed;
                 if (continuous && speed > 1f && Math.Abs(velocity.Y) <= speed * .5f)
                 {
-                    float angle = pose.Yaw * ((float)Math.PI / 180);
-                    float ahead = velocity.Z * (float)Math.Cos(angle) + velocity.X * (float)Math.Sin(angle);
+                    float ahead = velocity.Z * c + velocity.X * s;
                     grade = velocity.Y * ahead / (speed * speed);
                     travelSpeed = velocity.Length();
                 }

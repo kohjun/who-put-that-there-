@@ -414,16 +414,18 @@ namespace WhoPutThatThere
             bool self = device.Owner == slot;
             string name = device.Owner < 0 ? WorkshopText.Neutral : self ? MatchText.Self : owner?.Name ?? MatchText.Departed;
             var color = owner != null ? RunnerColors.Get(owner.Color) : Muted;
-            Panel(24, 166, 278, 72, Ink, 18);
-            Panel(41, 189, 24, 24, color, 12);
-            Text(80, 170, 212, 34, BuildText.Names[(int)device.Kind], 19, self ? Gold : Mint, true);
-            Text(80, 204, 212, 28, name, 15, Paper, true);
+            Panel(24, 166, 324, 72, Ink, 18);
+            DeviceIcons.Draw(new Rect(36, 175, 54, 54), device.Kind);
+            Text(102, 170, 232, 34, BuildText.Names[(int)device.Kind], 19, self ? Gold : Mint, true);
+            Panel(102, 211, 14, 14, color, 7);
+            Text(124, 204, 210, 28, name, 15, Paper, true);
         }
 
         private void DrawPractice(RoomSession room, float w, float h)
         {
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             if (me == null) return;
+            if (!me.Done) match.DrawRecovery(w, h, me);
             if (room.IsLab)
             {
                 Panel(24, 24, 328, 72, Ink, 20);

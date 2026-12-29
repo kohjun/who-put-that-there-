@@ -14,6 +14,8 @@ namespace WhoPutThatThere
         internal bool Selecting { get; private set; }
         internal bool Transforming { get; private set; }
         internal bool Copying { get; private set; }
+        internal int Copies { get; private set; } = 1;
+        internal int CopyLimit => Group.CopyLimit(Room.Layout);
         internal CourseLayout Preview { get; private set; }
         internal bool PreviewValid { get; private set; }
         internal int HoverTile { get; private set; } = -1;
@@ -55,18 +57,35 @@ namespace WhoPutThatThere
         internal void StopTransform()
         {
             Transforming = Copying = false;
+            Copies = 1;
             turns = rise = 0;
             HideSelectionCursor();
             Hint = null;
         }
 
-        internal void BeginTransform(bool copy)
+        internal void BeginTransform(bool copy, int copies = 1)
         {
-            if (!Selecting || Group.Count == 0) return;
+            if (!Selecting || Group.Count == 0 || SelectionHeld) return;
+            if (copy && CopyLimit < (copies > 1 ? 2 : 1))
+            {
+                hud.ShowNotice("복사할 공간이 부족합니다. 조각과 장치는 각각 160개까지 놓을 수 있습니다.");
+                return;
+            }
             StopTransform();
             hud.ClearNotice();
             Transforming = true;
             Copying = copy;
+            if (copy) Copies = Mathf.Clamp(copies, 1, CopyLimit);
+        }
+
+        internal void AdjustCopies(int delta)
+        {
+            if (!Copying) return;
+            int count = Mathf.Clamp(Copies + delta, 1, CopyLimit);
+            if (count == Copies) return;
+            Copies = count;
+            // 같은 격자에 있어도 개수가 바뀌면 이전 미리보기를 확정하지 않는다.
+            HideCursor();
         }
 
         internal void RotateSelection()
@@ -195,7 +214,8 @@ namespace WhoPutThatThere
 
         internal void AimSelection(Ray ray, bool click, bool additive, bool groundOnly)
         {
-            if (!Selecting || ray.direction.y >= 0) return;
+            if (!Selecting) return;
+            if (ray.direction.y >= -.001f) { HideCursor(); return; }
             if (Transforming)
             {
                 PreviewGroup(ray, click);
@@ -234,6 +254,13 @@ namespace WhoPutThatThere
                 // 선택한 장치만 다른 층으로 옮길 때에는 직접 가리킨 층을 새 기준으로 삼는다.
                 if (source.IsCustom) dy = Mathf.RoundToInt(hit.y - pivot.Y);
             }
+            // 비행 중 뒤쪽 평면에 생긴 교점으로 보이지 않는 묶음을 확정하지 않는다.
+            if (hit.y >= ray.origin.y)
+            {
+                HideCursor();
+                Hint = "배치 높이보다 위에서 내려다보세요.";
+                return;
+            }
             int dx = Mathf.RoundToInt((hit.x - pivot.X) / grid) * (grid == 1f ? 2 : 1);
             int dz = Mathf.RoundToInt((hit.z - pivot.Z) / grid) * (grid == 1f ? 2 : 1);
             bool connected = false;
@@ -262,29 +289,25 @@ namespace WhoPutThatThere
                 previewSource = source;
                 lastOffset = key;
                 lastConnected = connected;
-                PreviewValid = Group.TryTransform(source, Copying, dx, dz, turns, dy, out var candidate, out var reason,
-                    build.Ceiling, build.SingleLayer);
+                PreviewValid = Edits.PreviewGroup(Group, Copying, Copies, dx, dz, turns, dy, build.Layers,
+                    out var candidate, out var reason);
                 Preview = candidate;
-                if (PreviewValid)
-                {
-                    PreviewValid = Room.TryPreviewLayout(candidate, out var resolved, out reason);
-                    if (PreviewValid) PreviewValid = candidate.KeepsDeviceLayers(resolved, out reason);
-                    if (PreviewValid) Preview = resolved;
-                }
                 Hint = PreviewValid ? (connected ? WorkshopText.Connected : string.Empty) +
-                    WorkshopText.Transform(Copying, dx, dz, turns, dy) : reason;
+                    WorkshopText.Transform(Copying, dx, dz, turns, dy, Copies) : reason;
             }
             if (!confirm || !PreviewValid) return;
             if (!Copying && key == (0, 0, 0, 0)) { StopTransform(); return; }
             if (!Edits.Change(Preview, out string error)) { hud.ShowNotice(error); return; }
             if (Copying)
             {
-                // 복제 결과를 이어서 이동하거나 회전할 수 있게 새 번호로 선택을 넘긴다.
+                // 긴 구간 뒤에 바로 다음 구간을 이을 수 있도록 마지막 한 묶음만 선택한다.
+                int firstTile = Room.Layout.Tiles.Count - Group.TileCount;
+                int firstDevice = Room.Layout.Devices.Count - Group.DeviceCount;
                 Group.Clear();
-                for (int i = source.Tiles.Count; i < Room.Layout.Tiles.Count; i++) Group.ToggleTile(Room.Layout, i);
-                for (int i = source.Devices.Count; i < Room.Layout.Devices.Count; i++) Group.ToggleDevice(Room.Layout, i);
+                for (int i = firstTile; i < Room.Layout.Tiles.Count; i++) Group.ToggleTile(Room.Layout, i);
+                for (int i = firstDevice; i < Room.Layout.Devices.Count; i++) Group.ToggleDevice(Room.Layout, i);
             }
-            FollowSelection(dy);
+            FollowSelection(dy * Copies);
             StopTransform();
         }
     }

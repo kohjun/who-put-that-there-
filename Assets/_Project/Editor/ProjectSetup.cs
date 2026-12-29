@@ -18,6 +18,7 @@ namespace WhoPutThatThere.EditorTools
         public const string PlayerPath = Root + "/Prefabs/Characters/WhoPutThatThereRunner.prefab";
         public const string MapPath = Root + "/Prefabs/Environment/SkyFactory.prefab";
         public const string MatchPath = Root + "/ScriptableObjects/Resources/MatchSettings.asset";
+        public const string IconPath = Root + "/Art/Resources/UI/DeviceIcons.png";
         public const string FontPath = Root + "/Art/Fonts/NotoSansKR_Bold.ttf";
         private const string PipelinePath = Root + "/Settings/WhoPutThatThereURP.asset";
         private const string RendererPath = Root + "/Settings/WhoPutThatThereRenderer.asset";

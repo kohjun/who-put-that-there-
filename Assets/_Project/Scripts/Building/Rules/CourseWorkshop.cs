@@ -76,15 +76,40 @@ namespace WhoPutThatThere
             history.Add(before);
         }
 
+        // 전체 묶음에 대해 지형·지지면·장치 충돌을 한 번에 검사한다. 실패한 위치도 빨간 윤곽선으로 표시한다.
+        internal bool PreviewGroup(CourseSelection selection, bool copy, int copies, int dxHalf, int dzHalf,
+            int turns, int dy, LayerFilter layers, out CourseLayout preview, out string reason)
+        {
+            preview = null;
+            reason = "편집 모드에서 구간을 선택하세요.";
+            if (!room.IsLab || room.State != RoomState.Building) return false;
+            var source = room.Layout;
+            if (!selection.Compose(source, copy, copies, dxHalf, dzHalf, turns, dy, layers, out preview, out reason) ||
+                !room.TryPreviewLayout(preview, out var resolved, out reason) ||
+                !preview.KeepsDeviceLayers(resolved, out reason)) return false;
+            if (copies > 1 && source.IsCustom)
+            {
+                // 반복 배치에서는 기존 발판도, 새 장치의 높이 간격도 바뀌면 안 된다.
+                for (int i = 0; i < preview.Devices.Count; ++i)
+                {
+                    var requested = preview.Devices[i];
+                    var placed = resolved.Devices[i];
+                    if (requested.Position.Y == placed.Position.Y &&
+                        (requested.Kind != DeviceKind.TeleportPortal || requested.Exit.Y == placed.Exit.Y)) continue;
+                    reason = "반복 간격과 받침 높이가 다릅니다. 바닥과 장치를 함께 선택하세요.";
+                    return false;
+                }
+            }
+            preview = resolved;
+            return true;
+        }
+
         public bool Change(CourseLayout layout, out string reason, bool loaded = false)
         {
             // 이전 버전에서 저장한 표시용 높이는 불러올 때 실제 지형으로 복구한다.
-            if (!loaded && layout?.IsCustom == true && layout.Devices.Count > 0 &&
-                (!room.TryPreviewLayout(layout, out var resolved, out reason) ||
-                 !layout.KeepsDeviceLayers(resolved, out reason))) return false;
-            var previous = room.Layout.Clone();
-            if (!room.SetLabLayout(layout, out reason)) return false;
-            Remember(previous);
+            var previous = room.Layout;
+            if (!room.SetLabLayout(layout, out reason, !loaded)) return false;
+            Remember(previous.Clone());
             if (loaded) savedDepth = history.Count;
             return true;
         }

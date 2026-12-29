@@ -140,8 +140,7 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.Devices[1].Owner, Is.EqualTo(1));
         }
 
-        [Test]
-        public void CreditShopReturnsAfterApprovalAndRejectsUnaffordableSelection()
+        private void EnterCreditShop()
         {
             build.enabled = false;
             host.ReturnToLobby();
@@ -153,6 +152,39 @@ namespace WhoPutThatThere.Tests
             build.enabled = true;
             build.Configure(client, lens, null);
             Assert.That(build.Choosing && build.CanEdit, Is.True);
+        }
+
+        [Test]
+        public void FilteredShortcutsSendTheDisplayedDeviceAndRepriceAfterHostApproval()
+        {
+            EnterCreditShop();
+            build.FilterShop(ShopGroup.Attack, true);
+            build.TurnPage(-1);
+            build.Select(build.Shelf.Index(build.ShopPage, 0));
+            Assert.That(build.Kind, Is.EqualTo(DeviceKind.MovingWall));
+            build.Cancel();
+            build.FilterShop(ShopGroup.Travel, true);
+            Assert.That(build.ShopPage, Is.Zero);
+            build.Select(build.Shelf.Index(0, 1));
+            Assert.That(build.Kind, Is.EqualTo(DeviceKind.TeleportPortal));
+            Assert.That(build.AimAt(Entry, true) && build.AimAt(Exit, true), Is.True);
+            Until(() => !client.BuildPending);
+            Assert.That(host.Devices[0].Kind, Is.EqualTo(DeviceKind.TeleportPortal));
+            Assert.That(build.Shelf.AffordableOnly, Is.True);
+            Assert.That(build.Shelf.Group, Is.EqualTo(ShopGroup.Travel));
+            Assert.That(build.Local.Credits, Is.EqualTo(3));
+            build.Select(build.Shelf.Index(0, 1));
+            Assert.That(build.Kind, Is.EqualTo(DeviceKind.JumpPad));
+            Assert.That(build.AimAt(new Vector3(6, 0, 18), true), Is.True);
+            Until(() => client.Players[1].Built);
+            Assert.That(host.Devices[1].Kind, Is.EqualTo(DeviceKind.JumpPad));
+            Assert.That(host.Players[1].Credits, Is.Zero);
+        }
+
+        [Test]
+        public void CreditShopReturnsAfterApprovalAndRejectsUnaffordableSelection()
+        {
+            EnterCreditShop();
             build.Select((int)DeviceKind.TeleportPortal);
             Assert.That(build.AimAt(Entry, true), Is.True);
             Assert.That(client.Players[1].Credits, Is.EqualTo(8));

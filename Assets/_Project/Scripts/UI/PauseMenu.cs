@@ -21,7 +21,8 @@ namespace WhoPutThatThere
         private Page page;
         private bool title, frozeTime;
         private float savedTimeScale, savedUntil;
-        private string sensitivity, volume, resolution;
+        private string sensitivity, volume, resolution, pauseStatus;
+        private int pauseSeconds;
 
         public bool IsOpen => page != Page.Closed;
 
@@ -63,6 +64,8 @@ namespace WhoPutThatThere
             title = initial;
             page = Page.Home;
             savedUntil = 0;
+            pauseSeconds = -1;
+            pauseStatus = initial ? null : TrialText.Course + "    ·    " + TrialText.FormatTime(solo.Clock.Seconds);
             multiplayer = input.ExternalSimulation ? solo.GetComponent<LocalMultiplayer>() : null;
             input.SetMenuOpen(true);
             if (hud) hud.MenuOpen = true;
@@ -98,17 +101,18 @@ namespace WhoPutThatThere
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
             float w = Screen.width / scale, h = Screen.height / scale;
             float height = page == Page.Settings ? 592 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
+            float width = title && page == Page.Home ? 1024 : 680;
             var matrix = GUI.matrix;
             int depth = GUI.depth;
             GUI.depth = -100;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             Panel(0, 0, w, h, Shade, 0);
-            GUI.BeginGroup(new Rect((w - 680) / 2, (h - height) / 2, 680, height));
+            GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
             try
             {
-                Panel(0, 7, 680, height - 7, Shade, 34);
-                Panel(0, 0, 680, height - 7, Ink, 34);
-                Panel(295, 17, 90, 6, Mint, 3);
+                Panel(0, 7, width, height - 7, Shade, 34);
+                Panel(0, 0, width, height - 7, Ink, 34);
+                if (width == 680) Panel(295, 17, 90, 6, Mint, 3);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
                 else DrawConfirm();
@@ -123,28 +127,49 @@ namespace WhoPutThatThere
 
         private void DrawHome()
         {
+            bool resume = false, practice, rooms, lab, editor;
             if (title)
             {
-                Text(0, 40, 680, 63, Copy.Title, 45, Gold);
-                Text(0, 104, 680, 44, TrialText.Title, 30, Paper);
-                Text(0, 160, 680, 30, Copy.Motto, 18, Mint);
-                Text(0, 192, 680, 30, TrialText.Motto, 18, Paper);
+                WindupBadge.Draw(24, 24);
+                Text(24, 50, 452, 58, Copy.Title, 39, Gold);
+                Text(24, 109, 452, 38, TrialText.Title, 27, Paper);
+                Text(24, 461, 452, 35, Copy.Motto, 21, Mint);
+                Text(24, 496, 452, 32, TrialText.Motto, 18, Paper);
+                Text(508, 24, 489, 47, Copy.Choose, 22, Paper, true);
+                practice = Mode(81, Copy.Solo, Copy.SoloHint, Gold);
+                rooms = Mode(172, Copy.Multi, Copy.MultiHint, Mint);
+                lab = Mode(263, WorkshopText.Lab, Copy.LabHint, Well);
+                editor = Mode(354, WorkshopText.Editor, Copy.EditorHint, Well);
             }
             else
             {
-                Text(0, 44, 680, 61, multiplayer ? Copy.Menu : Copy.Paused, 37, Paper);
-                Text(0, 105, 680, 34, multiplayer ? Copy.Online : TrialText.Title, 18, Mint);
+                if (multiplayer)
+                {
+                    var room = multiplayer.Room;
+                    int remaining = Mathf.Max(0, Mathf.CeilToInt((float)room.Remaining));
+                    if (remaining != pauseSeconds)
+                    {
+                        pauseSeconds = remaining;
+                        pauseStatus = room.IsMatch ? MatchText.Round(room.Round, room.Options.Rounds) +
+                            "    ·    " + MatchText.Remaining(remaining) : MatchText.Practice;
+                    }
+                }
+                Text(0, 30, 680, 53, multiplayer ? Copy.Menu : Copy.Paused, 34, Paper);
+                Text(0, 84, 680, 31, pauseStatus, 20, Mint);
+                Text(0, 117, 680, 31, multiplayer ? Copy.Online : TrialText.Title, 17, multiplayer ? Gold : Muted);
+                resume = Button(48, 165, 584, Copy.Resume, Gold);
+                practice = Button(48, 249, 284, !multiplayer ? Copy.Retry : Copy.Solo, Mint);
+                rooms = Button(348, 249, 284, Copy.Multi, Mint);
+                lab = !multiplayer && Button(48, 333, 284, WorkshopText.Lab, Gold);
+                editor = !multiplayer && Button(348, 333, 284, WorkshopText.Editor, Mint);
             }
-            bool resume = !title && Button(48, 165, 584, Copy.Resume, Gold);
-            bool practice = Button(48, 249, 284, !title && !multiplayer ? Copy.Retry : Copy.Solo, title ? Gold : Mint);
-            bool rooms = Button(348, 249, 284, Copy.Multi, Mint);
-            bool lab = !multiplayer && Button(48, 333, 284, WorkshopText.Lab, Gold);
-            bool editor = !multiplayer && Button(348, 333, 284, WorkshopText.Editor, Mint);
-            float bottom = multiplayer ? 333 : 417;
-            bool settings = Button(48, bottom, 284, Copy.Settings, Well);
-            bool quit = Button(348, bottom, 284, Copy.Quit, Well);
+            float bottom = title ? 452 : multiplayer ? 333 : 417;
+            float start = title ? 508 : 48, width = title ? 236 : 284;
+            bool settings = Button(start, bottom, width, Copy.Settings, Well);
+            bool quit = Button(start + width + 16, bottom, width, Copy.Quit, Well);
             bool saved = Time.unscaledTime < savedUntil;
-            Text(0, bottom + 93, 680, 42, saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
+            Text(start, bottom + (title ? 77 : 93), width * 2 + 16, 42,
+                saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
 
             if (resume) Close();
             else if (lab || editor)
@@ -243,6 +268,21 @@ namespace WhoPutThatThere
             return pressed ? !value : value;
         }
 
+        private bool Mode(float top, string caption, string description, Color color)
+        {
+            const float x = 508, width = 488;
+            var rect = new Rect(x, top, width, 79);
+            bool hover = rect.Contains(Event.current.mousePosition);
+            float y = top + (hover && GUIUtility.hotControl != 0 ? 3 : 0);
+            Panel(x, top + 4, width, 79, Shade, 18);
+            Panel(x, y, width, 79, hover ? Color.Lerp(color, Paper, .17f) : color, 18);
+            Text(x + 21, y + 6, 408, 35, caption, 23, color == Well ? Paper : Ink, true);
+            Text(x + 21, y + 41, 408, 29, description, 17, color == Well ? Paper : Ink, true);
+            Panel(x + 432, y + 21, 36, 36, Ink, 18);
+            Text(x + 432, y + 19, 36, 36, ">", 23, hover ? Gold : Paper);
+            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+        }
+
         private bool Button(float x, float y, float width, string caption, Color color, bool active = true, float height = 65)
         {
             var rect = new Rect(x, y, width, height);
@@ -254,10 +294,11 @@ namespace WhoPutThatThere
             return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
-        private void Text(float x, float y, float width, float height, string value, int size, Color color)
+        private void Text(float x, float y, float width, float height, string value, int size, Color color, bool left = false)
         {
             if (Event.current.type != EventType.Repaint) return;
             label.fontSize = size;
+            label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             label.normal.textColor = color;
             GUI.Label(new Rect(x, y, width, height), value, label);
         }
