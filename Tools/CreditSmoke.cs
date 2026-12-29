@@ -5,9 +5,30 @@ namespace WhoPutThatThere.Tools
 {
     internal static partial class RoomSmoke
     {
+        // 가속 시계에서는 정산과 다음 라운드 또는 최종 순위와 복귀가 한 번의 Poll에 도착한다.
+        // 각 명단이 적용된 직후 검증해 중간 결과를 놓치지 않는다.
+        private static void ObserveCreditRoster()
+        {
+            if (Room.State == RoomState.RoundResult)
+            {
+                Check(Room.Round == settled + 1 && Room.Count == count, "크레딧 정산 순서");
+                for (int i = 0; i < count; ++i)
+                    Check(Player(i).Breakdown.Hit == 5 &&
+                          Player(i).Score == Room.Round * (Math.Max(40, 100 - i * 20) + 5), "타격과 완주 합산");
+                settled = Room.Round;
+            }
+            if (Room.State == RoomState.FinalResult)
+            {
+                Check(settled == 3 && Room.Count == count && Room.Standings[0] == 0 &&
+                      Player(0).Score == 315, "크레딧 최종 점수");
+                finalSeen = true;
+            }
+        }
+
         // 여러 프로세스가 동시에 네 번씩 구매한다. 시간은 합성하지만 모든 승인은 실제 소켓을 거친다.
         private static void RunCreditMatch()
         {
+            if (!Room.IsHost) Room.ObserveSmokeRoster(ObserveCreditRoster);
             Wait(() => Room.State == RoomState.Lobby && Room.Count == count, "입장");
             Check(Room.Options.Equals(MatchOptions.Default), "기본 설정 수신");
             if (Room.IsHost)
@@ -59,20 +80,20 @@ namespace WhoPutThatThere.Tools
                 {
                     for (int i = 0; i < count; ++i) Room.SetResult(i, default, false, false, true, 4);
                     Room.Poll(0);
+                    ObserveCreditRoster();
+                    Check(settled == round, "방장 정산");
+                    Advance(7);
                 }
-                Wait(() => Room.State == RoomState.RoundResult, "정산");
-                Check(Player(slot).Breakdown.Hit == 5 &&
-                      Player(slot).Score == round * (Math.Max(40, 100 - slot * 20) + 5), "타격과 완주 합산");
-                Advance(7);
+                else Wait(() => settled == round, "참가자 정산");
             }
-            Wait(() => Room.State == RoomState.FinalResult, "최종 순위");
-            Check(Room.Standings[0] == 0 && Player(0).Score == 315, "최종 점수");
             if (Room.IsHost)
             {
+                ObserveCreditRoster();
+                Check(finalSeen, "방장 최종 순위");
                 Room.ReturnToLobby();
                 Wait(() => Room.Count == 1, "복귀 후 종료", allowDeparture: true);
             }
-            else Wait(() => Room.State == RoomState.Lobby, "복귀");
+            else Wait(() => finalSeen && Room.State == RoomState.Lobby, "최종 순위와 복귀");
             Console.WriteLine($"크레딧 대전 통과 · 슬롯 {slot} · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산");
         }
     }

@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 if [[ "${1:-}" == latency ]]; then
-    if [[ $# != 2 || ! -x "$2" || ! -f "$2" ]]; then
-        echo "사용법: bash Tools/RunRoomSmoke.sh latency /path/to/toxiproxy-server-linux-amd64"
+    if [[ $# -lt 2 || $# -gt 3 || ! -x "$2" || ! -f "$2" || ( ${3:-match} != match && ${3:-match} != credits ) ]]; then
+        echo "사용법: bash Tools/RunRoomSmoke.sh latency /path/to/toxiproxy-server-linux-amd64 [match|credits]"
         exit 2
     fi
     proxy="$(realpath "$2")"
@@ -37,7 +37,7 @@ else
     launch=("$mono/bin/mono" "$work/RoomSmoke.exe")
 fi
 if [[ "${1:-}" == latency ]]; then
-    python3 -B Tools/ToxiproxySmoke.py "$proxy" "${launch[@]}"
+    python3 -B Tools/ToxiproxySmoke.py "$proxy" --mode "${3:-match}" "${launch[@]}"
     exit 0
 fi
 "${launch[@]}" "$count" 0 "$work/port" "$mode" &

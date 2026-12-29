@@ -1,4 +1,5 @@
 """RunRoomSmoke.sh가 컴파일한 대전 검사로 로컬 TCP 지연을 시험한다."""
+import argparse
 import hashlib
 import http.client
 import json
@@ -6,7 +7,6 @@ from pathlib import Path
 import re
 import socket
 import subprocess
-import sys
 import tempfile
 import time
 
@@ -54,15 +54,15 @@ def configure(port, upstream, latency, jitter):
     return proxy["listen"].rsplit(":", 1)[1]
 
 
-def run(server, launch, marker, count, latency, jitter):
-    print(f"모의 대전 · {count}개 프로세스 · 편도 {latency}ms · 변동 {jitter}ms", flush=True)
+def run(server, launch, mode, marker, count, latency, jitter):
+    print(f"{mode} 모의 대전 · {count}개 프로세스 · 편도 {latency}ms · 변동 {jitter}ms", flush=True)
     api_port = free_port()
     processes = []
     try:
         api = subprocess.Popen([server, "-host", LOOPBACK, "-port", str(api_port), "-seed", "78"],
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         processes.append(api)
-        host = subprocess.Popen([*launch, str(count), "0", str(marker), "match"],
+        host = subprocess.Popen([*launch, str(count), "0", str(marker), mode],
                                 stdout=subprocess.PIPE, text=True)
         processes.append(host)
         deadline = time.monotonic() + 5
@@ -80,19 +80,33 @@ def run(server, launch, marker, count, latency, jitter):
             raise RuntimeError("방 및 Toxiproxy 준비 5초 초과")
         port = configure(api_port, int(marker.read_text()), latency, jitter)
         for i in range(1, count):
-            processes.append(subprocess.Popen([*launch, str(count), str(i), port, "match"],
+            processes.append(subprocess.Popen([*launch, str(count), str(i), port, mode],
                                               stdout=subprocess.PIPE, text=True))
         deadline = time.monotonic() + 90
         winners = set()
+        slots = set()
         for player in processes[1:]:
             output = player.communicate(timeout=max(0, deadline - time.monotonic()))[0]
-            winner = re.search(r"1위 슬롯 (\d+ \d+점) · 재대전·복귀", output)
-            if player.returncode or not winner:
+            if player.returncode:
                 raise RuntimeError(f"프로세스 {player.pid} 대전 실패 · 종료 코드 {player.returncode}")
-            winners.add(winner.group(1))
-        if len(winners) != 1:
-            raise RuntimeError(f"최종 결과 불일치 · {winners}")
-        print(f"{count}/{count} 통과 · 1위 슬롯 {winners.pop()} · 5라운드와 재대전·복귀", flush=True)
+            if mode == "credits":
+                result = re.search(rf"크레딧 대전 통과 · 슬롯 (\d+) · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산", output)
+                if not result:
+                    raise RuntimeError(f"프로세스 {player.pid} 크레딧 정산 누락")
+                slots.add(int(result.group(1)))
+            else:
+                winner = re.search(r"1위 슬롯 (\d+ \d+점) · 재대전·복귀", output)
+                if not winner:
+                    raise RuntimeError(f"프로세스 {player.pid} 클래식 정산 누락")
+                winners.add(winner.group(1))
+        if mode == "credits":
+            if slots != set(range(count)):
+                raise RuntimeError(f"참가 슬롯 불일치 · {slots}")
+            print(f"{count}/{count} 통과 · 장치 {count * 12}개 · 3라운드와 재도전·타격 정산·복귀", flush=True)
+        else:
+            if len(winners) != 1:
+                raise RuntimeError(f"최종 결과 불일치 · {winners}")
+            print(f"{count}/{count} 통과 · 1위 슬롯 {winners.pop()} · 5라운드와 재대전·복귀", flush=True)
     finally:
         for process in reversed(processes):
             if process.poll() is None:
@@ -107,10 +121,15 @@ def run(server, launch, marker, count, latency, jitter):
 
 
 if __name__ == "__main__":
-    server = Path(sys.argv[1])
+    parser = argparse.ArgumentParser()
+    parser.add_argument("server", type=Path)
+    parser.add_argument("--mode", choices=("match", "credits"), default="match")
+    parser.add_argument("launch", nargs="+")
+    args = parser.parse_args()
+    server = args.server
     if hashlib.sha256(server.read_bytes()).hexdigest() != SHA256:
         raise SystemExit("Toxiproxy 2.13.0 Linux amd64 SHA-256 불일치")
     print("Toxiproxy · 로컬 TCP 지연 시험 · 시험용 좌표와 가속 시계 · UGS·Relay·Unity 물리 미사용")
     with tempfile.TemporaryDirectory() as folder:
         for i, case in enumerate(CASES):
-            run(server, sys.argv[2:], Path(folder) / str(i), *case)
+            run(server, args.launch, args.mode, Path(folder) / str(i), *case)
