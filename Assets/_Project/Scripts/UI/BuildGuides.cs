@@ -8,7 +8,7 @@ namespace WhoPutThatThere
         private const int Columns = Radius * 2 + 1;
         private readonly Vector3[] cells = new Vector3[Columns * Columns];
         private int cellCount;
-        private (Vector3 target, Vector3 entry, DeviceKind kind, int rotation, bool exit, int devices) lastGrid;
+        private (Vector3 target, Vector3 entry, DeviceKind kind, int rotation, bool exit, int devices, CourseLayout map, float ceiling) lastGrid;
 
         private void DrawZone()
         {
@@ -29,9 +29,10 @@ namespace WhoPutThatThere
             for (int i = 0; i < devices.Count; ++i)
             {
                 var device = devices[i];
-                if (device.Position.Y > build.Ceiling || device.Kind != DeviceKind.MovingPlatform) continue;
+                if (device.Position.Y > build.Ceiling || device.Kind != DeviceKind.MovingPlatform &&
+                    device.Kind != DeviceKind.MovingWall) continue;
                 tracks = true;
-                DrawTrack(PlayerMotor.ToUnity(device.Position), device.Rotation, Gold);
+                DrawTrack(PlayerMotor.ToUnity(device.Position), device.Rotation, Gold, device.Kind);
             }
 
             if (build.HasTarget)
@@ -54,7 +55,7 @@ namespace WhoPutThatThere
         {
             // 격자가 바뀔 때만 주변 0.5m 간격 후보를 검사한다. 포털은 입구까지 포함해 재검사한다.
             var key = (build.Target, build.Entrance, build.Kind, build.Rotation,
-                build.PickingExit, build.Room.Devices.Count);
+                build.PickingExit, build.Room.Devices.Count, build.Room.Layout, build.Ceiling);
             if (lastGrid != key)
             {
                 lastGrid = key;

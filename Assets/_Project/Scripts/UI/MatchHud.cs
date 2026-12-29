@@ -189,8 +189,8 @@ namespace WhoPutThatThere
                 DrawLog(w);
                 if (Time.unscaledTime < rewardUntil)
                 {
-                    Panel(24, 164, 181, 40, Gold, 16);
-                    ui.Text(24, 164, 181, 40, reward, 18, Ink);
+                    Panel(24, 246, 181, 40, Gold, 16);
+                    ui.Text(24, 246, 181, 40, reward, 18, Ink);
                 }
                 if (room.Options.ShortFinish && room.FinishCount > 0)
                     ui.Text(w / 2 - 194, 87, 388, 30, "첫 완주! 마지막 추격", 17, Gold);

@@ -214,8 +214,10 @@ namespace WhoPutThatThere
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
             float down = Mathf.Clamp01(axis.Length() * impactResponse);
-            pitch -= axis.Z * tilt;
-            roll += axis.X * tilt;
+            // 로컬 위쪽 축은 +X 회전 시 앞(+Z)으로, -Z 회전 시 오른쪽(+X)으로 기운다.
+            // 맞는 순간에는 머리가 관성으로 살짝 뒤따르도록 아래 관절 반동을 더한다.
+            pitch += axis.Z * tilt;
+            roll -= axis.X * tilt;
             pitch += recoil.Step(dt, 205, 34);
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);

@@ -6,6 +6,7 @@ namespace WhoPutThatThere
     // 시각 모델과 판정이 공통 틱에서 같은 주기와 위치를 얻는다.
     internal static class FactoryHazards
     {
+        internal const float PunchRadius = .76f;
         public static bool Active(in DeviceSpec spec, int tick, out bool warning)
         {
             int duration = DeviceEffects.Ticks(spec.Delay);
@@ -59,7 +60,7 @@ namespace WhoPutThatThere
                     {
                         // 주먹은 뻗을 때만 타격한다. 복귀 중에는 통과할 수 있다.
                         if (now < was) return false;
-                        halfZ = .76f;
+                        halfZ = PunchRadius;
                         top = 1.25f;
                     }
                     else if (now < was) direction = -forward;

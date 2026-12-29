@@ -457,6 +457,28 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices.Count, Is.EqualTo(RoomSession.MaxDevices));
         }
 
+        [TestCase(DeviceKind.Banana, false)]
+        [TestCase(DeviceKind.Banana, true)]
+        [TestCase(DeviceKind.ElectricFloor, false)]
+        [TestCase(DeviceKind.ElectricFloor, true)]
+        public void BeamAndFloorHitRegardlessOfPurchaseOrder(DeviceKind floor, bool beamFirst)
+        {
+            Begin();
+            if (beamFirst) host.Place(DeviceKind.Laser, 0, 20, 0, 0, 0);
+            host.Place(floor, 0, 23, 0, 0, 0);
+            if (!beamFirst) host.Place(DeviceKind.Laser, 0, 20, 0, 0, 0);
+            Assert.That(host.Devices.Count, Is.EqualTo(2), host.BuildMessage);
+            Race();
+            var pose = new RunnerPose { Position = new Vector3(0, 0, 23), Grounded = true };
+            var simulation = new DeviceSimulation(host);
+            Assert.That(simulation.Resolve(1, 1, ref pose, out _), Is.True);
+            Assert.That(host.Players[0].HitPoints, Is.EqualTo(15));
+            Assert.That(pose.Stun, Is.EqualTo(host.Spec(floor).Stun));
+            Assert.That(pose.Planar.X, Is.EqualTo(host.Spec(DeviceKind.Laser).Force));
+            Assert.That(pose.Grounded, Is.False);
+            Assert.That(host.Devices[host.Players[1].LastDevice].Kind, Is.EqualTo(DeviceKind.Laser));
+        }
+
         [TestCase(true, 15, 90)]
         [TestCase(false, 10, 600)]
         public void ComboProtectionAndFirstFinishReplicate(bool enabled, int expected, int remaining)

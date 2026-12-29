@@ -371,6 +371,14 @@ namespace WhoPutThatThere.Tests
             Assert.That(client.Devices.Count, Is.EqualTo(1));
             Assert.That(client.Devices[0].Owner, Is.EqualTo(-1));
             Assert.That(client.Devices[0].Position, Is.EqualTo(host.Room.Devices[0].Position));
+            var controller = host.GetComponent<BuildController>();
+            Assert.That(controller.Flying, Is.True);
+            controller.TurnPage(-1);
+            controller.Select(controller.ShopPage * BuildController.ShopSize + 6);
+            Assert.That(controller.Kind, Is.EqualTo(DeviceKind.MovingWall));
+            controller.Cancel();
+            controller.ToggleLayers();
+            Assert.That(controller.Ceiling, Is.EqualTo(0));
             host.Room.SkipBuild();
             client.SkipBuild();
             yield return Until(() => client.State == RoomState.Countdown && host.Runner(1));
@@ -391,6 +399,11 @@ namespace WhoPutThatThere.Tests
             lab.SwitchDevices();
             lab.Choose(lab.FirstTool + 5);
             Assert.That(build.Kind, Is.EqualTo(DeviceKind.Pendulum));
+            for (int page = 2; page <= 4; ++page) lab.SwitchDevices();
+            lab.Choose(lab.FirstTool);
+            Assert.That(build.Kind, Is.EqualTo(DeviceKind.MovingWall));
+            lab.SwitchDevices();
+            Assert.That(lab.FirstTool, Is.Zero);
 
             lab.SetTab(WorkshopControls.Palette.Ground);
             lab.Choose(1);
@@ -427,6 +440,43 @@ namespace WhoPutThatThere.Tests
             lab.ToggleSnap();
             lab.PickTile(At(1, 19), true);
             Assert.That(host.Room.Layout.Tiles[5], Is.EqualTo(CourseTile.At(TileKind.Step, 1, 19)));
+        }
+
+        [UnityTest]
+        public IEnumerator HiddenDeckCannotReceiveClicksAndCameraRestoresAfterTestRun()
+        {
+            host.OpenLab(true);
+            yield return null;
+            var build = host.GetComponent<BuildController>();
+            var lab = build.Lab;
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 5, 40, 0));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 5, 40, 24));
+            Assert.That(lab.Replace(map, false), Is.True);
+            yield return null;
+            lab.SetTab(WorkshopControls.Palette.Devices);
+            lab.Choose((int)DeviceKind.IceFloor);
+            var ray = new Ray(new Vector3(5, 60, 40), Vector3.down);
+            Assert.That(build.AimAt(ray, false), Is.True);
+            Assert.That(build.Target.y, Is.EqualTo(24));
+            build.ToggleLayers();
+            build.ToggleFlight();
+            Assert.That(build.AimAt(ray, true), Is.True);
+            Assert.That(host.Room.Devices[0].Position.Y, Is.Zero);
+            Assert.That(build.AimAt(new Vector3(5, 24, 40), true), Is.False);
+            lab.SetTab(WorkshopControls.Palette.Ground);
+            lab.Choose(1);
+            lab.CycleTint();
+            lab.AdjustHeight(50);
+            lab.PickTile(new Ray(new Vector3(50, 80, 40), Vector3.down), true);
+            Assert.That(host.Room.Layout.Tiles[4].Height, Is.EqualTo(50));
+            Assert.That(host.Room.Layout.Tiles[4].Tint, Is.EqualTo(1));
+            yield return null;
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            yield return null;
+            Assert.That(Physics.Raycast(ray, out var hit, 100, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.point.y, Is.EqualTo(24).Within(.02f));
+            Assert.That(host.Lens.orthographic, Is.False);
         }
 
         [UnityTearDown]

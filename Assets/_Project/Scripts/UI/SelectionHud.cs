@@ -127,7 +127,7 @@ namespace WhoPutThatThere
             var b = ScreenPoint(center + right - forward);
             var c = ScreenPoint(center + right + forward);
             var d = ScreenPoint(center - right + forward);
-            if (preview)
+            if (preview && !build.Flying && float.IsFinite(a.x) && float.IsFinite(b.x) && float.IsFinite(d.x))
             {
                 var matrix = GUI.matrix;
                 var quad = Matrix4x4.identity;

@@ -35,6 +35,24 @@ namespace WhoPutThatThere.Tests
             Assert.That(reason, Is.Not.Empty);
         }
 
+        [Test]
+        public void GloveTipCannotCrossProtectedLine()
+        {
+            field.AddDeck(-4, 4, 92, 103, 0);
+            Reject(At(DeviceKind.Punch, 0, 100));
+            Accept(At(DeviceKind.Punch, 0, 99));
+        }
+
+        [TestCase(1, 255)]
+        [TestCase(3, -255)]
+        public void BeamMustStayWithinBothSidesOfUserCourse(int rotation, int x)
+        {
+            field = new BuildField(true);
+            field.AddDeck(-256, 256, 16, 24, 0);
+            Reject(At(DeviceKind.Laser, x, 20, rotation));
+            Accept(At(DeviceKind.Laser, x, 20, (rotation + 2) % 4));
+        }
+
         [TestCase(.25f, 20f)]
         [TestCase(0f, 20.4999f)]
         [TestCase(float.NaN, 20f)]

@@ -34,7 +34,7 @@ namespace WhoPutThatThere
              mouse.y > Screen.height - 385 * Scale) ||
             mouse.y < (Time.unscaledTime < denialUntil ? 165 : 113) * Scale :
             mouse.y < (Time.unscaledTime < denialUntil ? 120 : 80) * Scale ||
-            mouse.y > Screen.height - 96 * Scale ||
+            mouse.y > Screen.height - (build.Room.Layout?.IsCustom == true ? 139 : 96) * Scale ||
             (build.Room.CreditBuild && mouse.x > Screen.width - 330 * Scale && mouse.y > Screen.height - 145 * Scale) ||
             (mouse.x < 330 * Scale && mouse.y > Screen.height - 165 * Scale);
 

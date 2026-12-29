@@ -242,7 +242,7 @@ namespace WhoPutThatThere
             if (Room.Layout.IsCustom && (Input.GetKeyDown(KeyCode.PageUp) || Input.GetKeyDown(KeyCode.PageDown)))
             {
                 int step = (Input.GetKeyDown(KeyCode.PageUp) ? 1 : -1) * (ShiftHeld ? 10 : 1);
-                if (Selecting && Group.Count > 0) ShiftHeight(step);
+                if (Selecting && Group.TileCount > 0) ShiftHeight(step);
                 else AdjustHeight(step);
                 return true;
             }

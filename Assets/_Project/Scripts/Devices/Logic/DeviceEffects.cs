@@ -105,7 +105,7 @@ namespace WhoPutThatThere
         }
 
         internal bool Apply(int tick, int slot, in RunnerPose start, ref RunnerPose pose,
-            ref int portalUntil, out float hitTime)
+            ref int portalUntil, out float hitTime, bool? touchedGround = null)
         {
             hitTime = 0f;
             if ((uint)slot >= RoomSession.Capacity || tick < nextHit[slot]) return false;
@@ -126,7 +126,9 @@ namespace WhoPutThatThere
                 case DeviceKind.SpeedPad:
                     if (placement.Kind == DeviceKind.ElectricFloor && !FactoryHazards.Active(spec, tick, out _))
                         return false;
-                    hitTime = EntryTime(start, pose);
+                    var contact = pose;
+                    contact.Grounded = touchedGround ?? pose.Grounded;
+                    hitTime = EntryTime(start, contact);
                     if (hitTime > 1) return false;
                     FactoryHazards.GroundEffect(placement, spec, ref pose);
                     break;

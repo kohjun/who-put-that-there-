@@ -7,6 +7,18 @@ namespace WhoPutThatThere
     {
         private readonly RoomSession room;
         private readonly DeviceEffects[] effects;
+        private readonly int[] strikes;
+        private readonly int strikeCount;
+
+        // 전기·미끄럼이 기존 속도를 바꾼 다음 타격체의 힘을 더한다. 승인 순번 자체는 유지한다.
+        private static int StrikeOrder(DeviceKind kind) => kind switch
+        {
+            DeviceKind.ElectricFloor => -4,
+            DeviceKind.Banana => -3,
+            DeviceKind.Crusher => -2,
+            DeviceKind.Bumper => -1,
+            _ => (int)kind
+        };
         private readonly int[] lethalTicks = new int[RoomSession.Capacity];
         private readonly int[] portalUntil = new int[RoomSession.Capacity];
 
@@ -18,11 +30,18 @@ namespace WhoPutThatThere
             this.room = room;
             System.Array.Fill(lethalTicks, -1);
             effects = new DeviceEffects[room.Devices.Count];
+            strikes = new int[effects.Length];
             for (int i = 0; i < effects.Length; i++)
             {
                 var device = room.Devices[i];
                 effects[i] = new DeviceEffects(device, room.Spec(device.Kind)) { TriggerTick = room.TriggerTicks[i] };
+                if (FactoryHazards.Strikes(device.Kind)) strikes[strikeCount++] = i;
             }
+            System.Array.Sort(strikes, 0, strikeCount, System.Collections.Generic.Comparer<int>.Create((a, b) =>
+            {
+                int order = StrikeOrder(room.Devices[a].Kind).CompareTo(StrikeOrder(room.Devices[b].Kind));
+                return order != 0 ? order : a.CompareTo(b);
+            }));
         }
 
         public DeviceMotion Motion(int index, int tick)
@@ -167,17 +186,19 @@ namespace WhoPutThatThere
                 player.LastDeviceTick = LastActivationTick = lethalTicks[slot] = tick;
                 return true;
             }
+            // 뒤의 충격으로 공중에 떠도 이번 이동에서 이미 밟은 바닥은 취소하지 않는다.
+            bool touchedGround = pose.Grounded;
             bool changed = pad >= 0 && effects[pad].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _);
             if (changed) last = pad;
             bool riding = pose.Grounded;
 
             // 타격체마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 장치에 귀속한다.
             float lastStrike = -1f;
-            for (int i = 0; i < effects.Length; ++i)
+            for (int n = 0; !protectedRunner && n < strikeCount; ++n)
             {
-                var kind = room.Devices[i].Kind;
-                if (protectedRunner || !FactoryHazards.Strikes(kind)) continue;
-                if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime)) continue;
+                int i = strikes[n];
+                if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime, touchedGround))
+                    continue;
                 room.RecordHit(i, slot, tick);
                 changed = true;
                 if (hitTime >= lastStrike)

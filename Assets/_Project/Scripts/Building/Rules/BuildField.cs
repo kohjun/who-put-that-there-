@@ -86,7 +86,8 @@ namespace WhoPutThatThere
                 device.Kind == DeviceKind.Laser || device.Kind == DeviceKind.Punch)
             {
                 var end = at + DeviceEffects.Forward(turn) * spec.Travel;
-                float radius = device.Kind == DeviceKind.Cannon ? CannonLogic.Radius : 0;
+                float radius = device.Kind == DeviceKind.Cannon ? CannonLogic.Radius :
+                    device.Kind == DeviceKind.Punch ? FactoryHazards.PunchRadius : 0;
                 return new Rect(Math.Min(body.Left, end.X - radius), Math.Max(body.Right, end.X + radius),
                     Math.Min(body.Back, end.Z - radius), Math.Max(body.Front, end.Z + radius));
             }
@@ -156,13 +157,12 @@ namespace WhoPutThatThere
             var support = exit ? ExitRoom(point, area) : request.Kind == DeviceKind.MovingWall
                 ? Footprint(point, request.Rotation, spec, false) : area;
             var reach = Reach(request, spec, exit ? support : area);
-            if (reach.Back < bounds.Back || reach.Front > bounds.Front) return false;
             if (request.Kind == DeviceKind.RotatingHammer)
             {
-                if (point.Z - spec.ArmLength < bounds.Back || point.Z + spec.ArmLength > bounds.Front) return false;
                 reach = new Rect(point.X - spec.ArmLength, point.X + spec.ArmLength,
                     point.Z - spec.ArmLength, point.Z + spec.ArmLength);
             }
+            if (!bounds.Contains(reach)) return false;
             if (bridge)
             {
                 if (!BridgeHeight(area, target, out point.Y, out reason)) return false;
@@ -283,6 +283,19 @@ namespace WhoPutThatThere
         }
 
         private bool BridgeHeight(Rect area, float target, out float height, out string reason)
+        {
+            if (!FindBridgeHeight(area, target, out height, out reason)) return false;
+            if (!custom || height == target) return true;
+
+            // 보정된 높이가 다음 검사의 입력이 된다. 저장·방 전송마다 다른 층을
+            // 선택하는 위치는 승인하지 않는다. 사용자 코스 높이는 0.5m 단위다.
+            if (FindBridgeHeight(area, height, out float repeated, out reason) && repeated == height)
+                return true;
+            reason = "발판을 받칠 층이 모호합니다. 가까운 상판의 위치나 높이를 조정하세요.";
+            return false;
+        }
+
+        private bool FindBridgeHeight(Rect area, float target, out float height, out string reason)
         {
             // 서로 포개진 길의 높이들을 평균 내면 어느 쪽에서도 닿지 못한다. 먼저 가까운 층을 고른다.
             float center = 0, vertical = float.PositiveInfinity;

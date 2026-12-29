@@ -193,6 +193,40 @@ namespace WhoPutThatThere.Tests
             Assert.That(room.Devices[0].Position.Y, Is.EqualTo(170.5f));
         }
 
+        [TestCase(DeviceKind.BlinkPlatform)]
+        [TestCase(DeviceKind.FakeFloor)]
+        [TestCase(DeviceKind.MovingPlatform)]
+        public void BridgeCannotChangeFloorsOnEachCourseTransfer(DeviceKind kind)
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Piston, -2, 45, 0));
+            map.Tiles.Add(CourseTile.At(TileKind.Piston, 3, 45, 4));
+            map.Tiles.Add(CourseTile.At(TileKind.Piston, 0, 41, 12));
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(map, out var error), Is.True, error);
+            room.Place(kind, 0, 45, 0, 0, 0, 12, 0);
+            Assert.That(room.Devices.Count, Is.EqualTo(1), room.BuildMessage);
+            var workshop = new CourseWorkshop(room);
+            var edit = room.Layout.Clone();
+            // 높이가 낮을수록 가깝다. 한 번만 보정하면 편집 시 12→8, 방장 8→4, 참가자 4→0이 된다.
+            int z = kind == DeviceKind.MovingPlatform ? 51 : 48;
+            edit.Tiles.Add(CourseTile.At(TileKind.Piston, 3, z, 8));
+            Assert.That(edit.Validate(out error), Is.True, error);
+            Assert.That(workshop.Change(edit, out _), Is.False);
+            Assert.That(workshop.Dirty, Is.False);
+            Assert.That(room.Devices[0].Position.Y, Is.EqualTo(12));
+            Assert.That(room.CanUseLayout(CourseCodec.Decode(CourseCodec.Encode(edit)), out _), Is.False);
+
+            // 중간 기둥을 제거하면 12→8로 한 번 보정한 높이가 이후 재검사에서도 유지된다.
+            edit.RemoveAt(3);
+            Assert.That(workshop.Change(edit, out error), Is.True, error);
+            Assert.That(room.Devices[0].Position.Y, Is.EqualTo(8));
+            var transferred = CourseCodec.Decode(CourseCodec.Encode(room.Layout));
+            using var other = new RoomSession();
+            Assert.That(other.StartLab(transferred, out error), Is.True, error);
+            Assert.That(other.Devices[0].Position, Is.EqualTo(room.Devices[0].Position));
+        }
+
         [Test]
         public void TowerConnectsAllTwentyFiveAscentsAndEightCheckpoints()
         {

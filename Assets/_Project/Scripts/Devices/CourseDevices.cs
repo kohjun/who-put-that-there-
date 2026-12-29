@@ -12,6 +12,8 @@ namespace WhoPutThatThere
         private readonly DeviceView[] exits = new DeviceView[RoomSession.MaxDevices];
         private int count, portalCount;
         private bool hasSurface;
+        private int filtered;
+        private float ceiling = float.PositiveInfinity;
         public DeviceSimulation Simulation { get; private set; }
 
         public CourseDevices(RoomSession session) => room = session;
@@ -39,8 +41,11 @@ namespace WhoPutThatThere
         // 상층의 포털 입구가 가려져도 아래층 출구는 편집할 수 있다.
         public void SetCeiling(float maxHeight)
         {
-            for (int i = 0; i < count; ++i)
+            if (ceiling != maxHeight) filtered = 0;
+            ceiling = maxHeight;
+            while (filtered < count)
             {
+                int i = filtered++;
                 var device = room.Devices[i];
                 SetVisible(views[i], device.Position.Y <= maxHeight);
                 SetVisible(exits[i], device.Exit.Y <= maxHeight);
@@ -95,7 +100,9 @@ namespace WhoPutThatThere
                 Remove(views[i]);
                 Remove(exits[i]);
             }
-            count = portalCount = 0;
+            count = filtered = portalCount = 0;
+            hasSurface = false;
+            Simulation = null;
         }
 
         private static void Remove(DeviceView view)
