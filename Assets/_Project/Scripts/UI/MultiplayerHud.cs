@@ -214,7 +214,11 @@ namespace WhoPutThatThere
             for (int i = 0; i < RoomSession.Capacity; i++)
             {
                 var cell = new Rect(40 + i * 44, 282, 44, 44);
-                if (GUI.Button(cell, GUIContent.none, GUIStyle.none)) colorIndex = i;
+                if (GUI.Button(cell, GUIContent.none, GUIStyle.none))
+                {
+                    colorIndex = i;
+                    game.GetComponent<RaceAudio>()?.Select();
+                }
                 if (i == colorIndex || cell.Contains(Event.current.mousePosition))
                     Panel(cell.x + 1, 283, 42, 42, i == colorIndex ? Paper : Muted, 21);
                 Panel(cell.x + 4, 286, 36, 36, Ink, 18);
@@ -560,7 +564,12 @@ namespace WhoPutThatThere
             // 준비 상태나 코드 유효성이 바뀌어도 뒤따르는 입력란의 IMGUI ID를 보존한다.
             bool previous = GUI.enabled;
             GUI.enabled = previous && enabled;
-            try { return GUI.Button(rect, GUIContent.none, GUIStyle.none); }
+            try
+            {
+                if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+                game.GetComponent<RaceAudio>()?.Select();
+                return true;
+            }
             finally { GUI.enabled = previous; }
         }
 

@@ -22,6 +22,7 @@ namespace WhoPutThatThere
         {
             if (!CanEdit || !Choosing || !Room.CreditBuild) return;
             shelf.Refresh(Local.Cards, Local.Credits, group, affordableOnly);
+            GetComponent<RaceAudio>()?.Select();
             ShopPage = 0;
             hud.ClearNotice();
         }
@@ -31,6 +32,7 @@ namespace WhoPutThatThere
         {
             int pages = Room.CreditBuild ? Shelf.PageCount : (DeviceSpec.Count + ShopSize - 1) / ShopSize;
             ShopPage = (ShopPage + direction + pages) % pages;
+            GetComponent<RaceAudio>()?.Select();
         }
 
         [SerializeField, Range(45, 85)] private float pitch = 64f;
@@ -163,6 +165,7 @@ namespace WhoPutThatThere
             ClearPreview();
             hud.ClearNotice();
             selection = index;
+            GetComponent<RaceAudio>()?.Select();
             Rotation = 0;
             ghost = SpawnPreview(false);
         }
@@ -171,6 +174,7 @@ namespace WhoPutThatThere
         {
             if (!CanEdit || Choosing) return;
             Rotation = (Rotation + 1) % 4;
+            GetComponent<RaceAudio>()?.Rotate();
         }
 
         public void Cancel()
@@ -306,6 +310,7 @@ namespace WhoPutThatThere
             {
                 PickingExit = true;
                 Entrance = Target;
+                GetComponent<RaceAudio>()?.Select();
                 entranceGhost = ghost;
                 ghost = SpawnPreview(true);
                 HasTarget = false;

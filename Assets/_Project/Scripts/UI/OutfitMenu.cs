@@ -77,7 +77,9 @@ namespace WhoPutThatThere
             Panel(x, y + 4, width, 50, Shade, 15);
             Panel(x, top, width, 50, hover ? Color.Lerp(color, Paper, .18f) : color, 15);
             Text(x, top, width, caption, 19, color == Well || color == Ink ? Paper : Ink);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            practice.GetComponent<RaceAudio>()?.Select();
+            return true;
         }
 
         private void Text(int x, int y, int width, string text, int size, Color color, bool left = false)

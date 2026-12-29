@@ -58,6 +58,7 @@ namespace WhoPutThatThere
 #endif
             pause.Configure(this, controls, view, GetComponent<TrialHud>()?.KoreanFont, pairPort != 0 || onlineGuest);
             gameObject.AddComponent<RaceAudio>().Configure(this);
+            gameObject.AddComponent<GameMusic>().Configure(this);
             RacePresentation.Attach(this);
             if (pairPort != 0 || onlineGuest)
             {

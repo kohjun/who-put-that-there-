@@ -23,7 +23,7 @@ namespace WhoPutThatThere
                 view = trial.gameObject.AddComponent<RacePresentation>();
             if (view.practice) return;
             view.practice = trial;
-            view.factory = new SkyFactoryMotion(trial.Course.transform);
+            view.factory = new SkyFactoryMotion(trial.Course.transform, Camera.main);
             var surface = trial.Course.GetComponentInChildren<MeshRenderer>();
             if (surface && surface.sharedMaterial)
                 view.particles = new RaceParticles(view.transform, surface.sharedMaterial);
@@ -120,6 +120,7 @@ namespace WhoPutThatThere
 
         private void OnDestroy()
         {
+            factory?.Dispose();
             particles?.Dispose();
             signals?.Dispose();
         }

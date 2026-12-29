@@ -4,14 +4,16 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // 한 번만 장식 노드를 찾는다. 원래 위치 기준으로 계산해 장시간 실행해도 드리프트가 누적되지 않는다.
-    internal sealed class SkyFactoryMotion
+    internal sealed class SkyFactoryMotion : System.IDisposable
     {
-        private readonly Transform horizon;
+        private readonly Transform horizon, launch;
+        private readonly FactoryDocks docks;
+        private readonly FactoryDaylight daylight;
         private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
         private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
         private readonly List<(Transform node, Vector3 basePoint)> steam = new List<(Transform, Vector3)>();
 
-        public SkyFactoryMotion(Transform course)
+        public SkyFactoryMotion(Transform course, Camera lens = null)
         {
             horizon = course.Find("07_Horizon");
             var goal = course.Find("06_Packing/FinishPlaza/WindUpGear");
@@ -23,6 +25,12 @@ namespace WhoPutThatThere
             {
                 horizon = null;
                 return;
+            }
+            launch = course.Find("01_Launch");
+            if (launch)
+            {
+                docks = FactoryDocks.Create(launch, horizon);
+                daylight = FactoryDaylight.Create(lens, course);
             }
             foreach (Transform child in horizon.GetComponentsInChildren<Transform>())
             {
@@ -41,6 +49,9 @@ namespace WhoPutThatThere
         {
             // 쿼터뷰에서 공장과 구름이 설치 영역을 가리지 않게 한다.
             if (horizon && horizon.gameObject.activeSelf == building) horizon.gameObject.SetActive(!building);
+            daylight?.Tick(building);
+            // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
+            docks?.Tick(time, !building && launch && launch.gameObject.activeSelf);
             if (building) return;
             for (int i = 0; i < gears.Count; ++i)
             {
@@ -63,8 +74,17 @@ namespace WhoPutThatThere
             }
         }
 
+        public void Dispose()
+        {
+            Restore();
+            docks?.Dispose();
+            daylight?.Dispose();
+        }
+
         public void Restore()
         {
+            daylight?.Restore();
+            docks?.Tick(0, false);
             if (horizon) horizon.gameObject.SetActive(true);
             foreach (var (node, center) in clouds) if (node) node.localPosition = center;
             foreach (var (node, rest) in gears) if (node) node.localRotation = rest;

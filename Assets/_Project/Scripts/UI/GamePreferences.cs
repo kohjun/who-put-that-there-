@@ -20,7 +20,30 @@ namespace WhoPutThatThere
             PlayerPrefs.Save();
         }
 
-        internal float Sensitivity, Volume;
+        internal float Sensitivity, Volume, Music, Effects;
+        internal static float EffectsGain { get; private set; } = 1f;
+        internal static float MusicGain { get; private set; } = .65f;
+
+        // 이전 Volume은 실제로 AudioListener 전체에 적용됐다. 기존 음소거도 보존한다.
+        internal void ReadMix()
+        {
+            Volume = Level("Volume", 1f);
+            Music = Level("Music", .65f);
+            Effects = Level("Effects", 1f);
+        }
+
+        private static float Level(string key, float fallback)
+        {
+            float v = PlayerPrefs.GetFloat(Prefix + key, fallback);
+            return float.IsFinite(v) ? Mathf.Clamp01(v) : fallback;
+        }
+
+        internal void ApplyMix()
+        {
+            AudioListener.volume = Volume;
+            EffectsGain = Effects;
+            MusicGain = Music;
+        }
         internal bool InvertY, Fullscreen;
         internal readonly List<Vector2Int> Sizes = new List<Vector2Int>();
         internal int Size;
@@ -30,6 +53,8 @@ namespace WhoPutThatThere
             Sensitivity = camera.Sensitivity;
             InvertY = camera.InvertY;
             Volume = AudioListener.volume;
+            Music = MusicGain;
+            Effects = EffectsGain;
             Fullscreen = Screen.fullScreen;
             Sizes.Clear();
             var current = new Vector2Int(Screen.width, Screen.height);
@@ -55,11 +80,12 @@ namespace WhoPutThatThere
 
         internal void Load(RaceCamera camera, bool restoreScreen = true)
         {
+            ReadMix();
+            ApplyMix();
             if (!PlayerPrefs.HasKey(Prefix + "Sensitivity")) return;
             ReadCurrent(camera);
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "Sensitivity"), .1f, 8f);
             InvertY = PlayerPrefs.GetInt(Prefix + "InvertY") == 1;
-            Volume = Mathf.Clamp01(PlayerPrefs.GetFloat(Prefix + "Volume", Volume));
             var saved = new Vector2Int(PlayerPrefs.GetInt(Prefix + "Width"), PlayerPrefs.GetInt(Prefix + "Height"));
             int index = Sizes.IndexOf(saved);
             if (restoreScreen && index >= 0)
@@ -75,6 +101,8 @@ namespace WhoPutThatThere
             Apply(camera);
             PlayerPrefs.SetFloat(Prefix + "Sensitivity", Sensitivity);
             PlayerPrefs.SetFloat(Prefix + "Volume", Volume);
+            PlayerPrefs.SetFloat(Prefix + "Effects", Effects);
+            PlayerPrefs.SetFloat(Prefix + "Music", Music);
             PlayerPrefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
             if (!Application.isEditor)
             {
@@ -89,7 +117,7 @@ namespace WhoPutThatThere
         {
             camera.Sensitivity = Sensitivity;
             camera.InvertY = InvertY;
-            AudioListener.volume = Volume;
+            ApplyMix();
             var selected = Sizes[Size];
             if (restoreScreen && !Application.isEditor &&
                 (selected.x != Screen.width || selected.y != Screen.height || Screen.fullScreen != Fullscreen))

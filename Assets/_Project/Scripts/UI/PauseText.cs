@@ -29,7 +29,9 @@ namespace WhoPutThatThere
         internal const string Online = "메뉴를 열어도 멀티플레이 경기는 계속됩니다.";
         internal const string Cancel = "취소";
         internal const string Apply = "저장하고 적용";
-        internal const string Volume = "효과음";
+        internal const string Volume = "전체 음량";
+        internal const string Music = "배경 음악";
+        internal const string Effects = "효과음";
         internal const string Sensitivity = "마우스 감도";
         internal const string InvertY = "카메라 상하 반전";
         internal const string Resolution = "해상도";

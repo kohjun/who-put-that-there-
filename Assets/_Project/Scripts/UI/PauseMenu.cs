@@ -22,7 +22,8 @@ namespace WhoPutThatThere
         private OutfitMenu outfit;
         private bool title, frozeTime;
         private float savedTimeScale, savedUntil;
-        private string sensitivity, volume, resolution, pauseStatus;
+        private (float master, float music, float effects) savedMix;
+        private string sensitivity, volume, music, effects, resolution, pauseStatus;
         private int pauseSeconds;
 
         public bool IsOpen => page != Page.Closed;
@@ -54,7 +55,11 @@ namespace WhoPutThatThere
                 return;
             if (outfit != null) CloseOutfit();
             else if (!IsOpen) OpenMenu(false);
-            else if (page != Page.Home) page = Page.Home;
+            else if (page != Page.Home)
+            {
+                RestoreMix();
+                page = Page.Home;
+            }
             else if (title) page = Page.Quit;
             else Close();
         }
@@ -87,6 +92,7 @@ namespace WhoPutThatThere
         {
             CloseOutfit();
             if (!IsOpen) return;
+            RestoreMix();
             page = Page.Closed;
             if (frozeTime) Time.timeScale = savedTimeScale;
             frozeTime = false;
@@ -109,7 +115,7 @@ namespace WhoPutThatThere
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
             float w = Screen.width / scale, h = Screen.height / scale;
-            float height = page == Page.Settings ? 592 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
+            float height = page == Page.Settings ? 676 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
             float width = title && page == Page.Home ? 1024 : 680;
             if (outfit != null)
             {
@@ -215,6 +221,7 @@ namespace WhoPutThatThere
             else if (settings)
             {
                 preferences.ReadCurrent(cameraRig);
+                savedMix = (preferences.Volume, preferences.Music, preferences.Effects);
                 UpdateValues();
                 page = Page.Settings;
             }
@@ -242,36 +249,55 @@ namespace WhoPutThatThere
 
         private void DrawSettings()
         {
-            Text(0, 33, 680, 56, Copy.Settings, 33, Gold);
-            int mouse = Stepper(108, Copy.Sensitivity, sensitivity, true);
-            int sound = Stepper(175, Copy.Volume, volume, true);
-            preferences.InvertY = Toggle(242, Copy.InvertY, preferences.InvertY, true);
+            Text(0, 25, 680, 56, Copy.Settings, 33, Gold);
+            int mouse = Stepper(86, Copy.Sensitivity, sensitivity, true);
+            int sound = Stepper(152, Copy.Volume, volume, true);
+            int song = Stepper(218, Copy.Music, music, true);
+            int fx = Stepper(284, Copy.Effects, effects, true);
+            preferences.InvertY = Toggle(350, Copy.InvertY, preferences.InvertY, true);
             bool canResize = !Application.isEditor;
-            int size = Stepper(309, Copy.Resolution, resolution, canResize && preferences.Sizes.Count > 1);
-            preferences.Fullscreen = Toggle(376, Copy.Fullscreen, preferences.Fullscreen, canResize);
-            if (mouse != 0 || sound != 0 || size != 0)
+            int size = Stepper(416, Copy.Resolution, resolution, canResize && preferences.Sizes.Count > 1);
+            preferences.Fullscreen = Toggle(482, Copy.Fullscreen, preferences.Fullscreen, canResize);
+            if (mouse != 0 || sound != 0 || song != 0 || fx != 0 || size != 0)
             {
                 preferences.Sensitivity = Mathf.Clamp(preferences.Sensitivity + mouse * .1f, .1f, 8);
-                preferences.Volume = Mathf.Clamp01(preferences.Volume + sound * .05f);
+                preferences.Volume = Adjust(preferences.Volume, sound);
+                preferences.Music = Adjust(preferences.Music, song);
+                preferences.Effects = Adjust(preferences.Effects, fx);
+                preferences.ApplyMix();
                 int count = preferences.Sizes.Count;
                 preferences.Size = (preferences.Size + size + count) % count;
                 UpdateValues();
             }
-            if (!canResize) Text(0, 440, 680, 32, Copy.Editor, 17, Muted);
-            bool cancel = Button(48, 485, 284, Copy.Cancel, Well);
-            bool apply = Button(348, 485, 284, Copy.Apply, Mint);
+            if (!canResize) Text(0, 543, 680, 32, Copy.Editor, 17, Muted);
+            bool cancel = Button(48, 579, 284, Copy.Cancel, Well);
+            bool apply = Button(348, 579, 284, Copy.Apply, Mint);
             if (apply)
             {
                 preferences.Save(cameraRig);
                 savedUntil = Time.unscaledTime + 2f;
             }
+            else if (cancel) RestoreMix();
             if (cancel || apply) page = Page.Home;
+        }
+
+        // 작은 부동소수 오차 때문에 0%에서 소리가 남지 않게 정수 단위로 이동한다.
+        private static float Adjust(float level, int delta) =>
+            delta == 0 ? level : Mathf.Clamp(Mathf.RoundToInt(level * 100) + 5 * delta, 0, 100) / 100f;
+
+        private void RestoreMix()
+        {
+            if (page != Page.Settings) return;
+            (preferences.Volume, preferences.Music, preferences.Effects) = savedMix;
+            preferences.ApplyMix();
         }
 
         private void UpdateValues()
         {
             sensitivity = preferences.Sensitivity.ToString("0.0");
             volume = Mathf.RoundToInt(preferences.Volume * 100) + "%";
+            music = Mathf.RoundToInt(preferences.Music * 100) + "%";
+            effects = Mathf.RoundToInt(preferences.Effects * 100) + "%";
             var size = preferences.Sizes[preferences.Size];
             resolution = $"{size.x} × {size.y}";
         }
@@ -304,7 +330,9 @@ namespace WhoPutThatThere
             Text(x + 21, y + 41, 408, 29, description, 17, color == Well ? Paper : Ink, true);
             Panel(x + 432, y + 21, 36, 36, Ink, 18);
             Text(x + 432, y + 19, 36, 36, ">", 23, hover ? Gold : Paper);
-            return GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            solo.GetComponent<RaceAudio>()?.Select();
+            return true;
         }
 
         private bool Button(float x, float y, float width, string caption, Color color, bool active = true, float height = 65)
@@ -315,7 +343,9 @@ namespace WhoPutThatThere
             Panel(x, y + 4, width, height, Shade, 17);
             Panel(x, y + offset, width, height, !active ? Well : hover ? Color.Lerp(color, Paper, .2f) : color, 17);
             Text(x, y + offset, width, height, caption, 21, !active ? Muted : color == Well ? Paper : Ink);
-            return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            if (!active || !GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            solo.GetComponent<RaceAudio>()?.Select();
+            return true;
         }
 
         private void Text(float x, float y, float width, float height, string value, int size, Color color, bool left = false)

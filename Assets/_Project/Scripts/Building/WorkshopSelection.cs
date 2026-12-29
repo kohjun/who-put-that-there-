@@ -90,7 +90,11 @@ namespace WhoPutThatThere
 
         internal void RotateSelection()
         {
-            if (Transforming) turns = (turns + 1) % 4;
+            if (Transforming)
+            {
+                turns = (turns + 1) % 4;
+                build.GetComponent<RaceAudio>()?.Rotate();
+            }
             else ApplyAtPivot(1, 0);
         }
 
@@ -114,6 +118,7 @@ namespace WhoPutThatThere
             else
             {
                 hud.ClearNotice();
+                if (turn != 0) build.GetComponent<RaceAudio>()?.Rotate();
                 FollowSelection(dy);
             }
             StopTransform();

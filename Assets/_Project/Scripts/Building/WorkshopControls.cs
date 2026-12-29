@@ -166,6 +166,7 @@ namespace WhoPutThatThere
                 return;
             }
             brush = new CourseTile { Kind = TileAt(index) };
+            build.GetComponent<RaceAudio>()?.Select();
             if (brush.IsGate)
             {
                 foreach (var tile in Room.Layout.Tiles)
@@ -315,7 +316,12 @@ namespace WhoPutThatThere
                 return true;
             }
             if (!Erasing && !TerrainTab) return false;
-            if (Input.GetKeyDown(KeyCode.R)) { rotation = (rotation + 1) % 4; canClick = false; }
+            if (Input.GetKeyDown(KeyCode.R))
+            {
+                rotation = (rotation + 1) % 4;
+                build.GetComponent<RaceAudio>()?.Rotate();
+                canClick = false;
+            }
             if (!inWorld || (!Erasing && Tool < 0)) { HideCursor(); return true; }
             var ray = build.Lens.ScreenPointToRay(mouse);
             if (ray.direction.y >= -.001f) { HideCursor(); return true; }

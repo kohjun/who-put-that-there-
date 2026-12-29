@@ -14,6 +14,15 @@ namespace WhoPutThatThere.EditorTools
         public static void Check()
         {
             CheckSettings();
+            const string factory = ProjectSetup.Root + "/Art/Resources/Factory/";
+            ProjectSetup.Required<Shader>(factory + "FactorySky.shader");
+            ProjectSetup.Required<Texture2D>(factory + "spacebits_texture.png");
+            foreach (var part in new[] { "basemodule_A", "cargo_A_stacked", "tunnel_straight_A", "windturbine_tall" })
+            {
+                var model = ProjectSetup.Required<GameObject>(factory + part + ".fbx");
+                Require(model.GetComponentInChildren<MeshRenderer>(true) && !model.GetComponentInChildren<Collider>(true) &&
+                    !model.GetComponentInChildren<Rigidbody>(true), part + " 배경 모델의 메시와 충돌체 설정을 확인하세요.");
+            }
             WindupBaker.Check(ProjectSetup.Required<WindupSkin>(WindupBaker.Output));
             var icons = ProjectSetup.Required<Texture2D>(ProjectSetup.IconPath);
             Require(icons.width == 960 && icons.height == 960,
