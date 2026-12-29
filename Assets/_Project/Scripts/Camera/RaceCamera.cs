@@ -14,6 +14,8 @@ namespace WhoPutThatThere
         [SerializeField] private float minPitch = -24f;
         [SerializeField] private float maxPitch = 72f;
         [SerializeField, Min(0f)] private float followTime = 0.07f;
+        [Tooltip("급강하나 큰 넉백 때 주자 중심과 추적점이 벌어지는 최대 거리 (m)")]
+        [SerializeField, Min(0f)] private float maxFollowLag = 1f;
         [SerializeField, Min(0f)] private float restoreTime = 0.16f;
         [SerializeField] private LayerMask obstacleLayers = 1;
         [SerializeField, Min(0.01f)] private float probeRadius = 0.24f;
@@ -82,7 +84,7 @@ namespace WhoPutThatThere
             Place(Time.deltaTime);
         }
 
-        private void Place(float dt)
+        internal void Place(float dt)
         {
             Vector3 focus = target.position + Vector3.up * pivotHeight;
             if (dt > 0f)
@@ -95,7 +97,9 @@ namespace WhoPutThatThere
                 + halfHeight * halfHeight * (1f + lens.aspect * lens.aspect)));
 
             // 넉백이나 급격한 낙하로 추적점이 지형 너머로 뒤처지면 즉시 복귀한다.
-            Vector3 lag = pivot - focus;
+            // 시점을 돌리지 않고 지연 거리만 제한해 급강하 도중에도 아래쪽 착지 지점을 볼 수 있게 한다.
+            Vector3 lag = Vector3.ClampMagnitude(pivot - focus, maxFollowLag);
+            pivot = focus + lag;
             if (lag.sqrMagnitude > 0f && Physics.SphereCast(focus, radius, lag.normalized,
                 out _, lag.magnitude, obstacleLayers, QueryTriggerInteraction.Ignore))
             {

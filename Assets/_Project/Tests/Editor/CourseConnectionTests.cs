@@ -20,7 +20,7 @@ namespace WhoPutThatThere.Tests
         {
             var map = HighDeck();
             map.Tiles[0] = CourseTile.At(TileKind.Start, 3, 0, 20);
-            map.Tiles[1] = CourseTile.At(TileKind.Finish, -1, 0, 9);
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, -1, CourseLayout.FinishZ, 9);
             map.Tiles[2] = CourseTile.At(TileKind.Deck, 0, 40, 12, 1).Sized(10, 14);
             Assert.That(map.Tiles[2].Width, Is.EqualTo(14));
             Assert.That(map.Tiles[2].Depth, Is.EqualTo(10));
@@ -145,7 +145,7 @@ namespace WhoPutThatThere.Tests
                 CourseTile.At(TileKind.Ramp, 0, 20).Sized(3, 16),
                 CourseTile.At(TileKind.Step, 0, 20).Sized(18, 2),
                 CourseTile.At(TileKind.Finish, 0, 0, -1),
-                CourseTile.At(TileKind.Start, 0, 0, 21),
+                CourseTile.At(TileKind.Start, 0, 0, CourseLayout.MaxHeight + 1),
                 CourseTile.At(TileKind.Piston, 0, 20).Sized(2, 4),
                 CourseTile.At(TileKind.Wall, 0, 40, 12).Sized(2, 6)
             };

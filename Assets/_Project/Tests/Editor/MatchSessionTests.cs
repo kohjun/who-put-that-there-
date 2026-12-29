@@ -31,7 +31,7 @@ namespace WhoPutThatThere.Tests
 
         private RoomSession NewRoom()
         {
-            var room = new RoomSession(5958);
+            var room = new RoomSession(59);
             var field = new BuildField();
             field.AddDeck(-20, 14, 9, 99, 0);
             var specs = new DeviceSpec[DeviceSpec.Count];
@@ -403,11 +403,12 @@ namespace WhoPutThatThere.Tests
                     int cell = (round - 1) * 16 + slot;
                     var hand = room.Players[slot].Cards;
                     var kind = Array.Find(hand, d => d != DeviceKind.MovingPlatform &&
-                        d != DeviceKind.FakeFloor && d != DeviceKind.TeleportPortal);
-                    // 지상 장치가 모두 빠진 조합에는 가짜 바닥이 반드시 들어 있다.
+                        d != DeviceKind.FakeFloor && d != DeviceKind.BlinkPlatform &&
+                        d != DeviceKind.MovingWall && d != DeviceKind.TeleportPortal);
                     if (kind == default)
                     {
-                        room.Place(DeviceKind.FakeFloor, -21, 11 + 2 * bridge++, 0, 0, 0);
+                        kind = Array.Find(hand, d => d == DeviceKind.FakeFloor || d == DeviceKind.BlinkPlatform);
+                        room.Place(kind, -21, 11 + 6 * bridge++, 0, 0, 0);
                     }
                     else room.Place(kind, -18 + 4 * (cell % 8), 14 + 4 * (cell / 8), 0, 0, 0);
                 }

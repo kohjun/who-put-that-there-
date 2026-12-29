@@ -22,6 +22,19 @@ namespace WhoPutThatThere.Tools
             specs[(int)DeviceKind.Mine].Delay = .1f;
             specs[(int)DeviceKind.Turntable].AngularSpeed = -120;
             specs[(int)DeviceKind.Pendulum].AngularSpeed = -90;
+            specs[(int)DeviceKind.Punch].Force = 14;
+            specs[(int)DeviceKind.Crusher].Stun = .75f;
+            specs[(int)DeviceKind.ElectricFloor].Stun = .45f;
+            specs[(int)DeviceKind.SpeedPad].Force = 20;
+            specs[(int)DeviceKind.Banana].Force = 7;
+            specs[(int)DeviceKind.BlackHole].Speed = 4;
+            specs[(int)DeviceKind.Lava].Width = 1.5f;
+            specs[(int)DeviceKind.BlinkPlatform].Delay = 2;
+            specs[(int)DeviceKind.Laser].Force = 11;
+            specs[(int)DeviceKind.Saw].AngularSpeed = -270;
+            specs[(int)DeviceKind.StickyFloor].Steering = .25f;
+            specs[(int)DeviceKind.Bumper].Lift = 7;
+            specs[(int)DeviceKind.MovingWall].Force = 10;
         }
 
         // 두 창 모두 실제로 받은 패에서만 고른다. 두 슬롯이 각각 모든 종류을 설치할 때까지 같은 방을 재사용한다.
@@ -32,7 +45,7 @@ namespace WhoPutThatThere.Tools
             int session = 0;
             while (seen[0] != all || seen[1] != all)
             {
-                Check(++session <= 32, "시드 78 카드 종류");
+                Check(++session <= 32, "시드 1265 카드 종류");
                 if (session > 1)
                 {
                     if (Room.IsHost)
@@ -57,7 +70,8 @@ namespace WhoPutThatThere.Tools
                     if ((seen[slot] & (1 << (int)kind)) == 0) { pick = kind; break; }
                 float x = slot == 0 ? -7 : 7;
                 int rotation = slot == 0 ? 1 : 3;
-                float z = pick == DeviceKind.MovingPlatform || pick == DeviceKind.FakeFloor ? 34 : 23;
+                float z = pick == DeviceKind.MovingPlatform || pick == DeviceKind.FakeFloor ||
+                          pick == DeviceKind.BlinkPlatform ? 34 : 23;
                 Check(Room.CanPlace(pick, x, z, rotation, x, 29, out var preview, out var reason), reason);
                 Room.Place(pick, x, z, rotation, x, 29);
                 Wait(() => Room.State == RoomState.Racing, "설치 승인 " + pick);
@@ -100,10 +114,16 @@ namespace WhoPutThatThere.Tools
         {
             var device = Room.Devices[index];
             var spec = Room.Spec(device.Kind);
+            if (tick == 48 && (device.Kind == DeviceKind.Punch || device.Kind == DeviceKind.Laser ||
+                device.Kind == DeviceKind.Crusher || device.Kind == DeviceKind.ElectricFloor)) tick = 66;
             var initial = new RunnerPose { Grounded = true, Position = sim.Motion(index, tick).Position };
             int direction = device.Rotation == 1 ? 1 : -1;
             switch (device.Kind)
             {
+                case DeviceKind.Punch: initial.Position.X += direction * 1.2f; break;
+                case DeviceKind.Laser: initial.Position.X += direction * 3; break;
+                case DeviceKind.BlackHole: initial.Position.Z += 1; break;
+                case DeviceKind.StickyFloor: initial.Planar = Vector3.UnitZ * 4; break;
                 case DeviceKind.Fan: initial.Position.X += direction * 2; break;
                 case DeviceKind.Turntable: initial.Position.Z += 1; break;
                 case DeviceKind.Cannon:
@@ -119,14 +139,15 @@ namespace WhoPutThatThere.Tools
                     Check(!sim.Resolve(tick - 3, 0, initial, ref trigger, out _), "지뢰 예고");
                     break;
             }
-            var velocity = sim.EnvironmentVelocity(initial, out _, out _);
+            var velocity = sim.EnvironmentVelocity(initial, out _, out _, out float pace);
             if (Room.IsHost)
             {
                 for (int i = 0; i < 2; ++i)
                 {
                     var pose = initial;
-                    pose.Position += velocity / RoomSession.TickRate;
+                    pose.Position += (velocity + initial.Planar * pace) / RoomSession.TickRate;
                     sim.Resolve(tick, i, initial, ref pose, out bool warped);
+                    Check(sim.LethalHit(tick, i) == (device.Kind == DeviceKind.Lava), "용암 복귀 판정");
                     Check(warped == (device.Kind == DeviceKind.TeleportPortal), "순간이동 여부");
                     Room.SetResult(i, pose, false, false, false, tick);
                 }
@@ -147,6 +168,45 @@ namespace WhoPutThatThere.Tools
                 var motion = sim.Motion(index, tick);
                 switch (device.Kind)
                 {
+                    case DeviceKind.Punch:
+                        Check(pose.Planar.X == direction * 14 && pose.Stun > 0, "펀치 발사");
+                        break;
+                    case DeviceKind.Crusher:
+                        Check(pose.Vertical == -12 && pose.Stun == .75f, "압축기 압박");
+                        break;
+                    case DeviceKind.ElectricFloor:
+                        Check(pose.Stun == .45f && pose.Grounded, "전기 바닥 기절");
+                        break;
+                    case DeviceKind.SpeedPad:
+                        Check(pose.Planar.X == direction * 20 && pose.Grounded, "가속 발판 돌진");
+                        break;
+                    case DeviceKind.Banana:
+                        Check(pose.Yaw == 180 && pose.Planar.X == direction * 7, "바나나 미끄럼");
+                        break;
+                    case DeviceKind.BlackHole:
+                        Check(spec.Speed == 4 && pose.Position.Z < initial.Position.Z && velocity.Z < 0, "블랙홀 흡인");
+                        break;
+                    case DeviceKind.Lava:
+                        Check(spec.Width == 1.5f, "용암 설정");
+                        break;
+                    case DeviceKind.BlinkPlatform:
+                        Check(motion.Solid && !sim.Motion(index, 60).Solid && sim.Motion(index, 90).Solid, "발판 점멸");
+                        break;
+                    case DeviceKind.Laser:
+                        Check(motion.Solid && Math.Abs(pose.Planar.Z) == 11, "레이저 타격");
+                        break;
+                    case DeviceKind.Saw:
+                        Check(spec.AngularSpeed == -270 && pose.Vertical == spec.Lift, "톱날 타격");
+                        break;
+                    case DeviceKind.StickyFloor:
+                        Check(pace == .25f && pose.Position.Z > initial.Position.Z, "끈끈이 제동");
+                        break;
+                    case DeviceKind.Bumper:
+                        Check(pose.Vertical == 7 && pose.Planar.X == direction * spec.Force, "탄성 벽 반사");
+                        break;
+                    case DeviceKind.MovingWall:
+                        Check(Math.Abs(pose.Planar.X) == 10 && motion.Position == pose.Position, "이동 벽 밀기");
+                        break;
                     case DeviceKind.MovingPlatform:
                         // 3m를 초속 3m로 왕복한다. 6틱째는 전진, 48틱째는 복귀 중이다.
                         var at = device.Position + Vector3.UnitX * (direction * (tick == 6 ? .6f : 1.2f));

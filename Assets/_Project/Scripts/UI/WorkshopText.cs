@@ -2,17 +2,18 @@ namespace WhoPutThatThere
 {
     internal static class WorkshopText
     {
+        internal static readonly string[] Tints = { "기본", "민트", "하늘", "노랑", "주황", "빨강", "보라", "흰색" };
         internal const string Lab = "장치 실험실";
         internal const string Editor = "맵 만들기";
         internal const string Neutral = "맵 장치";
         internal const string Testing = "테스트 주행";
         internal const string TestKeys = "F5 / Esc   편집으로 돌아가기       T   다시 출발       Space   점프";
-        internal const string Complete = "완주!   F5로 편집하거나 T로 다시 도전하세요.";
+        internal const string Complete = "완주!  F5 → 새 맵 → 맵 코드 복사    ·    T 다시 도전";
         internal const string EraseTip = "지울 조각이나 장치를 클릭하세요. 출발과 결승은 옮길 수 있어요.";
         internal const string GroupHelp = "클릭하거나 드래그해서 선택하세요. Shift로 추가하고 Alt로 바닥만 고를 수 있어요.";
         internal const string DragHelp = "조각과 장치의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소";
         internal const string DragGroundHelp = "지형과 구조물의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소";
-        internal const string Protected = "출발과 결승은 지형 탭에서 좌우로 옮길 수 있어요.";
+        internal const string Protected = "출발과 결승은 지형 탭에서 자유롭게 옮길 수 있어요.";
         internal const string Pick = "   ·   클릭·드래그로 선택   /   Shift로 추가";
         internal const string SelectKeys = "클릭·드래그   선택    Shift   추가    Alt   바닥만    M   이동    C   복사    R   회전    Del   삭제    Esc   취소";
         internal const string PositionHelp = "미리보기가 초록색이면 클릭하여 확정하세요.";
@@ -20,10 +21,10 @@ namespace WhoPutThatThere
         internal static string Transform(bool copy, int dx, int dz, int turn, int dy) =>
             $"{(copy ? "복사" : "이동")}    X {dx * .5f} m    Z {dz * .5f} m    회전 {turn * 90}°    높이 변화 {dy} m";
         internal const string Connected = "연결   ·   ";
-        internal const string MoveGate = "광장 위에서 원하는 가로 위치를 클릭하세요.";
+        internal const string MoveGate = "원하는 위치에 광장을 배치하세요.";
         internal const string Remove = "   ·   클릭하여 삭제";
         internal const string Place = "좌클릭   놓기     우클릭   취소     R   회전     X   지우개     Ctrl+Z   실행 취소";
-        internal const string Camera = "WASD   이동      Q / E   시점 회전      휠   확대";
+        internal const string Camera = "F 비행   WASD 이동   Space/Z 상하   휠 드래그 시점";
         internal const string TerrainHelp = "왼쪽에서 조각을 고르세요. 빈 맵은 ‘새 맵’을 누르세요.";
         internal const string StructureHelp = "경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.";
         internal const string DecorHelp = "체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.";
@@ -39,7 +40,10 @@ namespace WhoPutThatThere
         internal static readonly string[] DeviceHints =
         {
             "빈틈을 왕복", "상판 위에서 회전", "입구와 출구 연결", "빈틈에 놓으면 붕괴", "앞으로 솟구치기", "관성으로 미끄러지기",
-            "바람으로 밀어내기", "앞으로 강제 이동", "주기적으로 발사", "밟으면 폭발", "탑승자와 함께 회전", "좌우로 왕복 타격"
+            "바람으로 밀어내기", "앞으로 강제 이동", "주기적으로 발사", "밟으면 폭발", "탑승자와 함께 회전", "좌우로 왕복 타격",
+            "주기적으로 전진 타격", "압착 기절", "감전 기절", "진행 방향 가속", "밟으면 미끄러짐",
+            "중심으로 흡입", "접촉하면 복귀", "주기적 소멸", "빔이 켜질 때 타격", "회전 톱날",
+            "끈적한 감속", "충돌 방향 반발", "왕복 밀어내기"
         };
         internal static readonly string[] TileHints =
         {

@@ -90,9 +90,9 @@ def run(server, launch, mode, marker, count, latency, jitter):
             if player.returncode:
                 raise RuntimeError(f"프로세스 {player.pid} 대전 실패 · 종료 코드 {player.returncode}")
             if mode == "credits":
-                result = re.search(rf"크레딧 대전 통과 · 슬롯 (\d+) · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산", output)
+                result = re.search(rf"설치 코인 대전 통과 · 슬롯 (\d+) · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산", output)
                 if not result:
-                    raise RuntimeError(f"프로세스 {player.pid} 크레딧 정산 누락")
+                    raise RuntimeError(f"프로세스 {player.pid} 설치 코인 정산 누락")
                 slots.add(int(result.group(1)))
             else:
                 winner = re.search(r"1위 슬롯 (\d+ \d+점) · 재대전·복귀", output)

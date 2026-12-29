@@ -37,7 +37,7 @@ namespace WhoPutThatThere.Tests
         [SetUp]
         public void SetUp()
         {
-            host = new RoomSession(5958);
+            host = new RoomSession(59);
             guest = new RoomSession();
             tap = new Tap();
             var field = new BuildField();
@@ -101,12 +101,45 @@ namespace WhoPutThatThere.Tests
             host.SetResult(0, default, false, false, false);
             host.Publish(4);
             Assert.That(tap.LastBytes, Is.LessThan(populated));
-            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 25바이트(타격 점수와 체크포인트 포함).
-            Assert.That(tap.LastBytes, Is.EqualTo(64));
+            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 28바이트(보호 종료 틱, 등반 상태 포함).
+            Assert.That(tap.LastBytes, Is.EqualTo(70));
             Until(() => guest.SnapshotTick == 4);
             Assert.That(guest.Players[0].Pose, Is.EqualTo(default(RunnerPose)));
         }
 
+        [TestCase(40000)]
+        [TestCase(65530)]
+        public void RespawnProtectionTickIsUnsignedAndSaturatesInsteadOfWrapping(int tick)
+        {
+            StartRace();
+            host.SetResult(1, default, true, false, false, tick);
+            host.Publish(tick);
+            Until(() => guest.SnapshotTick == tick);
+            Assert.That(guest.Players[1].ProtectedUntil,
+                Is.EqualTo(System.Math.Min(ushort.MaxValue, tick + RoomSession.RecoveryTicks)));
+            Assert.That(guest.Players[0].ProtectedUntil, Is.Zero);
+        }
+
+        [TestCase(1.32f)]
+        [TestCase(-.225f)]
+        public void LedgeStateAndAirJumpSurviveOneSnapshotAndClearOnTheNext(float remaining)
+        {
+            StartRace();
+            var pose = new RunnerPose { Yaw = 90, Position = new Vector3(-2, 16, 7),
+                Ledge = remaining, AirJumpUsed = true };
+            host.SetResult(1, pose, false, false, false);
+            host.Publish(2);
+            Until(() => guest.SnapshotTick == 2);
+            Assert.That(guest.Players[1].Pose, Is.EqualTo(pose));
+            Assert.That(guest.Players[1].ProtectedUntil, Is.EqualTo(host.Players[1].ProtectedUntil));
+            host.SetResult(1, default, false, false, false);
+            host.Publish(4);
+            Until(() => guest.SnapshotTick == 4);
+            Assert.That(guest.Players[1].Pose, Is.EqualTo(default(RunnerPose)));
+        }
+
+        [TestCase("traversal")]
+        [TestCase("ledge")]
         [TestCase("short")]
         [TestCase("extra")]
         [TestCase("mask")]
@@ -122,6 +155,8 @@ namespace WhoPutThatThere.Tests
             {
                 switch (corruption)
                 {
+                    case "traversal": bytes[25] = 4; break;
+                    case "ledge": bytes[29] = 0x41; break; // 8초 이상 매달림 불가
                     case "short": Array.Resize(ref bytes, bytes.Length - 1); break;
                     case "extra": Array.Resize(ref bytes, bytes.Length + 1); break;
                     case "mask": bytes[13] = 0x80; break; // 장치 1개인데 8번 비트가 켜져 있다.
@@ -133,7 +168,8 @@ namespace WhoPutThatThere.Tests
                 }
                 return bytes;
             };
-            host.SetResult(0, default, false, false, false);
+            host.SetResult(0, new RunnerPose { Ledge = corruption == "ledge" ? 1f : 0f },
+                false, false, false);
             host.Publish(4);
             Until(() => guest.State == RoomState.Menu);
             Assert.That(guest.Message, Does.Contain("호환"));
@@ -170,7 +206,7 @@ namespace WhoPutThatThere.Tests
         }
 
         [TestCase(9, 0)]     // 라운드
-        [TestCase(13, 255)]  // 크레딧
+        [TestCase(13, 255)]  // 설치 코인
         [TestCase(14, 128)]  // 모르는 옵션 비트
         public void CorruptOptionsDoNotOverrideLocalDefaults(int offset, int data)
         {
@@ -206,6 +242,7 @@ namespace WhoPutThatThere.Tests
         [TestCase(3, 8)]
         [TestCase(0, 9)]
         [TestCase(0, 11)]
+        [TestCase(0, 13)]
         public void PreviousProtocolCannotJoin(int low, int high)
         {
             using var old = LoopbackTransport.Connect(host.Port);

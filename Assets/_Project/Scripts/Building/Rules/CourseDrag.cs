@@ -34,7 +34,8 @@ namespace WhoPutThatThere
             Preview.Clear();
         }
 
-        public void Move(CourseLayout layout, CourseSelection selected, Vector2 point, Func<Vector3, Vector2> project)
+        public void Move(CourseLayout layout, CourseSelection selected, Vector2 point, Func<Vector3, Vector2> project,
+            float maxHeight = float.PositiveInfinity)
         {
             if (!Held) return;
             if (source != layout)
@@ -55,7 +56,7 @@ namespace WhoPutThatThere
                 for (int i = 0; i < layout.Tiles.Count; i++)
                 {
                     var tile = layout.Tiles[i];
-                    if (tile.IsGate || (GroundOnly && tile.IsProp) || (Additive && selected.HasTile(i))) continue;
+                    if (tile.Height > maxHeight || tile.IsGate || (GroundOnly && tile.IsProp) || (Additive && selected.HasTile(i))) continue;
                     var center = new Vector3(tile.X, tile.Height + (tile.Rise + tile.BarrierHeight) * .5f, tile.Z);
                     if (Contains(project(center))) Preview.ToggleTile(layout, i);
                 }
@@ -66,8 +67,8 @@ namespace WhoPutThatThere
                 if (Additive && selected.HasDevice(i)) continue;
                 var device = layout.Devices[i];
                 // 양쪽 고리가 동시에 들어와도 한 쌍으로 선택한다.
-                if (Contains(project(device.Position)) ||
-                    device.Kind == DeviceKind.TeleportPortal && Contains(project(device.Exit)))
+                if (device.Position.Y <= maxHeight && Contains(project(device.Position)) ||
+                    device.Kind == DeviceKind.TeleportPortal && device.Exit.Y <= maxHeight && Contains(project(device.Exit)))
                     Preview.ToggleDevice(layout, i);
             }
         }

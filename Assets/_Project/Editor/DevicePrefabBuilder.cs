@@ -134,7 +134,9 @@ namespace WhoPutThatThere.EditorTools
                     guide = Pendulum(pendulum, model, spec);
                     view = pendulum;
                     break;
-                default: throw new ArgumentOutOfRangeException(nameof(kind));
+                default:
+                    view = BuildHazard(root, model, kind, spec, out guide);
+                    break;
             }
             var signs = guide ? guide.GetComponentsInChildren<Renderer>() : Array.Empty<Renderer>();
             view.Configure(model, spec, allowed, blocked, signs);

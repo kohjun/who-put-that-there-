@@ -200,14 +200,15 @@ namespace WhoPutThatThere.Tools
             // 전체 16인×5라운드에 한 칸에 들어가는 카드가 있고, 1라운드 첫 두 자리에는 망치가 있는 시드다.
             var kind = Array.IndexOf(hand, DeviceKind.RotatingHammer) >= 0 ? DeviceKind.RotatingHammer :
                 Array.Find(hand, k => k == DeviceKind.JumpPad || k == DeviceKind.IceFloor ||
-                    k == DeviceKind.FakeFloor || k == DeviceKind.Mine || k == DeviceKind.Cannon ||
-                    k == DeviceKind.Pendulum);
+                    k == DeviceKind.FakeFloor || k == DeviceKind.Mine || k == DeviceKind.Pendulum ||
+                    k == DeviceKind.Crusher || k == DeviceKind.ElectricFloor || k == DeviceKind.SpeedPad ||
+                    k == DeviceKind.Banana || k == DeviceKind.Lava || k == DeviceKind.BlinkPlatform ||
+                    k == DeviceKind.StickyFloor || k == DeviceKind.Bumper);
             // 귀속 검사는 반경 3.5m 안에 다른 망치가 없도록 8명씩 두 줄에 배치한다.
             int x = match ? -16 + slot % 8 * 4 : -18 + slot * 2;
             int z = match ? 12 + ((round - 1) * 2 + slot / 8) * 8 : 16 + (round - 1) * 12;
-            if (kind == DeviceKind.FakeFloor) z += 3;
-            // 마지막 줄의 대포는 앞 경사로를 관통하지 않도록 빈 쪽으로 돌린다.
-            int turn = kind == DeviceKind.Cannon && z >= 80 ? 2 : 0;
+            if (kind == DeviceKind.FakeFloor || kind == DeviceKind.BlinkPlatform) z += 3;
+            const int turn = 0;
             Check(Room.CanPlace(kind, x, z, turn, 0, 0, out var preview, out var reason), $"선택한 카드 {kind} ({x}, {z}) 배치 가능 {reason}");
             Room.Place(kind, x, z, turn, 0, 0);
             // 한 Poll에서 카운트다운과 출발을 연이어 수신할 수 있다.
@@ -295,7 +296,7 @@ namespace WhoPutThatThere.Tools
                 int id = int.Parse(args[1]);
                 bool devices = args.Length > 3 && args[3] == "devices";
                 bool credits = args.Length > 3 && args[3] == "credits";
-                Room = new RoomSession(devices ? 78 : 1146);
+                Room = new RoomSession(devices ? 1265 : 1869);
                 match = args.Length > 3 && args[3] == "match";
                 var field = new BuildField();
                 if (credits) field.AddDeck(-20, 14, 9, 101, 0);

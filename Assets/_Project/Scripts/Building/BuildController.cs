@@ -4,9 +4,11 @@ namespace WhoPutThatThere
 {
     // 로컬 카메라와 미리보기만 담당한다. 장치의 생성 여부는 호스트가 결정한다.
     [DisallowMultipleComponent]
-    public sealed class BuildController : MonoBehaviour
+    public sealed partial class BuildController : MonoBehaviour
     {
-        private static readonly Plane BuildPlane = new Plane(Vector3.up, Vector3.zero);
+        internal const int ShopSize = 9, ShopPages = (DeviceSpec.Count + ShopSize - 1) / ShopSize;
+        internal int ShopPage { get; private set; }
+        internal void TurnPage(int direction) => ShopPage = (ShopPage + direction + ShopPages) % ShopPages;
 
         [SerializeField, Range(45, 85)] private float pitch = 64f;
         [SerializeField, Min(1)] private float turnSpeed = 95f;
@@ -41,7 +43,7 @@ namespace WhoPutThatThere
         private float oldSize;
         private bool oldOrthographic;
 
-        public void Configure(RoomSession room, Camera lens, Font font)
+        public void Configure(RoomSession room, Camera lens, Font font, CourseTerrain terrain = null)
         {
             Room = room;
             Lens = lens;
@@ -50,22 +52,14 @@ namespace WhoPutThatThere
             oldRotation = lens.transform.rotation;
             oldSize = lens.orthographicSize;
             oldOrthographic = lens.orthographic;
-            lens.orthographic = true;
-            ApplyView();
+            ShopPage = 0;
+            BeginView(terrain);
         }
 
         internal void AttachWorkshop(LocalMultiplayer game, CourseTerrain terrain, CourseWorkshop edits)
         {
             Lab = new WorkshopControls(this, game, terrain, edits, hud);
             if (Room.RaceId == 1) Focus(28);
-        }
-
-        internal void Focus(float z, bool overview = false)
-        {
-            pivot = new Vector3(-3, 0, z);
-            yaw = 0;
-            zoom = overview ? 76 : 27;
-            ApplyView();
         }
 
         private bool Active => Lens && Room != null && Room.State == RoomState.Building &&
@@ -94,6 +88,12 @@ namespace WhoPutThatThere
             Vector3 mouse = Input.mousePosition;
             bool inWorld = Lens.pixelRect.Contains(mouse) && !hud.OverControls(mouse);
             if (Lab?.SelectionHeld != true) MoveView(mouse, inWorld);
+            if (Input.GetMouseButton(2) || Input.GetKeyDown(KeyCode.F))
+            {
+                Lab?.HideCursor();
+                if (ghost) ghost.gameObject.SetActive(false);
+                return;
+            }
             if (!CanEdit) return;
             if (Lab != null && Lab.UseTool(inWorld, mouse, Time.frameCount != focusFrame)) return;
             if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape))
@@ -113,9 +113,9 @@ namespace WhoPutThatThere
             {
                 for (int i = 3; i < 9; ++i)
                     if (Input.GetKeyDown(KeyCode.Alpha1 + i)) key = i;
-                if (Input.GetKeyDown(KeyCode.Alpha0)) key = 9;
-                if (Input.GetKeyDown(KeyCode.Minus)) key = 10;
-                if (Input.GetKeyDown(KeyCode.Equals)) key = 11;
+                if (Choosing && Input.GetKeyDown(KeyCode.LeftBracket)) TurnPage(-1);
+                if (Choosing && Input.GetKeyDown(KeyCode.RightBracket)) TurnPage(1);
+                if (key >= 0) key += ShopPage * ShopSize;
             }
             if (key >= 0) Select(key);
             if (Choosing) return;
@@ -125,42 +125,6 @@ namespace WhoPutThatThere
             if (inWorld) AimAt(Lens.ScreenPointToRay(mouse), key < 0 && !rotating &&
                 Time.frameCount != focusFrame && Input.GetMouseButtonDown(0));
             else if (ghost) ghost.gameObject.SetActive(false);
-        }
-
-        private void MoveView(Vector3 mouse, bool inWorld)
-        {
-            float dt = Mathf.Min(Time.unscaledDeltaTime, .1f);
-            yaw = Mathf.Repeat(yaw + Axis(KeyCode.E, KeyCode.Q) * turnSpeed * dt, 360);
-            var move = new Vector3(Axis(KeyCode.D, KeyCode.A), 0, Axis(KeyCode.W, KeyCode.S));
-            pivot += Quaternion.Euler(0, yaw, 0) * move.normalized * (panSpeed * zoom * dt);
-            ApplyView();
-
-            float wheel = inWorld ? Input.mouseScrollDelta.y : 0;
-            if (wheel == 0) return;
-            // 커서가 가리키던 맵 지점을 고정하고 확대한다.
-            Vector3 before = GroundPoint(Lens.ScreenPointToRay(mouse));
-            zoom = Mathf.Clamp(zoom * Mathf.Pow(.85f, wheel), 7f, 78f);
-            ApplyView();
-            pivot += before - GroundPoint(Lens.ScreenPointToRay(mouse));
-            ApplyView();
-        }
-
-        private static int Axis(KeyCode positive, KeyCode negative) =>
-            (Input.GetKey(positive) ? 1 : 0) - (Input.GetKey(negative) ? 1 : 0);
-
-        private void ApplyView()
-        {
-            pivot.x = Mathf.Clamp(pivot.x, BuildField.Left, BuildField.Right);
-            pivot.z = Mathf.Clamp(pivot.z, BuildField.NearZ, BuildField.FarZ);
-            var rotation = Quaternion.Euler(pitch, yaw, 0);
-            Lens.orthographicSize = zoom;
-            Lens.transform.SetPositionAndRotation(pivot + rotation * Vector3.back * (35 + zoom), rotation);
-        }
-
-        private static Vector3 GroundPoint(Ray ray)
-        {
-            BuildPlane.Raycast(ray, out float distance);
-            return ray.GetPoint(distance);
         }
 
         public void Select(int index)
@@ -212,14 +176,17 @@ namespace WhoPutThatThere
 
         public bool AimAt(Ray ray, bool confirm)
         {
-            if (!CanEdit || Choosing || ray.direction.y >= 0) return false;
+            if (!CanEdit || Choosing || ray.direction.y >= -.001f) { if (ghost) ghost.gameObject.SetActive(false); return false; }
             Vector3 point = GroundPoint(ray);
-            if (Kind == DeviceKind.MovingPlatform || Kind == DeviceKind.FakeFloor)
+            if (Kind == DeviceKind.MovingPlatform || Kind == DeviceKind.FakeFloor || Kind == DeviceKind.BlinkPlatform)
                 point = BridgePoint(ray, point);
             else if (Physics.Raycast(ray, out RaycastHit hit, Lens.farClipPlane, 1, QueryTriggerInteraction.Ignore))
                 point = hit.point;
             return AimAt(point, confirm);
         }
+
+        private CourseLayout bridgeSource;
+        private readonly System.Collections.Generic.List<float> bridgeHeights = new System.Collections.Generic.List<float>();
 
         private Vector3 BridgePoint(Ray ray, Vector3 ground)
         {
@@ -227,10 +194,19 @@ namespace WhoPutThatThere
             // 근처 후보의 실제 높이에서 광선과 만나는 칸을 찾는다.
             if (Room.Layout?.IsCustom == true)
             {
-                // 단차가 큰 사용자 코스에서 실제 지지면 높이의 0.5 m 단위 교점부터 검사한다.
-                for (float y = CourseLayout.MaxHeight; y >= CourseLayout.MinHeight; y -= .5f)
+                // 유효한 높이는 실제 상판과 인접한 두 상판의 중간값으로 제한된다.
+                // 200m 전체를 매번 훑지 않고 코스가 바뀌었을 때만 내림차순으로 만든다.
+                if (bridgeSource != Room.Layout)
                 {
-                    var cell = Snap(ray.GetPoint((y - ray.origin.y) / ray.direction.y));
+                    bridgeSource = Room.Layout;
+                    BuildField.CollectBridgeHeights(bridgeSource, bridgeHeights);
+                }
+                foreach (float y in bridgeHeights)
+                {
+                    if (y > Ceiling || y >= ray.origin.y) continue;
+                    float distance = (y - ray.origin.y) / ray.direction.y;
+                    if (distance > Lens.farClipPlane) break;
+                    var cell = Snap(ray.GetPoint(distance));
                     if (CheckPoint(cell, out var target, out _) && Mathf.Approximately(target.y, y)) return target;
                 }
             }
@@ -266,7 +242,12 @@ namespace WhoPutThatThere
             float empty = Kind == DeviceKind.TeleportPortal ? float.NaN : 0;
             bool ok = Room.CanPlace(Kind, start.x, start.z, Rotation,
                 PickingExit ? point.x : empty, PickingExit ? point.z : empty,
-                out var placement, out reason);
+                out var placement, out reason, start.y, PickingExit ? point.y : 0);
+            if (ok && (PickingExit ? placement.Exit.Y : placement.Position.Y) > Ceiling)
+            {
+                ok = false;
+                reason = "숨긴 층에는 설치할 수 없어요.";
+            }
             target = ok ? PlayerMotor.ToUnity(PickingExit ? placement.Exit : placement.Position) : point;
             return ok;
         }
@@ -276,7 +257,7 @@ namespace WhoPutThatThere
             if (!CanEdit || Choosing) return false;
             // 입구만 클릭한 상태에서는 아직 예약되지 않는다. 선점된 경우 출구를 계속 고르게 하지 않는다.
             if (PickingExit && !Room.CanPlace(Kind, Entrance.x, Entrance.z, Rotation, float.NaN, float.NaN,
-                out _, out _))
+                out _, out _, Entrance.y))
             {
                 Cancel();
                 hud.ShowNotice(BuildText.LostEntry);
@@ -307,7 +288,7 @@ namespace WhoPutThatThere
             }
             var start = PickingExit ? Entrance : Target;
             var previous = Lab != null ? Room.Layout.Clone() : null;
-            Room.Place(Kind, start.x, start.z, Rotation, PickingExit ? Target.x : 0, PickingExit ? Target.z : 0);
+            Room.Place(Kind, start.x, start.z, Rotation, PickingExit ? Target.x : 0, PickingExit ? Target.z : 0, start.y, PickingExit ? Target.y : 0);
             if (previous != null && previous.Devices.Count < Room.Devices.Count)
             {
                 Lab.Edits.Remember(previous);
@@ -354,6 +335,7 @@ namespace WhoPutThatThere
             Lab?.HideCursor();
             Lab = null;
             if (!Lens) return;
+            ResetView();
             Lens.orthographic = oldOrthographic;
             Lens.orthographicSize = oldSize;
             Lens.transform.SetPositionAndRotation(oldPosition, oldRotation);

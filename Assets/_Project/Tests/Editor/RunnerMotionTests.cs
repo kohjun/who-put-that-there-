@@ -147,6 +147,66 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void HangingIsNotIdleOrLandingAndSpawnResetsThePose()
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Air(-14), Dt, Stride);
+            Assert.That(motion.FallSpeed, Is.EqualTo(14));
+            var pose = new RunnerPose { Ledge = 1.4f };
+            Assert.That(motion.Step(pose, Dt, Stride), Is.False);
+            Assert.That(motion.Hanging, Is.True);
+            Assert.That(motion.Grounded, Is.False);
+            Assert.That(motion.FallSpeed, Is.Zero);
+            motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.Landing, Is.Zero);
+            motion.Step(pose, Dt, Stride);
+            Assert.That(motion.Step(default, Dt, Stride), Is.True);
+            Assert.That(motion.Hanging, Is.False);
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void KnockdownRecoversAndLargeFallsBendMoreThanShortJumps(int fps)
+        {
+            float dt = 1f / fps;
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), dt, Stride);
+            var hit = Ground();
+            hit.Stun = .3f;
+            hit.Velocity = Vector3.UnitX * 11;
+            for (int n = 0; n < fps / 4; ++n) motion.Step(hit, dt, Stride);
+            Assert.That(motion.KnockTilt.X, Is.GreaterThan(.9f));
+            motion.Step(Ground(), dt, Stride);
+            Assert.That(motion.KnockTilt.X, Is.InRange(.6f, .94f));
+            for (int n = 0; n < fps; ++n) motion.Step(Ground(), dt, Stride);
+            Assert.That(motion.KnockTilt, Is.EqualTo(Vector3.Zero));
+            motion.Step(Air(-10), dt, Stride);
+            motion.Step(Ground(), dt, Stride);
+            Assert.That(motion.HardLanding, Is.Zero);
+            motion.Step(Air(-32), dt, Stride);
+            motion.Step(Ground(), dt, Stride);
+            Assert.That(motion.HardLanding, Is.GreaterThan(.6f));
+            for (int n = 0; n < fps; ++n) motion.Step(Ground(), dt, Stride);
+            Assert.That(motion.HardLanding, Is.Zero);
+        }
+
+        [Test]
+        public void StepRiseDampsAbruptGroundHeightChangesButDoesNotCarryIntoAir()
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Ground(5), Dt, Stride);
+            var step = Ground(5);
+            step.Velocity.Y = 20;
+            motion.Step(step, Dt, Stride);
+            Assert.That(motion.StepRise, Is.EqualTo(.24f));
+            motion.Step(Ground(5), Dt, Stride);
+            Assert.That(motion.StepRise, Is.InRange(.15f, .23f));
+            motion.Step(Air(6), Dt, Stride);
+            Assert.That(motion.StepRise, Is.Zero);
+        }
+
+        [Test]
         public void SpawnPortalAndCountdownDiscardPriorStunAndFall()
         {
             var motion = new RunnerMotion();

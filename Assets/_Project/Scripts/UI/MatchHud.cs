@@ -29,7 +29,9 @@ namespace WhoPutThatThere
         private bool tied;
         private int saved = -1, falls;
         private string restart;
-        private float restartUntil;
+        private float restartUntil, rewardUntil;
+        private int lastHits;
+        private string reward;
         private int raceId = -1, round = -1, seconds = -1;
         private RoomState state;
         private string clock, next, progress, points, title, winner, roundText, personal;
@@ -52,9 +54,16 @@ namespace WhoPutThatThere
             {
                 eventCount = falls = 0;
                 saved = -1;
-                restartUntil = 0;
+                restartUntil = rewardUntil = 0;
+                lastHits = 0;
             }
             var runner = room.Players[room.LocalSlot];
+            if (runner.HitPoints > lastHits)
+            {
+                reward = $"함정 적중   +{runner.HitPoints - lastHits}";
+                rewardUntil = Time.unscaledTime + 1.6f;
+                lastHits = runner.HitPoints;
+            }
             if (!room.EliminationRace && (saved != runner.CheckpointIndex || falls != runner.Falls))
             {
                 saved = runner.CheckpointIndex;
@@ -178,6 +187,13 @@ namespace WhoPutThatThere
                 Panel(w / 2 - 98, 22, 196, 66, Ink, 28);
                 ui.Text(w / 2 - 98, 22, 196, 66, clock, 35, seconds <= 10 ? Coral : Gold);
                 DrawLog(w);
+                if (Time.unscaledTime < rewardUntil)
+                {
+                    Panel(24, 164, 181, 40, Gold, 16);
+                    ui.Text(24, 164, 181, 40, reward, 18, Ink);
+                }
+                if (room.Options.ShortFinish && room.FinishCount > 0)
+                    ui.Text(w / 2 - 194, 87, 388, 30, "첫 완주! 마지막 추격", 17, Gold);
                 if (!local.Player.Done)
                 {
                     if (room.BoostActive)
@@ -188,7 +204,8 @@ namespace WhoPutThatThere
                     if (Time.unscaledTime < restartUntil)
                     {
                         Panel(w / 2 - 159, h - 125, 318, 40, Mint, 16);
-                        ui.Text(w / 2 - 159, h - 125, 318, 40, restart, 18, Ink);
+                        ui.Text(w / 2 - 159, h - 125, 318, 40,
+                            local.Player.ProtectedUntil > room.SnapshotTick ? "복귀 보호 중  ·  2초" : restart, 18, Ink);
                     }
                     int place = RaceOrder.Position(room, room.LocalSlot);
                     if (place > 0 && place <= ranks.Length)

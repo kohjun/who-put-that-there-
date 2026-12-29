@@ -17,7 +17,7 @@ namespace WhoPutThatThere.EditorTools
             var rules = ProjectSetup.Required<MatchSettings>(ProjectSetup.MatchPath).Scores;
             Require(rules != null && rules.CreditSeconds >= 0 && rules.CreditSeconds <= RoomSession.RaceDuration &&
                 rules.TrapCap >= 0 && rules.Hit >= 0 && rules.Hit <= ushort.MaxValue &&
-                rules.HitCap >= 0 && rules.HitCap <= ushort.MaxValue,
+                rules.HitCap >= 0 && rules.HitCap <= ushort.MaxValue && rules.Combo >= 0 && rules.Combo <= ushort.MaxValue,
                 "점수 설정의 귀속 시간과 함정 상한, 타격 점수 및 상한(0~65535)을 확인하세요.");
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
@@ -82,6 +82,7 @@ namespace WhoPutThatThere.EditorTools
             switch (kind)
             {
                 case DeviceKind.MovingPlatform:
+                case DeviceKind.BlinkPlatform:
                 case DeviceKind.FakeFloor:
                     Require(view is PlatformView, issue + nameof(PlatformView));
                     break;
@@ -120,11 +121,28 @@ namespace WhoPutThatThere.EditorTools
                     Part("cable");
                     Part("post");
                     break;
+                case DeviceKind.Punch:
+                case DeviceKind.Crusher:
+                case DeviceKind.ElectricFloor:
+                case DeviceKind.Laser:
+                case DeviceKind.BlackHole:
+                    Require(view is FactoryView && serialized.FindProperty("machine")?.intValue == (int)kind,
+                        issue + nameof(FactoryView));
+                    Part("actuator");
+                    break;
+                case DeviceKind.SpeedPad:
+                case DeviceKind.Banana:
+                case DeviceKind.Lava:
+                case DeviceKind.Saw:
+                case DeviceKind.StickyFloor:
+                case DeviceKind.Bumper:
+                case DeviceKind.MovingWall:
                 case DeviceKind.JumpPad:
                 case DeviceKind.IceFloor:
                 case DeviceKind.Turntable:
                     Require(!(view is PlatformView || view is HammerView || view is PortalView || view is FanView ||
-                              view is ConveyorView || view is CannonView || view is MineView || view is PendulumView),
+                              view is ConveyorView || view is CannonView || view is MineView || view is PendulumView ||
+                              view is FactoryView),
                         issue + nameof(DeviceView));
                     break;
             }

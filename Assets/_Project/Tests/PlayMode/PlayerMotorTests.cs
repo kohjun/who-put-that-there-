@@ -334,6 +334,174 @@ namespace WhoPutThatThere.Tests
             else Assert.That(motor.Velocity.z, Is.LessThan(2f));
         }
 
+        private static readonly PlayerCommand Forward = new PlayerCommand(Vector3.forward, false, false, false);
+
+        private BoxCollider Shelf(float depth = 4)
+        {
+            floor.enabled = false;
+            var shelf = Child("Shelf", Origin + new Vector3(0, .61f, .52f + depth / 2)).AddComponent<BoxCollider>();
+            shelf.size = new Vector3(6, .70f, depth);
+            motor.Respawn(Origin, Quaternion.identity);
+            Physics.SyncTransforms();
+            return shelf;
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LedgeGrabReplaysFromHangingAndLetsRunnerVaultWithJumpOrForward(bool automatic)
+        {
+            var shelf = Shelf();
+            motor.Simulate(Forward, Dt);
+            Advance(3);
+            var hang = motor.CapturePose();
+            Assert.That(motor.IsHanging && !motor.IsGrounded && !motor.CanControl, Is.True);
+            Assert.That(hang.Ledge, Is.Positive);
+            Assert.That(motor.Velocity, Is.EqualTo(Vector3.zero));
+            void Climb()
+            {
+                if (automatic) Advance(18, Forward);
+                else motor.Simulate(Jump, Dt);
+                Advance(45);
+            }
+            Climb();
+            var end = motor.transform.position;
+            Assert.That(motor.IsHanging, Is.False);
+            Assert.That(motor.IsGrounded, Is.True);
+            Assert.That(end.y, Is.EqualTo(shelf.bounds.max.y).Within(.10f));
+            Assert.That(end.z, Is.GreaterThan(shelf.bounds.min.z));
+            motor.RestorePose(hang);
+            Climb();
+            Assert.That(Vector3.Distance(motor.transform.position, end), Is.LessThan(.04f));
+        }
+
+        [TestCase("back")]
+        [TestCase("dive")]
+        [TestCase("impact")]
+        [TestCase("lost")]
+        [TestCase("timeout")]
+        [TestCase("wind")]
+        public void LedgeReleasesAndRespawnClearsTheLockout(string reason)
+        {
+            var shelf = Shelf();
+            motor.Simulate(Forward, Dt);
+            Assert.That(motor.IsHanging, Is.True);
+            if (reason == "impact") motor.ApplyKnockback(Vector3.left * 6, .3f);
+            if (reason == "lost") shelf.enabled = false;
+            if (reason == "timeout") Advance(97);
+            motor.Simulate(new PlayerCommand(reason == "back" ? Vector3.back : Vector3.zero,
+                false, false, reason == "dive"), Dt, reason == "wind" ? Vector3.right * 6f : Vector3.zero);
+            Assert.That(motor.IsHanging || motor.IsDiving, Is.False);
+            var dropped = motor.CapturePose();
+            Assert.That(dropped.Ledge, Is.Negative);
+            motor.RestorePose(dropped);
+            Assert.That(motor.CapturePose().Ledge, Is.EqualTo(dropped.Ledge));
+            Advance(4, Forward);
+            Assert.That(motor.CapturePose().Vertical, Is.Negative);
+            Assert.That(motor.transform.position.y, Is.LessThan(Origin.y));
+            motor.Respawn(Origin, Quaternion.identity);
+            Assert.That(motor.CapturePose().Ledge, Is.Zero);
+        }
+
+        [TestCase("thin")]
+        [TestCase("roof")]
+        [TestCase("idle")]
+        [TestCase("fast")]
+        public void GrabRequiresIntentAndAnUnobstructedStaticDeck(string reason)
+        {
+            Shelf(reason == "thin" ? .24f : 4f);
+            if (reason == "roof")
+            {
+                var roof = Child("LowRoof", Origin + new Vector3(0, 2.2f, 1.6f)).AddComponent<BoxCollider>();
+                roof.size = new Vector3(5, .25f, 2);
+            }
+            if (reason == "fast") motor.ApplyKnockback(Vector3.down * 19, 0);
+            Physics.SyncTransforms();
+            motor.Simulate(reason == "idle" ? default : Forward, Dt);
+            Assert.That(motor.IsHanging, Is.False);
+        }
+
+        [Test]
+        public void LowStepIsWalkableWithoutJumpOrHanging()
+        {
+            var step = Child("Step", Origin + new Vector3(0, .17f, 3f)).AddComponent<BoxCollider>();
+            step.size = new Vector3(5, .34f, 4f);
+            Physics.SyncTransforms();
+            Advance(5);
+            Advance(31, Forward);
+            Assert.That(motor.transform.position.z, Is.GreaterThan(step.bounds.min.z + .25f));
+            Assert.That(motor.transform.position.y, Is.EqualTo(step.bounds.max.y).Within(.10f));
+            Assert.That(motor.IsGrounded && !motor.IsHanging, Is.True);
+        }
+
+        [Test]
+        public void OppositeAirInputChangesHeadingFasterThanAccelerationInTheSameDirection()
+        {
+            var pose = new RunnerPose
+            {
+                Position = PlayerMotor.ToNumerics(Origin + Vector3.up * 3),
+                Planar = System.Numerics.Vector3.UnitZ * 3
+            };
+            motor.RestorePose(pose);
+            motor.Simulate(Forward, Dt);
+            float normal = motor.CapturePose().Planar.Z - 3;
+            motor.RestorePose(pose);
+            motor.Simulate(new PlayerCommand(Vector3.back, false, false, false), Dt);
+            Assert.That(3 - motor.CapturePose().Planar.Z, Is.GreaterThan(normal * 1.5f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void OptionalWallKickAndDoubleJumpShareOneMidAirCharge(bool wall)
+        {
+            floor.enabled = false;
+            motor.AllowAirJump = !wall;
+            motor.AllowWallKick = wall;
+            if (wall)
+            {
+                var face = Child("Face", Origin + new Vector3(0, 1, .68f)).AddComponent<BoxCollider>();
+                face.size = new Vector3(5, 5, .3f);
+            }
+            Physics.SyncTransforms();
+            motor.Simulate(Jump, Dt);
+            var first = motor.CapturePose();
+            Assert.That(first.Vertical, Is.GreaterThan(6));
+            Assert.That(first.AirJumpUsed, Is.True);
+            if (wall) Assert.That(first.Planar.Z, Is.LessThan(-5));
+            motor.RestorePose(first);
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Vertical, Is.LessThan(first.Vertical));
+            floor.enabled = true;
+            Physics.SyncTransforms();
+            Advance(60);
+            Assert.That(motor.IsGrounded, Is.True);
+            Assert.That(motor.CapturePose().AirJumpUsed, Is.False);
+        }
+
+        [Test]
+        public void CameraKeepsFastFallingRunnerInFrameWithoutChangingLook()
+        {
+            floor.enabled = false;
+            var rig = Child("FallingCamera", Origin);
+            var lens = rig.AddComponent<Camera>();
+            lens.enabled = false;
+            lens.aspect = 16f / 9;
+            lens.nearClipPlane = .06f;
+            var view = rig.AddComponent<RaceCamera>();
+            view.Configure(motor.transform);
+            view.Snap();
+            var look = rig.transform.rotation;
+            motor.ApplyKnockback(Vector3.down * 40f, .4f);
+            for (int i = 0; i < 20; i++)
+            {
+                motor.Simulate(default, Dt);
+                view.Place(Dt);
+                var feet = lens.WorldToViewportPoint(motor.transform.position);
+                Assert.That(feet.y, Is.InRange(.10f, .5f));
+                Assert.That(feet.z, Is.Positive);
+            }
+            Assert.That(Quaternion.Angle(look, rig.transform.rotation), Is.LessThan(.1f));
+        }
+
         [Test]
         public void CameraStaysInFrontOfWall()
         {

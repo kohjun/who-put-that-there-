@@ -12,12 +12,12 @@ namespace WhoPutThatThere
         public const int MinCredits = 2, MaxCredits = 10;
 
         public int Rounds, RaceSeconds, BuildSeconds, Credits;
-        public bool UseCredits, FinalBoost, Elimination;
+        public bool UseCredits, FinalBoost, Elimination, ShortFinish, Combos;
 
         public static MatchOptions Default => new MatchOptions
         {
             Rounds = 3, RaceSeconds = RoomSession.RaceDuration, BuildSeconds = RoomSession.BuildDuration,
-            Credits = 8, UseCredits = true, FinalBoost = true
+            Credits = 8, UseCredits = true, FinalBoost = true, Combos = true, ShortFinish = true
         };
 
         public static MatchOptions Classic => new MatchOptions
@@ -45,6 +45,10 @@ namespace WhoPutThatThere
         // 포털은 입구와 출구를 한 쌍으로 승인할 때 한 번만 차감한다.
         public static int DeviceCost(DeviceKind kind) => kind switch
         {
+            DeviceKind.Banana or DeviceKind.StickyFloor or DeviceKind.BlinkPlatform => MatchOptions.MinCredits,
+            DeviceKind.SpeedPad or DeviceKind.ElectricFloor or DeviceKind.Bumper => 3,
+            DeviceKind.Punch or DeviceKind.Crusher or DeviceKind.Saw or DeviceKind.MovingWall => 4,
+            DeviceKind.Lava or DeviceKind.Laser or DeviceKind.BlackHole => 5,
             DeviceKind.IceFloor or DeviceKind.FakeFloor or DeviceKind.Conveyor => MatchOptions.MinCredits,
             DeviceKind.MovingPlatform or DeviceKind.JumpPad or DeviceKind.Fan or DeviceKind.Turntable => 3,
             DeviceKind.RotatingHammer or DeviceKind.Mine or DeviceKind.Pendulum => 4,
@@ -76,7 +80,8 @@ namespace WhoPutThatThere
             writer.Write((ushort)Options.RaceSeconds);
             writer.Write((byte)Options.BuildSeconds);
             writer.Write((byte)Options.Credits);
-            writer.Write((byte)((Options.UseCredits ? 1 : 0) | (Options.FinalBoost ? 2 : 0) | (Options.Elimination ? 4 : 0)));
+            writer.Write((byte)((Options.UseCredits ? 1 : 0) | (Options.FinalBoost ? 2 : 0) | (Options.Elimination ? 4 : 0) |
+                (Options.ShortFinish ? 8 : 0) | (Options.Combos ? 16 : 0)));
         }
 
         private static MatchOptions ReadOptions(BinaryReader reader)
@@ -87,10 +92,12 @@ namespace WhoPutThatThere
                 BuildSeconds = reader.ReadByte(), Credits = reader.ReadByte()
             };
             int flags = reader.ReadByte();
-            if (!options.Valid || flags > 7) throw new InvalidDataException();
+            if (!options.Valid || flags > 31) throw new InvalidDataException();
             options.UseCredits = (flags & 1) != 0;
             options.FinalBoost = (flags & 2) != 0;
             options.Elimination = (flags & 4) != 0;
+            options.ShortFinish = (flags & 8) != 0;
+            options.Combos = (flags & 16) != 0;
             return options;
         }
     }

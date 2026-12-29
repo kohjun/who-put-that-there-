@@ -95,15 +95,29 @@ namespace WhoPutThatThere
         // 장치는 충돌체가 없을 수 있다. 어느 쪽 고리를 선택해도 같은 포털 번호를 사용한다.
         private int PickDevice(Ray ray)
         {
+            int nearest = -1;
+            float height = float.NegativeInfinity;
             for (int i = Room.Devices.Count - 1; i >= 0; --i)
             {
                 var d = Room.Devices[i];
                 var spec = Room.Spec(d.Kind);
-                if (Hit(ray, d.Position, spec, d.Rotation) ||
-                    d.Kind == DeviceKind.TeleportPortal && Hit(ray, d.Exit, spec, d.Rotation))
-                    return i;
+                if (d.Position.Y > height && Hit(ray, d.Position, spec, d.Rotation))
+                {
+                    height = d.Position.Y;
+                    nearest = i;
+                }
+                if (d.Kind == DeviceKind.TeleportPortal && d.Exit.Y > height && Hit(ray, d.Exit, spec, d.Rotation))
+                {
+                    height = d.Exit.Y;
+                    nearest = i;
+                }
             }
-            return -1;
+            if (nearest >= 0 && Room.Layout.IsCustom)
+            {
+                int above = terrain.Pick(ray, true, build.Ceiling);
+                if (above >= 0 && Room.Layout.Tiles[above].Height > height + .15f) return -1;
+            }
+            return nearest;
         }
 
         private Point ProjectCenter(System.Numerics.Vector3 center)
@@ -142,7 +156,7 @@ namespace WhoPutThatThere
                 HideCursor();
                 return;
             }
-            Drag.Move(Room.Layout, Group, point, projectCenter ??= ProjectCenter);
+            Drag.Move(Room.Layout, Group, point, projectCenter ??= ProjectCenter, build.Ceiling);
             if (!Drag.Held) { HideCursor(); return; }
             if (!Drag.Dragging)
             {
@@ -171,7 +185,7 @@ namespace WhoPutThatThere
             var source = Room.Layout;
             int previousDevice = HoverDevice, previousTile = HoverTile;
             HoverDevice = groundOnly ? -1 : PickDevice(ray);
-            int tile = HoverDevice < 0 && source.IsCustom ? terrain.Pick(ray, groundOnly) : -1;
+            int tile = HoverDevice < 0 && source.IsCustom ? terrain.Pick(ray, groundOnly, build.Ceiling) : -1;
             HoverTile = (uint)tile < source.Tiles.Count && !source.Tiles[tile].IsGate ? tile : -1;
             if (HoverDevice < 0 && HoverTile < 0)
                 Hint = tile >= 0 ? WorkshopText.Protected : null;
@@ -193,11 +207,16 @@ namespace WhoPutThatThere
             float grid = Group.TileCount > 0 ? 1f : BuildField.Grid;
             var hit = ray.GetPoint((pivot.Y + rise - ray.origin.y) / ray.direction.y);
             // 단차 위의 장치를 옮길 때는 커서가 실제로 가리킨 상판에 맞춘다.
+            int dy = rise;
             if (Group.TileCount == 0 && Physics.Raycast(ray, out var deck, build.Lens.farClipPlane, 1,
-                QueryTriggerInteraction.Ignore)) hit = deck.point;
+                QueryTriggerInteraction.Ignore))
+            {
+                hit = deck.point;
+                // 선택한 장치만 다른 층으로 옮길 때에는 직접 가리킨 층을 새 기준으로 삼는다.
+                if (source.IsCustom) dy = Mathf.RoundToInt(hit.y - pivot.Y);
+            }
             int dx = Mathf.RoundToInt((hit.x - pivot.X) / grid) * (grid == 1f ? 2 : 1);
             int dz = Mathf.RoundToInt((hit.z - pivot.Z) / grid) * (grid == 1f ? 2 : 1);
-            int dy = rise;
             bool connected = false;
             if (SnapEnabled && Group.TileCount == 1)
             {
@@ -209,7 +228,7 @@ namespace WhoPutThatThere
                 raw.Rotation = (tile.Rotation + turns) % 4;
                 raw.Height += dy;
                 connected = CourseConnection.TrySnap(source, raw, out var aligned, Copying ? -1 : index,
-                    rise == 0 ? ray.direction.x / ray.direction.y : 0, rise == 0 ? ray.direction.z / ray.direction.y : 0);
+                    rise == 0 ? ray.direction.x / ray.direction.y : 0, rise == 0 ? ray.direction.z / ray.direction.y : 0, build.Ceiling);
                 if (connected)
                 {
                     dx = (aligned.X - tile.X) * 2;
@@ -228,6 +247,7 @@ namespace WhoPutThatThere
                 if (PreviewValid)
                 {
                     PreviewValid = Room.TryPreviewLayout(candidate, out var resolved, out reason);
+                    if (PreviewValid) PreviewValid = candidate.KeepsDeviceLayers(resolved, out reason);
                     if (PreviewValid) Preview = resolved;
                 }
                 Hint = PreviewValid ? (connected ? WorkshopText.Connected : string.Empty) +

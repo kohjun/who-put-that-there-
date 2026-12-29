@@ -27,7 +27,8 @@ namespace WhoPutThatThere
                 int tint = device.Kind == DeviceKind.TeleportPortal ? portalCount++ : device.Owner;
                 views[i] = DeviceView.Spawn(device.Kind, spec, tint, false, false);
                 views[i].Show(PlayerMotor.ToUnity(device.Position), 90f * device.Rotation, true, false, true);
-                if (device.Kind == DeviceKind.MovingPlatform || device.Kind == DeviceKind.FakeFloor)
+                if (device.Kind == DeviceKind.MovingPlatform || device.Kind == DeviceKind.FakeFloor ||
+                    device.Kind == DeviceKind.BlinkPlatform)
                     hasSurface = true;
                 if (device.Kind != DeviceKind.TeleportPortal) continue;
                 exits[i] = DeviceView.Spawn(device.Kind, spec, tint, true, false);
@@ -35,9 +36,26 @@ namespace WhoPutThatThere
             }
         }
 
+        // 상층의 포털 입구가 가려져도 아래층 출구는 편집할 수 있다.
+        public void SetCeiling(float maxHeight)
+        {
+            for (int i = 0; i < count; ++i)
+            {
+                var device = room.Devices[i];
+                SetVisible(views[i], device.Position.Y <= maxHeight);
+                SetVisible(exits[i], device.Exit.Y <= maxHeight);
+            }
+        }
+
+        private static void SetVisible(DeviceView view, bool visible)
+        {
+            if (view && view.gameObject.activeSelf != visible) view.gameObject.SetActive(visible);
+        }
+
         public void BeginRace()
         {
             AddApproved();
+            SetCeiling(float.PositiveInfinity);
             Simulation = new DeviceSimulation(room);
             SetTick(0);
         }
@@ -56,10 +74,17 @@ namespace WhoPutThatThere
             if (hasSurface) Physics.SyncTransforms();
         }
 
-        public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false)
+        public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false, bool protectedRunner = false)
         {
-            var wind = Simulation.EnvironmentVelocity(motor.CapturePose(), out var steering, out var braking);
+            if (protectedRunner)
+            {
+                motor.SetGrip(1, 1);
+                motor.Simulate(input, NetworkRace.Step, boosted: boosted);
+                return;
+            }
+            var wind = Simulation.EnvironmentVelocity(motor.CapturePose(), out var steering, out var braking, out var pace);
             motor.SetGrip(steering, braking);
+            if (pace < 1) input = new PlayerCommand(input.Direction * pace, input.Sprint, input.JumpPressed, input.DivePressed);
             motor.Simulate(input, NetworkRace.Step, externalVelocity: PlayerMotor.ToUnity(wind), boosted: boosted);
         }
 

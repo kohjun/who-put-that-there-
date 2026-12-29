@@ -18,6 +18,8 @@ namespace WhoPutThatThere
             private MeshRenderer rotor;
             private Bounds pickBounds;
             private bool isBarrier;
+            public int Height { get; private set; }
+            private Material[] shown;
 
             public Piece(Transform parent, bool solid)
             {
@@ -56,7 +58,6 @@ namespace WhoPutThatThere
                         float thickness = isBarrier ? tile.BarrierHeight : .68f;
                         Floor.size = new Vector3(tile.LocalWidth, thickness, Mathf.Sqrt(run * run + tile.Rise * tile.Rise));
                         Floor.center = Vector3.up * (thickness * (isBarrier ? .5f : -.5f));
-                        Renderer.sharedMaterials = palette;
                     }
                     if (blades)
                     {
@@ -74,8 +75,13 @@ namespace WhoPutThatThere
                     }
                     if (rotor) rotor.gameObject.SetActive(blades != null);
                 }
-                if (!Floor) Renderer.sharedMaterials = palette;
+                if (shown != palette)
+                {
+                    Renderer.sharedMaterials = palette;
+                    shown = palette;
+                }
                 if (blades) rotor.sharedMaterials = palette;
+                Height = tile.Height;
                 Root.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + (Floor ? 0 : .05f), tile.Z),
                     Quaternion.Euler(0, tile.Rotation * 90, 0));
                 if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
@@ -112,6 +118,8 @@ namespace WhoPutThatThere
         private BoxCollider originalGoal, goal;
         private Piece preview;
         private Material[] allowed, blocked;
+        private readonly Material[][] tint = new Material[8][];
+        private float ceiling = float.PositiveInfinity;
         private bool? previewValid;
         private CourseTile previewTile;
         private int activeCount;
@@ -149,10 +157,15 @@ namespace WhoPutThatThere
             {
                 var tile = layout.Tiles[i];
                 if (i == pieces.Count) pieces.Add(new Piece(root, true));
-                pieces[i].Show(tile, MeshFor(tile), RotorFor(tile.Kind), colors[tile.Kind]);
+                pieces[i].Show(tile, MeshFor(tile), RotorFor(tile.Kind), tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint]);
+                if (tile.Height > ceiling) pieces[i].Root.gameObject.SetActive(false);
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(pieces[i]);
-                if (tile.Kind == TileKind.Start) spawn.localPosition = new Vector3(tile.X, tile.Height + .12f, tile.Z);
-                if (tile.Kind == TileKind.Finish) goal.transform.localPosition = new Vector3(tile.X, tile.Height, tile.Z);
+                if (tile.Kind == TileKind.Start)
+                    spawn.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + .12f, tile.Z),
+                        Quaternion.Euler(0, 90 * tile.Rotation, 0));
+                if (tile.Kind == TileKind.Finish)
+                    goal.transform.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height, tile.Z),
+                        Quaternion.Euler(0, 90 * tile.Rotation, 0));
             }
             for (int i = layout.Tiles.Count; i < activeCount; i++) pieces[i].Root.gameObject.SetActive(false);
             activeCount = layout.Tiles.Count;
@@ -173,13 +186,32 @@ namespace WhoPutThatThere
             foreach (var piece in spinners) piece.Spin(spin);
         }
 
-        public int Pick(Ray ray, bool groundOnly = false)
+        // 위층을 가리면 조준용 광선도 같은 층만 맞아야 한다. 주행 시작 시 전체를 복구한다.
+        public void SetCeiling(float maxHeight)
+        {
+            if (ceiling == maxHeight) return;
+            ceiling = maxHeight;
+            bool changed = false;
+            for (int i = 0; i < activeCount; ++i)
+            {
+                var piece = pieces[i];
+                bool visible = piece.Height <= ceiling;
+                if (visible == piece.Root.gameObject.activeSelf) continue;
+                piece.Root.gameObject.SetActive(visible);
+                changed = true;
+            }
+            if (changed) Physics.SyncTransforms();
+        }
+
+        public int Pick(Ray ray, bool groundOnly = false, float maxHeight = float.PositiveInfinity)
         {
             int index = -1;
             float distance = float.PositiveInfinity;
             for (int i = 0; i < activeCount; ++i)
             {
-                if (pieces[i].Hit(ray, groundOnly, ref distance)) index = i;
+                var piece = pieces[i];
+                if (piece.Height <= maxHeight && piece.Root.gameObject.activeSelf &&
+                    piece.Hit(ray, groundOnly, ref distance)) index = i;
             }
             return index;
         }
@@ -201,6 +233,7 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
+            ceiling = float.PositiveInfinity;
             if (!root || !root.gameObject.activeSelf) return;
             HidePreview();
             root.gameObject.SetActive(false);
@@ -255,6 +288,15 @@ namespace WhoPutThatThere
             colors[TileKind.Wall] = new[] { sky, blue, ink, white };
             colors[TileKind.Railing] = new[] { gold, orange, ink, white };
             colors[TileKind.Checkpoint] = new[] { mint, teal, ink, white };
+
+            // 색을 바꾸더라도 틈과 진행 표식에는 명암차를 남긴다. 팔레트별 배열과 머티리얼을 공유한다.
+            tint[1] = new[] { mint, teal, ink, white };
+            tint[2] = new[] { sky, blue, ink, white };
+            tint[3] = new[] { gold, orange, ink, white };
+            tint[4] = new[] { orange, red, ink, white };
+            tint[5] = new[] { red, ink, ink, gold };
+            tint[6] = new[] { violet, blue, ink, white };
+            tint[7] = new[] { white, teal, ink, gold };
 
             var sample = DeviceDefinition.Load(DeviceKind.IceFloor);
             var good = sample && sample.Prefab ? sample.Prefab.PreviewMaterial(true) : mint;

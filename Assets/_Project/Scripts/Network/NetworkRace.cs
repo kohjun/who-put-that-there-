@@ -228,7 +228,7 @@ namespace WhoPutThatThere
             bool active = !player.Done;
             bool reset = !room.IsMatch && active && (input.Buttons & MoveButtons.Reset) != 0;
             Vector3 before = motor.Center;
-            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && room.BoostActive);
+            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && room.BoostActive, tick <= player.ProtectedUntil);
             bool fell = motor.transform.position.y < course.FallY;
             bool finished = active && !reset && !fell && course.CrossedGoal(before, motor.Center);
             if ((fell && !room.EliminationRace) || reset)
@@ -246,6 +246,18 @@ namespace WhoPutThatThere
                      devices.Simulation.Resolve(tick, slot, start, ref pose, out bool warped,
                          PlayerMotor.ToNumerics(motor.SupportMomentum)))
             {
+                if (devices.Simulation.LethalHit(tick, slot))
+                {
+                    if (!room.EliminationRace)
+                    {
+                        Spawn(slot, true);
+                        pose = motor.CapturePose();
+                        if (slot == local) LocalRespawned?.Invoke();
+                        else blendFrom[slot] = pose;
+                    }
+                    room.SetResult(slot, pose, true, false, false, tick);
+                    return;
+                }
                 motor.RestorePose(pose);
                 if (warped)
                 {
@@ -261,7 +273,8 @@ namespace WhoPutThatThere
             // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
             devices.SetTick(++predictedTick);
             if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
-            else devices.Move(runners[local], ToCommand(input), room.BoostActive);
+            else devices.Move(runners[local], ToCommand(input), room.BoostActive,
+                predictedTick <= room.Players[local].ProtectedUntil);
         }
 
         private static PlayerCommand ToCommand(MoveInput input) =>

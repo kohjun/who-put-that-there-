@@ -7,6 +7,7 @@ namespace WhoPutThatThere
     {
         private readonly RoomSession room;
         private readonly DeviceEffects[] effects;
+        private readonly int[] lethalTicks = new int[RoomSession.Capacity];
         private readonly int[] portalUntil = new int[RoomSession.Capacity];
 
         // 접지 기록은 제외하고 새 작동이 있었던 틱만 즉시 전송에 쓴다.
@@ -15,6 +16,7 @@ namespace WhoPutThatThere
         public DeviceSimulation(RoomSession room)
         {
             this.room = room;
+            System.Array.Fill(lethalTicks, -1);
             effects = new DeviceEffects[room.Devices.Count];
             for (int i = 0; i < effects.Length; i++)
             {
@@ -32,9 +34,15 @@ namespace WhoPutThatThere
         public void Grip(RunnerPose pose, out float steering, out float braking) =>
             EnvironmentVelocity(pose, out steering, out braking);
 
-        public Vector3 EnvironmentVelocity(in RunnerPose pose, out float steering, out float braking)
+        public bool LethalHit(int tick, int slot) => tick >= 0 && (uint)slot < lethalTicks.Length &&
+            lethalTicks[slot] == tick;
+
+        public Vector3 EnvironmentVelocity(in RunnerPose pose, out float steering, out float braking) =>
+            EnvironmentVelocity(pose, out steering, out braking, out _);
+
+        public Vector3 EnvironmentVelocity(in RunnerPose pose, out float steering, out float braking, out float pace)
         {
-            steering = braking = 1;
+            steering = braking = pace = 1;
             var velocity = Vector3.Zero;
             for (int i = 0; i < effects.Length; i++)
             {
@@ -44,6 +52,8 @@ namespace WhoPutThatThere
                     steering = ice.Steering;
                     braking = ice.Braking;
                 }
+                else if (room.Devices[i].Kind == DeviceKind.StickyFloor && effects[i].SupportedBy(pose, 0))
+                    pace = room.Spec(DeviceKind.StickyFloor).Steering;
                 else velocity += effects[i].FieldVelocity(pose);
             }
             // 한 칸에 바람을 집중시켜도 한 틱에 멀리 떨어진 발판까지 건너뛰지 않게 한다.
@@ -67,28 +77,45 @@ namespace WhoPutThatThere
                 return false;
             var player = room.Players[slot];
             if (player == null || player.Done) return false;
+            bool protectedRunner = player.ProtectedUntil > 0 && tick <= player.ProtectedUntil;
             // 착지 보정이나 제자리 점프만으로 바닥 장치의 이동 점수를 주지 않는다.
             Vector3 travel = pose.Position - start.Position;
             bool moved = travel.X * travel.X + travel.Z * travel.Z > .000001f;
             int last = -1;
-            int pad = -1, portal = -1;
+            int pad = -1, portal = -1, lava = -1;
+            float lavaAt = float.PositiveInfinity;
             float padAt = float.PositiveInfinity, portalAt = float.PositiveInfinity;
             for (int i = 0; i < effects.Length; ++i)
             {
                 var effect = effects[i];
-                switch (room.Devices[i].Kind)
+                var type = room.Devices[i].Kind;
+                // 보호 중에도 포털과 발사대는 이용할 수 있어야 복귀 지점에서 탈출할 수 있다.
+                if (protectedRunner && type != DeviceKind.TeleportPortal && type != DeviceKind.JumpPad &&
+                    type != DeviceKind.SpeedPad) continue;
+                switch (type)
                 {
+                    case DeviceKind.Lava:
+                        SelectFirst(i, effect.EntryTime(start, pose), ref lava, ref lavaAt);
+                        break;
+                    case DeviceKind.StickyFloor:
+                        if (moved && effect.SupportedBy(start, tick))
+                        {
+                            room.RecordHit(i, slot, tick);
+                            last = i;
+                        }
+                        break;
                     case DeviceKind.IceFloor:
-                        if (moved && effect.OnIce(start)) room.RecordHit(i, slot);
+                        if (moved && effect.OnIce(start)) room.RecordHit(i, slot, tick);
                         if (effect.SupportedBy(pose, tick)) last = i;
                         break;
+                    case DeviceKind.BlackHole:
                     case DeviceKind.Fan:
                     case DeviceKind.Conveyor:
                     case DeviceKind.Turntable:
                         if (moved && effect.FieldVelocity(start) != Vector3.Zero)
                         {
                             last = i;
-                            room.RecordHit(i, slot);
+                            room.RecordHit(i, slot, tick);
                         }
                         break;
                     case DeviceKind.Mine:
@@ -96,6 +123,14 @@ namespace WhoPutThatThere
                         {
                             room.TriggerTicks[i] = effect.TriggerTick;
                             LastActivationTick = tick;
+                        }
+                        break;
+                    case DeviceKind.BlinkPlatform:
+                        if (effect.SupportedBy(pose, tick)) last = i;
+                        if (tick > 0 && effect.SupportedBy(start, tick - 1) && !effect.At(tick).Solid)
+                        {
+                            room.RecordHit(i, slot, tick);
+                            last = i;
                         }
                         break;
                     case DeviceKind.MovingPlatform:
@@ -106,12 +141,13 @@ namespace WhoPutThatThere
                         last = i;
                         if (triggered)
                         {
-                            room.RecordHit(i, slot);
+                            room.RecordHit(i, slot, tick);
                             room.TriggerTicks[i] = effect.TriggerTick;
                             LastActivationTick = tick;
                         }
                         break;
                     // 한 틱에 같은 종류의 장치를 여럿 지나도 가장 먼저 밟은 하나만 작동한다.
+                    case DeviceKind.SpeedPad:
                     case DeviceKind.JumpPad:
                         if (effect.Ready(tick, slot))
                             SelectFirst(i, effect.EntryTime(start, pose), ref pad, ref padAt);
@@ -123,6 +159,14 @@ namespace WhoPutThatThere
                 }
             }
 
+            // 빠른 진입 시 먼저 밟은 발사대·포털이 용암을 벗어날 기회를 준다.
+            if (lava >= 0 && lavaAt <= padAt && lavaAt <= portalAt)
+            {
+                room.RecordHit(lava, slot, tick);
+                player.LastDevice = lava;
+                player.LastDeviceTick = LastActivationTick = lethalTicks[slot] = tick;
+                return true;
+            }
             bool changed = pad >= 0 && effects[pad].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _);
             if (changed) last = pad;
             bool riding = pose.Grounded;
@@ -132,10 +176,9 @@ namespace WhoPutThatThere
             for (int i = 0; i < effects.Length; ++i)
             {
                 var kind = room.Devices[i].Kind;
-                if (kind != DeviceKind.RotatingHammer && kind != DeviceKind.Mine &&
-                    kind != DeviceKind.Cannon && kind != DeviceKind.Pendulum) continue;
+                if (protectedRunner || !FactoryHazards.Strikes(kind)) continue;
                 if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime)) continue;
-                room.RecordHit(i, slot);
+                room.RecordHit(i, slot, tick);
                 changed = true;
                 if (hitTime >= lastStrike)
                 {

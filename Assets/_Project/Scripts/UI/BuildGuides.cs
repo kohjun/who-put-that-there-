@@ -15,7 +15,13 @@ namespace WhoPutThatThere
             // 정사영 카메라로 투영해 줌과 회전에도 선 두께를 유지한다.
             var center = new Vector3((BuildField.Left + BuildField.Right) / 2, 0,
                 (BuildField.NearZ + BuildField.FarZ) / 2);
-            Outline(center, Vector3.right * ((BuildField.Right - BuildField.Left) / 2),
+            if (build.Room.Layout?.IsCustom == true)
+            {
+                if (!build.Flying)
+                    Outline(new Vector3(0, build.LayerHeight, 0), Vector3.right * CourseLayout.MaxX,
+                        Vector3.forward * CourseLayout.MaxZ, Mint);
+            }
+            else Outline(center, Vector3.right * ((BuildField.Right - BuildField.Left) / 2),
                 Vector3.forward * ((BuildField.FarZ - BuildField.NearZ) / 2), Mint);
 
             bool tracks = false;
@@ -23,7 +29,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < devices.Count; ++i)
             {
                 var device = devices[i];
-                if (device.Kind != DeviceKind.MovingPlatform) continue;
+                if (device.Position.Y > build.Ceiling || device.Kind != DeviceKind.MovingPlatform) continue;
                 tracks = true;
                 DrawTrack(PlayerMotor.ToUnity(device.Position), device.Rotation, Gold);
             }
@@ -34,6 +40,11 @@ namespace WhoPutThatThere
                 DrawTarget();
             }
             if (build.Lab != null) return;
+            if (build.Room.Layout?.IsCustom == true)
+            {
+                Box(w / 2 - 246, 97, 492, 36, Ink, 14);
+                Text(w / 2 - 246, 97, 492, 36, $"H   {(float.IsInfinity(build.Ceiling) ? "전체 층" : "위층 숨김")}    ·    PageUp / Down    {build.LayerHeight} m   ·   Home / End", 15, Gold);
+            }
             Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
             Text(24, 97, 302, 36, BuildText.Cells, 16, Mint);
             if (tracks) Text(24, 125, 302, 36, BuildText.Tracks, 16, Gold);
@@ -74,9 +85,9 @@ namespace WhoPutThatThere
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(build.Rotation));
             var right = Vector3.Cross(Vector3.up, forward);
             var at = build.Target;
-            if (kind == DeviceKind.MovingPlatform)
+            if (kind == DeviceKind.MovingPlatform || kind == DeviceKind.MovingWall)
             {
-                DrawTrack(at, build.Rotation, color);
+                DrawTrack(at, build.Rotation, color, kind);
                 return;
             }
 
@@ -91,9 +102,11 @@ namespace WhoPutThatThere
                 // 진행 방향만 나타낸다. 실제 도착점은 공중 조작과 장애물에 따라 달라진다.
                 Arrow(ScreenPoint(at), ScreenPoint(at + forward * (spec.Depth * .5f + 1.25f)), color);
             }
-            else if (kind == DeviceKind.Cannon || kind == DeviceKind.Fan || kind == DeviceKind.Conveyor)
+            else if (kind == DeviceKind.Cannon || kind == DeviceKind.Fan || kind == DeviceKind.Conveyor ||
+                     kind == DeviceKind.Laser || kind == DeviceKind.Punch || kind == DeviceKind.SpeedPad ||
+                     kind == DeviceKind.Banana)
             {
-                float distance = kind == DeviceKind.Conveyor ? spec.Depth * .5f : spec.Travel;
+                float distance = spec.Travel > 0 ? spec.Travel : spec.Depth * .5f + .5f;
                 if (kind == DeviceKind.Fan)
                     Outline(at + forward * (.5f * distance), right * (spec.Width * .5f),
                         forward * (distance * .5f), color);
@@ -104,26 +117,28 @@ namespace WhoPutThatThere
                 var travel = forward * (spec.ArmLength * Mathf.Sin(60 * Mathf.Deg2Rad));
                 Arrow(ScreenPoint(at - travel), ScreenPoint(at + travel), color, true);
             }
-            else if (kind == DeviceKind.RotatingHammer || kind == DeviceKind.Turntable || kind == DeviceKind.Mine)
+            else if (kind == DeviceKind.RotatingHammer || kind == DeviceKind.Turntable || kind == DeviceKind.Mine ||
+                     kind == DeviceKind.BlackHole || kind == DeviceKind.Saw)
             {
                 // 회전 방향 또는 지뢰의 폭발 반경을 표시한다.
                 var turn = Quaternion.Euler(0, Mathf.Sign(spec.AngularSpeed) * 15, 0);
-                var arm = forward * (kind == DeviceKind.Turntable ? spec.Width * .5f : spec.ArmLength);
+                var arm = forward * (kind == DeviceKind.Turntable || kind == DeviceKind.Saw
+                    ? spec.Width * .5f : spec.ArmLength);
                 Vector2 from = ScreenPoint(at + arm);
                 for (int i = 0; i < 24; ++i)
                 {
                     arm = turn * arm;
                     Vector2 to = ScreenPoint(at + arm);
                     Line(from, to, color, 2);
-                    if (kind != DeviceKind.Mine && (i == 5 || i == 17)) Head(to, (to - from).normalized, color, 6);
+                    if (kind != DeviceKind.Mine && kind != DeviceKind.BlackHole && (i == 5 || i == 17)) Head(to, (to - from).normalized, color, 6);
                     from = to;
                 }
             }
         }
 
-        private void DrawTrack(Vector3 at, int rotation, Color color)
+        private void DrawTrack(Vector3 at, int rotation, Color color, DeviceKind kind = DeviceKind.MovingPlatform)
         {
-            var spec = build.Room.Spec(DeviceKind.MovingPlatform);
+            var spec = build.Room.Spec(kind);
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(rotation));
             var offset = forward * spec.Travel;
             var side = Vector3.Cross(Vector3.up, forward) * (spec.Width * .5f);

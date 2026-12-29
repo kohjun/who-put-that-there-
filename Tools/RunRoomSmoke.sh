@@ -11,7 +11,7 @@ else
     [[ "$count" =~ ^([2-9]|1[0-6])$ ]] || { echo "2~16 사이의 프로세스 수를 지정하세요."; exit 2; }
     mode="${2:-room}"
     if [[ "$mode" != room && "$mode" != match && "$mode" != credits && ( "$mode" != devices || "$count" != 2 ) ]]; then
-        echo "기본 검사는 2~16, 크레딧 대전은 2~16 credits, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
+        echo "기본 검사는 2~16, 설치 코인 대전은 2~16 credits, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
         exit 2
     fi
     if [[ "$mode" == match ]]; then

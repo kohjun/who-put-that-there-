@@ -168,7 +168,7 @@ namespace WhoPutThatThere.Tests
         {
             var map = CourseLayout.Empty();
             map.Tiles[0] = CourseTile.At(TileKind.Start, 0, 0, 20);
-            map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 0, 14);
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, CourseLayout.FinishZ, 14);
             map.Tiles.Add(CourseTile.At(TileKind.Ramp, 0, 35, 1, 1));
             terrain.Apply(map);
             Assert.That(course.Spawn.localPosition.y, Is.EqualTo(20.12f).Within(.001f));
@@ -218,6 +218,83 @@ namespace WhoPutThatThere.Tests
             Assert.That(gates, Is.EqualTo(2), map.Name);
             Assert.That(airborne, Is.True, map.Name);
             Assert.That(course.ContainsGoal(runner.Center), Is.True, map.Name + " " + runner.transform.position);
+        }
+
+        [Test]
+        public void RotatedGatesRetainTheirOwnDirectionAndMovedGoalBounds()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles[0] = CourseTile.At(TileKind.Start, -103, -155, 140, 3);
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, 160, 112, 200, 1);
+            terrain.Apply(map);
+            Assert.That(course.Spawn.localPosition, Is.EqualTo(new Vector3(-103, 140.12f, -155)));
+            Assert.That(Vector3.Dot(course.Spawn.forward, Vector3.left), Is.GreaterThan(.999f));
+            Assert.That(Vector3.Dot(course.Goal.transform.forward, Vector3.right), Is.GreaterThan(.999f));
+            Assert.That(course.ContainsGoal(stage.transform.TransformPoint(160, 201, 118)), Is.True);
+            Assert.That(course.ContainsGoal(stage.transform.TransformPoint(166, 201, 112)), Is.False);
+            Assert.That(course.CrossedGoal(stage.transform.TransformPoint(153, 201, 112),
+                stage.transform.TransformPoint(167, 201, 112)), Is.True);
+        }
+
+        [Test]
+        public void ClippingUpperFloorChangesRaySelectionAndTintWithoutChangingShape()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, -36, 132, 10, 0, 3));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, -36, 132, 80, 0, 4));
+            terrain.Apply(map);
+            var ray = new Ray(stage.transform.TransformPoint(-36, 220, 132), Vector3.down);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(3));
+            Assert.That(terrain.Pick(ray, true, 10), Is.EqualTo(2));
+            terrain.SetCeiling(40);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(2));
+            Assert.That(Physics.Raycast(ray, out var lower, 300, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(lower.point.y, Is.EqualTo(10).Within(.005f));
+            var original = lower.collider.GetComponentInParent<MeshRenderer>().sharedMaterial;
+            map.Tiles[2] = CourseTile.At(TileKind.Deck, -36, 132, 10, 0, 6);
+            terrain.Apply(map);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(2));
+            Assert.That(lower.collider.GetComponentInParent<MeshRenderer>().sharedMaterial, Is.Not.SameAs(original));
+            terrain.SetCeiling(float.PositiveInfinity);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(3));
+            Assert.That(Physics.Raycast(ray, out var upper, 300, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(upper.point.y, Is.EqualTo(80).Within(.005f));
+        }
+
+        [Test]
+        public void TowerRunnerClimbsToTwoHundredMetersWithoutTeleporting()
+        {
+            var map = CourseRoutes.Tower();
+            terrain.Apply(CourseCodec.Decode(CourseCodec.Encode(map)));
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            runner.Respawn(course.Spawn.position, course.Spawn.rotation);
+            Physics.SyncTransforms();
+            // 각 모퉁이 중앙만 향해 달린다. 중간에 텔레포트나 리스폰 없이 100개 경사를 모두 넘는다.
+            var bends = new[]
+            {
+                new Vector3(0, 0, 32), new Vector3(32, 0, 32),
+                new Vector3(32, 0, 0), new Vector3(0, 0, 0)
+            };
+            int corners = 0;
+            for (int tick = 0; tick < 12000; ++tick)
+            {
+                var target = corners < 24 ? stage.transform.TransformPoint(bends[corners % bends.Length])
+                    : course.Goal.transform.position;
+                var p = runner.transform.position;
+                Vector3 delta = target - p;
+                delta.y = 0;
+                if (corners < 24 && delta.sqrMagnitude < .8f)
+                {
+                    ++corners;
+                    Assert.That(p.y, Is.EqualTo(corners * 8).Within(.45f), "모퉁이 " + corners);
+                    continue;
+                }
+                runner.Simulate(new PlayerCommand(delta.normalized, true, false, false), Dt);
+                if (course.ContainsGoal(runner.Center)) break;
+                if (p.y < corners * 8 - 2) Assert.Fail("나선탑 추락 " + p);
+            }
+            Assert.That(corners, Is.EqualTo(24), runner.transform.position.ToString());
+            Assert.That(course.ContainsGoal(runner.Center), Is.True, runner.transform.position.ToString());
         }
 
         [Test]

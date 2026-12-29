@@ -9,7 +9,7 @@ namespace WhoPutThatThere
     // TCP 프레임 안에서는 고정 순서의 little-endian 필드를 사용한다.
     internal static class RoomProtocol
     {
-        public const int Version = 0x57500D00;
+        public const int Version = 0x57501100;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         public static bool ValidName(string name)
@@ -20,7 +20,7 @@ namespace WhoPutThatThere
             return true;
         }
 
-        // 크레딧 대전은 장치 순번 255를 넘을 수 있다. 65535는 장치 귀속이 없는 경우다.
+        // 설치 코인 대전은 장치 순번 255를 넘을 수 있다. 65535는 장치 귀속이 없는 경우다.
         public static void WriteCause(BinaryWriter writer, int index) =>
             writer.Write(index < 0 ? ushort.MaxValue : (ushort)index);
 

@@ -43,6 +43,19 @@ namespace WhoPutThatThere.Tests
         [TestCase(DeviceKind.Mine)]
         [TestCase(DeviceKind.Turntable)]
         [TestCase(DeviceKind.Pendulum)]
+        [TestCase(DeviceKind.Punch)]
+        [TestCase(DeviceKind.Crusher)]
+        [TestCase(DeviceKind.ElectricFloor)]
+        [TestCase(DeviceKind.SpeedPad)]
+        [TestCase(DeviceKind.Banana)]
+        [TestCase(DeviceKind.BlackHole)]
+        [TestCase(DeviceKind.Lava)]
+        [TestCase(DeviceKind.BlinkPlatform)]
+        [TestCase(DeviceKind.Laser)]
+        [TestCase(DeviceKind.Saw)]
+        [TestCase(DeviceKind.StickyFloor)]
+        [TestCase(DeviceKind.Bumper)]
+        [TestCase(DeviceKind.MovingWall)]
         public void GeneratedDeviceAndPreviewHaveSeparateMaterialsAndCollision(DeviceKind kind)
         {
             var definition = DeviceDefinition.Load(kind);
@@ -56,7 +69,7 @@ namespace WhoPutThatThere.Tests
             spec.Depth = 1.5f;
             var placed = Spawn(kind, spec);
             var surface = placed.GetComponentsInChildren<Collider>(true);
-            if (kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor)
+            if (kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor || kind == DeviceKind.BlinkPlatform)
             {
                 Assert.That(surface.Length, Is.EqualTo(1));
                 Physics.SyncTransforms();
@@ -82,6 +95,24 @@ namespace WhoPutThatThere.Tests
             Assert.That(red.a, Is.InRange(.01f, .99f));
             Assert.That(placed.GetComponentInChildren<Renderer>().sharedMaterial, Is.SameAs(original));
             Assert.That(original, Is.Not.SameAs(allowed));
+        }
+
+        [Test]
+        public void MachineTransformsAndBlinkCollisionReplayFromTheTick()
+        {
+            var fist = Spawn(DeviceKind.Punch, DeviceSpec.Default(DeviceKind.Punch));
+            fist.Show(Origin, 90, false, false, true, 10);
+            Assert.That(fist.transform.Find("Fist").position.x, Is.EqualTo(Origin.x + 2).Within(.001f));
+            var laser = Spawn(DeviceKind.Laser, DeviceSpec.Default(DeviceKind.Laser));
+            laser.Show(Origin, 0, false, false, true, 31);
+            Assert.That(laser.transform.Find("Beam").gameObject.activeSelf, Is.False);
+            laser.Show(Origin, 0, true, false, true, 60);
+            Assert.That(laser.transform.Find("Beam").gameObject.activeSelf, Is.True);
+            var platform = Spawn(DeviceKind.BlinkPlatform, DeviceSpec.Default(DeviceKind.BlinkPlatform));
+            platform.Show(Origin, 0, false, false, true, 72);
+            Assert.That(platform.GetComponent<BoxCollider>().enabled, Is.False);
+            platform.Show(Origin, 0, true, false, true, 102);
+            Assert.That(platform.GetComponent<BoxCollider>().enabled, Is.True);
         }
 
         [Test]

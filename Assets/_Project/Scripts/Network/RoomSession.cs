@@ -530,10 +530,18 @@ namespace WhoPutThatThere
             else if (fell || (!IsMatch && reset))
             {
                 p.Respawns++;
+                p.LastHitOwner = -1;
+                if (fell && !EliminationRace && tick > 0)
+                    p.ProtectedUntil = Math.Min(ushort.MaxValue, tick + RecoveryTicks);
                 p.LastDevice = -1;
                 p.LastDeviceTick = 0;
             }
-            else if (finished) p.FinishPlace = ++FinishCount;
+            else if (finished)
+            {
+                p.FinishPlace = ++FinishCount;
+                if (IsMatch && Options.ShortFinish && FinishCount == 1)
+                    deadline = Math.Min(deadline, now + FinishWindow);
+            }
         }
 
         public void Publish(int tick)

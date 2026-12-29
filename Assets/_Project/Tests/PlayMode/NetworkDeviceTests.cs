@@ -81,7 +81,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void MineWarningThenBlastReachesBothRunnersAndTheGuest()
         {
-            Deal(0);
+            Deal(58);
             host.Place(DeviceKind.Mine, 0, 30, 0, 0, 0);
             guest.Place(DeviceKind.Conveyor, -6, 30, 1, 0, 0);
             StartRace();
@@ -106,7 +106,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void FanAndBeltCarryBothOwnersInTheSamePhysicsStep()
         {
-            Deal(14);
+            Deal(3);
             host.Place(DeviceKind.Conveyor, 0, 30, 1, 0, 0);
             guest.Place(DeviceKind.Fan, 0, 27, 0, 0, 0);
             StartRace();
@@ -127,7 +127,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void BothOwnersReceiveLaunchAndStrikeOnFirstTick()
         {
-            Deal(5958);
+            Deal(57100);
             host.Place(DeviceKind.RotatingHammer, -5, 30, 0, 0, 0);
             guest.Place(DeviceKind.JumpPad, -5, 32, 0, 0, 0);
             StartRace(true);
@@ -150,7 +150,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void IcePreservesMomentumAndTheOtherOwnerFallsThroughTheGap()
         {
-            Deal(5958);
+            Deal(57100);
             host.Place(DeviceKind.IceFloor, 11, 52, 0, 0, 0);
             guest.Place(DeviceKind.FakeFloor, 0, 52, 0, 0, 0);
             StartRace();
@@ -172,7 +172,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void WarpSnapsOnceWhileTheOtherOwnerRidesTheMovingDeck()
         {
-            Deal(18);
+            Deal(49);
             host.Place(DeviceKind.TeleportPortal, 3, 30, 0, -11, 63);
             guest.Place(DeviceKind.MovingPlatform, -1.5f, 37, 1, 0, 0);
             StartRace();
@@ -196,7 +196,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void FirstJumpAfterPlatformReversalReachesGuestWithoutExtraCarry()
         {
-            Deal(18);
+            Deal(49);
             host.Place(DeviceKind.TeleportPortal, 3, 30, 0, -11, 63);
             guest.Place(DeviceKind.MovingPlatform, -1.5f, 37, 1, 0, 0);
             StartRace();

@@ -33,7 +33,7 @@ jobs:
       - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5.4.0
         with:
           dotnet-version: '8.0.x'
-      - name: NUnit 및 TCP 방·장치·크레딧 대전·5라운드 모의 대전
+      - name: NUnit 및 TCP 방·장치·설치 코인 대전·5라운드 모의 대전
         env:
           DOTNET_PROCESSOR_COUNT: '2'
           DOTNET_CLI_TELEMETRY_OPTOUT: '1'
@@ -123,8 +123,8 @@ jobs:
           cd Assets/_Project
           for asset in Scenes/SkyFactory.unity Prefabs/Characters/WhoPutThatThereRunner.prefab \
             Prefabs/Environment/SkyFactory.prefab ScriptableObjects/Resources/MatchSettings.asset \
-            Prefabs/Devices/{MovingPlatform,RotatingHammer,TeleportPortal,FakeFloor,JumpPad,IceFloor,Fan,Conveyor,Cannon,Mine,Turntable,Pendulum}.prefab \
-            ScriptableObjects/Resources/Devices/{MovingPlatform,RotatingHammer,TeleportPortal,FakeFloor,JumpPad,IceFloor,Fan,Conveyor,Cannon,Mine,Turntable,Pendulum}.asset; do
+            Prefabs/Devices/{MovingPlatform,RotatingHammer,TeleportPortal,FakeFloor,JumpPad,IceFloor,Fan,Conveyor,Cannon,Mine,Turntable,Pendulum,Punch,Crusher,ElectricFloor,SpeedPad,Banana,BlackHole,Lava,BlinkPlatform,Laser,Saw,StickyFloor,Bumper,MovingWall}.prefab \
+            ScriptableObjects/Resources/Devices/{MovingPlatform,RotatingHammer,TeleportPortal,FakeFloor,JumpPad,IceFloor,Fan,Conveyor,Cannon,Mine,Turntable,Pendulum,Punch,Crusher,ElectricFloor,SpeedPad,Banana,BlackHole,Lava,BlinkPlatform,Laser,Saw,StickyFloor,Bumper,MovingWall}.asset; do
             test -s "$asset" || { echo "::error::에셋 누락 $asset"; exit 1; }
           done
 

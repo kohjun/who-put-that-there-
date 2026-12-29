@@ -22,7 +22,7 @@ namespace WhoPutThatThere
         internal const string Settings = "대전 설정";
         internal const string Standard = "기본값";
         internal const string Classic = "클래식 5라운드";
-        internal const string Credits = "크레딧 자유 설치";
+        internal const string Credits = "설치 코인 자유 설치";
         internal const string Cards = "무작위 카드 3장";
         internal const string Placement = "설치 방식";
         internal const string FallRule = "추락 시";
@@ -34,8 +34,8 @@ namespace WhoPutThatThere
         internal const string Rounds = "라운드 수";
         internal const string RaceTime = "레이스 제한 시간";
         internal const string BuildTime = "설치 시간";
-        internal const string Budget = "매 라운드 1인 크레딧";
-        internal const string ShopRule = "매 라운드 새로 받은 크레딧으로 여러 장치를 놓을 수 있어요. 남은 크레딧은 사라집니다.";
+        internal const string Budget = "매 라운드 1인 설치 코인";
+        internal const string ShopRule = "매 라운드 새로 받은 설치 코인으로 여러 장치를 놓을 수 있어요. 남은 설치 코인은 사라집니다.";
         internal const string CardRule = "매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.";
         internal const string RespawnHint = "떨어지면 마지막 체크포인트 또는 출발점에서 다시 달려요. 시간 안에 완주하세요!";
         internal const string EliminationHint = "한 번 떨어지면 이번 라운드는 끝나요. 살아남은 친구를 관전할 수 있어요.";
@@ -50,9 +50,10 @@ namespace WhoPutThatThere
         internal static string Start(int rounds) => $"{rounds}라운드 대전";
         internal static string Summary(MatchOptions options) =>
             $"{options.Rounds}라운드    ·    레이스 {Remaining(options.RaceSeconds)}    ·    설치 {options.BuildSeconds}초    ·    " +
-            (options.UseCredits ? $"1인 {options.Credits}크레딧" : "카드 3장") +
+            (options.UseCredits ? $"1인 {options.Credits}코인" : "카드 3장") +
             (options.Elimination ? "    ·    추락 탈락" : "    ·    재도전") +
-            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔");
+            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔") +
+            (options.ShortFinish ? "    ·    첫 완주 후 90초" : "") + (options.Combos ? "    ·    콤보" : "");
         internal const string Ready = "출발 준비";
         internal const string Racing = "달리는 중";
         internal const string Eliminated = "탈락";

@@ -193,8 +193,11 @@ namespace WhoPutThatThere.Tests
                 if (round == 1)
                 {
                     var deck = System.Array.Find(host.Room.Players[0].Cards, k =>
-                        k != DeviceKind.FakeFloor && k != DeviceKind.MovingPlatform);
-                    host.Room.Place(deck, 0, 30, 0, 8, 30);
+                        k != DeviceKind.FakeFloor && k != DeviceKind.BlinkPlatform && k != DeviceKind.MovingPlatform);
+                    // 틈 전용 세 장이 함께 나온 경우 빈틈이 확인된 실험실의 좌표를 사용한다.
+                    if (deck == DeviceKind.MovingPlatform)
+                        host.Room.Place(DeviceKind.FakeFloor, 4, 44, 0, 0, 0);
+                    else host.Room.Place(deck, 0, 30, 0, 8, 30);
                 }
                 else host.Room.SkipBuild();
                 client.SkipBuild();

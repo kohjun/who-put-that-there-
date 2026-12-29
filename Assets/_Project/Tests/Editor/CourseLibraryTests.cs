@@ -81,5 +81,31 @@ namespace WhoPutThatThere.Tests
             Assert.That(saved.Name, Is.EqualTo("스타트 공장"));
             Assert.That(saved.IndexAt(-10, 13), Is.GreaterThanOrEqualTo(0));
         }
+
+        [Test]
+        public void ShareLastSlotAfterClearAndRejectChangedOrCorruptContents()
+        {
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(CourseRoutes.Tower(), out var reason), Is.True, reason);
+            var edits = new CourseWorkshop(room);
+            room.SetLabPlaying(true);
+            edits.RecordClear();
+            Assert.That(edits.TryExport(out _), Is.False);
+            room.SetResult(0, default, false, false, true);
+            edits.RecordClear();
+            room.SetLabPlaying(false);
+            Assert.That(edits.Save(library, 29, "나선길", false, out reason), Is.True, reason);
+            Assert.That(library.Read(29, out var saved, out reason), Is.True, reason);
+            Assert.That(edits.TryExport(out var code), Is.True);
+            Assert.That(CourseWorkshop.TryReadCode(code, out var copy), Is.True);
+            Assert.That(copy.Name, Is.EqualTo("나선길"));
+            Assert.That(copy.Tiles, Is.EqualTo(saved.Tiles));
+            Assert.That(edits.Change(CourseLayout.Empty(), out reason), Is.True, reason);
+            Assert.That(edits.TryExport(out _), Is.False);
+            Assert.That(edits.Undo(out reason), Is.True, reason);
+            Assert.That(edits.TryExport(out _), Is.True);
+            foreach (string input in new[] { null, "WPTT4-??", "WPTT4-AA==", code + "0000", new string('x', 6000) })
+                Assert.That(CourseWorkshop.TryReadCode(input, out _), Is.False);
+        }
     }
 }

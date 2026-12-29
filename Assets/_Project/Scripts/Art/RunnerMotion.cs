@@ -14,6 +14,11 @@ namespace WhoPutThatThere
         public float Grade { get; private set; }
         public float Landing { get; private set; }
         public float Recovery { get; private set; }
+        public float HardLanding { get; private set; }
+        public float StepRise { get; private set; }
+        public float FallSpeed { get; private set; }
+        public Vector3 KnockTilt { get; private set; }
+        public bool Hanging { get; private set; }
         public bool Grounded { get; private set; }
         public bool Diving { get; private set; }
         public bool Stunned { get; private set; }
@@ -23,13 +28,13 @@ namespace WhoPutThatThere
         private bool sampled, wasWaiting;
         private float yaw, turnRate, acceleration, previousStun;
         private float descent, landingAge, landingStrength, recoveryTime;
-        private Vector3 previousVelocity;
+        private Vector3 previousVelocity, impactAxis;
 
         // 리스폰, 포털 및 카운트다운의 정지 자세는 지면 판정 전에도 바로 세운다.
         // 반환값이 참이면 보간하던 이전 뼈대도 초기화한다.
         public bool Step(in RunnerPose pose, float dt, float strideLength)
         {
-            bool waiting = !pose.Grounded && pose.Velocity == Vector3.Zero &&
+            bool waiting = !pose.Grounded && pose.Ledge == 0 && !pose.AirJumpUsed && pose.Velocity == Vector3.Zero &&
                 pose.Vertical == 0 && pose.Planar == Vector3.Zero && pose.Dive <= 0 &&
                 pose.Recovery <= 0 && pose.Stun <= 0 && !pose.UsedDive && pose.Coyote <= 0;
             bool reset = !sampled || (waiting && !wasWaiting);
@@ -45,6 +50,7 @@ namespace WhoPutThatThere
             previousStun = pose.Stun;
             Stunned = pose.Stun > 0;
             Diving = !Stunned && pose.Dive > 0;
+            Hanging = !Stunned && !Diving && !Grounded && pose.Ledge > 0;
 
             var velocity = pose.Velocity;
             float speed = (float)Math.Sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z);
@@ -55,10 +61,18 @@ namespace WhoPutThatThere
                 float angle = pose.Yaw * ((float)Math.PI / 180);
                 float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
                 Impact = new Vector3(change.X * c - change.Z * s, change.Y, change.Z * c + change.X * s);
+                var direction = new Vector3(Impact.X, 0, Impact.Z);
+                impactAxis = direction / Math.Max(10f, direction.Length());
             }
             else Impact = Vector3.Zero;
 
             dt = Math.Clamp(dt, 0, .1f);
+            // 충격 초기에는 방향을 따라 쓰러지고 기절에서 풀릴 때는 더 천천히 일어난다.
+            // 같은 네트워크 포즈를 여러 번 표시해도 새 충격을 중복으로 넣지 않는다.
+            var target = Stunned ? impactAxis * (Grounded ? 1f : .72f) : Vector3.Zero;
+            float response = Stunned ? 14f : 9f;
+            KnockTilt = Vector3.Lerp(KnockTilt, target, 1f - (float)Math.Exp(-response * dt));
+            if (!Stunned && KnockTilt.LengthSquared() < .00001f) KnockTilt = Vector3.Zero;
             bool stepping = Grounded && !Diving && !Stunned;
             bool continuous = stepping && previousContact && !reset;
             if (dt > 0)
@@ -82,6 +96,9 @@ namespace WhoPutThatThere
                     travelSpeed = velocity.Length();
                 }
                 Grade += (grade - Grade) * filter;
+                // 캡슐은 단차를 즉시 오른다. 모델은 화면상 잔여 높이만 완만하게 따라간다.
+                float climb = continuous && velocity.Y > Math.Max(2f, speed * .6f) ? velocity.Y * dt : 0;
+                StepRise = continuous ? Math.Min(.24f, StepRise * (1 - filter) + climb) : 0;
                 if (stepping) Phase = (Phase + travelSpeed * dt / Math.Max(.1f, strideLength)) % 1;
             }
             Turn = Math.Clamp(turnRate / 440f, -1, 1) * Math.Min(1, speed * .25f);
@@ -95,18 +112,23 @@ namespace WhoPutThatThere
             Recovery = !Diving && !Stunned && recoveryTime > 0 ? pose.Recovery / recoveryTime : 0;
             if (!Grounded)
             {
-                descent = Math.Max(0, -Math.Min(pose.Vertical, velocity.Y));
-                landingStrength = Landing = 0;
+                descent = Hanging ? 0 : Math.Max(0, -Math.Min(pose.Vertical, velocity.Y));
+                FallSpeed = descent;
+                landingStrength = Landing = HardLanding = 0;
             }
             else
             {
+                FallSpeed = 0;
                 if (!previousContact)
                 {
                     // 작은 접지 오차는 무시한다. 큰 낙하는 최대 변형에서 제한한다.
                     landingStrength = Math.Clamp((descent - 1.5f) / 9f, 0, 1);
+                    HardLanding = Math.Clamp((descent - 15f) / 14f, 0, 1);
                     landingAge = descent = 0;
                 }
                 landingAge += dt;
+                HardLanding *= (float)Math.Exp(-9f * dt);
+                if (HardLanding < .002f) HardLanding = 0;
                 // 약 45ms 후 최대 압축, 한 번의 작은 반동 후 평상 자세로 수렴한다.
                 Landing = landingAge < .27f && landingStrength > 0 ?
                     landingStrength * 2.17f * (float)(Math.Exp(-14 * landingAge) * Math.Sin(23 * landingAge)) : 0;

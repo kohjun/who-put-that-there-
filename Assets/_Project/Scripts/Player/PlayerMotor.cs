@@ -14,6 +14,8 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float turnSpeed = 850f;
         [SerializeField, Min(0f)] private float airAcceleration = 15f;
         [SerializeField, Min(0f)] private float airBraking = 4f;
+        [Tooltip("현재 속도와 다른 방향을 눌렀을 때 적용할 공중 조향 가속 비율")]
+        [SerializeField, Range(0f, 1.5f)] private float airTurnBoost = .65f;
         [Tooltip("기절한 채 바닥에 닿았을 때의 감속도 (m/s²)")]
         [SerializeField, Min(0f)] private float stunGroundBraking = 12f;
 
@@ -28,6 +30,26 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float jumpHeight = 1.75f;
         [SerializeField, Min(0f)] private float coyoteTime = 0.12f;
         [SerializeField, Min(0f)] private float jumpBuffer = 0.14f;
+
+        [Header("턱과 절벽")]
+        [Tooltip("네이티브 캡슐이 점프 없이 넘는 단차 (m)")]
+        [SerializeField, Range(0f, .6f)] private float stepHeight = .4f;
+        [SerializeField] private bool grabLedges = true;
+        [SerializeField, Range(.75f, 1.3f)] private float handHeight = .96f;
+        [SerializeField, Range(.06f, .28f)] private float handReach = .18f;
+        [SerializeField, Range(.4f, 5f)] private float hangSeconds = 1.6f;
+        [Tooltip("방향을 계속 누르면 자동으로 올라오기까지 걸리는 시간 (초). 0이면 점프 키로만 오른다.")]
+        [SerializeField, Range(0f, 1f)] private float autoClimbDelay = .24f;
+        [SerializeField, Min(0f)] private float maxGrabFallSpeed = 16f;
+        [SerializeField, Range(.1f, 1f)] private float regrabDelay = .35f;
+        [SerializeField, Min(.1f)] private float climbSpeed = 4.5f;
+        [SerializeField, Min(.1f)] private float climbClearance = .35f;
+
+        [Header("선택형 공중 도약 (한 번 착지할 때까지 한 번만)")]
+        [SerializeField] private bool allowAirJump;
+        [SerializeField] private bool allowWallKick;
+        [SerializeField, Range(.25f, 1.5f)] private float airJumpHeightRatio = .8f;
+        [SerializeField, Min(0f)] private float wallKickSpeed = 7f;
 
         // 방장이 보내는 활성 구간에서만 적용한다. 기본 수치를 바꾸지 않아 재경기·연습에 남지 않는다.
         internal const int BoostSpeedPercent = 20;
@@ -50,7 +72,10 @@ namespace WhoPutThatThere
         public bool IsGrounded { get; private set; }
         public bool IsDiving => diveLeft > 0f;
         public bool IsStunned => stunLeft > 0f;
-        public bool CanControl => !IsStunned && !IsDiving && recoveryLeft <= 0f;
+        public bool IsHanging => ledgeLeft > 0f;
+        public bool AllowAirJump { get => allowAirJump; set => allowAirJump = value; }
+        public bool AllowWallKick { get => allowWallKick; set => allowWallKick = value; }
+        public bool CanControl => !IsStunned && !IsDiving && !IsHanging && recoveryLeft <= 0f;
 
         // 모터가 이동한 직후 같은 틱에 망치가 타격할 때만 판정기에 전달한다.
         internal Vector3 SupportMomentum { get; private set; }
@@ -63,7 +88,8 @@ namespace WhoPutThatThere
         private float stunLeft;
         private float diveLeft;
         private float recoveryLeft;
-        private bool usedDive;
+        private bool usedDive, airJumpUsed;
+        private float ledgeLeft;
 
         private Collider support;
         private Vector3 supportLocalPoint;
@@ -74,6 +100,7 @@ namespace WhoPutThatThere
         private void Awake()
         {
             controller = GetComponent<CharacterController>();
+            controller.stepOffset = Mathf.Min(stepHeight, controller.height * .5f);
             // 플레이어가 서로 길을 막지 않도록 전용 레이어만 제외한다.
             if (gameObject.layer != 0)
                 controller.excludeLayers |= 1 << gameObject.layer;
@@ -118,6 +145,8 @@ namespace WhoPutThatThere
             Stun = stunLeft,
             Dive = diveLeft,
             Recovery = recoveryLeft,
+            Ledge = ledgeLeft,
+            AirJumpUsed = airJumpUsed,
             Grounded = IsGrounded,
             UsedDive = usedDive
         };
@@ -166,6 +195,10 @@ namespace WhoPutThatThere
             recoveryLeft = pose.Recovery;
             IsGrounded = pose.Grounded;
             usedDive = pose.UsedDive;
+            airJumpUsed = pose.AirJumpUsed;
+            // 기절로 풀린 뒤의 재잡기 제한(음수)도 예측 재실행 중 그대로 유지한다.
+            bool interrupted = pose.Ledge > 0f && (pose.Stun > 0f || pose.Dive > 0f);
+            ledgeLeft = pose.Grounded || interrupted ? 0 : pose.Ledge;
 
             // 되감기 전의 발판 접점과 바닥 마찰을 버린다.
             support = null;
@@ -184,6 +217,7 @@ namespace WhoPutThatThere
         /// <summary>장치 판정에서 호출한다. 충격량은 속도 변화량(m/s)이다.</summary>
         public void ApplyKnockback(Vector3 impulse, float stunSeconds)
         {
+            if (IsHanging) ledgeLeft = -regrabDelay;
             planarVelocity += new Vector3(impulse.x, 0f, impulse.z);
             verticalSpeed += impulse.y;
             stunLeft = Mathf.Max(stunLeft, stunSeconds);
@@ -235,7 +269,7 @@ namespace WhoPutThatThere
                 Vector3 groundTravel = Step(command, dt, i == 0, normal, externalVelocity, boosted);
                 normal = ResolveGround(groundTravel);
             }
-            Velocity = (transform.position - start) / deltaTime;
+            Velocity = IsHanging ? Vector3.zero : (transform.position - start) / deltaTime;
 
             // 마지막 이동 후의 접촉은 같은 프레임의 포즈와 다음 프레임의 발판 추적에 쓴다.
             if (IsGrounded)
@@ -247,8 +281,11 @@ namespace WhoPutThatThere
             {
                 // 이번 틱의 운반은 이미 끝났다. 다시 Move하지 않고 다음 틱의 수평 속도에
                 // 한 번만 더한다. 탑승 중 가만히 있을 때는 달리기 모션이 나오지 않는다.
-                planarVelocity += momentum;
-                Velocity += momentum;
+                if (!IsHanging)
+                {
+                    planarVelocity += momentum;
+                    Velocity += momentum;
+                }
                 SupportMomentum = Vector3.zero;
             }
         }
@@ -256,6 +293,12 @@ namespace WhoPutThatThere
         private Vector3 Step(PlayerCommand command, float dt, bool first, Vector3 normal,
             Vector3 externalVelocity, bool boosted)
         {
+            if (ledgeLeft < 0) ledgeLeft = Mathf.Min(0, ledgeLeft + dt);
+            if (IsHanging)
+            {
+                Hang(command, dt, first, externalVelocity);
+                return Vector3.zero;
+            }
             bool pressJump = first && command.JumpPressed && !IsStunned;
             if (pressJump)
                 bufferLeft = jumpBuffer;
@@ -278,13 +321,15 @@ namespace WhoPutThatThere
                 else
                 {
                     Steer(command, dt, boosted);
+                    float height = boosted ? jumpHeight * (1f + BoostHeightPercent * .01f) : jumpHeight;
                     if ((pressJump || bufferLeft > 0f) && (IsGrounded || coyoteLeft > 0f))
                     {
-                        float height = boosted ? jumpHeight * (1f + BoostHeightPercent * .01f) : jumpHeight;
                         verticalSpeed = Mathf.Sqrt(2f * gravity * height);
                         IsGrounded = false;
                         coyoteLeft = bufferLeft = 0f;
                     }
+                    else if (pressJump && !airJumpUsed)
+                        TryAirJump(command.Direction, height);
                 }
             }
             else if (IsGrounded && !IsDiving)
@@ -329,7 +374,71 @@ namespace WhoPutThatThere
             float recoveryStep = Mathf.Max(0f, dt - diveLeft);
             diveLeft = Mathf.Max(0f, diveLeft - dt);
             recoveryLeft = Mathf.Max(0f, recoveryLeft - recoveryStep);
+            if (!IsGrounded && CanControl && grabLedges && ledgeLeft == 0f &&
+                verticalSpeed < 0 && verticalSpeed >= -maxGrabFallSpeed &&
+                command.Direction.sqrMagnitude > .25f && externalVelocity.sqrMagnitude < .01f)
+                TryGrab(command.Direction.normalized);
+
             return IsGrounded ? travel : Vector3.zero;
+        }
+
+        // 수평 속도와 타이머만 전송한다. 충돌체 ID를 들고 있지 않아도 복원한 위치와
+        // 바라보는 방향으로 같은 모서리를 찾아 다시 시뮬레이션할 수 있다.
+        private bool AtLedge(Vector3 heading, out Vector3 toward, out Vector3 hang) =>
+            LedgeProbe.Find(controller, transform.position, heading, handReach, handHeight,
+                groundLayers, out toward, out hang);
+
+        private void TryGrab(Vector3 heading)
+        {
+            if (!AtLedge(heading, out var toward, out var hang)) return;
+            controller.Move(hang - transform.position);
+            if ((hang - transform.position).sqrMagnitude > .0025f) return;
+            transform.rotation = Quaternion.LookRotation(toward);
+            planarVelocity = Vector3.zero;
+            coyoteLeft = verticalSpeed = 0;
+            ledgeLeft = hangSeconds;
+        }
+
+        private void Hang(PlayerCommand command, float dt, bool first, Vector3 externalVelocity)
+        {
+            var toward = transform.forward;
+            float input = Vector3.Dot(command.Direction, toward);
+            if (first && command.DivePressed || input < -.4f || ledgeLeft <= dt ||
+                externalVelocity.sqrMagnitude >= .01f || !AtLedge(toward, out _, out _))
+            {
+                // 놓은 직후 같은 벽에 다시 달라붙지 않는다. 바람과 타격도 매달림을 푼다.
+                ledgeLeft = -regrabDelay;
+                planarVelocity = -toward * 1.6f;
+                bufferLeft = 0;
+                return;
+            }
+
+            ledgeLeft -= dt;
+            bool pulling = autoClimbDelay > 0 && input > .55f && hangSeconds - ledgeLeft >= autoClimbDelay;
+            if ((first && command.JumpPressed) || bufferLeft > 0 || pulling)
+            {
+                // 벽 꼭대기로 순간 이동하지 않고 캡슐을 띄워 이동 도중의 충돌과 피격을 유지한다.
+                ledgeLeft = -regrabDelay;
+                bufferLeft = 0;
+                verticalSpeed = Mathf.Sqrt(2f * gravity * (handHeight + climbClearance));
+                planarVelocity = toward * climbSpeed;
+            }
+        }
+
+        private void TryAirJump(Vector3 direction, float height)
+        {
+            var heading = direction.sqrMagnitude > .01f ? direction.normalized : transform.forward;
+            if (allowWallKick && LedgeProbe.Wall(controller, Center, heading, groundLayers, out var away))
+            {
+                planarVelocity = away * wallKickSpeed;
+                transform.rotation = Quaternion.LookRotation(away);
+                ledgeLeft = -regrabDelay;
+            }
+            else if (!allowAirJump) return;
+
+            airJumpUsed = true;
+            verticalSpeed = Mathf.Sqrt(2f * gravity * height * airJumpHeightRatio);
+            bufferLeft = 0;
         }
 
         internal static Vector3 GroundVelocity(Vector3 planar, Vector3 normal)
@@ -351,6 +460,12 @@ namespace WhoPutThatThere
             bool moving = command.Direction.sqrMagnitude > 0f;
             float rate = moving ? airAcceleration : airBraking;
             if (IsGrounded) rate = GroundRate(moving ? acceleration : braking, moving);
+            else if (moving && planarVelocity.sqrMagnitude > .01f)
+            {
+                // 진행 방향을 뒤집을 때만 강하게 잡아 주고 순방향 발판 관성과 무입력 감속은 유지한다.
+                float redirect = .5f * (1f - Vector3.Dot(planarVelocity.normalized, command.Direction.normalized));
+                rate *= 1f + airTurnBoost * redirect;
+            }
             float speed = command.Sprint ? sprintSpeed : walkSpeed;
             if (boosted) speed *= 1f + BoostSpeedPercent * .01f;
             Vector3 target = command.Direction * speed;
@@ -366,7 +481,8 @@ namespace WhoPutThatThere
             if (IsGrounded)
             {
                 // 착지한 틱의 포즈에 즉시 기록한다. 다음 틱에 발판이 사라져도 점프 유예가 남는다.
-                verticalSpeed = 0f;
+                verticalSpeed = ledgeLeft = 0f;
+                airJumpUsed = false;
                 coyoteLeft = coyoteTime;
                 if (!IsDiving) usedDive = false;
             }
@@ -376,6 +492,13 @@ namespace WhoPutThatThere
         private void UpdateGround(out Vector3 normal, Vector3 travel = default)
         {
             normal = Vector3.up;
+            if (IsHanging)
+            {
+                IsGrounded = false;
+                support = null;
+                surface = null;
+                return;
+            }
             float radius = controller.radius * 0.92f;
             float lift = controller.skinWidth + 0.1f;
             Vector3 feet = transform.TransformPoint(controller.center) - Vector3.up * (controller.height * 0.5f);

@@ -16,7 +16,7 @@ namespace WhoPutThatThere.Tests
         [SetUp]
         public void SetUp()
         {
-            // 시드 5958의 첫 참가자에게 포털과 가짜 바닥이 함께 배정된다.
+            // 시드 57100의 첫 참가자에게 포털과 가짜 바닥이 함께 배정된다.
             host = Create(true);
             host.Host("방장", 0, 0);
             Assert.That(host.State, Is.EqualTo(RoomState.Lobby), host.Message);
@@ -31,7 +31,7 @@ namespace WhoPutThatThere.Tests
 
         private RoomSession Create(bool isHost = false)
         {
-            var room = isHost ? new RoomSession(5958) : new RoomSession();
+            var room = isHost ? new RoomSession(57100) : new RoomSession();
             sessions.Add(room);
             var field = new BuildField();
             field.AddDeck(-10f, 10f, 10f, 30f, 0f);
@@ -80,9 +80,9 @@ namespace WhoPutThatThere.Tests
 
         private static DeviceKind[] Hand(RoomSession room) => room.Players[room.LocalSlot].Cards;
 
-        // 빈틈 전용 장치는 두 종류뿐이므로 세 장 중 한 장은 반드시 상판에 놓인다.
+        // 이 시험 시드의 카드 중 빈틈 전용 장치를 건너뛴다.
         private static DeviceKind DeckCard(RoomSession room) => Array.Find(Hand(room),
-            kind => kind != DeviceKind.MovingPlatform && kind != DeviceKind.FakeFloor);
+            kind => kind != DeviceKind.MovingPlatform && kind != DeviceKind.FakeFloor && kind != DeviceKind.BlinkPlatform);
 
         [Test]
         public void DealSendsOnlyOwnThreeUniqueCardsAndHostSettings()
@@ -450,10 +450,16 @@ namespace WhoPutThatThere.Tests
             {
                 int slot = session.LocalSlot;
                 var kind = Array.Find(Hand(session), card => card != DeviceKind.MovingPlatform &&
-                    card != DeviceKind.FakeFloor && card != DeviceKind.TeleportPortal);
-                // 남은 세 장의 조합은 이동 발판, 가짜 바닥, 포털뿐이다. 가짜 바닥은 상판 옆에 놓는다.
+                    card != DeviceKind.FakeFloor && card != DeviceKind.BlinkPlatform &&
+                    card != DeviceKind.MovingWall && card != DeviceKind.TeleportPortal);
+                // 긴 이동 경로를 차지하는 장치나 포털 대신 옆길의 발판을 고른다.
                 if (kind == default)
-                    session.Place(DeviceKind.FakeFloor, slot < 8 ? -11 : 11, 11 + slot % 8 * 2.5f, 0, 0, 0);
+                {
+                    kind = Array.Find(Hand(session), card => card == DeviceKind.FakeFloor || card == DeviceKind.BlinkPlatform);
+                    if (kind == DeviceKind.MovingPlatform)
+                        session.Place(kind, -7, 32, 1, 0, 0);
+                    else session.Place(kind, slot < 8 ? -11 : 11, 11 + slot % 8 * 2.5f, 0, 0, 0);
+                }
                 else
                     session.Place(kind, -8 + slot % 4 * 5, 12 + slot / 4 * 5, 0, 0, 0);
             }

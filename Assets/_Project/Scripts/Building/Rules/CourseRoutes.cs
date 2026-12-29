@@ -8,6 +8,44 @@ namespace WhoPutThatThere
         public static CourseLayout Descent() => Make(-1);
         public static CourseLayout Straight() => Make(0);
 
+        public const string TowerName = "태엽 나선탑";
+
+        // 네 개의 6m 경사로마다 8m 높이의 평지를 만난다. 한 바퀴마다 32m씩 상승한다.
+        // 같은 XZ의 바닥들이 실제로 포개지며 임의의 위치로 순간 이동하는 구간은 없다.
+        public static CourseLayout Tower()
+        {
+            var map = CourseLayout.Empty();
+            map.Name = TowerName;
+            map.Tiles[0] = CourseTile.At(TileKind.Start, 0, -4);
+            int x = 0, z = 0, height = 0;
+            for (int side = 0; side < 25; ++side)
+            {
+                int turn = side % 4;
+                int dx = turn == 1 ? 1 : turn == 3 ? -1 : 0;
+                int dz = turn == 0 ? 1 : turn == 2 ? -1 : 0;
+                int tint = 1 + side % 7;
+                for (int j = 0; j < 4; ++j)
+                {
+                    int distance = 7 + j * 6;
+                    map.Tiles.Add(CourseTile.At(j % 2 == 0 ? TileKind.Ramp : TileKind.Stairs,
+                        x + dx * distance, z + dz * distance, height, turn, tint).Sized(6, 6));
+                    height += 2;
+                }
+                x += dx * 32;
+                z += dz * 32;
+                if (side == 24)
+                {
+                    map.Tiles[1] = CourseTile.At(TileKind.Finish, x + dx * 4, z + dz * 4, height, turn);
+                    break;
+                }
+                int next = (turn + 1) % 4;
+                map.Tiles.Add(CourseTile.At(TileKind.Deck, x, z, height, next).Sized(8, 8));
+                map.Tiles.Add(CourseTile.At(TileKind.Railing, x + dx * 4, z + dz * 4, height, next));
+                if (side % 3 == 2) map.Tiles.Add(CourseTile.At(TileKind.Checkpoint, x, z, height, next));
+            }
+            return map;
+        }
+
         private static CourseLayout Make(int direction)
         {
             var map = CourseLayout.Empty();

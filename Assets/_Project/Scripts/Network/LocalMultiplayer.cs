@@ -109,6 +109,7 @@ namespace WhoPutThatThere
                 return true;
             }
             if (Room.State != RoomState.Racing || race == null || race.RaceId != Room.RaceId) return false;
+            workshop.RecordClear();
             Room.SetLabPlaying(false);
             return true;
         }
@@ -223,7 +224,11 @@ namespace WhoPutThatThere
                     else if (Room.State == RoomState.Racing)
                     {
                         if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F2)) ToggleLabPlay();
-                        else if (Input.GetKeyDown(KeyCode.T)) Room.SetLabPlaying(true);
+                        else if (Input.GetKeyDown(KeyCode.T))
+                        {
+                            workshop.RecordClear();
+                            Room.SetLabPlaying(true);
+                        }
                     }
                 }
                 else if (Input.GetKeyDown(KeyCode.F2)) Leave();
@@ -253,7 +258,7 @@ namespace WhoPutThatThere
                     solo.Runner.Respawn(solo.Course.Spawn.position, solo.Course.Spawn.rotation);
                     if (!building) building = gameObject.AddComponent<BuildController>();
                     building.enabled = true;
-                    building.Configure(Room, Lens, practiceHud.KoreanFont);
+                    building.Configure(Room, Lens, practiceHud.KoreanFont, terrain);
                     if (Room.IsLab) building.AttachWorkshop(this, terrain, workshop);
                     buildingRace = Room.RaceId;
                     construction = new CourseDevices(Room);
@@ -264,6 +269,8 @@ namespace WhoPutThatThere
                     construction.Dispose();
                 }
                 construction.AddApproved();
+                building.RefreshLayers(changed);
+                construction.SetCeiling(building.Ceiling);
                 renderedDevices = Room.Devices.Count;
                 return;
             }

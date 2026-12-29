@@ -20,7 +20,7 @@ namespace WhoPutThatThere.Tests
         public void Start()
         {
             // 실제 카드 배부와 응답까지 왕복하되 마우스 대신 월드 좌표로 커서를 지정한다.
-            host = new RoomSession(5958);
+            host = new RoomSession(57100);
             client = new RoomSession();
             var field = new BuildField();
             field.AddDeck(-10, 10, 10, 30, .5f);
@@ -127,7 +127,7 @@ namespace WhoPutThatThere.Tests
             build.Select(portal);
             build.AimAt(Entry, true);
             var deck = Array.Find(host.Players[0].Cards, kind =>
-                kind != DeviceKind.MovingPlatform && kind != DeviceKind.FakeFloor);
+                kind != DeviceKind.MovingPlatform && kind != DeviceKind.FakeFloor && kind != DeviceKind.BlinkPlatform);
             host.Place(deck, 0, 20, 0, 7, 20);
             Until(() => client.Devices.Count == 1);
             Assert.That(build.AimAt(Exit, true), Is.False);
@@ -196,6 +196,31 @@ namespace WhoPutThatThere.Tests
                 Assert.That(lens.transform.position, Is.EqualTo(start));
                 Assert.That(Quaternion.Angle(lens.transform.rotation, rotation), Is.LessThan(.1f));
             }
+        }
+
+        [Test]
+        public void FlightAcceleratesMovesBothWaysAndRestoresCameraWithoutMovingRunner()
+        {
+            var pose = client.Players[1].Pose;
+            Assert.That(build.Flying, Is.False);
+            build.ToggleFlight();
+            Assert.That(build.Flying, Is.True);
+            Vector3 initial = lens.transform.position;
+            for (int i = 0; i < 10; ++i) build.Fly(Vector3.up, 0, true, .025f, default);
+            Assert.That(lens.transform.position.y, Is.GreaterThan(initial.y + 6));
+            for (int i = 0; i < 40; ++i) build.Fly(Vector3.down, 0, false, .025f, default);
+            Assert.That(lens.transform.position.y, Is.LessThan(initial.y));
+            build.ToggleFlight();
+            Assert.That(lens.orthographic, Is.True);
+            Assert.That(client.Players[1].Pose, Is.EqualTo(pose));
+            build.TurnPage(-1);
+            Assert.That(build.ShopPage, Is.EqualTo(2));
+            build.TurnPage(1);
+            Assert.That(build.ShopPage, Is.Zero);
+            build.enabled = false;
+            Assert.That(lens.transform.position, Is.EqualTo(Vector3.zero));
+            Assert.That(lens.orthographic, Is.False);
+            Assert.That(lens.farClipPlane, Is.EqualTo(1000).Within(.01));
         }
     }
 }

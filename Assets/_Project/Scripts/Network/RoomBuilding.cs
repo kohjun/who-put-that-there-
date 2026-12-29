@@ -96,22 +96,22 @@ namespace WhoPutThatThere
 
         // 카드 선택은 바꿀 수 있다. 설치 요청이 승인되는 순간에만 소유권과 횟수를 확정한다.
         public bool CanPlace(DeviceKind kind, float x, float z, int rotation, float exitX, float exitZ,
-            out PlacedDevice placement, out string reason)
+            out PlacedDevice placement, out string reason, float y = 0, float exitY = 0)
         {
-            var request = Request(kind, x, z, rotation, exitX, exitZ);
+            var request = Request(kind, x, z, rotation, exitX, exitZ, y, exitY);
             return CheckRequest(LocalSlot, request, float.IsNaN(exitX) && float.IsNaN(exitZ),
                 out placement, out reason);
         }
 
         private static PlacedDevice Request(DeviceKind kind, float x, float z, int rotation,
-            float exitX, float exitZ) => new PlacedDevice
+            float exitX, float exitZ, float y, float exitY) => new PlacedDevice
         {
-            Kind = kind, Position = new Vector3(x, 0, z), Rotation = rotation,
-            Exit = new Vector3(exitX, 0, exitZ)
+            Kind = kind, Position = new Vector3(x, y, z), Rotation = rotation,
+            Exit = new Vector3(exitX, exitY, exitZ)
         };
 
         private bool CheckRequest(int slot, PlacedDevice request, bool entryOnly,
-            out PlacedDevice result, out string reason)
+            out PlacedDevice result, out string reason, bool exact = false)
         {
             request.Owner = IsLab ? -1 : slot;
             request.Round = Round;
@@ -129,14 +129,23 @@ namespace WhoPutThatThere
                 devices.Count >= MaxDevices) return false;
             if (CreditBuild && Players[slot].Credits < DeviceCost(request.Kind))
             {
-                reason = "남은 크레딧이 부족합니다.";
+                reason = "남은 설치 코인이 부족합니다.";
                 return false;
             }
-            return field.Validate(request, specs, devices, entryOnly, out result, out reason);
+            // Y는 쌓인 층을 고르는 단서다. 실제 높이는 호스트의 지형만 신뢰한다.
+            if (!float.IsFinite(request.Position.Y) || !float.IsFinite(request.Exit.Y)) return false;
+            return field.Validate(request, specs, devices, entryOnly, out result, out reason, exact && Layout?.IsCustom == true);
         }
 
-        public void Place(DeviceKind kind, float x, float z, int rotation, float exitX, float exitZ) =>
-            SubmitBuild(false, Request(kind, x, z, rotation, exitX, exitZ));
+        // 평면 좌표만 넘기는 기존 호출도 먼저 지형을 조회해 정확한 층을 지정한다.
+        public void Place(DeviceKind kind, float x, float z, int rotation, float exitX, float exitZ)
+        {
+            CanPlace(kind, x, z, rotation, exitX, exitZ, out var preview, out _);
+            Place(kind, x, z, rotation, exitX, exitZ, preview.Position.Y, preview.Exit.Y);
+        }
+
+        public void Place(DeviceKind kind, float x, float z, int rotation, float exitX, float exitZ, float y, float exitY) =>
+            SubmitBuild(false, Request(kind, x, z, rotation, exitX, exitZ, y, exitY));
 
         public void SkipBuild() => SubmitBuild(true, default);
 
@@ -147,7 +156,7 @@ namespace WhoPutThatThere
             if (IsLab)
             {
                 if (skip) return;
-                if (CheckRequest(0, request, false, out var placed, out string reason))
+                if (CheckRequest(0, request, false, out var placed, out string reason, true))
                 {
                     devices.Add(placed);
                     Layout.Devices.Add(placed);
@@ -172,6 +181,8 @@ namespace WhoPutThatThere
                 writer.Write(request.Position.Z);
                 writer.Write(request.Exit.X);
                 writer.Write(request.Exit.Z);
+                writer.Write(request.Position.Y);
+                writer.Write(request.Exit.Y);
             }
             Send(0, output.ToArray());
         }
@@ -186,7 +197,7 @@ namespace WhoPutThatThere
                 var kind = (DeviceKind)reader.ReadByte();
                 int rotation = reader.ReadInt32();
                 request = Request(kind, reader.ReadSingle(), reader.ReadSingle(), rotation,
-                    reader.ReadSingle(), reader.ReadSingle());
+                    reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle(), reader.ReadSingle());
             }
             // 형식이 잘못된 패킷이 이미 승인된 장치를 남기지 않도록 상태를 바꾸기 전에 검사한다.
             if (reader.BaseStream.Position != reader.BaseStream.Length) throw new InvalidDataException();
@@ -197,8 +208,8 @@ namespace WhoPutThatThere
         {
             if (Players[slot].Built || BuildRemaining <= 0) return;
             PlacedDevice placed = default;
-            // 네트워크 입력에는 높이와 소유자가 없다. 직전 요청이 예약한 면적까지 포함해 재검사한다.
-            if (!skip && !CheckRequest(slot, request, false, out placed, out string reason))
+            // 네트워크 입력에는 소유자가 없다. 직전 요청이 예약한 면적까지 포함해 재검사한다.
+            if (!skip && !CheckRequest(slot, request, false, out placed, out string reason, true))
             {
                 if (slot == 0) BuildMessage = reason;
                 else

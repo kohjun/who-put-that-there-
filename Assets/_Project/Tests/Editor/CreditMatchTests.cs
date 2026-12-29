@@ -150,7 +150,7 @@ namespace WhoPutThatThere.Tests
             // UI 미리보기를 통과하지 못하는 요청도 소켓에서 다시 거절한다.
             Assert.That(guest.CanPlace(DeviceKind.RotatingHammer, 0, 30, 0, 0, 0,
                 out _, out var reason), Is.False);
-            Assert.That(reason, Does.Contain("크레딧"));
+            Assert.That(reason, Does.Contain("설치 코인"));
             guest.Place(DeviceKind.RotatingHammer, 0, 30, 0, 0, 0);
             Until(() => !guest.BuildPending);
             Assert.That(guest.BuildMessage, Is.EqualTo(reason));
@@ -455,6 +455,68 @@ namespace WhoPutThatThere.Tests
             }
             Until(() => guest.State == RoomState.FinalResult);
             Assert.That(guest.Devices.Count, Is.EqualTo(RoomSession.MaxDevices));
+        }
+
+        [TestCase(true, 15, 90)]
+        [TestCase(false, 10, 600)]
+        public void ComboProtectionAndFirstFinishReplicate(bool enabled, int expected, int remaining)
+        {
+            var options = MatchOptions.Default;
+            options.Combos = options.ShortFinish = enabled;
+            Assert.That(host.SetOptions(options), Is.True);
+            Begin();
+            for (int i = 0; i < 4; ++i) host.Place(DeviceKind.IceFloor, i * 3, 20, 0, 0, 0);
+            Race();
+            Assert.That(guest.Options.Combos, Is.EqualTo(enabled));
+            Assert.That(guest.Options.ShortFinish, Is.EqualTo(enabled));
+            var effects = new DeviceSimulation(host);
+            void Slide(int index, int tick)
+            {
+                var pose = new RunnerPose
+                {
+                    Grounded = true, Position = host.Devices[index].Position, Velocity = Vector3.UnitX
+                };
+                effects.Resolve(tick, 1, ref pose, out _);
+            }
+
+            Slide(0, 1);
+            Slide(0, 2);
+            Slide(1, 3);
+            Assert.That(host.Players[0].HitPoints, Is.EqualTo(expected));
+            host.SetResult(1, default, true, false, false, 30);
+            Slide(2, 90);
+            host.Publish(90);
+            Until(() => guest.SnapshotTick == 90);
+            Assert.That(guest.Players[1].ProtectedUntil, Is.EqualTo(90));
+            Assert.That(guest.Players[0].HitPoints, Is.EqualTo(expected));
+            Slide(2, 91);
+            Slide(3, 182);
+            host.SetResult(0, default, false, false, true, 183);
+            host.Publish(183);
+            Until(() => guest.SnapshotTick == 183);
+            Assert.That(guest.Players[0].HitPoints, Is.EqualTo(expected + 10), "복귀 또는 3초가 지나면 연쇄 종료");
+            Assert.That(guest.Remaining, Is.EqualTo(remaining).Within(.01));
+        }
+
+        [Test]
+        public void SharedCoordinatesOnDifferentFloorsRequireRealHeightsAndChargeOnce()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 0, 35, 0, 0, 2));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 0, 35, 200, 0, 6));
+            Assert.That(host.SelectCourse(map, out var reason), Is.True, reason);
+            Begin();
+            Assert.That(guest.Layout.Tiles, Is.EqualTo(map.Tiles));
+            guest.Place(DeviceKind.IceFloor, 0, 35, 0, 0, 0, 125, 0);
+            Until(() => !guest.BuildPending);
+            Assert.That(host.Devices, Is.Empty);
+            Assert.That(guest.Players[1].Credits, Is.EqualTo(8));
+            host.Place(DeviceKind.IceFloor, 0, 35, 0, 0, 0, 0, 0);
+            guest.Place(DeviceKind.IceFloor, 0, 35, 0, 0, 0, 200, 0);
+            Until(() => !guest.BuildPending && guest.Devices.Count == 2);
+            Assert.That(guest.Devices, Is.EqualTo(host.Devices));
+            Assert.That(guest.Devices[1].Position.Y, Is.EqualTo(200));
+            Assert.That(guest.Players[1].Credits, Is.EqualTo(6));
         }
     }
 }

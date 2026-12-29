@@ -245,6 +245,99 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void NewDevicesHaveNonzeroCostsAndInvalidTimingIsRejected()
+        {
+            Assert.That(DeviceSpec.Count, Is.EqualTo(25));
+            foreach (DeviceKind kind in Enum.GetValues(typeof(DeviceKind)))
+            {
+                Assert.That(DeviceSpec.Default(kind).Valid(kind), Is.True, kind.ToString());
+                Assert.That(RoomSession.DeviceCost(kind), Is.InRange(MatchOptions.MinCredits, MatchOptions.MaxCredits));
+            }
+            foreach (var kind in new[] { DeviceKind.BlinkPlatform, DeviceKind.Laser,
+                DeviceKind.Crusher, DeviceKind.ElectricFloor })
+            {
+                var spec = DeviceSpec.Default(kind);
+                spec.Restore = 0;
+                Assert.That(spec.Valid(kind), Is.False);
+            }
+        }
+
+        [Test]
+        public void PunchOnlyStrikesOnOutwardTravelWhileWallPushesBackOnReturn()
+        {
+            var glove = Device(DeviceKind.Punch);
+            var wall = Device(DeviceKind.MovingWall);
+            int until = 0;
+            var runner = Standing(z: 2);
+            Assert.That(glove.Apply(20, 0, ref runner, ref until, true), Is.False);
+            Assert.That(glove.Apply(40, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.Z, Is.EqualTo(13));
+            runner = Standing(z: 2);
+            Assert.That(wall.Apply(60, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.Z, Is.EqualTo(-8));
+        }
+
+        [TestCase(DeviceKind.Crusher)]
+        [TestCase(DeviceKind.ElectricFloor)]
+        [TestCase(DeviceKind.Laser)]
+        public void TimedTrapsOnlyStrikeDuringTheirActivePhase(DeviceKind kind)
+        {
+            var trap = Device(kind);
+            var runner = Standing(z: kind == DeviceKind.Laser ? 3 : 0);
+            int until = 0;
+            Assert.That(trap.At(45).Solid, Is.False);
+            Assert.That(trap.Apply(45, 0, ref runner, ref until, true), Is.False);
+            Assert.That(trap.At(60).Solid, Is.True);
+            Assert.That(trap.Apply(60, 0, ref runner, ref until, false), Is.False);
+            Assert.That(trap.Apply(60, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Stun, Is.GreaterThan(0));
+            Assert.That(trap.Apply(61, 0, ref runner, ref until, true), Is.False);
+        }
+
+        [TestCase(DeviceKind.SpeedPad)]
+        [TestCase(DeviceKind.Banana)]
+        [TestCase(DeviceKind.ElectricFloor)]
+        [TestCase(DeviceKind.Laser)]
+        [TestCase(DeviceKind.Saw)]
+        public void JumpingClearsLowHazardsAndFloorSwitches(DeviceKind kind)
+        {
+            var trap = Device(kind);
+            var runner = new RunnerPose { Position = Vector3.UnitY * 1.2f };
+            int until = 0;
+            Assert.That(trap.Apply(1, 0, ref runner, ref until, true), Is.False);
+        }
+
+        [Test]
+        public void BumperPreservesTangentAndReflectsBothSides()
+        {
+            var wall = Device(DeviceKind.Bumper);
+            int until = 0;
+            for (int slot = 0; slot <= 1; ++slot)
+            {
+                int side = slot == 0 ? -1 : 1;
+                var runner = Standing(z: side * .25f);
+                runner.Planar = new Vector3(4, 0, -18 * side);
+                Assert.That(wall.Apply(0, slot, ref runner, ref until, true), Is.True);
+                Assert.That(runner.Planar, Is.EqualTo(new Vector3(4, 0, 18 * side)));
+            }
+        }
+
+        [Test]
+        public void BlinkAndGravityAreIndependentOfPersonalContacts()
+        {
+            var deck = Device(DeviceKind.BlinkPlatform);
+            Assert.That(deck.At(71).Shaking && deck.At(71).Solid, Is.True);
+            Assert.That(deck.At(72).Solid, Is.False);
+            Assert.That(deck.At(102).Solid, Is.True);
+            var hole = Device(DeviceKind.BlackHole);
+            Assert.That(hole.FieldVelocity(Standing()), Is.EqualTo(Vector3.Zero));
+            Assert.That(hole.FieldVelocity(Standing(4)), Is.EqualTo(Vector3.Zero));
+            Assert.That(hole.FieldVelocity(Standing(1)).X, Is.LessThan(0));
+            Assert.That(hole.FieldVelocity(new RunnerPose { Position = new Vector3(1, 5, 0) }),
+                Is.EqualTo(Vector3.Zero));
+        }
+
+        [Test]
         public void AirborneRunnerIsPushedByTheFanButNotByTheBelt()
         {
             var fan = Device(DeviceKind.Fan, 1);

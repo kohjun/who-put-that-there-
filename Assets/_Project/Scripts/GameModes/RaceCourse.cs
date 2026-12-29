@@ -45,7 +45,7 @@ namespace WhoPutThatThere
         public float Progress(Vector3 position)
         {
             Vector3 route = goal.transform.TransformPoint(goal.center) - spawn.position;
-            route.y = 0;
+            if (Mathf.Abs(route.y) < 2) route.y = 0;
             return Mathf.Clamp01(Vector3.Dot(position - spawn.position, route) /
                                  Mathf.Max(route.sqrMagnitude, 0.001f));
         }

@@ -6,7 +6,9 @@ namespace WhoPutThatThere
     public enum DeviceKind : byte
     {
         MovingPlatform, RotatingHammer, TeleportPortal, FakeFloor, JumpPad, IceFloor,
-        Fan, Conveyor, Cannon, Mine, Turntable, Pendulum
+        Fan, Conveyor, Cannon, Mine, Turntable, Pendulum,
+        Punch, Crusher, ElectricFloor, SpeedPad, Banana, BlackHole, Lava,
+        BlinkPlatform, Laser, Saw, StickyFloor, Bumper, MovingWall
     }
 
     public struct PlacedDevice
@@ -20,7 +22,7 @@ namespace WhoPutThatThere
     [Serializable]
     public struct DeviceSpec
     {
-        public const int Count = (int)DeviceKind.Pendulum + 1;
+        public const int Count = (int)DeviceKind.MovingWall + 1;
         public float Width, Depth, Travel, Speed, ArmLength, AngularSpeed;
         public float Force, Lift, Stun, Cooldown, Delay, Restore, Steering, Braking;
 
@@ -96,6 +98,82 @@ namespace WhoPutThatThere
                     data.Stun = .35f;
                     data.Cooldown = .8f;
                     break;
+                case DeviceKind.Punch:
+                    data.Travel = 3;
+                    data.Speed = 6;
+                    data.Force = 13;
+                    data.Lift = 3;
+                    data.Stun = .3f;
+                    data.Cooldown = .75f;
+                    break;
+                case DeviceKind.Crusher:
+                    data.Delay = .5f;
+                    data.Restore = 1.5f;
+                    data.Stun = .65f;
+                    data.Cooldown = 1;
+                    break;
+                case DeviceKind.ElectricFloor:
+                    data.Delay = .8f;
+                    data.Restore = 1.2f;
+                    data.Stun = .55f;
+                    data.Cooldown = 1;
+                    break;
+                case DeviceKind.SpeedPad:
+                    data.Force = 18;
+                    data.Cooldown = .6f;
+                    break;
+                case DeviceKind.Banana:
+                    data.Width = data.Depth = 1.2f;
+                    data.Force = 9;
+                    data.Stun = .55f;
+                    data.Cooldown = 1;
+                    break;
+                case DeviceKind.BlackHole:
+                    data.ArmLength = 3.8f;
+                    data.Speed = 5.5f;
+                    break;
+                case DeviceKind.Lava:
+                    break;
+                case DeviceKind.BlinkPlatform:
+                    data.Delay = 2.4f;
+                    data.Restore = 1;
+                    break;
+                case DeviceKind.Laser:
+                    data.Travel = 6;
+                    data.Delay = 1;
+                    data.Restore = 1;
+                    data.Force = 8;
+                    data.Lift = 2;
+                    data.Stun = .3f;
+                    data.Cooldown = 1;
+                    break;
+                case DeviceKind.Saw:
+                    data.Width = data.Depth = 2;
+                    data.AngularSpeed = 290;
+                    data.Force = 10;
+                    data.Lift = 3;
+                    data.Stun = .3f;
+                    data.Cooldown = .7f;
+                    break;
+                case DeviceKind.StickyFloor:
+                    data.Steering = .32f;
+                    break;
+                case DeviceKind.Bumper:
+                    data.Depth = .7f;
+                    data.Force = 12;
+                    data.Lift = 4;
+                    data.Stun = .17f;
+                    data.Cooldown = .4f;
+                    break;
+                case DeviceKind.MovingWall:
+                    data.Depth = .65f;
+                    data.Travel = 4;
+                    data.Speed = 3;
+                    data.Force = 8;
+                    data.Lift = 1;
+                    data.Stun = .22f;
+                    data.Cooldown = .45f;
+                    break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
             return data;
@@ -103,6 +181,7 @@ namespace WhoPutThatThere
 
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
 
+        private bool Cycles() => Delay >= .1f && Delay <= 60 && Restore >= .1f && Restore <= 60;
         private bool Spins() => Math.Abs(AngularSpeed) > 0 && Math.Abs(AngularSpeed) <= 720;
         private bool Hits() => Stun >= 0 && Stun <= 10 && Force > 0 && Force <= 60 &&
             Lift >= 0 && Lift <= 40 && Cooldown >= .1f && Cooldown <= 60;
@@ -133,6 +212,23 @@ namespace WhoPutThatThere
                 case DeviceKind.JumpPad:
                     return Force >= 0 && Force <= 60 && Lift > 0 && Lift <= 40 && Cooldown >= .1f && Cooldown <= 60;
                 case DeviceKind.IceFloor: return Steering >= 0 && Steering <= 1 && Braking >= 0 && Braking <= 1;
+                case DeviceKind.Punch:
+                case DeviceKind.MovingWall:
+                    return Travel > 0 && Travel <= 12 && Speed > 0 && Speed <= 15 && Hits();
+                case DeviceKind.Crusher:
+                case DeviceKind.ElectricFloor:
+                    return Cycles() && Stun > 0 && Stun <= 10 && Cooldown >= .1f && Cooldown <= 60;
+                case DeviceKind.SpeedPad:
+                    return Force > 0 && Force <= 60 && Cooldown >= .1f && Cooldown <= 60;
+                case DeviceKind.Banana:
+                case DeviceKind.Bumper: return Hits();
+                case DeviceKind.BlackHole:
+                    return ArmLength >= .5f && ArmLength <= 6 && Speed > 0 && Speed <= 15;
+                case DeviceKind.Lava: return true;
+                case DeviceKind.BlinkPlatform: return Cycles();
+                case DeviceKind.Laser: return Travel > 0 && Travel <= 24 && Cycles() && Hits();
+                case DeviceKind.Saw: return Width == Depth && Spins() && Hits();
+                case DeviceKind.StickyFloor: return Steering > 0 && Steering < 1;
                 default: return false;
             }
         }

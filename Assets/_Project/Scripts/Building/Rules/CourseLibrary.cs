@@ -7,7 +7,7 @@ namespace WhoPutThatThere
     // 슬롯 번호만 파일명에 쓴다. 방에서 받은 코스는 직접 저장을 선택하기 전까지 메모리에만 둔다.
     public sealed class CourseLibrary
     {
-        public const int Slots = 6;
+        public const int Slots = 30;
         private readonly string folder;
         public CourseLibrary(string dataPath) => folder = Path.Combine(dataPath, "Courses");
 
@@ -62,7 +62,7 @@ namespace WhoPutThatThere
             }
         }
 
-        // 기존 여섯 장치는 그대로 두고 오른쪽 경로와 합류 지점 이후에 새 장치를 배치한다.
+        // 기존 열두 장치 순서를 보존한다. 실험실에서 보호 구역까지 각 경로를 직접 주행할 수 있다.
         public static CourseLayout Showcase()
         {
             var course = new CourseLayout { Name = "장치 실험실" };
@@ -84,6 +84,19 @@ namespace WhoPutThatThere
             Add(DeviceKind.Mine, 3, 74);
             Add(DeviceKind.Turntable, 0, 84);
             Add(DeviceKind.Pendulum, 0, 91, rotation: 1);
+            Add(DeviceKind.Punch, -6, 27, rotation: 1);
+            Add(DeviceKind.Crusher, 7, 26);
+            Add(DeviceKind.ElectricFloor, -4, 32);
+            Add(DeviceKind.SpeedPad, 6, 33);
+            Add(DeviceKind.Banana, -2, 18);
+            Add(DeviceKind.BlackHole, 10, 73);
+            Add(DeviceKind.Lava, -4, 89);
+            Add(DeviceKind.BlinkPlatform, 0, 37);
+            Add(DeviceKind.Laser, -12, 76, rotation: 1);
+            Add(DeviceKind.Saw, 6, 90);
+            Add(DeviceKind.StickyFloor, 0, 76);
+            Add(DeviceKind.Bumper, 6, 82, rotation: 3);
+            Add(DeviceKind.MovingWall, -13, 27, rotation: 1);
             return course;
         }
     }

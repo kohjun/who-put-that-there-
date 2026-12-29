@@ -18,6 +18,9 @@ namespace WhoPutThatThere
         public float Stun;
         public float Dive;
         public float Recovery;
+        // 양수는 매달림 잔여 시간, 음수는 다시 잡을 수 있을 때까지의 대기 시간이다.
+        public float Ledge;
+        public bool AirJumpUsed;
         public bool Grounded;
         public bool UsedDive;
     }

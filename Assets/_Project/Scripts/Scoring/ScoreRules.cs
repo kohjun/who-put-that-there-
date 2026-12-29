@@ -20,6 +20,7 @@ namespace WhoPutThatThere
         public int Failed = 0;
         public int Hit = 5;
         public int HitCap = 30;
+        public int Combo = 5;
         public int Trap = 20;
         public int TrapCap = 60;
         public int LeaderBonus = 30;

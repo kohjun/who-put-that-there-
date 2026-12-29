@@ -16,10 +16,16 @@ namespace WhoPutThatThere
             Buffer = 4096, Stun = 8192, Dive = 16384, Recovery = 32768
         }
 
+        [Flags]
+        private enum Traversal : byte
+        {
+            Ledge = 1, AirJumpUsed = 2
+        }
+
         private void WriteSnapshot()
         {
             // 장치 8개당 1바이트. 발동한 장치만 틱을 덧붙인다.
-            // 560개 전부 발동하고 16명 각각의 선택 필드를 모두 쓴 상한도 13 + 70 + 2240 + 16 × 94 = 3827바이트다.
+            // 560개 전부 발동하고 16명 각각의 선택 필드를 모두 쓴 상한도 13 + 70 + 2240 + 16 × 101 = 3939바이트다.
             for (int start = 0; start < devices.Count; start += 8)
             {
                 int count = Math.Min(8, devices.Count - start);
@@ -75,6 +81,12 @@ namespace WhoPutThatThere
             writer.Write(player.Acknowledged);
             writer.Write((ushort)player.HitPoints);
             writer.Write((byte)(player.CheckpointIndex + 1));
+            writer.Write((ushort)player.ProtectedUntil);
+            Traversal traversal = 0;
+            if (pose.Ledge != 0) traversal |= Traversal.Ledge;
+            if (pose.AirJumpUsed) traversal |= Traversal.AirJumpUsed;
+            writer.Write((byte)traversal);
+            if ((traversal & Traversal.Ledge) != 0) RoomProtocol.WriteFloat(writer, pose.Ledge);
             if ((fields & Fields.Respawns) != 0) writer.Write(player.Respawns);
             if ((fields & Fields.Falls) != 0) writer.Write(player.Falls);
             if ((fields & Fields.Finished) != 0) writer.Write((byte)player.FinishPlace);
@@ -107,6 +119,11 @@ namespace WhoPutThatThere
             if (checkpoint >= 0 && (Layout == null || checkpoint >= Layout.Tiles.Count ||
                 Layout.Tiles[checkpoint].Kind != TileKind.Checkpoint)) throw new InvalidDataException();
             player.CheckpointIndex = checkpoint;
+            player.ProtectedUntil = reader.ReadUInt16();
+            var traversal = (Traversal)reader.ReadByte();
+            if ((traversal & ~(Traversal.Ledge | Traversal.AirJumpUsed)) != 0) throw new InvalidDataException();
+            float ledge = (traversal & Traversal.Ledge) != 0 ? RoomProtocol.ReadFloat(reader) : 0;
+            if (ledge < -1 || ledge > 5) throw new InvalidDataException();
             player.Respawns = (fields & Fields.Respawns) != 0 ? ReadCount(reader) : 0;
             player.Falls = (fields & Fields.Falls) != 0 ? ReadCount(reader) : 0;
             player.FinishPlace = (fields & Fields.Finished) != 0 ? reader.ReadByte() : 0;
@@ -123,6 +140,8 @@ namespace WhoPutThatThere
 
             var pose = new RunnerPose
             {
+                Ledge = ledge,
+                AirJumpUsed = (traversal & Traversal.AirJumpUsed) != 0,
                 Grounded = (fields & Fields.Grounded) != 0,
                 UsedDive = (fields & Fields.UsedDive) != 0,
                 Position = RoomProtocol.ReadVector(reader),

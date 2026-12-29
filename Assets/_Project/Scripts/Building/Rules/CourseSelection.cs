@@ -89,7 +89,7 @@ namespace WhoPutThatThere
         {
             float x = point.X - pivot.X, z = point.Z - pivot.Z;
             for (int i = 0; i < turns; ++i) (x, z) = (z, -x);
-            return new Vector3(pivot.X + x + offset.X, point.Y, pivot.Z + z + offset.Z);
+            return new Vector3(pivot.X + x + offset.X, point.Y + offset.Y, pivot.Z + z + offset.Z);
         }
 
         // 잘못된 위치도 빨간 미리보기를 그릴 수 있게 후보를 돌려준다.
@@ -110,7 +110,7 @@ namespace WhoPutThatThere
 
             turns &= 3;
             var pivot = Pivot(source);
-            var offset = new Vector3(dxHalf * BuildField.Grid, 0, dzHalf * BuildField.Grid);
+            var offset = new Vector3(dxHalf * BuildField.Grid, dy, dzHalf * BuildField.Grid);
             candidate = source.Clone();
             for (int i = 0; i < source.Tiles.Count; ++i)
             {

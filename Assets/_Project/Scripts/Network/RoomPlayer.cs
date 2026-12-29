@@ -34,6 +34,7 @@ namespace WhoPutThatThere
         public int Credits { get; internal set; }
         public int CheckpointIndex { get; internal set; } = -1;
         public int HitPoints { get; internal set; }
+        public int ProtectedUntil { get; internal set; }
         public int Score { get; internal set; }
         public ScoreBreakdown Breakdown { get; internal set; }
         public int RoundScore => Breakdown.Total;
@@ -50,6 +51,8 @@ namespace WhoPutThatThere
         public RunnerPose Pose { get; internal set; }
         public int Acknowledged { get; internal set; }
 
+        internal int LastHitOwner = -1;
+        internal int LastHitAt;
         internal int Peer;
         private readonly Queue<MoveInput> inputs = new Queue<MoveInput>();
         private MoveInput previous;
@@ -99,7 +102,9 @@ namespace WhoPutThatThere
             LastDevice = -1;
             EliminatedBy = -1;
             CheckpointIndex = -1;
-            HitPoints = 0;
+            HitPoints = ProtectedUntil = 0;
+            LastHitOwner = -1;
+            LastHitAt = 0;
             Breakdown = default;
             Eliminated = TimedOut = false;
             LastDeviceTick = Warps = 0;

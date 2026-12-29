@@ -25,10 +25,13 @@ namespace WhoPutThatThere
         [SerializeField, Range(0f, .09f)] private float strideLift = .045f;
         [SerializeField] private float keyDegreesPerMetre = 54f;
         [SerializeField, Range(0, 1.5f)] private float impactResponse = 1f;
+        [SerializeField, Range(0, 80)] private float knockdownAngle = 62f;
+        [SerializeField, Range(0, 50)] private float fallFlail = 31f;
+        [SerializeField, Range(0, 40)] private float heavyLandingBend = 29f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private MaterialPropertyBlock tint;
-        private Vector3 rest;
+        private Vector3 rest, leftArmScale, rightArmScale;
         private Transform leftSole, rightSole;
         private float keyAngle, footOffset, breathPhase;
         private RunnerMotion motion;
@@ -107,6 +110,8 @@ namespace WhoPutThatThere
         private void Awake()
         {
             rest = transform.localPosition;
+            leftArmScale = leftArm ? leftArm.localScale : Vector3.one;
+            rightArmScale = rightArm ? rightArm.localScale : Vector3.one;
             // 기본 로봇의 타원형 밑창이 있는 경우만 높이를 보정한다.
             leftSole = leftLeg ? leftLeg.Find("Sole") : null;
             rightSole = rightLeg ? rightLeg.Find("Sole") : null;
@@ -162,6 +167,16 @@ namespace WhoPutThatThere
                 spread = 51f;
                 armSwing = kick = 0;
             }
+            else if (motion.Hanging)
+            {
+                // 장갑이 턱을 향하도록 두 팔을 위로 뻗고 발은 벽 쪽으로 모은다.
+                pitch = 3f;
+                roll = twist = armSwing = 0;
+                arm = -126f;
+                spread = 4f;
+                hip = -17f;
+                kick = breath * 11f;
+            }
             else if (motion.Diving)
             {
                 pitch = 74f;
@@ -182,8 +197,25 @@ namespace WhoPutThatThere
                 hip = -pitch + rise * 8f;
                 kick = 24f + rise * 16f;
                 squash = -Mathf.Max(0, rise) * .038f;
+                float wind = Mathf.Clamp01((motion.FallSpeed - 10f) / 17f) * fallFlail;
+                armSwing = Mathf.Sin(time * 16f + breathPhase) * wind;
+                kick += Mathf.Cos(time * 14f + breathPhase) * wind * .65f;
+            }
+            else
+            {
+                float bend = motion.HardLanding * heavyLandingBend;
+                pitch += bend;
+                hip -= bend * 1.35f;
+                arm -= bend * 1.7f;
+                squash += motion.HardLanding * .065f;
             }
 
+            // 몸통은 충격 방향으로 넘어지고 기존 관절 물리의 가중치는 회복에 맞춰 줄인다.
+            float tilt = knockdownAngle * impactResponse;
+            var axis = motion.KnockTilt;
+            float down = Mathf.Clamp01(axis.Length() * impactResponse);
+            pitch -= axis.Z * tilt;
+            roll += axis.X * tilt;
             pitch += recoil.Step(dt, 205, 34);
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);
@@ -194,12 +226,20 @@ namespace WhoPutThatThere
             Pose(rightArm, arm - armSwing, spread, blend);
             Pose(leftLeg, hip - kick, 0, blend);
             Pose(rightLeg, hip + kick, 0, blend);
-            if (RagdollActive) impact.Blend(1f - Mathf.Exp(-36f * dt));
+            var reach = new Vector3(1, motion.Hanging ? 1.23f : 1, 1);
+            leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, reach), blend);
+            rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, reach), blend);
+            if (RagdollActive)
+            {
+                float weight = Mathf.Clamp01(pose.Stun / .10f);
+                impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
+            }
             float blink = Mathf.Abs(Mathf.Repeat(time + breathPhase, 3.4f) - 1.1f);
             eyes.localScale = new Vector3(1, motion.Stunned ? .18f : Mathf.Clamp(blink * 14f, .08f, 1), 1);
 
             float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
-            AlignFeet(squash, lift, stepping, blend);
+            float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);
+            AlignFeet(squash, lift - lower, stepping && down < .2f, blend);
         }
 
         // 두 다리가 교차할 때만 살짝 뜨고, 다리를 벌렸을 때는 낮은 발이 닿도록 한다.

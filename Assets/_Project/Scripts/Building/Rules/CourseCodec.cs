@@ -9,13 +9,19 @@ namespace WhoPutThatThere
     public static class CourseCodec
     {
         public const int MaxDevices = 160;
-        public const int MaxBytes = 3600; // 형식 3의 최대 크기는 한글 20자, 조각 160개, 포털 160쌍에서 3269바이트다.
+        public const int MaxBytes = 3600; // 형식 4는 한글 20자, 조각 160개, 포털 160쌍이 3589바이트다.
         private const uint Magic = 0x54545057; // WPTT
-        private const byte LegacyFormat = 1, FestivalFormat = 2, Format = 3;
+        private const byte LegacyFormat = 1, FestivalFormat = 2, SizeFormat = 3, Format = 4;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         private static bool NeedsFormat3(CourseTile tile) => tile.Kind > TileKind.Balloon || tile.Resized ||
             tile.Height + tile.Rise > 3 || tile.IsGate && tile.Height != 0;
+
+        private static bool OldBounds(Vector3 p) =>
+            p.X >= BuildField.Left && p.X <= BuildField.Right && p.Z >= BuildField.NearZ && p.Z <= BuildField.FarZ;
+
+        private static bool NeedsFormat4(PlacedDevice device) => device.Kind > DeviceKind.Pendulum ||
+            !OldBounds(device.Position) || device.Kind == DeviceKind.TeleportPortal && !OldBounds(device.Exit);
 
         public static byte[] Encode(CourseLayout layout)
         {
@@ -27,8 +33,8 @@ namespace WhoPutThatThere
             using var writer = new BinaryWriter(stream, Utf8, true);
             writer.Write(Magic);
             // 새 조각이 없는 맵은 원래 형식과 바이트 단위로 호환되게 보관한다.
-            byte format = layout.Tiles.Exists(NeedsFormat3) ||
-                layout.Devices.Exists(d => d.Kind > DeviceKind.IceFloor) ? Format :
+            byte format = layout.RequiresVerticalFormat() || layout.Devices.Exists(NeedsFormat4) ? Format :
+                layout.Tiles.Exists(NeedsFormat3) || layout.Devices.Exists(d => d.Kind > DeviceKind.IceFloor) ? SizeFormat :
                 layout.Tiles.Exists(t => t.Kind > TileKind.Finish) ? FestivalFormat : LegacyFormat;
             writer.Write(format);
             writer.Write(layout.IsCustom);
@@ -39,20 +45,31 @@ namespace WhoPutThatThere
             foreach (var tile in layout.Tiles)
             {
                 writer.Write((byte)tile.Kind);
-                writer.Write((sbyte)tile.X);
-                writer.Write((byte)tile.Z);
-                writer.Write((sbyte)tile.Height);
-                writer.Write((byte)tile.Rotation);
-                if (format == Format) writer.Write(tile.SizeCode);
+                if (format == Format)
+                {
+                    writer.Write((short)tile.X);
+                    writer.Write((short)tile.Z);
+                    writer.Write((byte)(tile.Height - CourseLayout.MinHeight));
+                    writer.Write((byte)(tile.Rotation | tile.Tint << 2));
+                }
+                else
+                {
+                    writer.Write((sbyte)tile.X);
+                    writer.Write((byte)tile.Z);
+                    writer.Write((sbyte)tile.Height);
+                    writer.Write((byte)tile.Rotation);
+                }
+                if (format >= SizeFormat) writer.Write(tile.SizeCode);
             }
+            bool wide = format == Format && layout.IsCustom;
             writer.Write((byte)layout.Devices.Count);
             foreach (var device in layout.Devices)
             {
                 CheckKind(device);
                 writer.Write((byte)device.Kind);
                 writer.Write((byte)device.Rotation);
-                WritePoint(writer, device.Position);
-                if (device.Kind == DeviceKind.TeleportPortal) WritePoint(writer, device.Exit);
+                WritePoint(writer, device.Position, wide);
+                if (device.Kind == DeviceKind.TeleportPortal) WritePoint(writer, device.Exit, wide);
             }
             if (stream.Length > MaxBytes) throw new InvalidDataException("코스 데이터가 너무 큽니다.");
             return stream.ToArray();
@@ -77,12 +94,24 @@ namespace WhoPutThatThere
                 if (count > CourseLayout.MaxTiles) throw new InvalidDataException();
                 for (int i = 0; i < count; ++i)
                 {
-                    var tile = new CourseTile
-                    {
-                        Kind = (TileKind)reader.ReadByte(), X = reader.ReadSByte(), Z = reader.ReadByte(),
-                        Height = reader.ReadSByte(), Rotation = reader.ReadByte()
-                    };
+                    var tile = new CourseTile { Kind = (TileKind)reader.ReadByte() };
                     if (format == Format)
+                    {
+                        tile.X = reader.ReadInt16();
+                        tile.Z = reader.ReadInt16();
+                        tile.Height = reader.ReadByte() + CourseLayout.MinHeight;
+                        int style = reader.ReadByte();
+                        tile.Rotation = style & 3;
+                        tile.Tint = style >> 2; // 상위 예약 비트는 InBounds에서 거절한다.
+                    }
+                    else
+                    {
+                        tile.X = reader.ReadSByte();
+                        tile.Z = reader.ReadByte();
+                        tile.Height = reader.ReadSByte();
+                        tile.Rotation = reader.ReadByte();
+                    }
+                    if (format >= SizeFormat)
                     {
                         // 상·하위 4비트는 각각 길이와 폭을 2m 단위로 보관한다. 0은 원래 크기다.
                         byte size = reader.ReadByte();
@@ -95,6 +124,10 @@ namespace WhoPutThatThere
                 }
                 if (!layout.Validate(out string reason)) throw new InvalidDataException(reason);
 
+                if (format < Format && layout.RequiresVerticalFormat())
+                    throw new InvalidDataException("이 코스 버전에서 지원하지 않는 위치 또는 층입니다.");
+
+                bool wide = format == Format && layout.IsCustom;
                 count = reader.ReadByte();
                 if (count > MaxDevices) throw new InvalidDataException();
                 for (int i = 0; i < count; ++i)
@@ -104,10 +137,11 @@ namespace WhoPutThatThere
                         Kind = (DeviceKind)reader.ReadByte(), Rotation = reader.ReadByte(), Owner = -1
                     };
                     CheckKind(device);
-                    if (format < Format && device.Kind > DeviceKind.IceFloor)
+                    if (format < SizeFormat && device.Kind > DeviceKind.IceFloor ||
+                        format < Format && device.Kind > DeviceKind.Pendulum)
                         throw new InvalidDataException("이 코스 버전에서는 사용할 수 없는 장치입니다.");
-                    device.Position = ReadPoint(reader);
-                    if (device.Kind == DeviceKind.TeleportPortal) device.Exit = ReadPoint(reader);
+                    device.Position = ReadPoint(reader, wide);
+                    if (device.Kind == DeviceKind.TeleportPortal) device.Exit = ReadPoint(reader, wide);
                     layout.Devices.Add(device);
                 }
                 if (stream.Position != stream.Length) throw new InvalidDataException();
@@ -125,30 +159,47 @@ namespace WhoPutThatThere
                 throw new InvalidDataException("장치 종류나 회전을 확인하세요.");
         }
 
-        // X와 Z는 0.5m 격자다. Y는 표시용으로 보존하되 실제 적용 전에 설치 규칙으로 다시 구한다.
-        private static void CheckPoint(Vector3 point)
+        // 새 사용자 코스의 장치는 0.5m 단위 부호 있는 세 정수로 기록한다.
+        // 기존 슬롯과 Sky Factory는 실수 높이(.35m 등)를 그대로 보관한다.
+        private static void CheckPoint(Vector3 point, bool wide)
         {
-            if (!(point.X >= BuildField.Left && point.X <= BuildField.Right &&
-                  point.Z >= BuildField.NearZ && point.Z <= BuildField.FarZ &&
-                  point.X % BuildField.Grid == 0 && point.Z % BuildField.Grid == 0) ||
-                float.IsNaN(point.Y) || float.IsInfinity(point.Y))
+            bool valid = wide ? point.X >= CourseLayout.MinX && point.X <= CourseLayout.MaxX &&
+                point.Z >= CourseLayout.MinZ && point.Z <= CourseLayout.MaxZ &&
+                point.Y >= CourseLayout.MinHeight && point.Y <= CourseLayout.MaxHeight && point.Y % BuildField.Grid == 0 :
+                OldBounds(point) && !float.IsNaN(point.Y) && !float.IsInfinity(point.Y);
+            if (!valid || point.X % BuildField.Grid != 0 || point.Z % BuildField.Grid != 0)
                 throw new InvalidDataException("맵의 장치 좌표가 올바르지 않습니다.");
         }
 
-        private static void WritePoint(BinaryWriter writer, Vector3 point)
+        private static void WritePoint(BinaryWriter writer, Vector3 point, bool wide)
         {
-            CheckPoint(point);
-            writer.Write((sbyte)(point.X / BuildField.Grid));
-            writer.Write((byte)(point.Z / BuildField.Grid));
-            writer.Write(point.Y);
+            CheckPoint(point, wide);
+            if (wide)
+            {
+                writer.Write((short)(point.X / BuildField.Grid));
+                writer.Write((short)(point.Y / BuildField.Grid));
+                writer.Write((short)(point.Z / BuildField.Grid));
+            }
+            else
+            {
+                writer.Write((sbyte)(point.X / BuildField.Grid));
+                writer.Write((byte)(point.Z / BuildField.Grid));
+                writer.Write(point.Y);
+            }
         }
 
-        private static Vector3 ReadPoint(BinaryReader reader)
+        private static Vector3 ReadPoint(BinaryReader reader, bool wide)
         {
-            float x = reader.ReadSByte() * BuildField.Grid;
-            float z = reader.ReadByte() * BuildField.Grid;
-            var point = new Vector3(x, reader.ReadSingle(), z);
-            CheckPoint(point);
+            Vector3 point;
+            if (wide)
+                point = new Vector3(reader.ReadInt16(), reader.ReadInt16(), reader.ReadInt16()) * BuildField.Grid;
+            else
+            {
+                float x = reader.ReadSByte() * BuildField.Grid;
+                float z = reader.ReadByte() * BuildField.Grid;
+                point = new Vector3(x, reader.ReadSingle(), z);
+            }
+            CheckPoint(point, wide);
             return point;
         }
     }

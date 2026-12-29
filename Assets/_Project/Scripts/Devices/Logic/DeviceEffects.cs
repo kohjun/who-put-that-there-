@@ -35,12 +35,22 @@ namespace WhoPutThatThere
             var motion = new DeviceMotion { Position = placement.Position, Yaw = placement.Rotation * 90f };
             switch (placement.Kind)
             {
+                case DeviceKind.MovingWall:
+                    motion.Position += Forward(placement.Rotation) * MovingPlatformLogic.Offset(spec, tick);
+                    break;
+                case DeviceKind.BlinkPlatform:
+                case DeviceKind.Laser:
+                case DeviceKind.Crusher:
+                case DeviceKind.ElectricFloor:
+                    motion.Solid = FactoryHazards.Active(spec, tick, out motion.Shaking);
+                    break;
                 case DeviceKind.MovingPlatform:
                     motion.Position += Forward(placement.Rotation) * MovingPlatformLogic.Offset(spec, tick);
                     motion.Solid = true;
                     break;
                 case DeviceKind.RotatingHammer:
                 case DeviceKind.Turntable:
+                case DeviceKind.Saw:
                     motion.Yaw = RotatingHammerLogic.Yaw(motion.Yaw, spec.AngularSpeed, tick);
                     break;
                 case DeviceKind.Mine:
@@ -60,6 +70,8 @@ namespace WhoPutThatThere
         {
             switch (placement.Kind)
             {
+                case DeviceKind.BlackHole:
+                    return FactoryHazards.Pull(spec, pose.Position - placement.Position);
                 case DeviceKind.Fan:
                     return FanLogic.Velocity(placement, spec, pose);
                 case DeviceKind.Conveyor when StandingOn(pose):
@@ -100,6 +112,24 @@ namespace WhoPutThatThere
 
             switch (placement.Kind)
             {
+                case DeviceKind.Punch:
+                case DeviceKind.Crusher:
+                case DeviceKind.Laser:
+                case DeviceKind.Saw:
+                case DeviceKind.Bumper:
+                case DeviceKind.MovingWall:
+                    if (!FactoryHazards.TryStrike(placement, spec, tick, start, ref pose, out hitTime))
+                        return false;
+                    break;
+                case DeviceKind.Banana:
+                case DeviceKind.ElectricFloor:
+                case DeviceKind.SpeedPad:
+                    if (placement.Kind == DeviceKind.ElectricFloor && !FactoryHazards.Active(spec, tick, out _))
+                        return false;
+                    hitTime = EntryTime(start, pose);
+                    if (hitTime > 1) return false;
+                    FactoryHazards.GroundEffect(placement, spec, ref pose);
+                    break;
                 case DeviceKind.RotatingHammer:
                     if (!RotatingHammerLogic.TryStrike(placement, spec, tick, start.Position, ref pose, out hitTime))
                         return false;
@@ -158,8 +188,10 @@ namespace WhoPutThatThere
         public bool SupportedBy(in RunnerPose pose, int tick)
         {
             if (!pose.Grounded) return false;
-            if (placement.Kind == DeviceKind.IceFloor) return StandingOn(pose);
-            if (placement.Kind != DeviceKind.MovingPlatform && placement.Kind != DeviceKind.FakeFloor)
+            if (placement.Kind == DeviceKind.IceFloor || placement.Kind == DeviceKind.StickyFloor)
+                return StandingOn(pose);
+            if (placement.Kind != DeviceKind.MovingPlatform && placement.Kind != DeviceKind.FakeFloor &&
+                placement.Kind != DeviceKind.BlinkPlatform)
                 return false;
             var motion = At(tick);
             return motion.Solid && Inside(pose.Position - motion.Position);
@@ -194,7 +226,7 @@ namespace WhoPutThatThere
                 ? entry : float.PositiveInfinity;
         }
 
-        private static bool Clip(float from, float to, float low, float high, ref float entry, ref float leave)
+        internal static bool Clip(float from, float to, float low, float high, ref float entry, ref float leave)
         {
             if (from == to) return from >= low && from <= high;
             float a = (low - from) / (to - from);

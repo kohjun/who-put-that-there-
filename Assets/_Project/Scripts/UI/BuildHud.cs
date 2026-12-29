@@ -29,7 +29,9 @@ namespace WhoPutThatThere
 
         // IMGUI보다 Update가 먼저 실행되므로 버튼을 누른 자리에 장치가 놓이지 않게 한다.
         internal bool OverControls(Vector3 mouse) => build.Lab != null ?
-            DialogOpen || mouse.x < 242 * Scale || mouse.y > Screen.height - 96 * Scale ||
+            DialogOpen || mouse.x < 242 * Scale || mouse.y > Screen.height - 139 * Scale ||
+            (mapOpen && build.Room.Layout.IsCustom && mouse.x > Screen.width - 245 * Scale &&
+             mouse.y > Screen.height - 385 * Scale) ||
             mouse.y < (Time.unscaledTime < denialUntil ? 165 : 113) * Scale :
             mouse.y < (Time.unscaledTime < denialUntil ? 120 : 80) * Scale ||
             mouse.y > Screen.height - 96 * Scale ||
@@ -144,7 +146,7 @@ namespace WhoPutThatThere
                 bool hover = rect.Contains(Event.current.mousePosition);
                 float x = rect.x, y = rect.y - (hover ? 7 : 0);
                 Color accent = hover ? Gold : Mint;
-                bool gap = kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor;
+                bool gap = kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor || kind == DeviceKind.BlinkPlatform;
                 Box(x, y + 7, 320, 298, Shade, 28);
                 Box(x, y, 320, 298, accent, 28);
                 Box(x + 4, y + 4, 312, 290, Ink, 25);
@@ -232,6 +234,79 @@ namespace WhoPutThatThere
                     Line(new Vector2(x, y - 29), new Vector2(x + 22, y + 13), Paper, 6);
                     Box(x + 3, y - 5, 38, 38, Red, 19);
                     break;
+                case DeviceKind.Punch:
+                    Box(x - 43, y - 14, 34, 28, Mint, 6);
+                    Box(x - 19, y - 26, 58, 47, Red, 21);
+                    Box(x - 8, y + 7, 25, 22, Gold, 10);
+                    break;
+                case DeviceKind.Crusher:
+                    Box(x - 8, y - 29, 16, 21, Gold, 3);
+                    Box(x - 40, y - 12, 80, 19, Red, 5);
+                    Box(x - 40, y + 23, 80, 8, Paper, 3);
+                    break;
+                case DeviceKind.ElectricFloor:
+                    Line(new Vector2(x + 7, y - 29), new Vector2(x - 13, y + 2), Gold, 12);
+                    Box(x - 17, y - 6, 35, 12, Gold, 4);
+                    Line(new Vector2(x + 14, y), new Vector2(x - 8, y + 29), Gold, 12);
+                    break;
+                case DeviceKind.SpeedPad:
+                    for (int j = -29; j <= 15; j += 22)
+                    {
+                        Line(new Vector2(x + j, y - 21), new Vector2(x + j + 15, y), Mint, 9);
+                        Line(new Vector2(x + j, y + 21), new Vector2(x + j + 15, y), Mint, 9);
+                    }
+                    break;
+                case DeviceKind.Banana:
+                    Box(x - 6, y - 27, 12, 38, Gold, 6);
+                    for (int j = -1; j <= 1; ++j)
+                        Line(new Vector2(x, y + 3), new Vector2(x + 31 * j, y + (j == 0 ? 30 : 16)), Gold, 13);
+                    break;
+                case DeviceKind.BlackHole:
+                    Box(x - 30, y - 30, 60, 60, Paper, 30);
+                    Box(x - 24, y - 24, 48, 48, Ink, 24);
+                    for (int j = -1; j <= 1; j += 2)
+                        Arrow(new Vector2(x + j * 49, y), new Vector2(x + j * 13, y), Mint);
+                    break;
+                case DeviceKind.Lava:
+                    Box(x - 39, y + 6, 78, 20, Red, 8);
+                    for (int j = -1; j <= 1; ++j)
+                        Box(x + 21 * j - 7, y - (j == 0 ? 30 : 14), 14, 29, Gold, 7);
+                    break;
+                case DeviceKind.BlinkPlatform:
+                    for (int j = -1; j <= 1; ++j)
+                        Box(x + j * 29 - 12, y - 7, 24, 14, j == 0 ? Mint : Paper, 7);
+                    Box(x - 38, y + 17, 76, 6, Mint, 3);
+                    break;
+                case DeviceKind.Laser:
+                    Box(x - 43, y - 19, 21, 38, Gold, 5);
+                    Box(x - 23, y - 4, 66, 8, Red, 4);
+                    Box(x - 23, y - 1, 66, 2, Paper, 1);
+                    break;
+                case DeviceKind.Saw:
+                    for (int i = 0; i < 8; ++i)
+                    {
+                        float angle = i * Mathf.PI * .25f;
+                        var tooth = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * 27;
+                        Box(x + tooth.x - 6, y + tooth.y - 6, 12, 12, Gold, 3);
+                    }
+                    Box(x - 24, y - 24, 48, 48, Red, 24);
+                    Box(x - 8, y - 8, 16, 16, Ink, 8);
+                    break;
+                case DeviceKind.StickyFloor:
+                    Box(x - 39, y + 3, 78, 24, Mint, 10);
+                    Box(x - 31, y - 20, 22, 22, Mint, 11);
+                    Box(x + 6, y - 28, 15, 15, Mint, 8);
+                    break;
+                case DeviceKind.Bumper:
+                    Box(x + 15, y - 31, 15, 62, Mint, 7);
+                    Line(new Vector2(x - 27, y - 22), new Vector2(x + 9, y), Paper, 7);
+                    Arrow(new Vector2(x + 9, y), new Vector2(x - 27, y + 22), Gold);
+                    break;
+                case DeviceKind.MovingWall:
+                    Box(x - 11, y - 29, 22, 58, Gold, 5);
+                    for (int j = -1; j <= 1; j += 2)
+                        Arrow(new Vector2(x + j * 16, y), new Vector2(x + j * 42, y), Paper);
+                    break;
                 case DeviceKind.IceFloor:
                     Box(x - 44, y - 26, 88, 52, Mint, 12);
                     for (int j = -18; j <= 18; j += 18)
@@ -280,11 +355,13 @@ namespace WhoPutThatThere
         private Vector2 ScreenPoint(Vector3 world)
         {
             var position = build.Lens.WorldToScreenPoint(world);
+            if (position.z <= build.Lens.nearClipPlane) return new Vector2(float.NaN, float.NaN);
             return new Vector2(position.x / scale, h - position.y / scale);
         }
 
         private static void Line(Vector2 a, Vector2 b, Color color, float width)
         {
+            if (float.IsNaN(a.x) || float.IsNaN(b.x)) return;
             var old = GUI.matrix;
             Vector2 delta = b - a;
             float angle = Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg;
@@ -295,7 +372,7 @@ namespace WhoPutThatThere
 
         private static void Box(float x, float y, float width, float height, Color tint, float radius)
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || !float.IsFinite(x) || !float.IsFinite(y)) return;
             GUI.DrawTexture(new Rect(x, y, width, height), Texture2D.whiteTexture,
                 ScaleMode.StretchToFill, true, 0, tint, 0, radius);
         }

@@ -44,10 +44,10 @@ namespace WhoPutThatThere.Tests
         public void GatesCanMoveButNotBeRemovedOrDuplicated()
         {
             var layout = CourseLayout.Empty();
-            var start = CourseTile.At(TileKind.Start, 1000, 70, 2, 3);
+            var start = CourseTile.At(TileKind.Start, CourseLayout.MaxGateX, 70, 2, 3);
             Assert.That(layout.Put(start, out _), Is.True);
             Assert.That(start.X, Is.EqualTo(CourseLayout.MaxGateX));
-            Assert.That(layout.IndexAt(7, 0), Is.EqualTo(0));
+            Assert.That(layout.IndexAt(CourseLayout.MaxGateX, 70), Is.EqualTo(0));
             Assert.That(layout.RemoveAt(0), Is.False);
             Assert.That(layout.RemoveAt(-1), Is.False);
             Assert.That(layout.Validate(out _), Is.True);
@@ -64,16 +64,16 @@ namespace WhoPutThatThere.Tests
             var layout = CourseLayout.Empty();
             foreach (var tile in new[]
             {
-                new CourseTile { Kind = TileKind.Finish, Z = 77 },
+                new CourseTile { Kind = TileKind.Finish, Z = CourseLayout.MaxZ - 7 },
                 CourseTile.At((TileKind)255, 0, 20),
                 CourseTile.At(TileKind.Step, 0, 20, -3),
                 CourseTile.At(TileKind.Plaza, 0, 20, CourseLayout.MaxHeight + 1),
                 CourseTile.At(TileKind.Step, 0, 20, 1, -1),
                 CourseTile.At(TileKind.Deck, 0, 20, 0, 4),
                 CourseTile.At(TileKind.Step, int.MinValue, 20),
-                CourseTile.At(TileKind.Step, -21, 20),
-                CourseTile.At(TileKind.Deck, 13, 20),
-                CourseTile.At(TileKind.Deck, 0, 100)
+                CourseTile.At(TileKind.Step, CourseLayout.MinX + 1, 20),
+                CourseTile.At(TileKind.Deck, CourseLayout.MaxX - 2, 20),
+                CourseTile.At(TileKind.Deck, 0, CourseLayout.MaxZ - 3)
             })
             {
                 Assert.That(layout.CanPut(tile, out _), Is.False);

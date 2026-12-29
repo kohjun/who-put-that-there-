@@ -11,7 +11,7 @@ namespace WhoPutThatThere.Tools
         {
             if (Room.State == RoomState.RoundResult)
             {
-                Check(Room.Round == settled + 1 && Room.Count == count, "크레딧 정산 순서");
+                Check(Room.Round == settled + 1 && Room.Count == count, "설치 코인 정산 순서");
                 for (int i = 0; i < count; ++i)
                     Check(Player(i).Breakdown.Hit == 5 &&
                           Player(i).Score == Room.Round * (Math.Max(40, 100 - i * 20) + 5), "타격과 완주 합산");
@@ -20,7 +20,7 @@ namespace WhoPutThatThere.Tools
             if (Room.State == RoomState.FinalResult)
             {
                 Check(settled == 3 && Room.Count == count && Room.Standings[0] == 0 &&
-                      Player(0).Score == 315, "크레딧 최종 점수");
+                      Player(0).Score == 315, "설치 코인 최종 점수");
                 finalSeen = true;
             }
         }
@@ -41,13 +41,13 @@ namespace WhoPutThatThere.Tools
             for (int round = 1; round <= 3; ++round)
             {
                 Wait(() => Room.Round == round && Room.State == RoomState.Building &&
-                    Player(slot).Cards.Length == 12, "전체 장치 목록");
+                    Player(slot).Cards.Length == DeviceSpec.Count, "전체 장치 목록");
                 Check(Room.CreditBuild && Player(slot).Credits == 8 && Player(slot).HitPoints == 0, "예산 초기화");
                 for (int purchase = 0; purchase < 4; ++purchase)
                 {
                     Room.Place(DeviceKind.IceFloor, -18 + slot * 2, 12 + round * 20 + purchase * 3, 0, 0, 0);
                     Wait(() => !Room.BuildPending, "호스트 차감");
-                    Check(Player(slot).Credits == 6 - 2 * purchase, "승인당 2 크레딧");
+                    Check(Player(slot).Credits == 6 - 2 * purchase, "승인당 2 코인");
                 }
                 Wait(() => Room.State == RoomState.Countdown || Room.State == RoomState.Racing, "전원 설치");
                 Check(Room.BuiltCount == count && Room.Devices.Count == round * count * 4, "누적");
@@ -94,7 +94,7 @@ namespace WhoPutThatThere.Tools
                 Wait(() => Room.Count == 1, "복귀 후 종료", allowDeparture: true);
             }
             else Wait(() => finalSeen && Room.State == RoomState.Lobby, "최종 순위와 복귀");
-            Console.WriteLine($"크레딧 대전 통과 · 슬롯 {slot} · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산");
+            Console.WriteLine($"설치 코인 대전 통과 · 슬롯 {slot} · 3라운드 · 장치 {count * 12}개 · 재도전과 타격 정산");
         }
     }
 }

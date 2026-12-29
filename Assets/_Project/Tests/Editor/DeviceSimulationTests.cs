@@ -60,9 +60,31 @@ namespace WhoPutThatThere.Tests
             new RunnerPose { Position = new Vector3(x, 0, z), Grounded = true };
 
         [Test]
+        public void LavaOnlyMarksTheExactHostTickAndGroundedRunner()
+        {
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(CourseLayout.Template(), out var reason), Is.True, reason);
+            room.Place(DeviceKind.Lava, 0, 13, 0, 0, 0);
+            Assert.That(room.Devices.Count, Is.EqualTo(1), room.BuildMessage);
+            room.SetLabPlaying(true);
+            var effects = new DeviceSimulation(room);
+            var start = Standing(-2, 13);
+            var end = Standing(2, 13);
+            start.Grounded = end.Grounded = false;
+            Assert.That(effects.Resolve(1, 0, start, ref end, out _), Is.False);
+            Assert.That(effects.LethalHit(1, 0), Is.False);
+            start.Grounded = end.Grounded = true;
+            Assert.That(effects.Resolve(2, 0, start, ref end, out _), Is.True);
+            Assert.That(effects.LethalHit(2, 0), Is.True);
+            Assert.That(effects.LethalHit(3, 0), Is.False);
+            Assert.That(effects.LethalHit(2, 1), Is.False);
+            Assert.That(room.Players[0].LastDevice, Is.Zero);
+        }
+
+        [Test]
         public void AirAndConveyorCombineInHostMovementAndClientPrediction()
         {
-            var effects = Start(14, () =>
+            var effects = Start(3, () =>
             {
                 host.Place(DeviceKind.Conveyor, 0, 20, 1, 0, 0);
                 guest.Place(DeviceKind.Fan, 0, 17, 0, 0, 0);
@@ -83,7 +105,7 @@ namespace WhoPutThatThere.Tests
         [TestCase(DeviceKind.TeleportPortal)]
         public void FirstCrossingWinsEvenIfItWasInstalledSecond(DeviceKind kind)
         {
-            var effects = Start(543, () =>
+            var effects = Start(4476, () =>
             {
                 host.Place(kind, .5f, 20, 0, 6, 20);
                 guest.Place(kind, -.5f, 20, 1, -6, 20);
@@ -120,7 +142,7 @@ namespace WhoPutThatThere.Tests
         public void DoubleStrikeCreditsLastContactAndCooldownDoesNotSignal()
         {
             const DeviceKind hammer = DeviceKind.RotatingHammer;
-            var effects = Start(18, () =>
+            var effects = Start(37, () =>
             {
                 host.Place(hammer, 1, 18, 0, 0, 0);
                 guest.Place(hammer, -1, 18, 0, 0, 0);
@@ -140,7 +162,7 @@ namespace WhoPutThatThere.Tests
         public void DoubleStrikeInheritsPlatformMomentumOnlyOnceOnLift(bool grounded)
         {
             const DeviceKind hammer = DeviceKind.RotatingHammer;
-            var effects = Start(18, () =>
+            var effects = Start(37, () =>
             {
                 host.Place(hammer, 1, 18, 0, 0, 0);
                 guest.Place(hammer, -1, 18, 0, 0, 0);
@@ -162,7 +184,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void SpringOverridesGroundMomentumBeforeHammerStrike()
         {
-            var effects = Start(5958, () =>
+            var effects = Start(57100, () =>
             {
                 host.Place(DeviceKind.RotatingHammer, 0, 18, 0, 0, 0);
                 guest.Place(DeviceKind.JumpPad, 0, 20, 0, 0, 0);
@@ -181,7 +203,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void PlatformCarryCountsForSweepWhilePassiveContactIsSilent()
         {
-            var effects = Start(10, () =>
+            var effects = Start(14, () =>
             {
                 host.Place(DeviceKind.RotatingHammer, -9, 18, 3, 0, 0);
                 guest.Place(DeviceKind.MovingPlatform, -11, 18, 0, 0, 0);
@@ -200,7 +222,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void OnlyNewFloorWarningsSignalAndIceGripClearsOnDeparture()
         {
-            var effects = Start(5958, () =>
+            var effects = Start(57100, () =>
             {
                 host.Place(DeviceKind.IceFloor, -9, 18, 0, 0, 0);
                 guest.Place(DeviceKind.FakeFloor, -11, 18, 0, 0, 0);

@@ -205,7 +205,7 @@ namespace WhoPutThatThere.EditorTools
             capsule.radius = .38f;
             capsule.center = Vector3.up * .85f;
             capsule.skinWidth = .035f;
-            capsule.stepOffset = .27f;
+            capsule.stepOffset = .4f;
             capsule.slopeLimit = 48;
             capsule.minMoveDistance = 0;
             CharacterBuilder.Build(root.transform, root.AddComponent<PlayerMotor>());

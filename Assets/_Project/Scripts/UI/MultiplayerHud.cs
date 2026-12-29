@@ -363,18 +363,24 @@ namespace WhoPutThatThere
         {
             Text(32, 34, 992, 50, "함께 달릴 맵 선택", 30, Gold);
             Text(32, 88, 992, 44, WorkshopText.LobbyTip, 18, Paper);
-            bool sky = Button(62, 151, 300, 60, WorkshopText.Sky, Mint);
-            bool lab = Button(378, 151, 300, 60, WorkshopText.Lab, Gold);
-            bool template = Button(694, 151, 300, 60, WorkshopText.Template, Mint);
-            bool climb = Button(62, 221, 300, 50, CourseRoutes.ClimbName, Mint);
-            bool descent = Button(378, 221, 300, 50, CourseRoutes.DescentName, Mint);
-            bool straight = Button(694, 221, 300, 50, CourseRoutes.StraightName, Mint);
+            bool sky = Button(62, 151, 223, 60, WorkshopText.Sky, Mint);
+            bool lab = Button(298, 151, 223, 60, WorkshopText.Lab, Gold);
+            bool template = Button(534, 151, 223, 60, WorkshopText.Template, Mint);
+            bool festival = Button(770, 151, 223, 60, WorkshopText.Festival, Mint);
+            bool climb = Button(62, 221, 223, 50, CourseRoutes.ClimbName, Mint);
+            bool descent = Button(298, 221, 223, 50, CourseRoutes.DescentName, Mint);
+            bool straight = Button(534, 221, 223, 50, CourseRoutes.StraightName, Mint);
+            bool tower = Button(770, 221, 223, 50, CourseRoutes.TowerName, Gold);
             Text(62, 281, 932, 44, "내가 저장한 맵", 18, Mint, true);
+            if (Button(62, 577, 255, 57, "이전 6개", Well)) coursePicker.Turn(-1);
+            if (Button(739, 577, 255, 57, "다음 6개", Well)) coursePicker.Turn(1);
             int slot = -1;
-            for (int i = 0; i < CourseLibrary.Slots; ++i)
+            for (int j = 0; j < CourseShelf.PageSize; ++j)
             {
-                if (Button(62 + (i % 2) * 476, 330 + i / 2 * 63, 456, 49, coursePicker.Labels[i],
-                    Well, coursePicker.Available[i])) slot = i;
+                int i = coursePicker.First + j;
+                float left = 62 + j % 2 * 476, top = 330 + j / 2 * 63;
+                if (Button(left, top, 456, 49, coursePicker.Labels[i], Well, coursePicker.Available[i])) slot = i;
+                CourseMiniMap.Draw(new Rect(left + 6, top + 3, 42, 43), coursePicker.Maps[i]);
             }
             Text(40, 519, 976, 38, courseWarning, 16, Gold);
             if (Button(346, 577, 364, 57, "대기실로 돌아가기", Well))
@@ -382,8 +388,9 @@ namespace WhoPutThatThere
                 coursePicker = null;
                 return;
             }
-            if (slot < 0 && !sky && !lab && !template && !climb && !descent && !straight) return;
+            if (slot < 0 && !sky && !lab && !template && !climb && !descent && !straight && !tower && !festival) return;
             CourseLayout selected = lab ? CourseLibrary.Showcase() : template ? CourseLayout.Template() :
+                tower ? CourseRoutes.Tower() : festival ? CourseLayout.Festival() :
                 climb ? CourseRoutes.Climb() : descent ? CourseRoutes.Descent() : straight ? CourseRoutes.Straight() : null;
             if (slot >= 0 && !game.Library.Read(slot, out selected, out courseWarning)) return;
             if (room.SelectCourse(selected, out courseWarning)) coursePicker = null;

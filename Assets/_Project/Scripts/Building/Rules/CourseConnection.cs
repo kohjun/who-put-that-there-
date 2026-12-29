@@ -6,7 +6,7 @@ namespace WhoPutThatThere
     public static class CourseConnection
     {
         public static bool TrySnap(CourseLayout map, CourseTile source, out CourseTile result,
-            int ignoreIndex = -1, float dxPerMeter = 0, float dzPerMeter = 0)
+            int ignoreIndex = -1, float dxPerMeter = 0, float dzPerMeter = 0, float maxHeight = float.PositiveInfinity)
         {
             result = source;
             if (source.IsGate || source.IsDecoration || !source.ValidSize) return false;
@@ -14,7 +14,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < map.Tiles.Count; ++i)
             {
                 var floor = map.Tiles[i];
-                if (i == ignoreIndex || floor.IsProp) continue;
+                if (i == ignoreIndex || floor.IsProp || floor.Height > maxHeight) continue;
                 // 0, 1, 2, 3은 각각 +Z, +X, -Z, -X 변이다. 경사면은 양 끝으로만 연결한다.
                 for (int edge = 0; edge < 4; ++edge)
                 {
@@ -57,7 +57,7 @@ namespace WhoPutThatThere
                     candidate.X = across ? target : along;
                     candidate.Z = across ? along : target;
                     candidate.Height = height;
-                    if (!candidate.InBounds()) continue;
+                    if (!candidate.InBounds() || height > maxHeight) continue;
                     int distance = (Math.Abs(cursor - target) + offset) * 32 + Math.Abs(delta);
                     if (distance >= best) continue;
                     result = candidate;

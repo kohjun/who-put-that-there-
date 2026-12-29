@@ -38,7 +38,7 @@ namespace WhoPutThatThere
             bool hover = active && rect.Contains(Event.current.mousePosition);
             Color fill = !active ? Well : hover ? Color.Lerp(color, Paper, .2f) : color;
             Box(x, y, width, height, fill, 13);
-            Text(x, y, width, height, text, size, !active ? Muted : color == Well ? Paper : Ink);
+            Text(x, y, width, height, text, size, !active ? Muted : color == Well || color == Ink ? Paper : Ink);
             return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
         }
 
@@ -77,7 +77,8 @@ namespace WhoPutThatThere
                     if (DrawTool(lab, i)) selected = i;
                 if (lab.Tab == Palette.Devices)
                 {
-                    string page = lab.FirstTool == 0 ? "1 / 2    다음 장치  Tab" : "2 / 2    이전 장치  Tab";
+                    int pages = (lab.ToolCount + WorkshopControls.PageSize - 1) / WorkshopControls.PageSize;
+                    string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}    다음 장치  Tab";
                     if (Chip(26, 422, 196, 39, page, Well)) lab.SwitchDevices();
                 }
                 else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
@@ -121,6 +122,21 @@ namespace WhoPutThatThere
             bool save = Chip(bar + 239, 27, 106, 48, "저장", Mint);
             bool play = Chip(bar + 354, 27, 167, 48, "F5   주행", Gold, true, 20);
             bool leave = Chip(bar + 530, 27, 148, 48, "메인 메뉴", Well);
+
+            if (Chip(248, 94, 141, 36, build.Flying ? "비행 중  F" : "자유 비행  F", build.Flying ? Mint : Ink))
+                build.ToggleFlight();
+            if (layout.IsCustom)
+            {
+                if (Chip(396, 94, 144, 36, $"색상  {Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming)) lab.CycleTint();
+                bool sliced = !float.IsInfinity(build.Ceiling);
+                if (Chip(547, 94, 197, 36, sliced ? $"{lab.Height}m 위 숨김  H" : "위층 숨기기  H", sliced ? Mint : Ink))
+                    build.ToggleLayers();
+                Box(751, 94, 338, 36, Well, 13);
+                Text(751, 94, 338, 36, $"높이 {lab.Height}m   PgUp / Dn    Shift 10m", 16, Paper);
+                if (Chip(w - 182, 94, 166, 36, mapOpen ? "지도 닫기" : "지도 열기", mapOpen ? Mint : Ink))
+                    mapOpen = !mapOpen;
+                if (mapOpen) DrawMiniMap(layout);
+            }
 
             string status = lab.Hint ?? (lab.Transforming ? Copy.PositionHelp : lab.Selecting ? Copy.GroupHelp :
                 lab.Tab == Palette.Structures ? Copy.StructureHelp : lab.Tab == Palette.Decorations ? Copy.DecorHelp :
@@ -325,8 +341,23 @@ namespace WhoPutThatThere
                 if (Chip(x + 47, y + 233, 226, 76, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
                 if (Chip(x + 285, y + 233, 226, 76, Copy.Template, Mint)) Replace(lab, CourseLayout.Template());
                 if (Chip(x + 523, y + 233, 226, 76, Copy.Festival, Mint)) Replace(lab, CourseLayout.Festival());
-                if (Chip(x + 47, y + 323, 342, 76, Copy.Sky, Well)) Replace(lab, new CourseLayout());
-                if (Chip(x + 407, y + 323, 342, 76, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
+                if (Chip(x + 47, y + 323, 226, 76, Copy.Sky, Well)) Replace(lab, new CourseLayout());
+                if (Chip(x + 285, y + 323, 226, 76, CourseRoutes.TowerName, Gold)) Replace(lab, CourseRoutes.Tower());
+                if (Chip(x + 523, y + 323, 226, 76, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
+                if (Chip(x + 47, y + 420, 226, 52, "맵 코드 복사", Mint))
+                {
+                    if (lab.Edits.TryExport(out string code))
+                    {
+                        GUIUtility.systemCopyBuffer = code;
+                        ShowNotice("맵 코드를 복사했습니다. 친구에게 그대로 붙여넣어 보내세요.");
+                    }
+                    else ShowNotice("지금 만든 맵을 F5로 완주한 뒤 코드를 복사하세요.");
+                }
+                if (Chip(x + 523, y + 420, 226, 52, "코드 붙여넣기", Mint))
+                {
+                    if (CourseWorkshop.TryReadCode(GUIUtility.systemCopyBuffer, out var decoded)) Replace(lab, decoded);
+                    else ShowNotice("클립보드에 올바른 WPTT4- 맵 코드가 없습니다.");
+                }
                 return;
             }
             if (saving)
@@ -340,10 +371,15 @@ namespace WhoPutThatThere
             }
             Text(x, y + 137, 796, 40, saving ? "맵 이름을 입력하고 저장할 슬롯을 선택하세요." :
                 "불러온 뒤에도 이전 편집으로 되돌릴 수 있습니다.", 17, Paper);
-            for (int i = 0; i < CourseLibrary.Slots; i++)
+            if (Chip(x + 47, y + 420, 226, 52, "이전 6개", Well)) shelf.Turn(-1);
+            if (Chip(x + 523, y + 420, 226, 52, "다음 6개", Well)) shelf.Turn(1);
+            for (int j = 0; j < CourseShelf.PageSize; j++)
             {
-                if (!Chip(x + 43 + (i % 2) * 362, y + 186 + (i / 2) * 74, 348, 58,
-                    shelf.Labels[i], Well, saving || shelf.Available[i], 14)) continue;
+                int i = shelf.First + j;
+                float left = x + 43 + j % 2 * 362, top = y + 186 + j / 2 * 74;
+                bool click = Chip(left, top, 348, 58, shelf.Labels[i], Well, saving || shelf.Available[i], 14);
+                CourseMiniMap.Draw(new Rect(left + 5, top + 5, 43, 48), shelf.Maps[i]);
+                if (!click) continue;
                 if (saving)
                 {
                     saveSlot = i;

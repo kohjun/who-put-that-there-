@@ -11,7 +11,7 @@ namespace WhoPutThatThere
             pose.Vertical = spec.Lift;
             pose.Velocity = pose.Planar + Vector3.UnitY * pose.Vertical;
             pose.Grounded = pose.UsedDive = false;
-            pose.Dive = pose.Recovery = pose.Buffer = pose.Coyote = 0f;
+            pose.Ledge = pose.Dive = pose.Recovery = pose.Buffer = pose.Coyote = 0f;
         }
     }
 }
