@@ -199,8 +199,12 @@ namespace WhoPutThatThere
                 && port >= 1024 && port <= 65535;
             bool validName = RoomProtocol.ValidName(nickname);
             bool configured = !online || RoomInvite.HasProject(Application.cloudProjectId);
-            Text(40, 347, 704, 36, !configured ? "로컬 빌드입니다. 인터넷 방에는 UGS 버전 ZIP이 필요합니다." :
-                online ? MatchText.Help : Copy.Help, 16, configured ? Muted : Gold);
+            var steam = game.Steam;
+            bool hasOffer = steam != null && (steam.Offered || steam.Busy);
+            bool readInvite = hasOffer && Button(40, 343, 704, 40,
+                steam.Busy ? "Steam 초대 확인 중…" : "Steam 초대 확인   ·   참가 코드 가져오기", Mint, !steam.Busy);
+            if (!hasOffer) Text(40, 347, 704, 36, steam?.Notice ?? (!configured ? "로컬 빌드입니다. 인터넷 방에는 UGS 버전 ZIP이 필요합니다." :
+                online ? MatchText.Help : Copy.Help), 16, configured ? Muted : Gold);
             bool pasteNotice = online && Time.unscaledTime < pasteUntil;
             string warning = pasteNotice ? pasted ? MatchText.Pasted : MatchText.InvalidClipboard :
                 !online && !validPort ? Copy.PortError :
@@ -214,13 +218,14 @@ namespace WhoPutThatThere
                 validName && (online ? validCode.Length > 0 : validPort));
 
             // 현재 화면의 컨트롤 ID가 모두 발급된 뒤에만 상태를 전환한다.
-            if (localTab || onlineTab || solo || host || join || paste || clear) GUI.FocusControl(null);
+            if (readInvite || localTab || onlineTab || solo || host || join || paste || clear) GUI.FocusControl(null);
             if (host || join)
             {
                 hideMessage = false;
                 pasteUntil = copyUntil = 0;
             }
-            if (paste)
+            if (readInvite) steam.ReadInvite(game.Room, Time.realtimeSinceStartupAsDouble);
+            else if (paste)
             {
                 // 붙여넣기는 입력란만 채운다. 정상 코드여도 사용자가 참가를 눌러야 한다.
                 pasted = DesktopInvites.Paste(game);
@@ -332,19 +337,25 @@ namespace WhoPutThatThere
             string hint = room.Count < 2 ? Copy.NeedPlayers :
                 !room.IsHost && !ready ? Copy.ReadyAction :
                 readyCount < room.Count ? Copy.NeedReady : room.IsHost ? Copy.AllReady : Copy.StartSoon;
+            var steam = game.Steam;
             string note = copyNotice ? copied ? MatchText.SendInvite : MatchText.CopyFailed :
+                room.IsOnline && room.IsHost && steam?.Notice != null ? steam.Notice :
                 !string.IsNullOrEmpty(game.Message) ? game.Message :
                 room.IsHost ? room.Count < 2 ? Copy.HostHint : Copy.HostClosing : Copy.GuestHint;
             Text(36, 572, 383, 35, hint, 18, Paper, true);
             Text(36, 610, 383, 32, note, 16, copyNotice && copied ? Mint : Gold, true);
 
+            bool invite = room.IsHost && room.IsOnline && steam != null &&
+                Button(428, 579, 183, 64, steam.Busy ? "초대 준비 중…" : "Steam 초대", Mint,
+                    !steam.Busy && room.Count < RoomSession.Capacity);
             bool quick = room.IsHost && !room.IsOnline &&
                 Button(428, 579, 183, 64, Copy.QuickPractice, Well, room.CanStart);
             bool practice = room.IsHost && Button(624, 579, 173, 64, MatchText.Practice, Well, room.CanStart);
             string action = room.IsHost ? matchStart : ready ? Copy.ToggleOff : Copy.ToggleOn;
             bool activate = Button(810, 579, 210, 64, action, room.IsHost ? Gold : Mint,
                 room.IsHost ? room.CanStart : me != null);
-            if (copy)
+            if (invite) steam.Invite(room, Time.realtimeSinceStartupAsDouble);
+            else if (copy)
             {
                 copied = DesktopInvites.Copy(room);
                 copyUntil = Time.unscaledTime + 2;

@@ -20,8 +20,9 @@ namespace WhoPutThatThere.EditorTools
             var rules = ProjectSetup.Required<MatchSettings>(ProjectSetup.MatchPath).Scores;
             Require(rules != null && rules.CreditSeconds >= 0 && rules.CreditSeconds <= RoomSession.RaceDuration &&
                 rules.TrapCap >= 0 && rules.Hit >= 0 && rules.Hit <= ushort.MaxValue &&
+                rules.HitKindCap >= 0 && rules.HitKindCap <= ushort.MaxValue &&
                 rules.HitCap >= 0 && rules.HitCap <= ushort.MaxValue && rules.Combo >= 0 && rules.Combo <= ushort.MaxValue,
-                "점수 설정의 귀속 시간과 함정 상한, 타격 점수 및 상한(0~65535)을 확인하세요.");
+                "점수 설정의 귀속 시간과 함정 상한, 타격 점수·전체 상한·종류 상한(0~65535)을 확인하세요.");
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
                 var kind = (DeviceKind)i;

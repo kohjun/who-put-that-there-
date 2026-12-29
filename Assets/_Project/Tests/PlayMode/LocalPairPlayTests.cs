@@ -37,6 +37,24 @@ namespace WhoPutThatThere.Tests
         }
 
         [UnityTest]
+        public IEnumerator PlatformInviteOnlyPrefillsMenuAndCannotReplaceALiveRoom()
+        {
+            Assert.That(host.PresentInvite("invalid/code"), Is.False);
+            Assert.That(host.PresentInvite(" abc001 "), Is.True);
+            yield return null;
+            Assert.That(host.Room.State, Is.EqualTo(RoomState.Menu));
+            Assert.That(host.Busy || host.Room.IsOnline, Is.False);
+            host.Host("방장", 0, 0);
+            Assert.That(host.Room.State, Is.EqualTo(RoomState.Lobby), host.Message);
+            int port = host.Room.Port;
+            Assert.That(host.PresentInvite("NEWCODE"), Is.False);
+            yield return null;
+            Assert.That(host.Room.Port, Is.EqualTo(port));
+            Assert.That(host.Room.IsOnline || host.Busy, Is.False);
+            Assert.That(host.Room.State, Is.EqualTo(RoomState.Lobby));
+        }
+
+        [UnityTest]
         public IEnumerator SkyFactoryOpensTwoSlotsAndRestoresSoloAfterDisconnect()
         {
             var input = trial.Runner.GetComponent<LocalPlayerInput>();

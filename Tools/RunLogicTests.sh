@@ -20,11 +20,14 @@ done
 if [[ "${1:-}" == --measure-workshop ]]; then
     args+=(-optimize+)
     tests=(Tools/WorkshopMeasure.cs)
+elif [[ "${1:-}" == --measure-devices ]]; then
+    args+=(-optimize+)
+    tests=(Tools/DeviceMeasure.cs)
 elif [[ $# -gt 0 ]]; then
-    echo '사용법  bash Tools/RunLogicTests.sh [--measure-workshop]' >&2
+    echo '사용법  bash Tools/RunLogicTests.sh [--measure-workshop | --measure-devices]' >&2
     exit 2
 fi
 "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/LogicTests.exe" \
     "${tests[@]}" "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
-    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite}.cs
+    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite,Platform/SteamParty}.cs
 "$mono/bin/mono" "$work/LogicTests.exe"

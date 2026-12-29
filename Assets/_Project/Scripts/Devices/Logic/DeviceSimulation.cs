@@ -7,8 +7,7 @@ namespace WhoPutThatThere
     {
         private readonly RoomSession room;
         private readonly DeviceEffects[] effects;
-        private readonly int[] strikes;
-        private readonly int strikeCount;
+        private readonly DeviceGrid grid;
 
         // 전기·미끄럼이 기존 속도를 바꾼 다음 타격체의 힘을 더한다. 승인 순번 자체는 유지한다.
         private static int StrikeOrder(DeviceKind kind) => kind switch
@@ -30,14 +29,12 @@ namespace WhoPutThatThere
             this.room = room;
             System.Array.Fill(lethalTicks, -1);
             effects = new DeviceEffects[room.Devices.Count];
-            strikes = new int[effects.Length];
             for (int i = 0; i < effects.Length; i++)
             {
                 var device = room.Devices[i];
                 effects[i] = new DeviceEffects(device, room.Spec(device.Kind)) { TriggerTick = room.TriggerTicks[i] };
-                if (FactoryHazards.Strikes(device.Kind)) strikes[strikeCount++] = i;
             }
-            System.Array.Sort(strikes, 0, strikeCount, System.Collections.Generic.Comparer<int>.Create((a, b) =>
+            grid = new DeviceGrid(room, System.Collections.Generic.Comparer<int>.Create((a, b) =>
             {
                 int order = StrikeOrder(room.Devices[a].Kind).CompareTo(StrikeOrder(room.Devices[b].Kind));
                 return order != 0 ? order : a.CompareTo(b);
@@ -63,8 +60,10 @@ namespace WhoPutThatThere
         {
             steering = braking = pace = 1;
             var velocity = Vector3.Zero;
-            for (int i = 0; i < effects.Length; i++)
+            var contacts = grid.At(pose.Position).Contacts;
+            for (int n = 0; n < contacts.Count; ++n)
             {
+                int i = contacts[n];
                 if (effects[i].OnIce(pose))
                 {
                     var ice = room.Spec(DeviceKind.IceFloor);
@@ -104,8 +103,10 @@ namespace WhoPutThatThere
             int pad = -1, portal = -1, lava = -1;
             float lavaAt = float.PositiveInfinity;
             float padAt = float.PositiveInfinity, portalAt = float.PositiveInfinity;
-            for (int i = 0; i < effects.Length; ++i)
+            var nearby = grid.Sweep(start.Position, pose.Position);
+            for (int n = 0; n < nearby.Contacts.Count; ++n)
             {
+                int i = nearby.Contacts[n];
                 var effect = effects[i];
                 var type = room.Devices[i].Kind;
                 // 보호 중에도 포털과 발사대는 이용할 수 있어야 복귀 지점에서 탈출할 수 있다.
@@ -194,9 +195,9 @@ namespace WhoPutThatThere
 
             // 타격체마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 장치에 귀속한다.
             float lastStrike = -1f;
-            for (int n = 0; !protectedRunner && n < strikeCount; ++n)
+            for (int n = 0; !protectedRunner && n < nearby.Strikes.Count; ++n)
             {
-                int i = strikes[n];
+                int i = nearby.Strikes[n];
                 if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime, touchedGround))
                     continue;
                 room.RecordHit(i, slot, tick);

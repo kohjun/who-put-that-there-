@@ -12,8 +12,8 @@ namespace WhoPutThatThere
         private readonly MultiplayerHud ui;
         private readonly List<string[]> rounds = new List<string[]>();
         private readonly List<string[]> devices = new List<string[]>();
-        private static readonly string[] RoundLabels = { "라운드", "완주 / 출발", "완주율", "첫 완주", "마지막 완주", "복귀", "사용 / 지급", "적중", "연속", "타격 점수" };
-        private static readonly string[] DeviceLabels = { "설치 장치", "설치 수", "쓴 코인", "적중", "연속", "타격 점수" };
+        private static readonly string[] RoundLabels = { "라운드", "완주 / 출발", "완주율", "첫 완주", "마지막 완주", "복귀", "사용 / 지급", "적중", "연속", "타격 점수", "반복 제한" };
+        private static readonly string[] DeviceLabels = { "설치 장치", "설치 수", "쓴 코인", "적중", "연속", "타격 점수", "반복 제한" };
         private readonly string[] pages;
         private int page;
         private bool copied;
@@ -27,13 +27,13 @@ namespace WhoPutThatThere
                 rounds.Add(new[] { (rounds.Count + 1).ToString(), $"{r.Finishes} / {r.Starts}", $"{r.FinishRate}%",
                     r.Finishes == 0 ? "-" : $"{r.First:F1}초", r.Finishes == 0 ? "-" : $"{r.Last:F1}초",
                     r.Respawns.ToString(), r.Issued > 0 ? $"{r.Spent} / {r.Issued}" : "카드전",
-                    r.Hits.ToString(), r.Chains.ToString(), r.Points.ToString() });
+                    r.Hits.ToString(), r.Chains.ToString(), r.Points.ToString(), r.LimitedHits.ToString() });
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
                 var d = data.Device((DeviceKind)i);
                 if (d == null) continue;
                 devices.Add(new[] { BuildText.Names[i], d.Placed.ToString(), d.Spent.ToString(), d.Hits.ToString(),
-                    d.Chains.ToString(), d.Points.ToString() });
+                    d.Chains.ToString(), d.Points.ToString(), d.LimitedHits.ToString() });
             }
             pages = new string[(devices.Count + PageSize - 1) / PageSize];
             for (int i = 0; i < pages.Length; ++i) pages[i] = $"{i + 1} / {pages.Length}";
@@ -62,7 +62,7 @@ namespace WhoPutThatThere
             if (devices.Count == 0) ui.Text(x, y + 369, 1100, 60, "플레이어가 설치한 장치가 없어요.", 18, Muted);
             for (int i = 0; i < PageSize && page * PageSize + i < devices.Count; ++i)
                 Row(x, y + 355 + i * 33, devices[page * PageSize + i], false);
-            ui.Text(x + 32, y + 556, 1036, 36, "연속 적중은 전체 적중에 포함돼요. 타격 점수에는 라운드별 상한이 적용돼요.", 16, Muted, true);
+            ui.Text(x + 32, y + 556, 1036, 36, "반복 제한은 같은 상대에게 같은 종류의 장치로 맞혀 점수가 줄어든 횟수예요. 연속과 반복 제한 모두 적중에 포함돼요.", 16, Muted, true);
             ui.Text(x + 32, y + 597, 600, 47, "이름과 참가 코드 없이 표를 복사해 스프레드시트에 붙일 수 있어요.", 15, Paper, true);
             if (ui.Button(x + 662, y + 597, 192, 47, copied ? "복사 완료" : "기록 복사", Mint))
             {

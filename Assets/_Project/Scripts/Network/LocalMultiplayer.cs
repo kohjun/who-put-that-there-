@@ -30,6 +30,7 @@ namespace WhoPutThatThere
         private LocalPair pair;
         public int Spectating { get; private set; } = -1;
         public bool Busy => Room.Busy;
+        internal SteamParty Steam => solo ? solo.Steam : null;
         public string ConnectionStatus => Room.ConnectionStatus;
         public string Message => Room.Message;
         public bool Captured => controls.Captured;

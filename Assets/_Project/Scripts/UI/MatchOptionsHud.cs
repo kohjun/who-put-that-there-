@@ -7,6 +7,7 @@ namespace WhoPutThatThere
     internal sealed class MatchOptionsHud
     {
         private MatchOptions draft;
+        private string shopHint, priorityHint;
         private readonly MultiplayerHud ui;
         internal MatchOptionsHud(MultiplayerHud owner, MatchOptions current)
         {
@@ -61,8 +62,11 @@ namespace WhoPutThatThere
                 else draft.ComboSeconds++;
             }
             Panel(48, 488, 958, 89, Well, 18);
-            ui.Text(60, 488, 934, 29, draft.Equals(MatchOptions.FinishPriority) ? Copy.FinishPriorityHint :
-                draft.UseCredits ? Copy.ShopRule : Copy.CardRule, 16, Paper);
+            // 방장 설정 창에서만 해당 프로젝트의 점수 설정을 읽는다.
+            shopHint ??= Copy.ShopRule + Copy.HitLimits(room.Scores);
+            priorityHint ??= Copy.FinishPriorityHint + Copy.HitLimits(room.Scores);
+            ui.Text(60, 488, 934, 29, draft.Equals(MatchOptions.FinishPriority) ? priorityHint :
+                draft.UseCredits ? shopHint : Copy.CardRule, 16, Paper);
             ui.Text(60, 517, 934, 29, draft.Elimination ? Copy.EliminationHint : Copy.RespawnHint, 16, Paper);
             ui.Text(60, 546, 934, 29, draft.FinalBoost ? Copy.Boost : Copy.NoBoost, 16, Mint);
             ui.Text(48, 585, 480, 28, Copy.TimeHint, 16, Paper, true);

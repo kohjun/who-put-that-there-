@@ -15,6 +15,7 @@ namespace WhoPutThatThere
 
         private Vector3 previousCenter;
 
+        public SteamParty Steam { get; set; }
         public TrialClock Clock { get; } = new TrialClock();
         public RaceCourse Course => course;
         public PlayerMotor Runner => runner;

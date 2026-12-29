@@ -37,6 +37,31 @@ namespace WhoPutThatThere
         private static Vector3 Local(Vector3 delta, Vector3 forward) =>
             new Vector3(delta.X * forward.Z - delta.Z * forward.X, delta.Y, Vector3.Dot(delta, forward));
 
+        // 세로로 겹치는 시간 구간과 수평 원판 안에 있는 구간이 동시에 존재해야 톱날에 맞는다.
+        private static bool ClipDisc(Vector3 from, Vector3 to, float radius, ref float entry, float leave)
+        {
+            double x = from.X, z = from.Z, radiusSquared = (double)radius * radius;
+            bool inside = x * x + z * z <= radiusSquared;
+            if (entry == 0 && inside)
+            {
+                // 이미 밟고 있으면 기존처럼 현재 위치를 쓴다. 재사용 대기 직후 빠져나간 경우에는 다시 치지 않는다.
+                entry = 1;
+                return leave == 1 && (double)to.X * to.X + (double)to.Z * to.Z <= radiusSquared;
+            }
+            double dx = to.X - x, dz = to.Z - z;
+            double lengthSquared = dx * dx + dz * dz;
+            if (lengthSquared == 0) return inside;
+
+            // 원의 경계에 스치거나 긴 선분으로 통과할 때의 오차를 줄이도록 double로 계산한다.
+            double cross = x * dz - z * dx;
+            double discriminant = lengthSquared * radiusSquared - cross * cross;
+            if (discriminant < 0) return false;
+            double root = Math.Sqrt(discriminant);
+            double toward = -(x * dx + z * dz);
+            entry = Math.Max(entry, (float)((toward - root) / lengthSquared));
+            return entry <= leave && entry <= (float)((toward + root) / lengthSquared);
+        }
+
         public static bool TryStrike(in PlacedDevice device, in DeviceSpec spec, int tick, in RunnerPose start,
             ref RunnerPose pose, out float time)
         {
@@ -81,14 +106,13 @@ namespace WhoPutThatThere
                     top = 2.4f;
                     break;
                 case DeviceKind.Saw:
-                    // 톱니는 낮은 원형 영역에만 닿으며 회전 방향의 접선으로 날린다.
-                    var offset = pose.Position - device.Position;
+                    if (!DeviceEffects.Clip(from.Y, to.Y, low, .42f, ref time, ref end) ||
+                        !ClipDisc(from, to, halfX, ref time, end)) return false;
+                    // 선분이 원판을 완전히 통과해도 진입한 쪽의 회전 접선으로 튕긴다.
+                    var offset = Vector3.Lerp(start.Position - device.Position, pose.Position - device.Position, time);
                     offset.Y = 0;
-                    float radius = spec.Width * .5f + .25f;
-                    if (offset.LengthSquared() > radius * radius || to.Y < low || to.Y > .42f) return false;
                     if (offset.LengthSquared() < .0001f) offset = forward;
                     direction = Vector3.Cross(Vector3.UnitY, Vector3.Normalize(offset)) * Math.Sign(spec.AngularSpeed);
-                    time = 1;
                     DeviceImpact.Strike(direction, spec, ref pose);
                     return true;
                 case DeviceKind.Bumper:

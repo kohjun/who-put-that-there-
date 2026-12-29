@@ -57,6 +57,24 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void RepeatedKindsOnlyLimitCreditPlayAndNeverBypassRoundCap()
+        {
+            var rules = new ScoreRules();
+            Assert.That(rules.HitKindCap, Is.EqualTo(15));
+            Assert.That(rules.HitAward(15, 15, false, true, out bool limited), Is.EqualTo(10));
+            Assert.That(limited, Is.False, "기존 카드전 보존");
+            Assert.That(rules.HitAward(15, 15, true, true, out limited), Is.Zero);
+            Assert.That(limited, Is.True);
+            Assert.That(rules.HitAward(29, 14, true, true, out limited), Is.EqualTo(1));
+            Assert.That(limited, Is.False, "전체 상한으로 잘린 경우 이중 집계 금지");
+            Assert.That(rules.HitAward(30, 15, true, true, out limited), Is.Zero);
+            Assert.That(limited, Is.False);
+            rules.Hit = rules.Combo = rules.HitCap = rules.HitKindCap = ushort.MaxValue;
+            Assert.That(rules.HitAward(1, 1, true, true, out limited), Is.EqualTo(ushort.MaxValue - 1));
+            Assert.That(limited, Is.False);
+        }
+
+        [Test]
         public void InspectorValuesAllowNonMultipleTrapCapAndSeparatePenalties()
         {
             var rules = new ScoreRules

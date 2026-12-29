@@ -20,6 +20,8 @@ namespace WhoPutThatThere
         public int Failed = 0;
         public int Hit = 5;
         public int HitCap = 30;
+        // 설치 코인 대전에서 같은 상대에게 같은 종류로 얻는 최대 점수. 0이면 종류별 상한을 끈다.
+        public int HitKindCap = 15;
         public int Combo = 5;
         public int Trap = 20;
         public int TrapCap = 60;
@@ -27,6 +29,17 @@ namespace WhoPutThatThere
         public int SoleBonus = 50;
         public int SelfPenalty = -10;
         public float CreditSeconds = 5f;
+
+        // 이번 적중에 실제로 줄 수 있는 점수만 계산한다. 총 상한으로 이미 깎인 타격은 반복 제한으로 세지 않는다.
+        internal int HitAward(int total, int sameKind, bool creditBuild, bool chain, out bool repeatLimited)
+        {
+            int value = Math.Clamp(Hit, 0, ushort.MaxValue) + (chain ? Math.Clamp(Combo, 0, ushort.MaxValue) : 0);
+            int available = Math.Max(0, Math.Clamp(HitCap, 0, ushort.MaxValue) - total);
+            int award = Math.Min(value, available);
+            int remaining = creditBuild && HitKindCap > 0 ? Math.Max(0, HitKindCap - sameKind) : award;
+            repeatLimited = remaining < award;
+            return Math.Min(award, remaining);
+        }
 
         // 라운드 참가자의 정산 또는 퇴장 직전 상태다. 빈 슬롯은 default로 둔다.
         public readonly struct Entry

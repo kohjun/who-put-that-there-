@@ -581,6 +581,8 @@ namespace WhoPutThatThere.Tests
         public void ComboProtectionAndFirstFinishReplicate(bool enabled, int expected, int remaining)
         {
             var options = MatchOptions.Default;
+            // 이전 점수 설정과의 호환성. 종류 제한을 끈 방은 같은 종류 4개도 원래대로 계산한다.
+            host.Scores.HitKindCap = 0;
             options.Combos = options.ShortFinish = enabled;
             Assert.That(host.SetOptions(options), Is.True);
             Begin();
@@ -617,8 +619,79 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Remaining, Is.EqualTo(remaining).Within(.01));
         }
 
+        [TestCase(0, 30, 0)]
+        [TestCase(7, 7, 3)]
+        [TestCase(15, 15, 2)]
+        [TestCase(30, 30, 0)]
+        public void RepeatLimitReplicatesRealPointsAndPreservesContactCounts(int cap, int expected, int limited)
+        {
+            host.Scores.HitKindCap = cap;
+            Begin();
+            for (int i = 0; i < 4; ++i) host.Place(DeviceKind.IceFloor, i * 3, 20, 0, 0, 0);
+            Race();
+            var effects = new DeviceSimulation(host);
+            for (int i = 0; i < 4; ++i)
+            {
+                var pose = new RunnerPose { Grounded = true, Position = host.Devices[i].Position, Velocity = Vector3.UnitX };
+                effects.Resolve(1 + i, 1, ref pose, out _);
+                effects.Resolve(1 + i, 1, ref pose, out _);
+            }
+            host.Publish(5);
+            Until(() => guest.SnapshotTick == 5);
+            Assert.That(guest.Players[0].HitPoints, Is.EqualTo(expected));
+            host.SetResult(1, default, false, false, true);
+            host.SetResult(0, default, false, false, true);
+            Until(() => guest.State == RoomState.RoundResult);
+            Assert.That(guest.Players[0].Breakdown.Hit, Is.EqualTo(expected));
+            Assert.That(guest.Players[0].Score, Is.EqualTo(80 + expected));
+            var report = host.Report;
+            var ice = report.Device(DeviceKind.IceFloor);
+            Assert.That(ice.Hits, Is.EqualTo(4));
+            Assert.That(ice.Chains, Is.EqualTo(3));
+            Assert.That(ice.LimitedHits, Is.EqualTo(limited));
+            Assert.That(ice.Points, Is.EqualTo(expected));
+            Assert.That(report.Rounds[0].LimitedHits, Is.EqualTo(limited));
+            Assert.That(report.ToTsv(), Does.Contain("IceFloor\t4\t8\t4\t3\t" + expected + "\t" + limited));
+        }
+
         [Test]
-        public void FinishPriorityReducesEarlyHitsButKeepsCumulativeDevicesAndAllowsCustomRules()
+        public void SameKindBudgetIsPerInstallerAndSurvivesRespawnButResetsOnRematch()
+        {
+            var other = Join();
+            var options = MatchOptions.Default;
+            options.Rounds = 1;
+            host.SetOptions(options);
+            Begin();
+            for (int i = 0; i < 3; ++i) host.Place(DeviceKind.IceFloor, i * 3, 20, 0, 0, 0);
+            guest.Place(DeviceKind.IceFloor, 0, 30, 0, 0, 0);
+            Until(() => !guest.BuildPending);
+            Race();
+            host.RecordHit(0, 2, 1);
+            host.RecordHit(1, 2, 2);
+            host.SetResult(2, default, true, false, false, 3);
+            host.RecordHit(2, 2, 80);
+            Assert.That(host.Players[0].HitPoints, Is.EqualTo(15));
+            Assert.That(host.Report.Rounds[0].LimitedHits, Is.EqualTo(1));
+            host.RecordHit(3, 2, 81);
+            Assert.That(host.Players[1].HitPoints, Is.EqualTo(5));
+            host.RecordHit(0, 1, 82);
+            Assert.That(host.Players[0].HitPoints, Is.EqualTo(20));
+            for (int i = 0; i < 3; ++i) host.SetResult(i, default, false, false, true);
+            Until(() => other.State == RoomState.RoundResult);
+            Advance(7);
+            Until(() => rooms.TrueForAll(r => r.State == RoomState.FinalResult));
+            host.Rematch();
+            WaitForStore(1);
+            host.Place(DeviceKind.IceFloor, 0, 20, 0, 0, 0);
+            Race();
+            host.RecordHit(0, 2, 1);
+            Assert.That(host.Players[0].HitPoints, Is.EqualTo(5));
+            Assert.That(host.Report.Rounds[0].LimitedHits, Is.Zero);
+        }
+
+        [TestCase(false, 95)]
+        [TestCase(true, 110)]
+        public void FinishPriorityRewardsVarietyOnAccumulatedDevicesAndAllowsCustomRules(bool mixed, int secondRound)
         {
             var options = MatchOptions.FinishPriority;
             Assert.That(options.Credits, Is.EqualTo(6));
@@ -629,7 +702,8 @@ namespace WhoPutThatThere.Tests
             for (int round = 1; round <= 2; ++round)
             {
                 WaitForStore(round);
-                for (int i = 0; i < 3; ++i) host.Place(DeviceKind.IceFloor, i * 3, round * 20, 0, 0, 0);
+                var kind = round == 2 && mixed ? DeviceKind.StickyFloor : DeviceKind.IceFloor;
+                for (int i = 0; i < 3; ++i) host.Place(kind, i * 3, round * 20, 0, 0, 0);
                 Race();
                 Assert.That(guest.Devices.Count, Is.EqualTo(round * 3));
                 var sim = new DeviceSimulation(host);
@@ -641,8 +715,14 @@ namespace WhoPutThatThere.Tests
                 host.SetResult(1, default, false, false, true);
                 host.SetResult(0, default, false, false, true);
                 Until(() => guest.State == RoomState.RoundResult);
-                Assert.That(guest.Players[0].RoundScore, Is.EqualTo(round == 1 ? 95 : 110));
+                Assert.That(guest.Players[0].RoundScore, Is.EqualTo(round == 1 ? 95 : secondRound));
                 Assert.That(guest.Players[1].RoundScore, Is.EqualTo(100));
+                if (round == 2)
+                {
+                    Assert.That(guest.Players[0].Score, Is.EqualTo(95 + secondRound));
+                    Assert.That(guest.Standings[0], Is.EqualTo(mixed ? 0 : 1));
+                    Assert.That(host.Report.Rounds[1].LimitedHits, Is.EqualTo(mixed ? 0 : 3));
+                }
                 if (round == 1) Advance(7);
             }
             host.ReturnToLobby();
@@ -722,7 +802,8 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.SetOptions(options), Is.False);
             Assert.That(host.SetOptions(options), Is.True);
             Begin();
-            for (int i = 0; i < 4; ++i) host.Place(DeviceKind.IceFloor, i * 3, 20, 0, 0, 0);
+            for (int i = 0; i < 4; ++i)
+                host.Place(i < 2 ? DeviceKind.IceFloor : DeviceKind.StickyFloor, i * 3, 20, 0, 0, 0);
             Race();
             var effects = new DeviceSimulation(host);
             void Hit(int index, int tick)

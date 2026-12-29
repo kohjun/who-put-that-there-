@@ -22,7 +22,7 @@ namespace WhoPutThatThere
         internal const string Settings = "대전 설정";
         internal const string Standard = "기본값";
         internal const string FinishPriority = "완주 우선  ·  2인 추천";
-        internal const string FinishPriorityHint = "둘이 할 때는 설치 코인 6개에 콤보 없이 달려 보세요. 다음 라운드에는 쌓인 장치로 역전할 수 있어요.";
+        internal const string FinishPriorityHint = "6코인에 콤보 없이 달려요. 다른 종류를 섞어 보세요.";
         internal const string TimeHint = "첫 완주·복귀 보호·콤보 버튼을 눌러 시간을 바꾸세요.";
         internal const string Classic = "클래식 5라운드";
         internal const string Credits = "설치 코인 자유 설치";
@@ -38,7 +38,10 @@ namespace WhoPutThatThere
         internal const string RaceTime = "레이스 제한 시간";
         internal const string BuildTime = "설치 시간";
         internal const string Budget = "매 라운드 1인 설치 코인";
-        internal const string ShopRule = "매 라운드 새로 받은 설치 코인으로 여러 장치를 놓을 수 있어요. 남은 설치 코인은 사라집니다.";
+        internal const string ShopRule = "설치 코인은 매 라운드 새로 받아요. 남은 코인은 사라져요.";
+        internal static string HitLimits(ScoreRules rules) =>
+            (rules.HitKindCap > 0 ? $"   ·   같은 상대·같은 종류 최대 {rules.HitKindCap}점" : string.Empty) +
+            $"   ·   타격 합계 최대 {rules.HitCap}점";
         internal const string CardRule = "매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.";
         internal const string RespawnHint = "떨어지면 마지막 체크포인트 또는 출발점에서 다시 달려요. 시간 안에 완주하세요!";
         internal const string EliminationHint = "한 번 떨어지면 이번 라운드는 끝나요. 살아남은 친구를 관전할 수 있어요.";

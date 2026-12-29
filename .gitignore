@@ -47,3 +47,11 @@ unity-license*.txt
 /Tools/CI/bin/
 /Tools/CI/obj/
 __pycache__/
+
+# 개발용 SteamID 및 배포 산출물·로그인 세션은 프로젝트에 저장하지 않는다.
+steam_appid.txt
+WpttSteamAppId.txt
+/SteamPreview/
+/SteamOutput/
+ssfn*
+*.sentry

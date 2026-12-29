@@ -25,6 +25,7 @@ namespace WhoPutThatThere
             SnapshotTick = FinishCount = publishedFinishes = 0;
             departures = null;
             Array.Clear(hitTargets, 0, hitTargets.Length);
+            Array.Clear(kindAwards, 0, kindAwards.Length);
         }
 
         // 관전 카메라는 각 창에서 선택하지만 관전 가능 여부는 호스트의 완주·탈락 기록에 따른다.

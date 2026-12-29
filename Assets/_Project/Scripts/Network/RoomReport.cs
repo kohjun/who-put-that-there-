@@ -16,6 +16,7 @@ namespace WhoPutThatThere
             public int Respawns { get; internal set; }
             public int Hits { get; internal set; }
             public int Chains { get; internal set; }
+            public int LimitedHits { get; internal set; }
             public int Points { get; internal set; }
             public double First { get; internal set; }
             public double Last { get; internal set; }
@@ -28,6 +29,7 @@ namespace WhoPutThatThere
             public int Spent { get; internal set; }
             public int Hits { get; internal set; }
             public int Chains { get; internal set; }
+            public int LimitedHits { get; internal set; }
             public int Points { get; internal set; }
         }
 
@@ -64,7 +66,7 @@ namespace WhoPutThatThere
 
         internal void Respawn() => Current.Respawns++;
 
-        internal void Hit(DeviceKind kind, bool chain, int points)
+        internal void Hit(DeviceKind kind, bool chain, int points, bool limited)
         {
             // 인정된 타격 수와 상한을 적용한 실제 획득 점수를 분리한다.
             var device = Device(kind);
@@ -72,6 +74,7 @@ namespace WhoPutThatThere
             device.Hits++;
             round.Hits++;
             if (chain) { device.Chains++; round.Chains++; }
+            if (limited) { device.LimitedHits++; round.LimitedHits++; }
             device.Points += points;
             round.Points += points;
         }
@@ -79,7 +82,7 @@ namespace WhoPutThatThere
         // 탭으로 구분한 숫자와 고정 열 이름만 허용한다. 클립보드에 쓰는 것은 UI에서 직접 요청할 때뿐이다.
         public string ToTsv()
         {
-            var text = new StringBuilder("round\tstarts\tfinishes\tfirst_ms\tlast_ms\trespawns\tissued\tspent\thits\tcombos\thit_points\n");
+            var text = new StringBuilder("round\tstarts\tfinishes\tfirst_ms\tlast_ms\trespawns\tissued\tspent\thits\tcombos\thit_points\tlimited_hits\n");
             for (int i = 0; i < rounds.Count; i++)
             {
                 var r = rounds[i];
@@ -88,15 +91,17 @@ namespace WhoPutThatThere
                 text.Append('\t');
                 if (r.Finishes > 0) text.Append((int)Math.Round(r.Last * 1000));
                 text.Append('\t').Append(r.Respawns).Append('\t').Append(r.Issued).Append('\t').Append(r.Spent)
-                    .Append('\t').Append(r.Hits).Append('\t').Append(r.Chains).Append('\t').Append(r.Points).AppendLine();
+                    .Append('\t').Append(r.Hits).Append('\t').Append(r.Chains).Append('\t').Append(r.Points)
+                    .Append('\t').Append(r.LimitedHits).AppendLine();
             }
-            text.AppendLine().AppendLine("device\tplaced\tspent\thits\tcombos\thit_points");
+            text.AppendLine().AppendLine("device\tplaced\tspent\thits\tcombos\thit_points\tlimited_hits");
             for (int i = 0; i < devices.Length; ++i)
             {
                 var d = devices[i];
                 if (d == null) continue;
                 text.Append((DeviceKind)i).Append('\t').Append(d.Placed).Append('\t').Append(d.Spent)
-                    .Append('\t').Append(d.Hits).Append('\t').Append(d.Chains).Append('\t').Append(d.Points).AppendLine();
+                    .Append('\t').Append(d.Hits).Append('\t').Append(d.Chains).Append('\t').Append(d.Points)
+                    .Append('\t').Append(d.LimitedHits).AppendLine();
             }
             return text.ToString();
         }

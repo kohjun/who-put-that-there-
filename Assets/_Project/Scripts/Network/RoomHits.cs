@@ -1,5 +1,3 @@
-using System;
-
 namespace WhoPutThatThere
 {
     public sealed partial class RoomSession
@@ -7,6 +5,8 @@ namespace WhoPutThatThere
         // 설치 번호는 한 경기 동안 고정된다. 장치마다 이번 라운드에 점수를 준 상대 슬롯을 기록한다.
         public const int RecoveryTicks = 2 * TickRate, FinishWindow = 90;
         private readonly ushort[] hitTargets = new ushort[MaxDevices];
+        // 설치자·상대·종류마다 이미 지급한 점수. 복귀와 콤보 종료 시에는 유지하고 새 라운드에만 비운다.
+        private readonly ushort[] kindAwards = new ushort[Capacity * Capacity * DeviceSpec.Count];
 
         internal void RecordHit(int device, int target, int tick)
         {
@@ -27,11 +27,12 @@ namespace WhoPutThatThere
             victim.LastHitAt = tick;
             victim.LastHitOwner = owner;
             var player = Players[owner];
-            int previous = player.HitPoints;
-            player.HitPoints = Math.Min(Math.Clamp(Scores.HitCap, 0, ushort.MaxValue),
-                player.HitPoints + Math.Clamp(Scores.Hit, 0, ushort.MaxValue) +
-                (chain ? Math.Clamp(Scores.Combo, 0, ushort.MaxValue) : 0));
-            Report?.Hit(devices[device].Kind, chain, player.HitPoints - previous);
+            var kind = devices[device].Kind;
+            int index = (owner * Capacity + target) * DeviceSpec.Count + (int)kind;
+            int award = Scores.HitAward(player.HitPoints, kindAwards[index], CreditBuild, chain, out bool limited);
+            kindAwards[index] += (ushort)award;
+            player.HitPoints += award;
+            Report?.Hit(kind, chain, award, limited);
         }
     }
 }

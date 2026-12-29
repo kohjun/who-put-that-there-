@@ -25,8 +25,8 @@ namespace WhoPutThatThere
             RecoverySeconds = RoomSession.RecoveryTicks / RoomSession.TickRate, ComboSeconds = 3
         };
 
-        // 2인 첫 라운드에는 상대 한 명과 2코인 장치 3개로 얻을 수 있는 기본 타격 점수가 15점이다.
-        // 이후 누적 장치도 일반 대전과 똑같이 점수를 주므로 먼저 완주해도 역전될 수 있다.
+        // 2인 첫 라운드에는 기본 타격 점수가 최대 15점이다.
+        // 다음 라운드부터 이전 장치와 다른 종류를 조합하면 완주 순서를 뒤집을 수 있다.
         public static MatchOptions FinishPriority
         {
             get

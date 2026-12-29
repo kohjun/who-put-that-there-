@@ -137,7 +137,8 @@ namespace WhoPutThatThere
                 Text(24, 496, 452, 32, TrialText.Motto, 18, Paper);
                 Text(508, 24, 489, 47, Copy.Choose, 22, Paper, true);
                 practice = Mode(81, Copy.Solo, Copy.SoloHint, Gold);
-                rooms = Mode(172, Copy.Multi, Copy.MultiHint, Mint);
+                rooms = Mode(172, Copy.Multi, solo.Steam?.Offered == true ?
+                    "Steam 초대가 도착했어요. 여기에서 확인하세요." : Copy.MultiHint, Mint);
                 lab = Mode(263, WorkshopText.Lab, Copy.LabHint, Well);
                 editor = Mode(354, WorkshopText.Editor, Copy.EditorHint, Well);
             }
