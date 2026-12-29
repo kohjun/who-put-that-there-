@@ -13,6 +13,8 @@
 - **대기실 → 대전 설정**에서 설치 방식과 예산, 라운드 수, 설치·레이스 시간, 추락 시 처리와 마지막 1분 강화를 고릅니다. 기본은 3라운드, 1라운드당 최대 10분입니다. 첫 완주 후에는 남은 시간이 최대 90초로 줄어듭니다. 추락 후 2초간 보호되며, 같은 상대에게 3초 안에 다른 함정을 연속으로 맞히면 추가 5점을 얻습니다. 장치는 다음 라운드에도 남습니다.
 - **맵 선택 → 구름 오르막 / 별빛 내리막 / 직선 조립장**에서 민트색 체크포인트를 밟아 보세요. 추락하면 마지막 체크포인트나 출발점으로 돌아갑니다. [장치 가격과 점수](GAME_DESIGN.md#장치-설치와-효과)
 
+[0.17.0 테스트 결과](https://github.com/kohjun/who-put-that-there-/actions/runs/52435783822)에서 Unity EditMode 320건과 PlayMode 144건이 통과했습니다. 이 실행에는 게임 빌드가 포함되지 않습니다.
+
 ## Windows에서 게임 실행하기
 
 1. GitHub에 로그인하고 [Unity Windows 실행 목록](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)을 엽니다.

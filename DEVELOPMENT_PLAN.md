@@ -13,6 +13,8 @@
 
 기본은 3라운드, 매 라운드 설치 코인 8개와 설치 시간 30초, 최대 10분 레이스, 추락 시 재도전이다. 카드·탈락을 쓰는 클래식 모드도 유지한다. 소유자 요청에 따라 **게임 빌드는 보류**한다. 기존 0.10.0 ZIP에는 새 기능이 없다. [테스트만 실행](GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)한다.
 
+[테스트 전용 GitHub Actions #17](https://github.com/kohjun/who-put-that-there-/actions/runs/52435783822)의 게임 코드 `4b1e7f3`에서 Unity 컴파일, Setup·Validate, EditMode 320건, PlayMode 144건이 통과했다. 로컬 TCP의 2~16개 프로세스, 설치 코인 504개 조합, 30개 슬롯의 공유 코드와 방 전송을 확인했다. 실제 Relay 접속 및 사람 대상 조작감·밸런스 평가는 다음 단계다.
+
 ### 0.13.0 이력
 
 신규 장치 6종을 포함한 12종, 반복 설치, 타격 점수와 체크포인트, 벽·난간과 크기·연결 스냅, 세 가지 코스를 도입했다. [GitHub Actions #14](https://github.com/kohjun/who-put-that-there-/actions/runs/52429083650)의 EditMode 272건과 PlayMode 108건은 이 시점의 기록이다.

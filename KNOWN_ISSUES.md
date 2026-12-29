@@ -4,6 +4,7 @@
 
 ### 검증 범위
 
+- **[최종 검사 #17](https://github.com/kohjun/who-put-that-there-/actions/runs/52435783822)**에서 `4b1e7f3`의 Unity 6000.0.75f1 컴파일, Setup·Validate, 생성 에셋 검사, **EditMode 320건과 PlayMode 144건**이 통과했다. 양방향 피격 기울기와 리스폰 초기화, 비행·위층 숨김·주행 전환 뒤 상층 충돌체 복구, 상점과 편집기 마지막 페이지 선택, 층간 장치·포털, 레이저와 바닥 연쇄, 태엽 나선탑 완주를 포함한다. 세 실행 모두 `build_windows=false`로 요청했다. 최종 실행에서 Windows 관련 단계는 모두 건너뛰었고 [테스트 XML](https://github.com/kohjun/who-put-that-there-/actions/runs/52435783822/artifacts/18108908318)만 보관했다. GameCI의 Node 20 대상 액션을 Node 24로 실행했다는 경고와 Library 캐시 안내가 남았다.
 - [첫 검사 #15](https://github.com/kohjun/who-put-that-there-/actions/runs/52433530624)에서 `579d3a4`의 Unity 6000.0.75f1 컴파일, Setup·Validate, 25종 프리팹과 정의, EditMode 310건과 PlayMode 143건이 통과했다. 실제 플레이어 모터가 100개 경사·계단 구간과 24개 모퉁이를 거쳐 높이 200m의 태엽 나선탑을 완주했다. 턱 잡기·매달림·올라오기·벽 차기, 자유 비행과 카메라 복원, 신규 장치 프리팹과 네트워크 장치 동작도 자동 검사에 포함된다.
 - [두 번째 검사 #16](https://github.com/kohjun/who-put-that-there-/actions/runs/52434573043)에서 `bad8418`의 컴파일과 Setup·Validate는 통과했으나 좌우 피격 PlayMode 검사 2건이 실패했다. 상체를 넉백과 같은 방향으로 회전시켜 관절 반동과 상쇄됐다. 기존 테스트를 유지하고 상체가 관성으로 뒤늦게 따라오도록 회전 부호를 수정했다.
 - 로컬에서 .NET 8과 Unity 동봉 Mono의 기본 및 확장 부동소수점 설정으로 각각 독립 검사 312건을 통과했다. Python 12건, actionlint, 에디터 및 Windows·로컬 전처리 기호에 따른 Roslyn 참조 컴파일을 통과했다. C# 157개 파일의 메타 존재와 메타 203개의 GUID 고유성을 확인했다. 런타임에서 사용한 한글 459종이 글꼴에 있다. 이 검사는 렌더링 상태를 보장하지 않는다.
