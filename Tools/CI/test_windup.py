@@ -35,6 +35,10 @@ class WindupModel(unittest.TestCase):
                     self.assertAlmostEqual(math.hypot(nx, ny, nz), 1, delta=.0001, msg=name)
                     self.assertLess(pigment, 12)
                     self.assertLess(joint, 15)
+                if name == "Signal":
+                    # 원래 지름 1인 런타임 공용 구에서 마스트와 전구 사이의 틈을 방지한다.
+                    for vertex in rows:
+                        self.assertAlmostEqual(math.hypot(*vertex[:3]), .5, delta=.00001)
                 if name.startswith("Frame"):
                     self.assertEqual({r[-1] for r in rows}, set(range(15)))
                 indices = read(f"{length}H")

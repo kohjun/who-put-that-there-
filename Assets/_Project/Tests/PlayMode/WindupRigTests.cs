@@ -59,6 +59,38 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void BakedHandTracksTheWristAtBothDistances()
+        {
+            // Transform 수치가 변해도 잘못 연결된 바인드 포즈라면 실제 메시가 따라오지 않는다.
+            var baked = new Mesh();
+            try
+            {
+                var wrist = model.transform.Find("LeftArm/LeftElbow/LeftHand");
+                foreach (var level in rig.GetComponent<LODGroup>().GetLODs())
+                {
+                    var part = (SkinnedMeshRenderer)level.renderers[0];
+                    wrist.localRotation = Quaternion.identity;
+                    part.BakeMesh(baked);
+                    var start = baked.vertices;
+                    var weights = part.sharedMesh.boneWeights;
+                    Assert.That(start.Length, Is.EqualTo(weights.Length));
+                    wrist.localRotation = Quaternion.Euler(-27, 0, 18);
+                    part.BakeMesh(baked);
+                    var end = baked.vertices;
+                    int moving = 0;
+                    for (int i = 0; i < start.Length; i++)
+                    {
+                        if ((start[i] - end[i]).sqrMagnitude < 1e-8f) continue;
+                        if (weights[i].boneIndex0 != 9) Assert.Fail("왼손 이외의 부품이 움직였습니다.");
+                        moving++;
+                    }
+                    Assert.That(moving, Is.GreaterThan(10));
+                }
+            }
+            finally { Object.Destroy(baked); }
+        }
+
+        [Test]
         public void AllOutfitsSwapOnlyTheIntendedPartsAndPreserveBothTints()
         {
             var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();

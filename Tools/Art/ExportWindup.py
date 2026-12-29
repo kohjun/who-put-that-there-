@@ -63,7 +63,7 @@ def optimize(o, far):
     # 원본의 모서리 프로필과 색은 보존하고 작은 부품의 세그먼트를 줄인다.
     for mod in o.modifiers:
         if mod.type == 'BEVEL':
-            mod.segments = 1 if far else (4 if mod.width > .2 else 2)
+            mod.segments = (2 if mod.width > .2 else 1) if far else (4 if mod.width > .2 else 2)
     size = len(o.data.vertices)
     if size <= 8:
         return
@@ -88,7 +88,7 @@ class Section:
         key = (*[round(v, 6) for v in coord], *[round(v, 5) for v in normal], pigment, bone)
         self.tris.append(self.data.setdefault(key, len(self.data)))
 
-    def add(self, obj, graph, pivot, bone, pigment):
+    def add(self, obj, graph, pivot, bone, pigment, scale=SCALE):
         evaluated = obj.evaluated_get(graph)
         data = evaluated.data
         matrix = Matrix.Translation(-pivot) @ evaluated.matrix_world
@@ -98,7 +98,7 @@ class Section:
         for tri in data.loop_triangles:
             # 좌우 손과 법선이 전환 뒤에도 일치하도록 삼각형 순서를 뒤집는다.
             for i in reversed(tri.loops):
-                pos = (matrix @ data.vertices[data.loops[i].vertex_index].co) * SCALE
+                pos = (matrix @ data.vertices[data.loops[i].vertex_index].co) * scale
                 self.vertex(axes(pos), axes((normal_mat @ normals[i].vector).normalized()), pigment, bone)
 
     def prism(self, poly, z, depth, pigment):
@@ -161,7 +161,8 @@ def accessories(sections):
     sphere=bpy.context.object
     for face in sphere.data.polygons:
         face.use_smooth=True
-    sections['Signal'].add(sphere,bpy.context.evaluated_depsgraph_get(),Vector((0,0,0)),0,0)
+    # 안테나와 기절 표식의 크기는 Unity에서 지정하므로 원본 캐릭터 배율을 두 번 적용하지 않는다.
+    sections['Signal'].add(sphere,bpy.context.evaluated_depsgraph_get(),Vector((0,0,0)),0,0,scale=1)
 
 
 def export():
