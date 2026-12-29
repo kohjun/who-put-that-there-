@@ -6,6 +6,12 @@
 
 [![Who Put That There? 상점 헤더 초안](Tools/Steam/Store/Header.png)](Tools/Steam/Store/README.md)
 
+## 아트 디렉션
+
+[3D 콘셉트와 제작 기준](ART_DIRECTION.md) · [5쪽 아트 가이드 PDF](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
+
+구름 위 장난감 공장에서 안전모를 쓴 태엽 로봇들이 달립니다. 그림과 Blender 원본은 차기 제작을 위한 시안입니다. 현재 플레이 화면과 사운드는 아래 v0.20.0 상태입니다.
+
 ## 현재 개발 버전
 
 **0.20.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)

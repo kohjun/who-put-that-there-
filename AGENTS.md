@@ -9,7 +9,7 @@
 
 ## 작업 순서
 
-1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
+1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, ART_DIRECTION.md, ASSET_RESEARCH.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
 2. 저장소 루트가 Unity 프로젝트다. 기존 체크아웃과 사용자 변경 사항을 확인하고 별도 요청이 없는 한 worktree를 만들지 않는다. 대규모 삭제, 패키지 업그레이드, 렌더러나 입력 설정 교체는 영향부터 확인한다.
 3. 한 번에 플레이 가능한 한 단계씩 개발한다. 별도 요청 없이 다음 단계용 서비스나 인증을 필수 의존성으로 도입하지 않는다. 외부 캐릭터, 맵, UI, 음원 복제를 금지하고 에셋 출처와 라이선스를 남긴다.
 4. 에디터가 있으면 Setup Project, Validate Project, 테스트, 실제 플레이 순으로 확인한다. 에디터가 없으면 가능한 컴파일과 정적 검사를 실시한다. 실행한 테스트 수, 실패, 미실행 항목을 구분한다. 플레이 인원과 네트워크 성능을 추정으로 인증하지 않는다.
@@ -40,6 +40,8 @@
 - 클라우드 설치 경로, 인증 값, 사용자의 서비스 프로젝트 설정을 코드에 복사하지 않는다. Relay 참가 코드는 일시적이며 저장소와 로그에 기록하지 않는다.
 
 ## 연출과 배포 전 검사
+
+- 캐릭터와 효과를 수정할 때 [제작 기준](ART_DIRECTION.md)과 [에셋별 권리](ASSET_RESEARCH.md)를 읽는다. Tools/Art/Direction의 Blender 시안은 게임 프리팹과 구분한다. 도입 파일과 고지는 정확한 배포판을 대조하고 유료 게임 내 사용과 공개 저장소의 원본 재배포를 각각 확인한다.
 
 - 연출은 이동 캡슐이나 호스트 판정을 바꾸지 않는다. 기절 관절과 파티클, 효과음은 로컬에서만 갱신한다. 시간 정지는 혼자 연습에서만 허용한다. 대기실·설치·레이스 간 입력 소유권과 창 포커스를 점검한다.
 - 로컬 접속 및 조작 변경 시 Run Local Pair와 수동 준비 경로를 모두 확인한다. 전송 형식이나 라운드 변경 후에는 `bash Tools/RunRoomSmoke.sh 2`와 `bash Tools/RunRoomSmoke.sh 16`도 실행한다. 전체 Unity 검사는 활성화된 Windows 에디터에서 프로젝트를 닫고 `VerifyWindows.cmd`로 수행할 수 있다. 로그와 XML에 누락된 단계는 미검증으로 남긴다.

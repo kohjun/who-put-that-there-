@@ -44,6 +44,8 @@ https://github.com/rlabrecque/Steamworks.NET.git?path=/com.rlabrecque.steamworks
 
 ## 공개 전 검증 목록
 
+- [ ] [에셋 선정과 사용 권리](ASSET_RESEARCH.md)와 실제 사용한 파일을 대조하고 배포 고지 및 콘텐츠 설문에 반영한다. [Blender 시안](ART_DIRECTION.md)은 상점의 실제 게임 스크린샷에서 제외한다.
+
 - [ ] Steam 시험 앱과 실제 디포 번호 대조, 새 설치 및 업데이트 후 실행·종료·제거 확인
 - [ ] 콜드 스타트 초대, 실행 중 초대, 잘못된 앱, 오버레이 비활성, 취소·만료, 방장 종료 및 참가 코드 대체 경로
 - [ ] 서로 다른 회선에서 대전과 다시하기, 기본·클래식과 사용자 맵 호환, 체크포인트와 피격 점수 확인
