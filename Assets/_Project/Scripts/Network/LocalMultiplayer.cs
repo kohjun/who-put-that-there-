@@ -266,11 +266,11 @@ namespace WhoPutThatThere
                 else if (Room.IsLab && (changed || renderedDevices > Room.Devices.Count))
                 {
                     // 편집기는 삭제와 되돌리기를 허용한다. 경기 중에는 승인된 순번을 유지한다.
-                    construction.Dispose();
+                    construction.RefreshWorkshop();
                 }
                 construction.AddApproved();
                 building.RefreshLayers(changed);
-                construction.SetCeiling(building.Ceiling);
+                construction.SetCeiling(building.Ceiling, building.SingleLayer);
                 renderedDevices = Room.Devices.Count;
                 return;
             }

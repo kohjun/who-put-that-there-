@@ -12,6 +12,7 @@ namespace WhoPutThatThere
         public const int RaceDuration = 600;
         public const double CountdownDuration = 3, ResultsDuration = 7;
 
+        public RoomReport Report { get; private set; }
         public int Round { get; private set; }
         public bool IsMatch { get; private set; }
         public double Remaining => Math.Max(0, deadline - now);
@@ -20,6 +21,7 @@ namespace WhoPutThatThere
 
         private void ResetRoundRecords()
         {
+            Timing.Reset();
             SnapshotTick = FinishCount = publishedFinishes = 0;
             departures = null;
             Array.Clear(hitTargets, 0, hitTargets.Length);
@@ -58,6 +60,8 @@ namespace WhoPutThatThere
 
         private void BeginRound(bool match, int round, bool withoutDevices = false)
         {
+            if (round == 1) Report = match ? new RoomReport() : null;
+            Report?.BeginBuild(Options.UseCredits ? Count * Options.Credits : 0);
             IsMatch = match;
             Round = round;
             RaceId++;
@@ -88,6 +92,7 @@ namespace WhoPutThatThere
             else if (State == RoomState.Countdown && Remaining <= 0)
             {
                 State = RoomState.Racing;
+                Report?.Start(now, Count);
                 deadline = now + Options.RaceSeconds;
                 SendRoster();
             }

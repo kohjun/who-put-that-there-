@@ -10,11 +10,14 @@ namespace WhoPutThatThere
         private CourseTerrain buildTerrain;
         private float previousFar, previousNear, tilt;
         private Vector3 velocity;
-        private bool layered;
+        private enum LayerMode { All, UpTo, Single }
+        private LayerMode layerMode;
         private int slice;
-        private float appliedCeiling = float.PositiveInfinity;
+        private LayerFilter appliedLayers = new LayerFilter(float.PositiveInfinity);
         internal bool Flying => Lens && !Lens.orthographic;
-        internal float Ceiling => layered && Custom ? LayerHeight : float.PositiveInfinity;
+        internal float Ceiling => layerMode != LayerMode.All && Custom ? LayerHeight : float.PositiveInfinity;
+        internal bool SingleLayer => layerMode == LayerMode.Single && Custom;
+        internal LayerFilter Layers => new LayerFilter(Ceiling, SingleLayer);
         internal int LayerHeight => Lab?.Height ?? slice;
         private bool Custom => Room.Layout?.IsCustom == true;
 
@@ -27,7 +30,7 @@ namespace WhoPutThatThere
             Lens.nearClipPlane = .08f;
             Lens.orthographic = true;
             tilt = pitch;
-            layered = false;
+            layerMode = LayerMode.All;
             slice = 0;
             Focus(55, !Custom);
             if (Room.CreditBuild) ToggleFlight();
@@ -39,22 +42,41 @@ namespace WhoPutThatThere
             Lens.nearClipPlane = previousNear;
             buildTerrain?.SetCeiling(float.PositiveInfinity);
             buildTerrain = null;
-            appliedCeiling = float.PositiveInfinity;
+            appliedLayers = new LayerFilter(float.PositiveInfinity);
             velocity = Vector3.zero;
         }
 
         internal void RefreshLayers(bool force = false)
         {
-            if (!force && Ceiling == appliedCeiling) return;
-            buildTerrain?.SetCeiling(Ceiling);
-            appliedCeiling = Ceiling;
+            var current = Layers;
+            if (!current.SameAs(appliedLayers))
+            {
+                appliedLayers = current;
+                HasTarget = false;
+                if (ghost) ghost.gameObject.SetActive(false);
+                if (entranceGhost) entranceGhost.gameObject.SetActive(current.Contains(Entrance.y));
+                Lab?.FilterSelection(current);
+            }
+            else if (!force) return;
+            buildTerrain?.SetCeiling(current.Ceiling, current.Single);
         }
 
-        internal void ToggleLayers()
+        internal void ToggleLayers(bool single = false)
         {
             if (!Custom) return;
-            layered = !layered;
+            var mode = single ? LayerMode.Single : LayerMode.UpTo;
+            layerMode = layerMode == mode ? LayerMode.All : mode;
             RefreshLayers();
+        }
+
+        internal Vector3 ViewCenter => GroundPoint(Lens.ViewportPointToRay(new Vector3(.5f, .5f, 0)));
+
+        internal void FocusLayer(int height, CourseLayers.Level level)
+        {
+            float x = (level.Left + level.Right) * .5f;
+            float z = (level.Near + level.Far) * .5f;
+            float size = Mathf.Max((level.Right - level.Left) / Lens.aspect, level.Far - level.Near) * .75f;
+            CenterView(new Vector3(x, height, z), Mathf.Clamp(size + 4, 12, 450));
         }
 
         internal void Focus(float z, bool overview = false)
@@ -72,6 +94,7 @@ namespace WhoPutThatThere
                     if (t.Kind == TileKind.Start)
                     {
                         slice = t.Height;
+                        if (!overview && Lab != null) Lab.AdjustHeight(slice - Lab.Height);
                         heading = t.Rotation * 90;
                         center = at + Quaternion.Euler(0, heading, 0) * Vector3.forward * 12;
                     }
@@ -84,7 +107,7 @@ namespace WhoPutThatThere
                     center = box.center;
                     heading = 0;
                     extent = Mathf.Max(box.extents.x, box.extents.z + box.extents.y * .55f) + 16;
-                    layered = false;
+                    layerMode = LayerMode.All;
                     RefreshLayers();
                 }
             }
@@ -127,11 +150,13 @@ namespace WhoPutThatThere
             if (Input.GetKeyDown(KeyCode.Home)) { Focus(20); return; }
             if (Input.GetKeyDown(KeyCode.End)) { Focus(55, true); return; }
             if (Custom && Input.GetKeyDown(KeyCode.H)) ToggleLayers();
+            if (Custom && Input.GetKeyDown(KeyCode.J)) ToggleLayers(true);
             if (Custom && Lab == null)
             {
                 int step = Input.GetKey(KeyCode.LeftShift) ? 10 : 1;
                 if (Input.GetKeyDown(KeyCode.PageUp)) slice = Mathf.Min(CourseLayout.MaxHeight, slice + step);
                 if (Input.GetKeyDown(KeyCode.PageDown)) slice = Mathf.Max(CourseLayout.MinHeight, slice - step);
+                RefreshLayers();
             }
             float dt = Mathf.Min(Time.unscaledDeltaTime, .06f);
             yaw = Mathf.Repeat(yaw + Axis(KeyCode.E, KeyCode.Q) * turnSpeed * dt, 360);

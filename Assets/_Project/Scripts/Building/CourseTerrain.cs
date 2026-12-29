@@ -18,7 +18,7 @@ namespace WhoPutThatThere
             private MeshRenderer rotor;
             private Bounds pickBounds;
             private bool isBarrier;
-            public int Height { get; private set; }
+            public CourseTile Tile { get; private set; }
             private Material[] shown;
 
             public Piece(Transform parent, bool solid)
@@ -81,7 +81,7 @@ namespace WhoPutThatThere
                     shown = palette;
                 }
                 if (blades) rotor.sharedMaterials = palette;
-                Height = tile.Height;
+                Tile = tile;
                 Root.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + (Floor ? 0 : .05f), tile.Z),
                     Quaternion.Euler(0, tile.Rotation * 90, 0));
                 if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
@@ -119,7 +119,7 @@ namespace WhoPutThatThere
         private Piece preview;
         private Material[] allowed, blocked;
         private readonly Material[][] tint = new Material[8][];
-        private float ceiling = float.PositiveInfinity;
+        private LayerFilter layers = new LayerFilter(float.PositiveInfinity);
         private bool? previewValid;
         private CourseTile previewTile;
         private int activeCount;
@@ -153,13 +153,18 @@ namespace WhoPutThatThere
 
             // 같은 프레임의 놓기와 되돌리기 사이에도 이전 콜라이더가 남지 않도록 풀을 재사용한다.
             spinners.Clear();
+            bool changed = activeCount != layout.Tiles.Count;
             for (int i = 0; i < layout.Tiles.Count; i++)
             {
                 var tile = layout.Tiles[i];
                 if (i == pieces.Count) pieces.Add(new Piece(root, true));
-                pieces[i].Show(tile, MeshFor(tile), RotorFor(tile.Kind), tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint]);
-                if (tile.Height > ceiling) pieces[i].Root.gameObject.SetActive(false);
-                if (tile.Kind == TileKind.Pinwheel) spinners.Add(pieces[i]);
+                var piece = pieces[i];
+                if (tile.Kind == TileKind.Pinwheel) spinners.Add(piece);
+                // 장치만 편집하거나 일부 조각만 바뀌었으면 나머지 메시와 물리 변환을 건드리지 않는다.
+                if (i < activeCount && piece.Tile.Equals(tile)) continue;
+                changed = true;
+                piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint]);
+                if (!layers.Contains(tile.Height)) piece.Root.gameObject.SetActive(false);
                 if (tile.Kind == TileKind.Start)
                     spawn.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + .12f, tile.Z),
                         Quaternion.Euler(0, 90 * tile.Rotation, 0));
@@ -169,7 +174,7 @@ namespace WhoPutThatThere
             }
             for (int i = layout.Tiles.Count; i < activeCount; i++) pieces[i].Root.gameObject.SetActive(false);
             activeCount = layout.Tiles.Count;
-            Physics.SyncTransforms();
+            if (changed) Physics.SyncTransforms();
         }
 
         private Mesh RotorFor(TileKind kind)
@@ -187,15 +192,16 @@ namespace WhoPutThatThere
         }
 
         // 위층을 가리면 조준용 광선도 같은 층만 맞아야 한다. 주행 시작 시 전체를 복구한다.
-        public void SetCeiling(float maxHeight)
+        public void SetCeiling(float maxHeight, bool currentOnly = false)
         {
-            if (ceiling == maxHeight) return;
-            ceiling = maxHeight;
+            var next = new LayerFilter(maxHeight, currentOnly);
+            if (layers.SameAs(next)) return;
+            layers = next;
             bool changed = false;
             for (int i = 0; i < activeCount; ++i)
             {
                 var piece = pieces[i];
-                bool visible = piece.Height <= ceiling;
+                bool visible = layers.Contains(piece.Tile.Height);
                 if (visible == piece.Root.gameObject.activeSelf) continue;
                 piece.Root.gameObject.SetActive(visible);
                 changed = true;
@@ -210,7 +216,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < activeCount; ++i)
             {
                 var piece = pieces[i];
-                if (piece.Height <= maxHeight && piece.Root.gameObject.activeSelf &&
+                if (piece.Tile.Height <= maxHeight && layers.Contains(piece.Tile.Height) && piece.Root.gameObject.activeSelf &&
                     piece.Hit(ray, groundOnly, ref distance)) index = i;
             }
             return index;
@@ -233,7 +239,7 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
-            ceiling = float.PositiveInfinity;
+            layers = new LayerFilter(float.PositiveInfinity);
             if (!root || !root.gameObject.activeSelf) return;
             HidePreview();
             root.gameObject.SetActive(false);

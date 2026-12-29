@@ -124,6 +124,7 @@ namespace WhoPutThatThere
                 respawns[i] = discontinuities;
                 if (i == local)
                 {
+                    var predicted = motor.transform.position;
                     motor.RestorePose(member.Pose);
                     // 직접 누른 T는 예측 시점에 이미 카메라를 옮겼다. 응답이 늦게 도착해도
                     // 그 사이 플레이어가 조정한 시점과 새로 누른 버튼을 다시 초기화하지 않는다.
@@ -135,6 +136,8 @@ namespace WhoPutThatThere
                     if (member.Done) predictions.Clear();
                     foreach (var pending in predictions) Predict(pending);
                     if (newRelocations > 0) LocalRespawned?.Invoke();
+                    else if (room.IsMatch && !member.Done && room.Timing.Samples > 0)
+                        room.Timing.Correction(Vector3.Distance(predicted, motor.transform.position));
                 }
                 else
                 {

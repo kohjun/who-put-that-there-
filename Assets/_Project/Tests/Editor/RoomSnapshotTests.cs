@@ -208,6 +208,11 @@ namespace WhoPutThatThere.Tests
         [TestCase(9, 0)]     // 라운드
         [TestCase(13, 255)]  // 설치 코인
         [TestCase(14, 128)]  // 모르는 옵션 비트
+        [TestCase(15, 31)]   // 추격 시간은 30초 단위
+        [TestCase(15, 210)]
+        [TestCase(16, 6)]    // 복귀 보호
+        [TestCase(17, 0)]    // 콤보 인정 시간
+        [TestCase(17, 6)]
         public void CorruptOptionsDoNotOverrideLocalDefaults(int offset, int data)
         {
             guest.Join("손님", 1, host.Port);
@@ -243,11 +248,12 @@ namespace WhoPutThatThere.Tests
         [TestCase(0, 9)]
         [TestCase(0, 11)]
         [TestCase(0, 13)]
+        [TestCase(0, 17)]
         public void PreviousProtocolCannotJoin(int low, int high)
         {
             using var old = LoopbackTransport.Connect(host.Port);
             byte[] reply = null;
-            // 새 구조물과 장식을 해석할 수 없는 이전 버전은 맵 수신 전에 거절한다.
+            // 구조물 또는 대전 옵션을 해석할 수 없는 이전 버전은 맵 수신 전에 거절한다.
             old.Connected += id => old.Send(id, new byte[] { 0, (byte)low, (byte)high, 0x50, 0x57 });
             old.Received += (_, data) => reply = data;
             Until(() => { old.Poll(); return reply != null; });

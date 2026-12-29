@@ -63,7 +63,8 @@ namespace WhoPutThatThere.Tests
             host.StartMatch();
             for (int round = 1; round <= 3; ++round)
             {
-                yield return Until("설치", () => guest.Round == round && guest.State == RoomState.Building);
+                yield return Until("설치", () => guest.Round == round && guest.State == RoomState.Building &&
+                    guest.Players[1].Cards.Length == DeviceSpec.Count);
                 guest.Place(DeviceKind.JumpPad, 0, 10 + 10 * round, 0, 0, 0);
                 yield return Until("설치 동기화", () => guest.Devices.Count == round && !guest.BuildPending);
                 Assert.That(host.Devices[round - 1].Owner, Is.EqualTo(guest.LocalSlot));
@@ -83,6 +84,8 @@ namespace WhoPutThatThere.Tests
                     yield return Until("자세 응답", () => guest.Players[guest.LocalSlot].Acknowledged == seq);
                     Assert.That(guest.Players[guest.LocalSlot].Pose.Position.Z, Is.EqualTo(seq));
                 }
+                Assert.That(guest.Timing.Samples, Is.EqualTo(8));
+                UnityEngine.Debug.Log($"WPTT Relay | {round}라운드 | 입력 확인 평균 {guest.Timing.AverageMs}ms | 최대 수신 간격 {guest.Timing.MaxGapMs}ms");
                 host.SetResult(1, remote.Pose, false, false, true);
                 host.SetResult(0, default, false, false, true);
                 host.Publish(18);

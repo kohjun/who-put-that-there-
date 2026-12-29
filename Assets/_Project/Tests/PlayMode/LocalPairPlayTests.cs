@@ -479,6 +479,67 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.Lens.orthographic, Is.False);
         }
 
+        [UnityTest]
+        public IEnumerator SingleLayerEditsEitherPortalEndWithoutShowingOrPickingHiddenFloors()
+        {
+            host.OpenLab(true);
+            yield return null;
+            var build = host.GetComponent<BuildController>();
+            var lab = build.Lab;
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 55, 40, 0));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 55, 40, 24));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 55, 40, 60));
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 65, 40, 0));
+            Assert.That(lab.Replace(map, false), Is.True);
+            yield return null;
+            build.ToggleLayers(true);
+            lab.SetTab(WorkshopControls.Palette.Devices);
+            lab.Choose((int)DeviceKind.TeleportPortal);
+            var down = new Ray(new Vector3(55, 100, 40), Vector3.down);
+            Assert.That(build.AimAt(down, true), Is.True, build.Reason);
+            lab.JumpLayer(true);
+            Assert.That(lab.Height, Is.EqualTo(24));
+            Assert.That(Vector3.Distance(build.ViewCenter, new Vector3(55, 24, 40)), Is.LessThan(.01f));
+            Assert.That(build.PickingExit, Is.True);
+            Assert.That(build.AimAt(new Vector3(65, 0, 40), true), Is.False, "숨긴 아래층에 설치하면 안 됩니다.");
+            Assert.That(build.AimAt(down, true), Is.True, build.Reason);
+            Assert.That(host.Room.Devices[0].Position.Y, Is.Zero);
+            Assert.That(host.Room.Devices[0].Exit.Y, Is.EqualTo(24));
+            lab.SelectTool();
+            yield return null;
+
+            PortalView[] VisibleEnds() => Object.FindObjectsByType<PortalView>(FindObjectsSortMode.None);
+            var visible = VisibleEnds();
+            Assert.That(visible.Length, Is.EqualTo(1));
+            Assert.That(visible[0].transform.position.y, Is.EqualTo(24));
+            lab.AimSelection(down, true, false, false);
+            Assert.That(lab.Group.HasDevice(0), Is.True);
+            lab.AimSelection(down, true, true, true);
+            Assert.That(lab.Group.HasTile(3), Is.True);
+            lab.CycleTint();
+            yield return null;
+            Assert.That(VisibleEnds()[0], Is.SameAs(visible[0]), "색상만 바뀌면 장치 뷰는 재사용합니다.");
+
+            lab.JumpLayer(true);
+            Assert.That(lab.Height, Is.EqualTo(60));
+            Assert.That(lab.Group.Count, Is.Zero);
+            lab.AimSelection(new Ray(new Vector3(65, 100, 40), Vector3.down), true, false, false);
+            Assert.That(lab.Group.Count, Is.Zero);
+            yield return null;
+            Assert.That(VisibleEnds().Length, Is.Zero);
+            lab.JumpLayer(false);
+            lab.AimSelection(down, true, false, false);
+            lab.DeleteGroup();
+            Assert.That(host.Room.Devices.Count, Is.Zero);
+            yield return null;
+            lab.Undo();
+            build.Focus(55, true);
+            yield return null;
+            Assert.That(build.SingleLayer, Is.False);
+            Assert.That(VisibleEnds().Length, Is.EqualTo(2));
+        }
+
         [UnityTearDown]
         public IEnumerator Cleanup()
         {

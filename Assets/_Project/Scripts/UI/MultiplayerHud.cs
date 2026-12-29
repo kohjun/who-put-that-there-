@@ -29,8 +29,9 @@ namespace WhoPutThatThere
         private int colorIndex;
         private CourseShelf coursePicker;
         private MatchOptionsHud options;
-        private string matchSummary, matchStart;
+        private string matchSummary, matchModifiers, matchStart;
         private MatchOptions displayed;
+        private CourseLayout displayedCourse;
         private string courseWarning;
         private GUIStyle label, field;
         private readonly GUIContent measure = new GUIContent();
@@ -293,15 +294,18 @@ namespace WhoPutThatThere
             Text(526, 110, 325, 48, room.Layout == null ? "기본 코스" :
                 $"사전 장치 {room.Layout.Devices.Count}개    ·    자동 공유", 16, Paper);
             bool choose = room.IsHost && Button(862, 114, 149, 38, "맵 선택", Mint);
-            if (matchSummary == null || !room.Options.Equals(displayed))
+            if (matchSummary == null || !room.Options.Equals(displayed) || displayedCourse != room.Layout)
             {
                 displayed = room.Options;
+                displayedCourse = room.Layout;
                 matchSummary = MatchText.Summary(displayed);
+                matchModifiers = MatchText.Modifiers(displayed, displayedCourse);
                 matchStart = MatchText.Start(displayed.Rounds);
             }
             Panel(36, 164, 984, 48, Well, 13);
             Text(55, 164, 75, 48, "대전", 16, Muted, true);
-            Text(129, 164, 728, 48, matchSummary, 17, Paper, true);
+            Text(129, 164, 728, 24, matchSummary, 16, Paper, true);
+            Text(129, 188, 728, 24, matchModifiers, 15, Mint, true);
             bool configure = room.IsHost && Button(862, 168, 149, 38, MatchText.Settings, Gold);
             for (int i = 0; i < room.Players.Length; i++)
             {

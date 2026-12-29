@@ -11,6 +11,7 @@ python3 -B -m unittest discover -s Tools/CI -p 'test_*.py'
 )
 export WPTT_CHECKS_DLL="$PWD/Tools/CI/bin/Release/net8.0/Checks.dll"
 dotnet "$WPTT_CHECKS_DLL"
+dotnet "$WPTT_CHECKS_DLL" balance
 bash Tools/RunRoomSmoke.sh 2
 bash Tools/RunRoomSmoke.sh 16
 bash Tools/RunRoomSmoke.sh 2 devices

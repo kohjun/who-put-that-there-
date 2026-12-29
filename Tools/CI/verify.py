@@ -2,6 +2,7 @@
 
 import argparse
 from pathlib import Path
+import re
 import shutil
 import tempfile
 import xml.etree.ElementTree as ET
@@ -38,6 +39,17 @@ def verify_tests(mode, path):
     if not found or not all(c.get("fullname", "").startswith("WhoPutThatThere.Tests.") for c in found):
         raise ValueError(f"{ASSEMBLIES[mode]}의 게임 테스트를 확인할 수 없습니다.")
     return len(found)
+
+
+def play_samples(path):
+    # 테스트 계정의 코드와 SDK 응답을 내보내지 않도록 고정된 지표 형식만 허용한다.
+    pattern = re.compile(
+        r"WPTT (?:TCP [|] (?:구름 오르막|별빛 내리막|직선 조립장|태엽 나선탑) [1-3]라운드 [|] "
+        r"30Hz 입력 주행 방장 [0-9.,]+초, 참가자 [0-9.,]+초, 복귀 [0-9]+회|"
+        r"Relay [|] [1-3]라운드 [|] 입력 확인 평균 [0-9]+ms [|] 최대 수신 간격 [0-9]+ms)"
+    )
+    for output in ET.parse(path).findall(".//test-case[@result='Passed']/output"):
+        yield from pattern.findall(output.text or "")
 
 
 def check_binary(path):
@@ -82,6 +94,7 @@ def main():
     tests = commands.add_parser("tests")
     tests.add_argument("mode", choices=ASSEMBLIES)
     tests.add_argument("xml", type=Path)
+    commands.add_parser("samples").add_argument("xml", type=Path)
     build = commands.add_parser("package")
     build.add_argument("builds", type=Path)
     build.add_argument("output", type=Path)
@@ -90,6 +103,9 @@ def main():
         if args.command == "tests":
             count = verify_tests(args.mode, args.xml)
             print(f"{args.mode} 게임 테스트 {count}건 통과")
+        elif args.command == "samples":
+            for line in play_samples(args.xml):
+                print(f"::notice::{line}")
         else:
             package(args.builds, args.output)
             print("Windows x64 Mono 플레이어 배포 파일을 준비했습니다.")

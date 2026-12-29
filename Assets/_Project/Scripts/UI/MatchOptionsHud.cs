@@ -16,9 +16,13 @@ namespace WhoPutThatThere
 
         internal bool Draw(RoomSession room)
         {
-            ui.Text(48, 24, 440, 54, Copy.Settings, 31, Paper, true);
-            if (ui.Button(591, 27, 190, 46, Copy.Standard, Mint)) draft = MatchOptions.Default;
-            if (ui.Button(795, 27, 211, 46, Copy.Classic, Gold)) draft = MatchOptions.Classic;
+            ui.Text(48, 24, 250, 54, Copy.Settings, 31, Paper, true);
+            if (ui.Button(340, 27, 172, 46, Copy.Standard, draft.Equals(MatchOptions.Default) ? Mint : Well))
+                draft = MatchOptions.Default;
+            if (ui.Button(526, 27, 255, 46, Copy.FinishPriority, draft.Equals(MatchOptions.FinishPriority) ? Mint : Well))
+                draft = MatchOptions.FinishPriority;
+            if (ui.Button(795, 27, 211, 46, Copy.Classic, draft.Equals(MatchOptions.Classic) ? Mint : Well))
+                draft = MatchOptions.Classic;
 
             draft.UseCredits = Choice(103, Copy.Placement, Copy.Credits, Copy.Cards, draft.UseCredits);
             draft.Elimination = Choice(164, Copy.FallRule, Copy.Elimination, Copy.Respawn, draft.Elimination);
@@ -32,15 +36,37 @@ namespace WhoPutThatThere
             draft.BuildSeconds = Step(536, 373, Copy.BuildTime, draft.BuildSeconds,
                 MatchOptions.MinBuildSeconds, MatchOptions.MaxBuildSeconds, 5, true);
 
-            if (ui.Button(48, 441, 470, 40, draft.ShortFinish ? "첫 완주 후 최대 90초" : "첫 완주 후 시간 유지",
-                draft.ShortFinish ? Mint : Well)) draft.ShortFinish = !draft.ShortFinish;
-            if (ui.Button(536, 441, 470, 40, draft.Combos ? "연속 타격 보너스 켬" : "연속 타격 보너스 끔",
-                draft.Combos ? Mint : Well)) draft.Combos = !draft.Combos;
+            // 자동 → 30~180초 → 시간 유지 순서로 바꾼다. 남은 레이스 시간이 더 짧으면 연장하지 않는다.
+            if (ui.Button(48, 441, 346, 40, Copy.Pursuit(draft, room.Layout), draft.ShortFinish ? Mint : Well))
+            {
+                bool next = !draft.ShortFinish || draft.FinishSeconds < MatchOptions.MaxFinishSeconds;
+                draft.FinishSeconds = draft.ShortFinish && next ? draft.FinishSeconds + MatchOptions.FinishStep : 0;
+                draft.ShortFinish = next;
+            }
+            if (ui.Button(408, 441, 280, 40, Copy.Recovery(draft),
+                draft.RecoverySeconds > 0 ? Mint : Well, !draft.Elimination))
+                draft.RecoverySeconds = (draft.RecoverySeconds + 1) % (MatchOptions.MaxRecoverySeconds + 1);
+            if (ui.Button(702, 441, 304, 40, Copy.Combo(draft), draft.Combos ? Mint : Well))
+            {
+                if (!draft.Combos)
+                {
+                    draft.Combos = true;
+                    draft.ComboSeconds = 1;
+                }
+                else if (draft.ComboSeconds == MatchOptions.MaxComboSeconds)
+                {
+                    draft.Combos = false;
+                    draft.ComboSeconds = MatchOptions.Default.ComboSeconds;
+                }
+                else draft.ComboSeconds++;
+            }
             Panel(48, 488, 958, 89, Well, 18);
-            ui.Text(60, 488, 934, 29, draft.UseCredits ? Copy.ShopRule : Copy.CardRule, 16, Paper);
+            ui.Text(60, 488, 934, 29, draft.Equals(MatchOptions.FinishPriority) ? Copy.FinishPriorityHint :
+                draft.UseCredits ? Copy.ShopRule : Copy.CardRule, 16, Paper);
             ui.Text(60, 517, 934, 29, draft.Elimination ? Copy.EliminationHint : Copy.RespawnHint, 16, Paper);
             ui.Text(60, 546, 934, 29, draft.FinalBoost ? Copy.Boost : Copy.NoBoost, 16, Mint);
-            ui.Text(48, 585, 480, 57, Copy.OptionsHint, 17, Gold, true);
+            ui.Text(48, 585, 480, 28, Copy.TimeHint, 16, Paper, true);
+            ui.Text(48, 613, 480, 29, Copy.OptionsHint, 16, Gold, true);
             if (ui.Button(551, 585, 210, 57, Copy.Cancel, Well)) return true;
             return ui.Button(776, 585, 230, 57, Copy.Apply, Gold, draft.Valid) && room.SetOptions(draft);
         }

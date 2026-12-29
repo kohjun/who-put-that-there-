@@ -63,14 +63,14 @@ namespace WhoPutThatThere
             {
                 if (!selected.HasDevice(i)) continue;
                 TraceDevice(source.Devices[i], Gold, false);
-                if (next != null) TraceDevice(next.Devices[lab.Copying ? copyDevice++ : i], preview, true);
+                if (next != null) TraceDevice(next.Devices[lab.Copying ? copyDevice++ : i], preview, true, source.Devices[i]);
             }
             if ((uint)lab.HoverTile < source.Tiles.Count && !selected.HasTile(lab.HoverTile))
                 TraceTile(source.Tiles[lab.HoverTile], Paper, false);
             if ((uint)lab.HoverDevice < source.Devices.Count && !selected.HasDevice(lab.HoverDevice))
                 TraceDevice(source.Devices[lab.HoverDevice], Paper, false);
             if (selected.Count == 0) return;
-            var pivot = ScreenPoint(PlayerMotor.ToUnity(selected.Pivot(source)));
+            var pivot = ScreenPoint(PlayerMotor.ToUnity(selected.Pivot(source, build.Ceiling, build.SingleLayer)));
             Dot(pivot, 6, Ink);
             Dot(pivot, 4, Gold);
         }
@@ -98,19 +98,23 @@ namespace WhoPutThatThere
             Arrow(ScreenPoint(center), ScreenPoint(center + along.normalized * Mathf.Min(1.4f, along.magnitude)), tint);
         }
 
-        private void TraceDevice(PlacedDevice d, Color tint, bool preview)
+        private void TraceDevice(PlacedDevice d, Color tint, bool preview, PlacedDevice? original = null)
         {
+            // 높이 이동 미리보기에서도 처음에 보이던 포털 끝만 따라간다.
+            var source = original ?? d;
             var spec = build.Room.Spec(d.Kind);
             var dir = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
             var right = Vector3.Cross(Vector3.up, dir) * (spec.Width * .5f);
             var forward = dir * (spec.Depth * .5f);
             var center = PlayerMotor.ToUnity(d.Position);
-            TraceBox(center, right, forward, tint, preview);
+            bool entryVisible = build.Layers.Contains(source.Position.Y);
+            if (entryVisible) TraceBox(center, right, forward, tint, preview);
             if (d.Kind == DeviceKind.TeleportPortal)
             {
+                if (!build.Layers.Contains(source.Exit.Y)) return;
                 var exit = PlayerMotor.ToUnity(d.Exit);
                 TraceBox(exit, right, forward, tint, preview);
-                Arrow(ScreenPoint(center), ScreenPoint(exit), tint);
+                if (entryVisible) Arrow(ScreenPoint(center), ScreenPoint(exit), tint);
             }
             else if (d.Kind == DeviceKind.MovingPlatform) DrawTrack(center, d.Rotation, tint);
             else if (d.Kind == DeviceKind.JumpPad || d.Kind == DeviceKind.RotatingHammer)

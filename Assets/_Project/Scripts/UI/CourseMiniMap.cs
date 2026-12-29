@@ -5,10 +5,13 @@ namespace WhoPutThatThere
     // 지도와 저장 목록의 축척을 같게 계산한다. 위층 숨김을 바꿔도 지도 중심은 움직이지 않는다.
     internal static class CourseMiniMap
     {
-        internal static Vector3 Draw(Rect area, CourseLayout course, float ceiling = float.PositiveInfinity)
+        internal static Vector3 Draw(Rect area, CourseLayout course, float ceiling = float.PositiveInfinity,
+            bool single = false, Vector3? focus = null)
         {
             if (course == null) return default;
             bool paint = Event.current.type == EventType.Repaint;
+            if (!paint && Event.current.type != EventType.MouseDown) return default;
+            var layers = new LayerFilter(ceiling, single);
             Vector2 min = new Vector2(-23, -5), max = new Vector2(17, 115);
             if (course.IsCustom)
             {
@@ -36,24 +39,37 @@ namespace WhoPutThatThere
                 Color old = GUI.color;
                 foreach (var tile in course.Tiles)
                 {
-                    if (tile.Height > ceiling || tile.IsProp || tile.IsGate) continue;
+                    if (!layers.Contains(tile.Height) || tile.IsGate || tile.Kind == TileKind.Checkpoint) continue;
                     var color = Color.Lerp(new Color32(87, 143, 208, 255), Color.white, tile.Height / 200f);
-                    Mark(Point(tile.X, tile.Z), Mathf.Max(1, tile.Width * ratio), Mathf.Max(1, tile.Depth * ratio), color);
+                    if (tile.IsProp && area.width < 100) continue;
+                    Mark(Point(tile.X, tile.Z), Mathf.Max(1, tile.Width * ratio), Mathf.Max(1, tile.Depth * ratio),
+                        tile.IsProp ? new Color32(255, 186, 81, 255) : color);
                 }
                 float dot = area.width > 100 ? 7 : 3;
                 foreach (var tile in course.Tiles)
                 {
-                    if (tile.Height > ceiling || !tile.IsGate && tile.Kind != TileKind.Checkpoint) continue;
+                    if (!layers.Contains(tile.Height) || !tile.IsGate && tile.Kind != TileKind.Checkpoint) continue;
                     Mark(Point(tile.X, tile.Z), dot, dot, tile.Kind == TileKind.Start ? Color.green :
                         tile.Kind == TileKind.Finish ? Color.yellow : Color.cyan);
                 }
                 foreach (var device in course.Devices)
                 {
                     var p = device.Position;
-                    if (p.Y <= ceiling) Mark(Point(p.X, p.Z), dot * .6f, dot * .6f, new Color(1, .4f, .35f));
+                    if (layers.Contains(p.Y)) Mark(Point(p.X, p.Z), dot * .6f, dot * .6f, new Color(1, .4f, .35f));
                     var e = device.Exit;
-                    if (device.Kind == DeviceKind.TeleportPortal && e.Y <= ceiling)
+                    if (device.Kind == DeviceKind.TeleportPortal && layers.Contains(e.Y))
                         Mark(Point(e.X, e.Z), dot * .6f, dot * .6f, Color.magenta);
+                }
+                if (focus.HasValue)
+                {
+                    var point = Point(focus.Value.x, focus.Value.z);
+                    if (area.Contains(point))
+                    {
+                        Mark(point, 15, 3, Color.black);
+                        Mark(point, 3, 15, Color.black);
+                        Mark(point, 13, 1, Color.white);
+                        Mark(point, 1, 13, Color.white);
+                    }
                 }
                 GUI.color = old;
             }
@@ -69,9 +85,11 @@ namespace WhoPutThatThere
         private void DrawMiniMap(CourseLayout course)
         {
             Box(w - 236, 138, 220, 240, Ink, 16);
-            var rect = new Rect(w - 226, 148, 200, 190);
-            Vector3 where = CourseMiniMap.Draw(rect, course, build.Ceiling);
-            Text(w - 236, 338, 220, 36, "지도 클릭으로 시점 이동", 16, Paper);
+            var rect = new Rect(w - 226, 148, 200, 166);
+            Vector3 where = CourseMiniMap.Draw(rect, course, build.Ceiling, build.SingleLayer, build.ViewCenter);
+            var level = build.Lab.CurrentLevel;
+            Text(w - 236, 318, 220, 27, $"{build.LayerHeight}m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
+            Text(w - 236, 345, 220, 27, "지도 클릭으로 시점 이동", 15, Paper);
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rect.Contains(Event.current.mousePosition))
             {
                 where.y = build.LayerHeight;

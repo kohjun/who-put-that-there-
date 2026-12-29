@@ -10,7 +10,7 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="NUnit" Version="3.14.0" />
-    <Compile Include="CiChecks.cs;WorkshopSmoke.cs;../LogicTestRunner.cs;../RoomSmoke.cs;../DeviceSmoke.cs;../MatchSmoke.cs;../CreditSmoke.cs" />
+    <Compile Include="CiChecks.cs;BalanceSmoke.cs;WorkshopSmoke.cs;../LogicTestRunner.cs;../RoomSmoke.cs;../DeviceSmoke.cs;../MatchSmoke.cs;../CreditSmoke.cs" />
     <Compile Include="../../Assets/_Project/Tests/Editor/*Tests.cs" Exclude="../../Assets/_Project/Tests/Editor/SetupTests.cs" />
     <Compile Include="$(Scripts)/Network/IRoomTransport.cs;$(Scripts)/Network/LocalPair.cs;$(Scripts)/Network/Room*.cs;$(Scripts)/Network/LoopbackTransport.cs;$(Scripts)/Network/RunnerPose.cs" />
     <Compile Include="$(Scripts)/Building/Rules/*.cs;$(Scripts)/Devices/Logic/*.cs;$(Scripts)/Scoring/ScoreRules.cs" />

@@ -123,17 +123,23 @@ namespace WhoPutThatThere
             bool play = Chip(bar + 354, 27, 167, 48, "F5   주행", Gold, true, 20);
             bool leave = Chip(bar + 530, 27, 148, 48, "메인 메뉴", Well);
 
-            if (Chip(248, 94, 141, 36, build.Flying ? "비행 중  F" : "자유 비행  F", build.Flying ? Mint : Ink))
+            if (Chip(248, 94, 122, 36, build.Flying ? "비행 중  F" : "자유 비행  F", build.Flying ? Mint : Ink))
                 build.ToggleFlight();
             if (layout.IsCustom)
             {
-                if (Chip(396, 94, 144, 36, $"색상  {Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming)) lab.CycleTint();
-                bool sliced = !float.IsInfinity(build.Ceiling);
-                if (Chip(547, 94, 197, 36, sliced ? $"{lab.Height}m 위 숨김  H" : "위층 숨기기  H", sliced ? Mint : Ink))
-                    build.ToggleLayers();
-                Box(751, 94, 338, 36, Well, 13);
-                Text(751, 94, 338, 36, $"높이 {lab.Height}m   PgUp / Dn    Shift 10m", 16, Paper);
-                if (Chip(w - 182, 94, 166, 36, mapOpen ? "지도 닫기" : "지도 열기", mapOpen ? Mint : Ink))
+                if (Chip(377, 94, 129, 36, $"색상  {Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming, 16)) lab.CycleTint();
+                bool sliced = !build.SingleLayer && !float.IsInfinity(build.Ceiling);
+                if (Chip(513, 94, 127, 36, "위층 숨김  H", sliced ? Mint : Ink)) build.ToggleLayers();
+                if (Chip(647, 94, 127, 36, "현재 층만  J", build.SingleLayer ? Mint : Ink)) build.ToggleLayers(true);
+                int lower = lab.AdjacentHeight(false), upper = lab.AdjacentHeight(true);
+                bool canJump = !lab.SelectionHeld && !lab.Transforming;
+                if (Chip(781, 94, 97, 36, lower == lab.Height ? "[   아래층" : $"[   {lower} m",
+                    Ink, canJump && lower != lab.Height, 16)) lab.JumpLayer(false);
+                Box(885, 94, 175, 36, Well, 13);
+                Text(885, 94, 175, 36, $"{lab.Height} m   ·   PgUp / Dn", 15, Paper);
+                if (Chip(1067, 94, 97, 36, upper == lab.Height ? "위층   ]" : $"{upper} m   ]",
+                    Ink, canJump && upper != lab.Height, 16)) lab.JumpLayer(true);
+                if (Chip(w - 109, 94, 93, 36, mapOpen ? "지도 닫기" : "지도 열기", mapOpen ? Mint : Ink, true, 16))
                     mapOpen = !mapOpen;
                 if (mapOpen) DrawMiniMap(layout);
             }
@@ -144,9 +150,12 @@ namespace WhoPutThatThere
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
-                    build.PickingExit ? BuildText.Exit : build.Kind == DeviceKind.TeleportPortal ? BuildText.Entry :
+                    build.PickingExit ? $"{BuildText.Exit}   ·   입구 {build.Entrance.y:0.#}m" :
+                    build.Kind == DeviceKind.TeleportPortal ? BuildText.Entry :
                     BuildText.Names[(int)build.Kind] + "    ·    " + Copy.DeviceHints[(int)build.Kind];
             }
+            else if (build.SingleLayer && !lab.CurrentLevel.Used && lab.Hint == null && !lab.Transforming)
+                status = $"{lab.Height}m는 빈 층입니다. 조각을 놓거나 [ / ] 키로 다른 층을 찾아보세요.    ·    J 전체 층";
             Box(248, h - 100, w - 264, 84, Ink, 20);
             bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
             Text(260, h - 96, w - 288, 39, status, 18, invalid ? Red : Mint);

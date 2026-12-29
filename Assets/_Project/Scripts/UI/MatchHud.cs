@@ -26,9 +26,14 @@ namespace WhoPutThatThere
         private readonly float[] eventExpiry = new float[3];
         private int eventCount;
         private int[] order;
+        private int measuredRace = -1;
+        private string connection;
+        private float measureAfter;
         private bool tied;
+        private ReportHud report;
         private int saved = -1, falls;
-        private string restart;
+        private string restart, protection;
+        private int protectionSeconds;
         private float restartUntil, rewardUntil;
         private int lastHits;
         private string reward;
@@ -58,6 +63,14 @@ namespace WhoPutThatThere
                 lastHits = 0;
             }
             var runner = room.Players[room.LocalSlot];
+            // 보호 시간은 호스트의 마지막 판정 틱을 기준으로 표시한다. 복귀 알림과 독립적으로 만료된다.
+            int protectedTicks = Mathf.Max(0, runner.ProtectedUntil - room.SnapshotTick);
+            int left = (protectedTicks + RoomSession.TickRate - 1) / RoomSession.TickRate;
+            if (left != protectionSeconds)
+            {
+                protectionSeconds = left;
+                protection = left > 0 ? Copy.Protection(left) : null;
+            }
             if (runner.HitPoints > lastHits)
             {
                 reward = $"함정 적중   +{runner.HitPoints - lastHits}";
@@ -193,7 +206,7 @@ namespace WhoPutThatThere
                     ui.Text(24, 246, 181, 40, reward, 18, Ink);
                 }
                 if (room.Options.ShortFinish && room.FinishCount > 0)
-                    ui.Text(w / 2 - 194, 87, 388, 30, "첫 완주! 마지막 추격", 17, Gold);
+                    ui.Text(w / 2 - 194, 87, 388, 30, Copy.LastChase, 17, Gold);
                 if (!local.Player.Done)
                 {
                     if (room.BoostActive)
@@ -201,11 +214,10 @@ namespace WhoPutThatThere
                         Panel(w / 2 - 230, 154, 460, 36, Gold, 15);
                         ui.Text(w / 2 - 230, 154, 460, 36, Copy.Boost, 17, Ink);
                     }
-                    if (Time.unscaledTime < restartUntil)
+                    if (protection != null || Time.unscaledTime < restartUntil)
                     {
                         Panel(w / 2 - 159, h - 125, 318, 40, Mint, 16);
-                        ui.Text(w / 2 - 159, h - 125, 318, 40,
-                            local.Player.ProtectedUntil > room.SnapshotTick ? "복귀 보호 중  ·  2초" : restart, 18, Ink);
+                        ui.Text(w / 2 - 159, h - 125, 318, 40, protection ?? restart, 18, Ink);
                     }
                     int place = RaceOrder.Position(room, room.LocalSlot);
                     if (place > 0 && place <= ranks.Length)
@@ -271,9 +283,28 @@ namespace WhoPutThatThere
             DrawBoard(w, h);
         }
 
+        private string Connection()
+        {
+            if (measuredRace != raceId || Time.unscaledTime >= measureAfter)
+            {
+                measuredRace = raceId;
+                measureAfter = Time.unscaledTime + .5f;
+                var t = room.Timing;
+                connection = t.Samples == 0 ? "입력 확인 대기 중" :
+                    $"입력 확인 평균 {t.AverageMs}ms    ·    수신 간격 최대 {t.MaxGapMs}ms    ·    위치 보정 최대 {t.MaxCorrectionCm}cm";
+            }
+            return connection;
+        }
+
         private void DrawBoard(float w, float h)
         {
             bool final = state == RoomState.FinalResult;
+            if (!final || report?.Data != room.Report) report = null;
+            if (report != null)
+            {
+                if (report.Draw(w, h)) report = null;
+                return;
+            }
             bool settled = final || state == RoomState.RoundResult;
             Panel(0, 0, w, h, Shade, 0);
             // 두 명일 때는 행을 넓게 쓰고, 최대 16명까지 같은 화면에 모두 담는다.
@@ -319,7 +350,7 @@ namespace WhoPutThatThere
             if (settled) DrawBreakdown(x + 24, footer, final);
             else
             {
-                ui.Text(x + 24, footer, 850, 52, Copy.NotSettled, 17, Muted, true);
+                ui.Text(x + 24, footer, 850, 52, room.IsHost ? Copy.NotSettled : Connection(), 17, Muted, true);
                 ui.Text(x + 876, footer, 216, 52, clock, 26, Gold);
             }
             if (tied) ui.Text(x + 32, footer + 54, 647, 28, Copy.Ties, 15, Muted, true);
@@ -335,9 +366,15 @@ namespace WhoPutThatThere
             if (room.IsHost)
             {
                 ui.Text(x + 696, footer + 54, 389, 28, Copy.ResetHint, 15, Muted);
-                ui.Text(x + 225, footer + 85, 380, 53, MultiplayerText.HostClosing, 16, Muted);
+                ui.Text(x + 219, footer + 85, 206, 53, MultiplayerText.HostClosing, 15, Muted);
+                if (room.Report != null && ui.Button(x + 433, footer + 85, 177, 53, ReportHud.Title, Well))
+                    report = new ReportHud(ui, room.Report);
             }
-            else ui.Text(x + 230, footer + 85, 854, 53, Copy.Waiting, 17, Mint);
+            else
+            {
+                ui.Text(x + 230, footer + 82, 854, 29, Copy.Waiting, 17, Mint);
+                ui.Text(x + 230, footer + 111, 854, 29, Connection(), 15, Muted);
+            }
             if (leave) game.Leave();
             else if (lobby) game.ReturnToLobby();
             else if (rematch) game.Rematch();

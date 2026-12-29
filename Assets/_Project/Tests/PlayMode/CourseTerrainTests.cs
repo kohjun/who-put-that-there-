@@ -262,6 +262,31 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void EditingOneTileAtCapacityLeavesOtherTransformsAndHiddenCollidersAlone()
+        {
+            var map = CourseLayout.Empty();
+            for (int i = 0; i < CourseLayout.MaxTiles - 2; ++i)
+                map.Tiles.Add(CourseTile.At(TileKind.Step, 150 + i % 10 * 4, -200 + i / 10 * 4, 20));
+            terrain.Apply(map);
+            terrain.SetCeiling(20, true);
+            var ray = new Ray(stage.transform.TransformPoint(150, 40, -200), Vector3.down);
+            Assert.That(Physics.Raycast(ray, out var hit, 30, 1, QueryTriggerInteraction.Ignore), Is.True);
+            var piece = hit.collider.transform.parent;
+            piece.hasChanged = false;
+            for (int i = 0; i < 40; ++i)
+            {
+                var tile = map.Tiles[3 + i];
+                tile.Height = 0;
+                map.Tiles[3 + i] = tile;
+                terrain.Apply(map);
+                Assert.That(piece.hasChanged, Is.False);
+                Assert.That(terrain.Pick(Down(tile.X, tile.Z)), Is.EqualTo(-1));
+            }
+            terrain.SetCeiling(float.PositiveInfinity);
+            Assert.That(terrain.Pick(Down(154, -200)), Is.EqualTo(3));
+        }
+
+        [Test]
         public void TowerRunnerClimbsToTwoHundredMetersWithoutTeleporting()
         {
             var map = CourseRoutes.Tower();

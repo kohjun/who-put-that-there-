@@ -36,6 +36,26 @@ namespace WhoPutThatThere
         internal int Tool { get; private set; } = -1;
         internal bool Erasing { get; private set; }
         internal int Height { get; private set; }
+        private readonly CourseLayers levels = new CourseLayers();
+        internal CourseLayers.Level CurrentLevel
+        {
+            get { levels.Refresh(Room.Layout); return levels.At(Height); }
+        }
+
+        internal int AdjacentHeight(bool up)
+        {
+            levels.Refresh(Room.Layout);
+            return levels.Adjacent(Height, up, MinimumHeight);
+        }
+
+        internal void JumpLayer(bool up)
+        {
+            if (!Room.Layout.IsCustom || SelectionHeld || Transforming) return;
+            int next = AdjacentHeight(up);
+            if (next == Height) return;
+            AdjustHeight(next - Height);
+            build.FocusLayer(Height, CurrentLevel);
+        }
         private int rotation;
         internal int Tint { get; private set; }
 
@@ -152,6 +172,7 @@ namespace WhoPutThatThere
                     if (tile.Kind == brush.Kind)
                     {
                         Height = tile.Height;
+                        build.RefreshLayers();
                         rotation = tile.Rotation;
                         Tint = tile.Tint;
                         build.CenterView(new Vector3(tile.X, tile.Height, tile.Z), 22);
@@ -238,6 +259,11 @@ namespace WhoPutThatThere
                 else Deselect();
                 return true;
             }
+            if (Room.Layout.IsCustom && (Input.GetKeyDown(KeyCode.LeftBracket) || Input.GetKeyDown(KeyCode.RightBracket)))
+            {
+                JumpLayer(Input.GetKeyDown(KeyCode.RightBracket));
+                return true;
+            }
             if (Room.Layout.IsCustom && Input.GetKeyDown(KeyCode.B)) { CycleTint(); return true; }
             if (Room.Layout.IsCustom && (Input.GetKeyDown(KeyCode.PageUp) || Input.GetKeyDown(KeyCode.PageDown)))
             {
@@ -308,7 +334,7 @@ namespace WhoPutThatThere
                 .Sized(brush.Breadth, brush.Length);
             var tile = raw;
             bool snapped = SnapEnabled && CourseConnection.TrySnap(Room.Layout, raw, out tile, -1,
-                ray.direction.x / ray.direction.y, ray.direction.z / ray.direction.y, build.Ceiling);
+                ray.direction.x / ray.direction.y, ray.direction.z / ray.direction.y, build.Ceiling, build.SingleLayer);
             // 광장 위치도 실제로 보이는 영역에서만 이동한다.
             bool onGate = !tile.IsGate || (Mathf.Abs(at.z - tile.Z) <= CourseLayout.GateSize * .5f && Mathf.Abs(at.x - tile.X) <= 1);
             if (lastLayout != Room.Layout || lastSnap != snapped || !lastTile.HasValue || !lastTile.Value.Equals(tile) ||
@@ -341,7 +367,7 @@ namespace WhoPutThatThere
             EraseDevice = PickDevice(ray);
             if (EraseDevice >= 0)
             {
-                Hint = BuildText.Names[(int)Room.Devices[EraseDevice].Kind] + WorkshopText.Remove;
+                Hint = WorkshopText.DeviceLabel(Room.Devices[EraseDevice]) + WorkshopText.Remove;
                 if (!confirm) return;
                 var before = Room.Layout.Clone();
                 if (Room.RemoveLabDevice(EraseDevice)) Edits.Remember(before);
@@ -365,7 +391,7 @@ namespace WhoPutThatThere
 
         private bool Hit(Ray ray, System.Numerics.Vector3 center, DeviceSpec spec, int turn)
         {
-            if (center.Y > build.Ceiling || center.Y >= ray.origin.y) return false;
+            if (!build.Layers.Contains(center.Y) || center.Y >= ray.origin.y) return false;
             var point = ray.GetPoint((center.Y - ray.origin.y) / ray.direction.y);
             return Mathf.Abs(point.x - center.X) <= (turn % 2 == 0 ? spec.Width : spec.Depth) * .5f &&
                    Mathf.Abs(point.z - center.Z) <= (turn % 2 == 0 ? spec.Depth : spec.Width) * .5f;

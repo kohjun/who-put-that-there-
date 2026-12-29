@@ -21,6 +21,9 @@ namespace WhoPutThatThere
         internal const string Practice = "연습 레이스";
         internal const string Settings = "대전 설정";
         internal const string Standard = "기본값";
+        internal const string FinishPriority = "완주 우선  ·  2인 추천";
+        internal const string FinishPriorityHint = "둘이 할 때는 설치 코인 6개에 콤보 없이 달려 보세요. 다음 라운드에는 쌓인 장치로 역전할 수 있어요.";
+        internal const string TimeHint = "첫 완주·복귀 보호·콤보 버튼을 눌러 시간을 바꾸세요.";
         internal const string Classic = "클래식 5라운드";
         internal const string Credits = "설치 코인 자유 설치";
         internal const string Cards = "무작위 카드 3장";
@@ -47,13 +50,26 @@ namespace WhoPutThatThere
         internal const string Checkpoint = "체크포인트 저장";
         internal const string ReturnStart = "출발점에서 재도전";
         internal const string ReturnPoint = "체크포인트에서 재도전";
+        internal const string LastChase = "첫 완주! 마지막 추격";
+        internal static string Protection(int seconds) => $"복귀 보호 중  ·  {seconds}초";
+        internal static string Pursuit(MatchOptions options, CourseLayout course)
+        {
+            if (!options.ShortFinish) return "첫 완주 후 시간 유지";
+            return options.FinishSeconds == 0 ? $"첫 완주 후 자동  ·  최대 {options.FinishLimit(course)}초" :
+                $"첫 완주 후 최대 {options.FinishSeconds}초";
+        }
+        internal static string Recovery(MatchOptions options) => options.Elimination ? "복귀 보호 없음" :
+            options.RecoverySeconds == 0 ? "복귀 보호 끔" : $"복귀 보호 {options.RecoverySeconds}초";
+        internal static string Combo(MatchOptions options) => options.Combos ?
+            $"콤보 보너스 {options.ComboSeconds}초 이내" : "콤보 보너스 끔";
         internal static string Start(int rounds) => $"{rounds}라운드 대전";
         internal static string Summary(MatchOptions options) =>
             $"{options.Rounds}라운드    ·    레이스 {Remaining(options.RaceSeconds)}    ·    설치 {options.BuildSeconds}초    ·    " +
             (options.UseCredits ? $"1인 {options.Credits}코인" : "카드 3장") +
             (options.Elimination ? "    ·    추락 탈락" : "    ·    재도전") +
-            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔") +
-            (options.ShortFinish ? "    ·    첫 완주 후 90초" : "") + (options.Combos ? "    ·    콤보" : "");
+            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔");
+        internal static string Modifiers(MatchOptions options, CourseLayout course) =>
+            $"{Pursuit(options, course)}    ·    {Recovery(options)}    ·    {Combo(options)}";
         internal const string Ready = "출발 준비";
         internal const string Racing = "달리는 중";
         internal const string Eliminated = "탈락";

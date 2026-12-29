@@ -230,6 +230,7 @@ namespace WhoPutThatThere
             if (!skip)
             {
                 devices.Add(placed);
+                Report?.Place(placed.Kind, CreditBuild ? DeviceCost(placed.Kind) : 0);
                 writer.Write((byte)placed.Kind);
                 writer.Write((byte)placed.Rotation);
                 RoomProtocol.WriteVector(writer, placed.Position);

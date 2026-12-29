@@ -13,42 +13,85 @@ namespace WhoPutThatThere
         private int count, portalCount;
         private bool hasSurface;
         private int filtered;
-        private float ceiling = float.PositiveInfinity;
+        private LayerFilter layers = new LayerFilter(float.PositiveInfinity);
+        private PlacedDevice[] edited;
+        private int[] tints;
         public DeviceSimulation Simulation { get; private set; }
 
         public CourseDevices(RoomSession session) => room = session;
 
         public void AddApproved()
         {
+            if (room.IsLab && edited == null)
+            {
+                edited = new PlacedDevice[RoomSession.MaxPresetDevices];
+                tints = new int[edited.Length];
+            }
             while (count < room.Devices.Count)
             {
                 int i = count++;
-                var device = room.Devices[i];
-                var spec = room.Spec(device.Kind);
-                // 같은 사람이 여러 라운드에 놓은 포털도 입구와 출구를 구별할 수 있게 한다.
-                int tint = device.Kind == DeviceKind.TeleportPortal ? portalCount++ : device.Owner;
-                views[i] = DeviceView.Spawn(device.Kind, spec, tint, false, false);
-                views[i].Show(PlayerMotor.ToUnity(device.Position), 90f * device.Rotation, true, false, true);
-                if (device.Kind == DeviceKind.MovingPlatform || device.Kind == DeviceKind.FakeFloor ||
-                    device.Kind == DeviceKind.BlinkPlatform)
-                    hasSurface = true;
-                if (device.Kind != DeviceKind.TeleportPortal) continue;
-                exits[i] = DeviceView.Spawn(device.Kind, spec, tint, true, false);
-                exits[i].Show(PlayerMotor.ToUnity(device.Exit), 90f * device.Rotation, true, false, true);
+                ShowDevice(i, false);
             }
         }
 
-        // 상층의 포털 입구가 가려져도 아래층 출구는 편집할 수 있다.
-        public void SetCeiling(float maxHeight)
+        // 삭제와 되돌리기가 있는 편집기 전용이다. 경기 순번이나 작동 상태는 재배열하지 않는다.
+        internal void RefreshWorkshop()
         {
-            if (ceiling != maxHeight) filtered = 0;
-            ceiling = maxHeight;
+            if (!room.IsLab || edited == null) return;
+            while (count > room.Devices.Count)
+            {
+                --count;
+                Remove(views[count]);
+                Remove(exits[count]);
+                views[count] = exits[count] = null;
+            }
+            portalCount = filtered = 0;
+            hasSurface = false;
+            for (int i = 0; i < count; ++i) ShowDevice(i, true);
+        }
+
+        private void ShowDevice(int i, bool reuse)
+        {
+            var device = room.Devices[i];
+            bool portal = device.Kind == DeviceKind.TeleportPortal;
+            // 포털을 삭제하면 뒤쪽 쌍의 색상 순서도 달라진다.
+            int tint = portal ? portalCount++ : device.Owner;
+            if (device.Kind == DeviceKind.MovingPlatform || device.Kind == DeviceKind.FakeFloor ||
+                device.Kind == DeviceKind.BlinkPlatform) hasSurface = true;
+
+            bool samePrefab = reuse && edited[i].Kind == device.Kind && tints[i] == tint;
+            if (samePrefab && edited[i].Position == device.Position && edited[i].Exit == device.Exit &&
+                edited[i].Rotation == device.Rotation) return;
+            if (!samePrefab)
+            {
+                if (reuse)
+                {
+                    Remove(views[i]);
+                    Remove(exits[i]);
+                }
+                var spec = room.Spec(device.Kind);
+                views[i] = DeviceView.Spawn(device.Kind, spec, tint, false, false);
+                exits[i] = portal ? DeviceView.Spawn(device.Kind, spec, tint, true, false) : null;
+            }
+            views[i].Show(PlayerMotor.ToUnity(device.Position), 90f * device.Rotation, true, false, true);
+            if (portal) exits[i].Show(PlayerMotor.ToUnity(device.Exit), 90f * device.Rotation, true, false, true);
+            if (edited == null) return;
+            edited[i] = device;
+            tints[i] = tint;
+        }
+
+        // 상층의 포털 입구가 가려져도 아래층 출구는 편집할 수 있다.
+        public void SetCeiling(float maxHeight, bool currentOnly = false)
+        {
+            var next = new LayerFilter(maxHeight, currentOnly);
+            if (!layers.SameAs(next)) filtered = 0;
+            layers = next;
             while (filtered < count)
             {
                 int i = filtered++;
                 var device = room.Devices[i];
-                SetVisible(views[i], device.Position.Y <= maxHeight);
-                SetVisible(exits[i], device.Exit.Y <= maxHeight);
+                SetVisible(views[i], layers.Contains(device.Position.Y));
+                SetVisible(exits[i], layers.Contains(device.Exit.Y));
             }
         }
 

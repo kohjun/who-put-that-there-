@@ -34,6 +34,10 @@ namespace WhoPutThatThere
         internal const string Festival = "하늘 축제길";
         internal const string Sky = "Sky Factory";
         internal const string LobbyTip = "선택한 코스와 장치가 모두에게 전송됩니다. 변경 후 다시 준비해 주세요.";
+        internal static string DeviceLabel(PlacedDevice device) => device.Kind == DeviceKind.TeleportPortal
+            ? $"포털 한 쌍    입구 {device.Position.Y:0.#}m → 출구 {device.Exit.Y:0.#}m"
+            : BuildText.Names[(int)device.Kind];
+
         internal static string Position(CourseTile tile) =>
             tile.IsIncline ? $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} → {tile.Height + tile.Rise} m    ·    R로 회전" :
             $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} m    ·    좌클릭으로 확정";

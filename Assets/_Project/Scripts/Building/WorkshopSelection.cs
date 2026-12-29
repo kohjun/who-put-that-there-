@@ -24,6 +24,20 @@ namespace WhoPutThatThere
         private bool lastConnected;
         private static bool ShiftHeld => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 
+        internal void FilterSelection(LayerFilter layers)
+        {
+            HideCursor();
+            if (!Selecting) return;
+            if (Group.Restrict(Room.Layout, layers)) StopTransform();
+        }
+
+        // 높이를 바꿔 확정한 선택은 새 층에서 바로 후속 편집할 수 있게 한다.
+        private void FollowSelection(int delta)
+        {
+            if (delta == 0 || float.IsInfinity(build.Ceiling)) return;
+            AdjustHeight(delta);
+        }
+
         internal void SelectTool()
         {
             Deselect();
@@ -74,10 +88,15 @@ namespace WhoPutThatThere
 
         private void ApplyAtPivot(int turn, int dy)
         {
-            if (!Group.TryTransform(Room.Layout, false, 0, 0, turn, dy, out var next, out var reason) ||
+            if (!Group.TryTransform(Room.Layout, false, 0, 0, turn, dy, out var next, out var reason,
+                build.Ceiling, build.SingleLayer) ||
                 !Edits.Change(next, out reason))
                 hud.ShowNotice(reason);
-            else hud.ClearNotice();
+            else
+            {
+                hud.ClearNotice();
+                FollowSelection(dy);
+            }
             StopTransform();
         }
 
@@ -156,7 +175,7 @@ namespace WhoPutThatThere
                 HideCursor();
                 return;
             }
-            Drag.Move(Room.Layout, Group, point, projectCenter ??= ProjectCenter, build.Ceiling);
+            Drag.Move(Room.Layout, Group, point, projectCenter ??= ProjectCenter, build.Ceiling, build.SingleLayer);
             if (!Drag.Held) { HideCursor(); return; }
             if (!Drag.Dragging)
             {
@@ -190,7 +209,7 @@ namespace WhoPutThatThere
             if (HoverDevice < 0 && HoverTile < 0)
                 Hint = tile >= 0 ? WorkshopText.Protected : null;
             else if (previousDevice != HoverDevice || previousTile != HoverTile)
-                Hint = (HoverDevice >= 0 ? BuildText.Names[(int)source.Devices[HoverDevice].Kind] :
+                Hint = (HoverDevice >= 0 ? WorkshopText.DeviceLabel(source.Devices[HoverDevice]) :
                     source.Tiles[HoverTile].Label) + WorkshopText.Pick;
 
             if (!click) return;
@@ -203,7 +222,7 @@ namespace WhoPutThatThere
         private void PreviewGroup(Ray ray, bool confirm)
         {
             var source = Room.Layout;
-            var pivot = Group.Pivot(source);
+            var pivot = Group.Pivot(source, build.Ceiling, build.SingleLayer);
             float grid = Group.TileCount > 0 ? 1f : BuildField.Grid;
             var hit = ray.GetPoint((pivot.Y + rise - ray.origin.y) / ray.direction.y);
             // 단차 위의 장치를 옮길 때는 커서가 실제로 가리킨 상판에 맞춘다.
@@ -228,7 +247,8 @@ namespace WhoPutThatThere
                 raw.Rotation = (tile.Rotation + turns) % 4;
                 raw.Height += dy;
                 connected = CourseConnection.TrySnap(source, raw, out var aligned, Copying ? -1 : index,
-                    rise == 0 ? ray.direction.x / ray.direction.y : 0, rise == 0 ? ray.direction.z / ray.direction.y : 0, build.Ceiling);
+                    rise == 0 ? ray.direction.x / ray.direction.y : 0, rise == 0 ? ray.direction.z / ray.direction.y : 0,
+                    build.Ceiling, build.SingleLayer);
                 if (connected)
                 {
                     dx = (aligned.X - tile.X) * 2;
@@ -242,7 +262,8 @@ namespace WhoPutThatThere
                 previewSource = source;
                 lastOffset = key;
                 lastConnected = connected;
-                PreviewValid = Group.TryTransform(source, Copying, dx, dz, turns, dy, out var candidate, out var reason);
+                PreviewValid = Group.TryTransform(source, Copying, dx, dz, turns, dy, out var candidate, out var reason,
+                    build.Ceiling, build.SingleLayer);
                 Preview = candidate;
                 if (PreviewValid)
                 {
@@ -263,6 +284,7 @@ namespace WhoPutThatThere
                 for (int i = source.Tiles.Count; i < Room.Layout.Tiles.Count; i++) Group.ToggleTile(Room.Layout, i);
                 for (int i = source.Devices.Count; i < Room.Layout.Devices.Count; i++) Group.ToggleDevice(Room.Layout, i);
             }
+            FollowSelection(dy);
             StopTransform();
         }
     }

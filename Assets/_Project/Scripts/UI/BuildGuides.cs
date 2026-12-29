@@ -8,7 +8,7 @@ namespace WhoPutThatThere
         private const int Columns = Radius * 2 + 1;
         private readonly Vector3[] cells = new Vector3[Columns * Columns];
         private int cellCount;
-        private (Vector3 target, Vector3 entry, DeviceKind kind, int rotation, bool exit, int devices, CourseLayout map, float ceiling) lastGrid;
+        private (Vector3 target, Vector3 entry, DeviceKind kind, int rotation, bool exit, int devices, CourseLayout map, float ceiling, bool single) lastGrid;
 
         private void DrawZone()
         {
@@ -29,7 +29,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < devices.Count; ++i)
             {
                 var device = devices[i];
-                if (device.Position.Y > build.Ceiling || device.Kind != DeviceKind.MovingPlatform &&
+                if (!build.Layers.Contains(device.Position.Y) || device.Kind != DeviceKind.MovingPlatform &&
                     device.Kind != DeviceKind.MovingWall) continue;
                 tracks = true;
                 DrawTrack(PlayerMotor.ToUnity(device.Position), device.Rotation, Gold, device.Kind);
@@ -44,7 +44,8 @@ namespace WhoPutThatThere
             if (build.Room.Layout?.IsCustom == true)
             {
                 Box(w / 2 - 246, 97, 492, 36, Ink, 14);
-                Text(w / 2 - 246, 97, 492, 36, $"H   {(float.IsInfinity(build.Ceiling) ? "전체 층" : "위층 숨김")}    ·    PageUp / Down    {build.LayerHeight} m   ·   Home / End", 15, Gold);
+                string mode = build.SingleLayer ? "현재 층만" : float.IsInfinity(build.Ceiling) ? "전체 층" : "위층 숨김";
+                Text(w / 2 - 246, 97, 492, 36, $"{mode}    ·    H 위 숨김   J 현재 층   ·   PgUp / Dn   {build.LayerHeight} m", 15, Gold);
             }
             Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
             Text(24, 97, 302, 36, BuildText.Cells, 16, Mint);
@@ -55,7 +56,7 @@ namespace WhoPutThatThere
         {
             // 격자가 바뀔 때만 주변 0.5m 간격 후보를 검사한다. 포털은 입구까지 포함해 재검사한다.
             var key = (build.Target, build.Entrance, build.Kind, build.Rotation,
-                build.PickingExit, build.Room.Devices.Count, build.Room.Layout, build.Ceiling);
+                build.PickingExit, build.Room.Devices.Count, build.Room.Layout, build.Ceiling, build.SingleLayer);
             if (lastGrid != key)
             {
                 lastGrid = key;
@@ -93,7 +94,7 @@ namespace WhoPutThatThere
             }
 
             Outline(at, right * (spec.Width * .5f), forward * (spec.Depth * .5f), color);
-            if (build.PickingExit)
+            if (build.PickingExit && build.Layers.Contains(build.Entrance.y))
             {
                 Outline(build.Entrance, right * (spec.Width * .5f), forward * (spec.Depth * .5f), Mint);
                 Arrow(ScreenPoint(build.Entrance), ScreenPoint(at), color);

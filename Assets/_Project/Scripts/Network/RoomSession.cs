@@ -21,6 +21,7 @@ namespace WhoPutThatThere
         public int[] Standings { get; private set; } = Array.Empty<int>();
         public int RaceId { get; private set; }
         public int SnapshotTick { get; private set; }
+        public RoomTiming Timing { get; } = new RoomTiming();
         public int FinishCount { get; private set; }
 
         public int ReadyCount
@@ -146,6 +147,7 @@ namespace WhoPutThatThere
             Standings = Array.Empty<int>();
             State = RoomState.Menu;
             IsHost = IsMatch = false;
+            Report = null;
             JoinCode = string.Empty;
             Round = 0;
             deadline = 0;
@@ -462,6 +464,7 @@ namespace WhoPutThatThere
             SnapshotTick = tick;
             deadline = now + RoomProtocol.ReadFloat(r);
             ReadSnapshot(r);
+            Timing.Snapshot(Players[LocalSlot].Acknowledged, now);
         }
 
         public void ToggleReady()
@@ -484,6 +487,7 @@ namespace WhoPutThatThere
         {
             if (IsLab || !IsHost || State < RoomState.Building) return;
             IsMatch = false;
+            Report = null;
             deadline = Round = 0;
             ClearBuild();
             State = RoomState.Lobby;
@@ -501,6 +505,7 @@ namespace WhoPutThatThere
         public void Submit(MoveInput input)
         {
             if (State != RoomState.Racing || IsHost || Players[LocalSlot].Done) return;
+            Timing.Input(input.Sequence, now);
             Begin(Packet.Input);
             writer.Write(RaceId);
             writer.Write(input.Sequence);
@@ -530,17 +535,21 @@ namespace WhoPutThatThere
             else if (fell || (!IsMatch && reset))
             {
                 p.Respawns++;
+                Report?.Respawn();
                 p.LastHitOwner = -1;
-                if (fell && !EliminationRace && tick > 0)
-                    p.ProtectedUntil = Math.Min(ushort.MaxValue, tick + RecoveryTicks);
+                // 방의 재도전 보호 설정은 대전에만 적용한다. 연습과 실험실은 기존 2초를 유지한다.
+                int protection = IsMatch ? Options.RecoverySeconds * TickRate : RecoveryTicks;
+                p.ProtectedUntil = fell && tick > 0 && protection > 0
+                    ? (int)Math.Min(ushort.MaxValue, (long)tick + protection) : 0;
                 p.LastDevice = -1;
                 p.LastDeviceTick = 0;
             }
             else if (finished)
             {
                 p.FinishPlace = ++FinishCount;
+                Report?.Finish(now);
                 if (IsMatch && Options.ShortFinish && FinishCount == 1)
-                    deadline = Math.Min(deadline, now + FinishWindow);
+                    deadline = Math.Min(deadline, now + Options.FinishLimit(Layout));
             }
         }
 

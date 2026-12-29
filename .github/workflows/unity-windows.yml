@@ -157,6 +157,9 @@ jobs:
             echo "::notice::$result"
           done
         shell: bash
+      - name: 통과한 TCP 주행과 Relay 입력 확인 시간
+        if: "!cancelled() && steps.tests.outcome != 'skipped' && hashFiles('TestResults/Unity/playmode-results.xml') != ''"
+        run: python3 Tools/CI/verify.py samples TestResults/Unity/playmode-results.xml
       - name: Relay 대전의 실제 실행 확인
         if: github.event_name == 'workflow_dispatch' && inputs.test_relay
         run: |

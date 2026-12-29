@@ -48,15 +48,29 @@ namespace WhoPutThatThere
             return true;
         }
 
-        public Vector3 Pivot(CourseLayout source)
+        // 숨은 조각은 삭제·색상 등 다음 명령의 대상에서 뺀다. 포털은 한쪽만 보여도 한 쌍이다.
+        internal bool Restrict(CourseLayout source, LayerFilter layers)
+        {
+            int before = Count;
+            for (int i = tiles.Count - 1; i >= 0; --i)
+                if (!Selectable(source, tiles[i]) || !layers.Contains(source.Tiles[tiles[i]].Height)) tiles.RemoveAt(i);
+            for (int i = devices.Count - 1; i >= 0; --i)
+                if ((uint)devices[i] >= source.Devices.Count || !layers.Contains(source.Devices[devices[i]])) devices.RemoveAt(i);
+            return Count != before;
+        }
+
+        public Vector3 Pivot(CourseLayout source, float maxHeight = float.PositiveInfinity, bool currentOnly = false)
         {
             if (TileCount > 0 && Selectable(source, tiles[0]))
             {
                 var tile = source.Tiles[tiles[0]];
                 return new Vector3(tile.X, tile.Height + tile.Rise * .5f, tile.Z);
             }
-            return DeviceCount > 0 && (uint)devices[0] < source.Devices.Count
-                ? source.Devices[devices[0]].Position : Vector3.Zero;
+            if (DeviceCount == 0 || (uint)devices[0] >= source.Devices.Count) return Vector3.Zero;
+            var device = source.Devices[devices[0]];
+            var layers = new LayerFilter(maxHeight, currentOnly);
+            return device.Kind == DeviceKind.TeleportPortal && !layers.Contains(device.Position.Y) &&
+                layers.Contains(device.Exit.Y) ? device.Exit : device.Position;
         }
 
         private bool CheckSelection(CourseLayout source, out string reason)
@@ -95,7 +109,7 @@ namespace WhoPutThatThere
         // 잘못된 위치도 빨간 미리보기를 그릴 수 있게 후보를 돌려준다.
         // 후보가 유효해도 장치 간격·지지면·높이는 RoomSession에서 다시 검사한 뒤 한 번에 반영한다.
         public bool TryTransform(CourseLayout source, bool copy, int dxHalf, int dzHalf, int turns, int dy,
-            out CourseLayout candidate, out string reason)
+            out CourseLayout candidate, out string reason, float maxHeight = float.PositiveInfinity, bool currentOnly = false)
         {
             candidate = null;
             if (!CheckSelection(source, out reason)) return false;
@@ -109,7 +123,7 @@ namespace WhoPutThatThere
             }
 
             turns &= 3;
-            var pivot = Pivot(source);
+            var pivot = Pivot(source, maxHeight, currentOnly);
             var offset = new Vector3(dxHalf * BuildField.Grid, dy, dzHalf * BuildField.Grid);
             candidate = source.Clone();
             for (int i = 0; i < source.Tiles.Count; ++i)

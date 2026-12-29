@@ -46,6 +46,18 @@ class VerifyTests(unittest.TestCase):
         self.builds = root / "Builds"
         self.output = root / "배포 폴더"
 
+    def test_samples_include_only_known_measurements_on_success(self):
+        root = make_result(self.xml, "PlayMode")
+        sample = "WPTT Relay | 1라운드 | 입력 확인 평균 152ms | 최대 수신 간격 181ms"
+        race = "WPTT TCP | 구름 오르막 1라운드 | 30Hz 입력 주행 방장 12.33초, 참가자 14.50초, 복귀 1회"
+        case = root.find(".//test-case")
+        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}"
+        ET.ElementTree(root).write(self.xml, encoding="utf-8")
+        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race])
+        case.set("result", "Failed")
+        ET.ElementTree(root).write(self.xml, encoding="utf-8")
+        self.assertEqual(list(verify.play_samples(self.xml)), [])
+
     def test_each_mode_requires_its_own_assembly(self):
         for mode in verify.ASSEMBLIES:
             root = make_result(self.xml, mode)

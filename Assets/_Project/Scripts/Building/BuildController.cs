@@ -203,7 +203,7 @@ namespace WhoPutThatThere
                 }
                 foreach (float y in bridgeHeights)
                 {
-                    if (y > Ceiling || y >= ray.origin.y) continue;
+                    if (!Layers.Contains(y) || y >= ray.origin.y) continue;
                     float distance = (y - ray.origin.y) / ray.direction.y;
                     if (distance > Lens.farClipPlane) break;
                     var cell = Snap(ray.GetPoint(distance));
@@ -243,7 +243,7 @@ namespace WhoPutThatThere
             bool ok = Room.CanPlace(Kind, start.x, start.z, Rotation,
                 PickingExit ? point.x : empty, PickingExit ? point.z : empty,
                 out var placement, out reason, start.y, PickingExit ? point.y : 0);
-            if (ok && (PickingExit ? placement.Exit.Y : placement.Position.Y) > Ceiling)
+            if (ok && !Layers.Contains(PickingExit ? placement.Exit.Y : placement.Position.Y))
             {
                 ok = false;
                 reason = "숨긴 층에는 설치할 수 없어요.";
