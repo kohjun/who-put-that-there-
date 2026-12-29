@@ -178,13 +178,15 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 
 ## Phase 7 · 로컬 연출과 메뉴
 
-- `SoloTrial.Start`가 기존 씬에 PauseMenu, RaceAudio, RacePresentation을 연결한다. PC 빌드의 첫 화면만 제목 메뉴다. PauseMenu가 LocalPlayerInput보다 먼저 Esc를 처리하고 보관된 입력을 비운다. 혼자 연습에서는 닫을 때 기존 timeScale을 복원한다. 대전에서는 빈 입력으로 네트워크 틱을 유지하고 경기 종료나 연결 해제 시 메뉴를 닫는다.
-- `GamePreferences`가 PlayerPrefs의 WhoPutThatThere 접두사로 감도, 상하 반전, 효과음과 PC 화면 설정을 보관한다. `RaceOrder`는 완주 순위를 우선하고 진행 중에는 Sky Factory에서 +Z, 사용자 맵에서는 출발점부터 결승점까지의 3차원 축에 투영한 좌표를 사용한다. 동률이면 슬롯 번호순이다. 이 순위는 점수 판정에 쓰지 않는다.
+- `SoloTrial.Start`가 기존 씬에 PauseMenu, RaceAudio, GameMusic, RacePresentation을 연결한다. PC 빌드의 첫 화면만 제목 메뉴다. PauseMenu가 LocalPlayerInput보다 먼저 Esc를 처리하고 보관된 입력을 비운다. 혼자 연습에서는 닫을 때 기존 timeScale을 복원한다. 대전에서는 빈 입력으로 네트워크 틱을 유지하고 경기 종료나 연결 해제 시 메뉴를 닫는다.
+- `GamePreferences`가 PlayerPrefs의 WhoPutThatThere 접두사로 감도, 상하 반전, 전체·배경 음악·효과음과 PC 화면 설정을 보관한다. `RaceOrder`는 완주 순위를 우선하고 진행 중에는 Sky Factory에서 +Z, 사용자 맵에서는 출발점부터 결승점까지의 3차원 축에 투영한 좌표를 사용한다. 동률이면 슬롯 번호순이다. 이 순위는 점수 판정에 쓰지 않는다.
 - `RunnerVisual`은 보폭·태엽·선회와 충격 후 복원을 처리한다. 첫 기절 시 `ImpactRig`가 독립된 기준 몸체에 충돌체가 없는 Rigidbody 5개를 CharacterJoint로 연결한다. 표시용 회전만 모델에 섞고 회복하면 물리 오브젝트를 비활성화한다. 원격 로봇도 각 화면에서 따로 계산한다.
 - `RunnerMotion`은 점프·추가 도약·회복 전환을 한 번만 적용하고, `RunnerVisual`이 몸통·무릎·태엽과 안테나의 잔진동을 조절한다. `ImpactRig`는 연속 피격 때 직전 관절 각속도의 32%를 잇는다. 게임 판정용 속도는 바꾸지 않는다.
 - `CharacterBuilder`와 `RunnerVisual.Awake`가 같은 `RunnerSignal.Attach`를 쓴다. 기본 로봇의 기존 구형 메시와 재질을 공유한다. 장식이 있는 복제본에는 기존 부품을 다시 연결한다. 구형 프리팹은 실행 인스턴스에서만 조립하며 필요한 부품이 없는 교체 모델에는 붙이지 않는다.
 - `WindupBadge`는 타이틀의 비정지 시간으로 움직인다. `TrialHud`는 결승 판정까지 진행률을 99%로 제한하고 `RecoveryStatus`는 서버의 경기 번호와 참가자별 스냅샷에서 복귀 위치·높이·보호 시간을 구한다. 두 UI 모두 점수, 권한과 패킷 형식을 바꾸지 않는다.
-- `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 이동 48칸과 완주 색종이 80칸, 동적 메시를 재사용한다. `RaceAudio`는 `EffectSamples`로 32kHz 모노 클립 12개를 만들어 둔다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
+- `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 이동 48칸과 완주 색종이 80칸, 동적 메시를 재사용한다. `FactoryDocks`는 원본 코스에서만 KayKit 모델과 공용 선체, 상판 표식을 그린다. `FactoryDaylight`는 기본 카메라, 태양, 하늘 설정이 맞을 때만 하늘과 광원을 변경한다. 설치 중 안개를 끄고 해제 시 원래 설정을 복원한다.
+- `GameMusic`은 솔로 시계와 방 상태, `BoostActive`를 읽는다. 48kHz 스테레오 Ogg 5개에 고정 채널을 둔다. 전환 시 전력 합을 정규화하고 레이스·강화는 같은 DSP 시각으로 예약한다. 카운트다운, 주행 중 메뉴와 주요 알림에서는 음악 음량을 낮춘다. `GamePreferences`의 기존 Volume은 전체 음량이고 Music, Effects는 각 채널의 독립 배율이다.
+- `RaceAudio`는 `SfxBank`의 모노 WAV 51개와 기존 `EffectSamples` 대체 경로를 쓴다. `DeviceSound`는 호스트가 확정한 접촉과 발동 틱을 읽고, 접근 예고는 장치 주기로 계산한다. `SfxVoices`는 12개 채널에서 중요도와 70ms 이내의 중복을 비교한다. 관전 대상과 본인은 중앙, 주변 주자는 위치 기반으로 들리며 위험 예고는 10m, 다른 주자는 16m 안에서 시작한다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
 
 ## Phase 8 · 패킷과 플랫폼
 

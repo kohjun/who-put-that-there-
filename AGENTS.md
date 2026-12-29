@@ -89,3 +89,9 @@
 - `Tools/Art/Direction/WindupStudy.blend`에서 `Tools/Art/ExportWindup.py`를 거쳐 `Models/Windup.bytes`를 생성한다. 변경 시 `python3 -B -m unittest Tools.CI.test_windup`과 Unity의 Setup, Validate, WindupRigTests를 실행한다. 관절 순서, 피벗과 부품 바인딩, 두 LOD의 작업복 색을 같이 확인한다.
 - 꾸미기는 `RoomOutfit`의 36가지 조합을 입장 요청과 명단에서만 교환한다. 미리보기는 실시간 모터와 분리한다. 구버전 거부, 참가·재경기·취소와 16명 명단 크기를 시험한다.
 - 새 장치는 `ToyDeviceDesign`과 `DeviceStrokes`까지 함께 갱신한다. 이미 배치한 장치와 미리보기, 연출의 가시 범위와 호스트 판정을 구분한다. 화면 연출에 득점과 충돌 판정을 의존시키지 않는다. 자동 생성 모델 외의 변경과 커스텀 모델 보호 설정을 존중한다.
+
+## 0.24.0 배경과 소리
+
+- `Tools/Audio/README.md`에 따라 `python3 -B -m unittest Tools.CI.test_music Tools.CI.test_sfx`와 변경한 음원의 계측을 실행한다. 원본 출처, CC0 범위, 파일별 해시를 유지한다. 기존 효과음 대체 경로, 전체 음소거와 Esc 취소를 보존한다.
+- `GameMusic`과 `RaceAudio`는 로컬에서만 상태를 읽는다. 레이스와 추가 타악기의 루프 길이, 동시 예약 시각, 강화 끄기, 연속 재시작, 공통 스냅샷 재수신과 관전 전환을 확인한다.
+- Sky Factory의 하역장과 상판 표식은 충돌체와 저장 데이터에 넣지 않는다. 사용자 맵 전환과 설치 비행, 사용자 하늘 설정, 안개와 씬 해제 후 복원, 그래픽 장치가 없는 환경의 기본값을 검사한다. Blender 검토본과 Unity 실행 화면을 구분한다.

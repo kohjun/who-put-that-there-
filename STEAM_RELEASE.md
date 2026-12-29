@@ -48,6 +48,7 @@ https://github.com/rlabrecque/Steamworks.NET.git?path=/com.rlabrecque.steamworks
 
 - [ ] Steam 시험 앱과 실제 디포 번호 대조, 새 설치 및 업데이트 후 실행·종료·제거 확인
 - [ ] 콜드 스타트 초대, 실행 중 초대, 잘못된 앱, 오버레이 비활성, 취소·만료, 방장 종료 및 참가 코드 대체 경로
+- [ ] [효과음 출처](Tools/Audio/SFX/Sources.tsv), [KayKit 사용 내역](Tools/Art/Direction/Sources.tsv), [음악 제작 기록](Tools/Audio/README.md)과 실제 포함 파일 대조. 상점 스크린샷과 트레일러는 최종 Unity 플레이에서 다시 캡처
 - [ ] 서로 다른 회선에서 대전과 다시하기, 기본·클래식과 사용자 맵 호환, 체크포인트와 피격 점수 확인
 - [ ] 2명과 실제 다인 환경에서 프레임 시간 분포, GPU 부하, 메모리, 입력 지연, 패킷 손실과 장치 밀집 구간 측정
 - [ ] 지원 언어와 해상도, 저장 슬롯 보존, 맵 코드 복사, 설정, 개인정보 안내, 상점 이미지 규격, 실제 스크린샷과 트레일러 검토

@@ -4,9 +4,10 @@
 
 2026년 12월 29일 확인. 조사 기준은 게임 코드 `5f6a611`, Unity 6000.0.75f1, URP 17.0.4, 공개 GitHub 저장소와 유료 Steam 게임이다. 실제 사용 범위는 아래와 같다.
 
+- **0.24 게임에 사용**한 배경은 Kay Lousberg의 Space Base Bits 1.0 모델 4종과 공용 텍스처다. [KayKit 고지](Tools/Art/KayKitSpaceBaseLicense.txt)와 [해시와 출처](Tools/Art/Direction/Sources.tsv)를 보관한다. 효과음은 Kenney 16개와 SoundKit 4개를 편집·합성해 [게임용 51종](Tools/Audio/SFX/README.md)으로 만들었다. 가져온 자료에는 각각 CC0 1.0이 명시돼 있다. [게임 음악 4곡과 추가 리듬](Tools/Audio/README.md)은 프로젝트에서 작곡하고 합성했다. 아래 외부 음악 후보는 사용하지 않았다.
 - **0.21~0.23 게임에 사용**한 캐릭터는 프로젝트의 `WindupStudy.blend`를 직접 변환한 것이다. 장식, 장치 금형, 효과 메시와 셰이더도 직접 작성했다. 이번 런타임에 외부 캐릭터·효과 팩·음원을 추가하지 않았다. [검토용 이미지와 효과 영상](ART_DIRECTION.md#게임용-모델과-효과)은 개발 자료로만 둔다.
-- **시안에 사용**한 외부 자료는 KayKit 배경 부품 4개와 아틀라스, Kenney 원호 마스크 1개다. 로봇 두 대와 망치, 발판은 프로젝트 전용 모델이다. 이 외부 파일은 게임에 포함하지 않았다.
-- **우선 시험** 대상은 제작 목적과 라이선스를 확인했다. 음향은 설명과 목록만 검토했다. 실제 음원, 원곡·녹음 권리자와의 일치, 루프 이음새, 스트리밍 자동 권리 주장 여부는 채택 전에 확인한다.
+- **시안에 사용**한 외부 자료는 KayKit 배경 부품 4개와 아틀라스, Kenney 원호 마스크 1개다. 로봇 두 대와 망치, 발판은 프로젝트 전용 모델이다. 0.24에는 KayKit 파일만 포함했다. Kenney 원호 마스크는 시안 전용이다.
+- **우선 시험** 대상은 제작 목적과 라이선스를 확인했다. 채택하지 않은 음향 후보는 설명과 목록만 검토했다. 실제 음원, 원곡·녹음 권리자와의 일치, 루프 이음새, 스트리밍 자동 권리 주장 여부는 채택 전에 확인한다.
 - **참고·보류** 후보는 아래 이유가 해소될 때까지 게임에 넣지 않는다. 코드가 공개돼 있다는 사실만으로 안에 든 미술·음악 파일의 권리가 정해지지는 않는다.
 
 ## 커뮤니티에서 확인한 제작 경험
@@ -33,7 +34,7 @@ X와 Reddit부터 조사했다. 이 클라우드의 외부망 정책으로 원�
 
 | 자료와 배포 기록 | 용도 및 채택 판단 | 상업용·재배포 근거 |
 | --- | --- | --- |
-| [KayKit Space Base Bits 1.0](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/tree/6dfbcac9927d06283752c4defd4882cfe0d29666) | **시안에 사용.** 하역장·화물·터빈을 원경에만 배치한다. 하나의 1024×1024 그라디언트 아틀라스를 공유한다. | [무료판 에셋의 CC0 고지](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/blob/6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/LICENSE.txt)에서 상업 사용과 선택 표기 확인. EXTRA·SOURCE 제외. |
+| [KayKit Space Base Bits 1.0](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/tree/6dfbcac9927d06283752c4defd4882cfe0d29666) | **0.24 게임과 시안에 사용.** 하역장·화물·터빈을 원경에만 배치한다. 하나의 1024×1024 그라디언트 아틀라스를 공유한다. | [무료판 에셋의 CC0 고지](https://github.com/KayKit-Game-Assets/KayKit-Space-Base-Bits-1.0/blob/6dfbcac9927d06283752c4defd4882cfe0d29666/addons/kaykit_space_base_bits/Assets/LICENSE.txt)에서 상업 사용과 선택 표기 확인. EXTRA·SOURCE 제외. |
 | [Quaternius Universal Animation Library](https://github.com/Quaternius/quaternius.github.io/blob/554658aa3cac18bbb6523de03323d99c3c3ca262/packs/universalanimationlibrary.html) | **동작 참고 1순위.** [Standard 도표](https://github.com/Quaternius/quaternius.github.io/blob/554658aa3cac18bbb6523de03323d99c3c3ca262/assets/images/fullres/universalanimationlibrary/standard.jpg)에 질주, 점프 시작·공중·착지, 머리·가슴 피격과 댄스가 있다. 전체 팩 120+를 무료판 수치로 쓰지 않는다. 현재 관절과 Humanoid 리그의 연결 작업이 필요하다. | 제작자 페이지에 CC0 표시. 원본 Standard 압축 내 TXT는 도입 시 대조한다. |
 | [Quaternius Animated Robot Pack](https://github.com/Quaternius/quaternius.github.io/blob/554658aa3cac18bbb6523de03323d99c3c3ca262/packs/animatedrobot.html) | **관절 참고.** FBX·OBJ·Blend 로봇 1개. 큰 안전모와 태엽이 잘 보이도록 주인공은 자체 제작한다. | 해당 페이지 CC0. 원본 파일과 TXT 미수령. |
 | [KayKit Adventurers 1.0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47) | **보류.** 무료판에 리그 캐릭터 4명·동작 75개. 판타지 의상과 긴 팔다리를 전환하는 비용이 크다. | [팩 내 CC0](https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/blob/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/LICENSE.txt). 추가 캐릭터는 제외한다. |
@@ -56,9 +57,9 @@ X와 Reddit부터 조사했다. 이 클라우드의 외부망 정책으로 원�
 
 **Soundza SoundKit의 고정판 `395f93a`**에서 [배포자 원문](https://github.com/soundza/soundkit/blob/395f93a0cbc3a37c04efc6f5036923d4462a052f/README.md)과 [오디오 전용 라이선스](https://github.com/soundza/soundkit/blob/395f93a0cbc3a37c04efc6f5036923d4462a052f/LICENSE-AUDIO), [항목별 목록](https://github.com/soundza/soundkit/blob/395f93a0cbc3a37c04efc6f5036923d4462a052f/registry.json)을 대조했다. `registry/soundza/sounds/` 항목 250개는 음악 25개와 효과음 225개로 구성된다. 이 경로와 해당 항목이 연결한 음향에 한해 제작자가 CC0로 공개했고 배포자의 편집도 CC0라는 고지다. [후속판](https://github.com/soundza/soundkit/blob/c9ec55f61fcbc784f1f0d1390c7a6f79b0e68cd4/registry.json)의 해당 경로 항목은 297개로 늘어 이번 선정에서는 고지와 수량이 일치하는 버전을 썼다. 일반 Soundza 검색 결과, 예제 프로젝트, 서비스 전체에 같은 조건을 적용하지 않는다.
 
-### BGM 청음 순서
+### BGM 후보 기록 · 게임 미사용
 
-아래 곡은 배포자 기준 MP3, `ai=false`다. 음원 자체를 받거나 재생하지 않았다. 곡 이름 링크는 곡별 메타데이터이며, 설명에 적힌 분위기로 1차 선별했다. 시그니처 타이틀 음악은 추후 자체 제작을 우선한다.
+아래 곡은 배포자 기준 MP3, `ai=false`다. 음원 자체를 받거나 재생하지 않았다. 곡 이름 링크는 곡별 메타데이터이며, 설명에 적힌 분위기로 1차 선별했다. 타이틀과 대기실에는 자체 제작한 〈구름 위 출근길〉을 쓴다.
 
 | 장면 | 곡명과 출처 | 길이·루프 표기 | 선정 이유와 확인할 위험 |
 | --- | --- | --- | --- |
