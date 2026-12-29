@@ -50,10 +50,12 @@ class VerifyTests(unittest.TestCase):
         root = make_result(self.xml, "PlayMode")
         sample = "WPTT Relay | 1라운드 | 입력 확인 평균 152ms | 최대 수신 간격 181ms"
         race = "WPTT TCP | 구름 오르막 1라운드 | 30Hz 입력 주행 방장 12.33초, 참가자 14.50초, 복귀 1회"
+        lag = ("WPTT Relay 주행 | 2라운드 | 완주 13.30초 15.13초 | 복귀 1회 | "
+               "확인 212건 평균 324ms | 최대 수신 간격 271ms | 최대 보정 287cm | 즉시 표시 202cm")
         case = root.find(".//test-case")
-        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}"
+        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}"
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
-        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race])
+        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race, lag])
         case.set("result", "Failed")
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
         self.assertEqual(list(verify.play_samples(self.xml)), [])
