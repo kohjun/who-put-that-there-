@@ -1,0 +1,117 @@
+using System;
+using System.Numerics;
+
+namespace WhoPutThatThere
+{
+    // 로컬과 원격 모두 이번 화면에 보이는 최종 자세 한 개만 사용한다.
+    // 예측 명령을 다시 실행하는 동안에는 보폭, 착지, 피격이 중복되지 않는다.
+    public struct RunnerMotion
+    {
+        public float Speed { get; private set; }
+        public float Phase { get; private set; }
+        public float Turn { get; private set; }
+        public float Drive { get; private set; }
+        public float Grade { get; private set; }
+        public float Landing { get; private set; }
+        public float Recovery { get; private set; }
+        public bool Grounded { get; private set; }
+        public bool Diving { get; private set; }
+        public bool Stunned { get; private set; }
+        public bool Hit { get; private set; }
+        public Vector3 Impact { get; private set; }
+
+        private bool sampled, wasWaiting;
+        private float yaw, turnRate, acceleration, previousStun;
+        private float descent, landingAge, landingStrength, recoveryTime;
+        private Vector3 previousVelocity;
+
+        // 리스폰, 포털 및 카운트다운의 정지 자세는 지면 판정 전에도 바로 세운다.
+        // 반환값이 참이면 보간하던 이전 뼈대도 초기화한다.
+        public bool Step(in RunnerPose pose, float dt, float strideLength)
+        {
+            bool waiting = !pose.Grounded && pose.Velocity == Vector3.Zero &&
+                pose.Vertical == 0 && pose.Planar == Vector3.Zero && pose.Dive <= 0 &&
+                pose.Recovery <= 0 && pose.Stun <= 0 && !pose.UsedDive && pose.Coyote <= 0;
+            bool reset = !sampled || (waiting && !wasWaiting);
+            if (reset) this = default;
+            sampled = true;
+            wasWaiting = waiting;
+            bool previousContact = Grounded;
+            Grounded = pose.Grounded || waiting;
+            // 같은 상태를 다시 수신하면 한 번만 재생한다. 회복 중 다른 망치가
+            // 기절 시간을 연장하고 속도까지 바꾼 경우에는 새 충격으로 본다.
+            Hit = pose.Stun > 0 && (!Stunned || (pose.Stun > previousStun + .06f &&
+                Vector3.DistanceSquared(pose.Velocity, previousVelocity) > 16f));
+            previousStun = pose.Stun;
+            Stunned = pose.Stun > 0;
+            Diving = !Stunned && pose.Dive > 0;
+
+            var velocity = pose.Velocity;
+            float speed = (float)Math.Sqrt(velocity.X * velocity.X + velocity.Z * velocity.Z);
+            if (Hit)
+            {
+                // 이미 달리던 속도를 빼서 진행 방향과 실제 충격 방향을 구분한다.
+                Vector3 change = velocity - previousVelocity;
+                float angle = pose.Yaw * ((float)Math.PI / 180);
+                float c = (float)Math.Cos(angle), s = (float)Math.Sin(angle);
+                Impact = new Vector3(change.X * c - change.Z * s, change.Y, change.Z * c + change.X * s);
+            }
+            else Impact = Vector3.Zero;
+
+            dt = Math.Clamp(dt, 0, .1f);
+            bool stepping = Grounded && !Diving && !Stunned;
+            bool continuous = stepping && previousContact && !reset;
+            if (dt > 0)
+            {
+                // 각도 변화와 가속을 시간으로 평활화한 뒤 제한한다. 30Hz 자세를 여러
+                // 프레임 동안 표시해도 갱신이 없는 사이에 선회와 감속이 끊기지 않는다.
+                float filter = 1 - (float)Math.Exp(-12f * dt);
+                float yawChange = (pose.Yaw - yaw + 540) % 360 - 180;
+                float targetTurn = stepping && !reset ? yawChange / dt : 0;
+                float targetAcceleration = continuous ? (speed - Speed) / dt : 0;
+                turnRate += (targetTurn - turnRate) * filter;
+                acceleration += (targetAcceleration - acceleration) * filter;
+                // 경사 구간의 실제 변위를 사용한다. 옆으로 미끄러질 때와 착지
+                // 직후의 급격한 높이 변화는 앞뒤 기울기로 오인하지 않는다.
+                float grade = 0, travelSpeed = speed;
+                if (continuous && speed > 1f && Math.Abs(velocity.Y) <= speed * .5f)
+                {
+                    float angle = pose.Yaw * ((float)Math.PI / 180);
+                    float ahead = velocity.Z * (float)Math.Cos(angle) + velocity.X * (float)Math.Sin(angle);
+                    grade = velocity.Y * ahead / (speed * speed);
+                    travelSpeed = velocity.Length();
+                }
+                Grade += (grade - Grade) * filter;
+                if (stepping) Phase = (Phase + travelSpeed * dt / Math.Max(.1f, strideLength)) % 1;
+            }
+            Turn = Math.Clamp(turnRate / 440f, -1, 1) * Math.Min(1, speed * .25f);
+            Drive = Math.Clamp(acceleration / 34f, -1, 1);
+            Speed = speed;
+            previousVelocity = velocity;
+            yaw = pose.Yaw;
+
+            // 다이빙이 끝난 뒤 실제 모터의 회복 시간에 맞춰 팔과 상체를 되돌린다.
+            recoveryTime = pose.Recovery > 0 ? Math.Max(recoveryTime, pose.Recovery) : 0;
+            Recovery = !Diving && !Stunned && recoveryTime > 0 ? pose.Recovery / recoveryTime : 0;
+            if (!Grounded)
+            {
+                descent = Math.Max(0, -Math.Min(pose.Vertical, velocity.Y));
+                landingStrength = Landing = 0;
+            }
+            else
+            {
+                if (!previousContact)
+                {
+                    // 작은 접지 오차는 무시한다. 큰 낙하는 최대 변형에서 제한한다.
+                    landingStrength = Math.Clamp((descent - 1.5f) / 9f, 0, 1);
+                    landingAge = descent = 0;
+                }
+                landingAge += dt;
+                // 약 45ms 후 최대 압축, 한 번의 작은 반동 후 평상 자세로 수렴한다.
+                Landing = landingAge < .27f && landingStrength > 0 ?
+                    landingStrength * 2.17f * (float)(Math.Exp(-14 * landingAge) * Math.Sin(23 * landingAge)) : 0;
+            }
+            return reset;
+        }
+    }
+}

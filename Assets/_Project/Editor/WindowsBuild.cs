@@ -24,7 +24,7 @@ namespace WhoPutThatThere.EditorTools
             // CI에서만 검사한다. 로컬 에디터의 Services 연결은 수정하지 않는다.
             if (Array.IndexOf(Environment.GetCommandLineArgs(), "-wpttVerifyProject") >= 0)
             {
-                PlayerSettings.bundleVersion = "0.10.0";
+                PlayerSettings.bundleVersion = "0.11.0";
                 string expected = File.ReadAllText("TestResults/WpttCloudProject.txt").Trim();
                 if (expected.Length == 0 ? RoomInvite.HasProject(Application.cloudProjectId)
                     : !RoomInvite.HasProject(expected) ||

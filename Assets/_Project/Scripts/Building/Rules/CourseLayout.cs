@@ -3,7 +3,13 @@ using System.Collections.Generic;
 
 namespace WhoPutThatThere
 {
-    public enum TileKind : byte { Plaza, Deck, Bridge, Step, Start, Finish }
+    // 앞 여섯 값은 기존 저장 슬롯에서 쓰는 번호다. 종류를 추가할 때 순서를 유지한다.
+    public enum TileKind : byte
+    {
+        Plaza, Deck, Bridge, Step, Start, Finish,
+        Ramp, Stairs, Truss, Piston,
+        Flag, Sign, Pinwheel, Balloon
+    }
 
     // 각 조각의 원점은 상판 중앙이다. 좌표와 높이는 1 m, 회전은 90도 단위로 저장한다.
     public struct CourseTile : IEquatable<CourseTile>
@@ -12,6 +18,9 @@ namespace WhoPutThatThere
         public int X, Z, Height, Rotation;
 
         public bool IsGate => Kind == TileKind.Start || Kind == TileKind.Finish;
+        public bool IsIncline => Kind == TileKind.Ramp || Kind == TileKind.Stairs;
+        public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon;
+        public int Rise => IsIncline ? 2 : 0;
         public int Width => Rotation % 2 == 0 ? Size.x : Size.z;
         public int Depth => Rotation % 2 == 0 ? Size.z : Size.x;
         public string Label => Size.name;
@@ -30,6 +39,14 @@ namespace WhoPutThatThere
             TileKind.Step => (4, 4, "징검돌"),
             TileKind.Start => (CourseLayout.GateSize, CourseLayout.GateSize, "출발"),
             TileKind.Finish => (CourseLayout.GateSize, CourseLayout.GateSize, "결승"),
+            TileKind.Ramp => (4, 8, "경사로"),
+            TileKind.Stairs => (4, 6, "계단"),
+            TileKind.Truss => (4, 12, "철골 다리"),
+            TileKind.Piston => (2, 2, "피스톤 기둥"),
+            TileKind.Flag => (2, 2, "깃발"),
+            TileKind.Sign => (2, 2, "방향 표지판"),
+            TileKind.Pinwheel => (2, 2, "바람개비"),
+            TileKind.Balloon => (2, 2, "열기구"),
             _ => (0, 0, string.Empty)
         };
 
@@ -51,14 +68,25 @@ namespace WhoPutThatThere
             if (IsGate)
                 return X >= CourseLayout.MinGateX && X <= CourseLayout.MaxGateX &&
                        Z == (Kind == TileKind.Start ? CourseLayout.StartZ : CourseLayout.FinishZ) && Height == 0 && Rotation == 0;
-            return (byte)Kind <= (byte)TileKind.Step && (uint)Rotation < 4 &&
-                   Height >= CourseLayout.MinHeight && Height <= CourseLayout.MaxHeight &&
+            return Kind <= TileKind.Balloon && (uint)Rotation < 4 &&
+                   Height >= CourseLayout.MinHeight && Height <= CourseLayout.MaxHeight - Rise &&
                    X >= BuildField.Left + Width / 2 && X <= BuildField.Right - Width / 2 &&
                    Z >= BuildField.NearZ + Depth / 2 && Z <= BuildField.FarZ - Depth / 2;
         }
 
         internal bool Overlaps(CourseTile other) =>
             Math.Abs(X - other.X) < (Width + other.Width) / 2 && Math.Abs(Z - other.Z) < (Depth + other.Depth) / 2;
+
+        // 경사와 계단은 로컬 +Z 쪽이 높다. 상판의 진행 방향과 물리 경사를 같은 값으로 만든다.
+        public float SurfaceHeight(float x, float z)
+        {
+            if (!IsIncline) return Height;
+            float along = Rotation switch { 0 => z - Z, 1 => x - X, 2 => Z - z, _ => X - x };
+            return Height + Rise * Math.Clamp(.5f + along / Size.z, 0f, 1f);
+        }
+
+        internal bool CanCarry(CourseTile prop) => !IsIncline && !IsGate && !IsDecoration &&
+            Math.Abs(prop.X - X) * 2 + prop.Width <= Width && Math.Abs(prop.Z - Z) * 2 + prop.Depth <= Depth;
     }
 
     // 지형과 장치는 함께 저장하되 지지면 높이와 장치 간격은 현재 방의 설정으로 다시 판정한다.
@@ -108,6 +136,38 @@ namespace WhoPutThatThere
             return map;
         }
 
+        // 낮은 쪽에서 오르는 길과 내려가는 길을 이어 두고, 오른쪽에 징검 기둥 지름길을 둔다.
+        public static CourseLayout Festival()
+        {
+            var map = Empty();
+            map.Name = "하늘 축제길";
+            map.Tiles.AddRange(new[]
+            {
+                CourseTile.At(TileKind.Plaza, 0, 13),
+                CourseTile.At(TileKind.Ramp, 0, 22),
+                CourseTile.At(TileKind.Truss, 0, 32, 2),
+                CourseTile.At(TileKind.Stairs, 0, 41, 0, 2),
+                CourseTile.At(TileKind.Deck, 0, 48),
+                CourseTile.At(TileKind.Plaza, 0, 57),
+                CourseTile.At(TileKind.Stairs, 0, 65),
+                CourseTile.At(TileKind.Truss, 0, 74, 2),
+                CourseTile.At(TileKind.Ramp, 0, 84, 0, 2),
+                CourseTile.At(TileKind.Step, 0, 90),
+                CourseTile.At(TileKind.Plaza, 0, 98),
+                CourseTile.At(TileKind.Sign, -3, 15),
+                CourseTile.At(TileKind.Flag, -1, 32, 2),
+                CourseTile.At(TileKind.Pinwheel, -4, 56),
+                CourseTile.At(TileKind.Balloon, -6, 70, 1),
+                CourseTile.At(TileKind.Balloon, 7, 77, 3),
+                CourseTile.At(TileKind.Sign, 3, 59),
+                CourseTile.At(TileKind.Flag, 4, 97),
+                CourseTile.At(TileKind.Flag, -4, 97)
+            });
+            for (int i = 0; i < 6; i++)
+                map.Tiles.Add(CourseTile.At(TileKind.Piston, 5, 21 + i * 4, i == 2 || i == 3 ? 1 : 0));
+            return map;
+        }
+
         public CourseLayout Clone()
         {
             var copy = new CourseLayout { Name = Name, IsCustom = IsCustom };
@@ -124,7 +184,7 @@ namespace WhoPutThatThere
             foreach (char c in Name)
                 if (!(char.IsLetterOrDigit(c) || " _-!?.".IndexOf(c) >= 0)) return false;
 
-            reason = "코스의 지형 개수를 확인하세요.";
+            reason = "코스의 조각 개수를 확인하세요.";
             if (IsCustom ? Tiles.Count < 2 || Tiles.Count > MaxTiles : Tiles.Count != 0) return false;
             bool start = false, finish = false;
             for (int i = 0; i < Tiles.Count; ++i)
@@ -146,11 +206,25 @@ namespace WhoPutThatThere
         // 높은 바닥 아래로 길을 겹치면 탑다운 설치와 실제 지지면의 의미가 달라지므로 금지한다.
         private bool CheckTile(CourseTile tile, int count, out string reason)
         {
-            reason = "지형의 크기, 높이 또는 맵 경계를 확인하세요.";
+            reason = tile.IsIncline && tile.Height > MaxHeight - tile.Rise
+                ? "경사로와 계단은 낮은 끝의 높이를 1m 이하로 설정하세요."
+                : "조각의 크기, 높이 또는 맵 경계를 확인하세요.";
             if (!tile.InBounds()) return false;
-            reason = "다른 지형과 겹칩니다.";
             for (int i = 0; i < count; ++i)
-                if (tile.Overlaps(Tiles[i])) return false;
+            {
+                var other = Tiles[i];
+                if (!tile.Overlaps(other)) continue;
+                // 순서와 무관하게 장식 한 개의 밑면이 평평한 상판 안에 들어갈 때만 겹침을 허용한다.
+                if (tile.IsDecoration != other.IsDecoration)
+                {
+                    var floor = tile.IsDecoration ? other : tile;
+                    var prop = tile.IsDecoration ? tile : other;
+                    if (floor.CanCarry(prop) && prop.Height == floor.Height) continue;
+                    reason = "장식은 평평한 상판 안에 높이를 맞추거나 빈 공간에 놓으세요.";
+                }
+                else reason = tile.IsDecoration ? "다른 장식과 겹칩니다." : "다른 지형과 겹칩니다.";
+                return false;
+            }
             reason = string.Empty;
             return true;
         }
@@ -167,7 +241,7 @@ namespace WhoPutThatThere
                 return true;
             }
 
-            reason = "출발과 결승을 포함해 지형은 최대 160개입니다.";
+            reason = "출발·결승, 지형, 구조물과 장식은 합쳐서 최대 160개입니다.";
             return Tiles.Count < MaxTiles && CheckTile(tile, Tiles.Count, out reason);
         }
 
@@ -213,8 +287,12 @@ namespace WhoPutThatThere
             if (!IsCustom) throw new InvalidOperationException("기본 맵은 씬의 지지면을 사용하세요.");
             var field = new BuildField();
             foreach (var tile in Tiles)
-                field.AddDeck(tile.X - tile.Width / 2, tile.X + tile.Width / 2,
-                    tile.Z - tile.Depth / 2, tile.Z + tile.Depth / 2, tile.Height);
+            {
+                float left = tile.X - tile.Width / 2, right = tile.X + tile.Width / 2;
+                float back = tile.Z - tile.Depth / 2, front = tile.Z + tile.Depth / 2;
+                if (tile.IsDecoration || tile.IsIncline) field.Exclude(left, right, back, front);
+                else field.AddDeck(left, right, back, front, tile.Height);
+            }
             return field;
         }
     }

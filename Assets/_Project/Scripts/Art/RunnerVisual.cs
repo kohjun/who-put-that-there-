@@ -20,26 +20,26 @@ namespace WhoPutThatThere
         [SerializeField, Min(.1f)] private float strideLength = 2.65f;
         [SerializeField, Min(1f)] private float poseResponse = 19f;
         [SerializeField, Range(0, .3f)] private float landingSquash = .14f;
+        [SerializeField, Range(0f, 20f)] private float turnLean = 10f;
+        [SerializeField, Range(0f, 20f)] private float driveLean = 11f;
+        [SerializeField, Range(0f, .09f)] private float strideLift = .045f;
         [SerializeField] private float keyDegreesPerMetre = 54f;
         [SerializeField, Range(0, 1.5f)] private float impactResponse = 1f;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private MaterialPropertyBlock tint;
         private Vector3 rest;
-        private float stride;
-        private float keyAngle;
-        private float squash;
-        private bool wasGrounded;
-        private bool wasStunned;
-        private float lastYaw;
-        private Hinge torso, neck, arms, knees;
+        private Transform leftSole, rightSole;
+        private float keyAngle, footOffset, breathPhase;
+        private RunnerMotion motion;
+        private Hinge torso, recoil, neck, arms, knees;
         private ImpactRig impact;
         public bool RagdollActive => impact?.Active == true;
 
         private void OnDisable()
         {
             impact?.Release();
-            wasStunned = false;
+            motion = default;
         }
 
         private void OnDestroy() => impact?.Dispose();
@@ -107,102 +107,143 @@ namespace WhoPutThatThere
         private void Awake()
         {
             rest = transform.localPosition;
-            wasGrounded = true;
-            if (motor) lastYaw = motor.transform.eulerAngles.y;
+            // 기본 로봇의 타원형 밑창이 있는 경우만 높이를 보정한다.
+            leftSole = leftLeg ? leftLeg.Find("Sole") : null;
+            rightSole = rightLeg ? rightLeg.Find("Sole") : null;
         }
 
-        private void LateUpdate()
+        private void LateUpdate() => Animate(Time.deltaTime);
+
+        internal void Animate(float dt)
         {
             if (!motor) return;
-            float dt = Time.deltaTime;
-            float time = Time.time;
-            Vector3 velocity = motor.Velocity;
-            float speed = new Vector2(velocity.x, velocity.z).magnitude;
-            bool grounded = motor.IsGrounded;
-            bool stunned = motor.IsStunned;
-            bool diving = motor.IsDiving && !stunned;
-            float blend = 1f - Mathf.Exp(-poseResponse * dt);
-            float yaw = motor.transform.eulerAngles.y;
-            float turn = Mathf.DeltaAngle(lastYaw, yaw) / Mathf.Max(.001f, dt);
-            lastYaw = yaw;
-
-            if (stunned && !wasStunned)
+            var pose = motor.CapturePose();
+            // 호스트의 원격 캐릭터는 캡슐과 모델 사이에 보간용 부모가 있다.
+            if (transform.parent) pose.Yaw = transform.parent.eulerAngles.y;
+            bool reset = motion.Step(pose, dt, strideLength);
+            if (reset)
             {
-                if (impactResponse > 0 && Application.isPlaying)
-                {
-                    impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg);
-                    impact.Begin(motor.transform.InverseTransformDirection(velocity) * impactResponse);
-                }
-                float side = Mathf.Sign(Vector3.Dot(velocity, motor.transform.right));
-                float hit = side * Mathf.Clamp(speed * .12f, .65f, 1.4f) * impactResponse;
-                torso.Hit(530f * hit);
-                neck.Hit(-430f * hit);
-                arms.Hit(980f * hit);
-                knees.Hit(-720f * hit);
+                torso = recoil = neck = arms = knees = default;
+                footOffset = keyAngle = 0;
+                breathPhase = Mathf.Repeat(pose.Position.X * .31f + pose.Position.Z * .73f, Mathf.PI * 2);
             }
-            if (!stunned && wasStunned) impact?.Release();
-            wasStunned = stunned;
+            if (!motion.Stunned && RagdollActive) impact.Release();
+            else if (motion.Hit && impactResponse > 0) Strike();
 
-            // 시간 대신 이동 거리에 맞춰 발을 구르고 태엽을 감는다.
-            float distance = speed * dt;
-            if (grounded) stride = Mathf.Repeat(stride + distance / strideLength, 1f);
-            float swing = Mathf.Sin(stride * (2 * Mathf.PI)) * Mathf.Clamp01(speed / 4f);
-            float bob = grounded ? Mathf.Abs(swing) * .05f : 0;
-            keyAngle = Mathf.Repeat(keyAngle + distance * keyDegreesPerMetre, 360f);
+            float blend = reset ? 1f : 1f - Mathf.Exp(-poseResponse * dt);
+            float time = Time.time;
+            float breath = Mathf.Sin(time * 3f + breathPhase);
+            float speed = motion.Speed;
+            float pace = Mathf.Clamp01(speed / 5f) * (1 - motion.Recovery * .7f);
+            float phase = motion.Phase * (2f * Mathf.PI);
+            float swing = Mathf.Sin(phase) * pace;
+            float turn = motion.Turn;
+            float landing = motion.Landing;
+            float recovery = motion.Recovery;
+            keyAngle = Mathf.Repeat(keyAngle + speed * dt * keyDegreesPerMetre, 360f);
             key.localRotation = Quaternion.Euler(0, 0, keyAngle);
 
-            // 착지 순간 몸을 눌러도 발바닥이 바닥 아래로 가라앉지 않도록 중심도 옮긴다.
-            squash = grounded && !wasGrounded ? landingSquash : Mathf.MoveTowards(squash, 0, dt * .92f);
-            wasGrounded = grounded;
-            transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
-            transform.localPosition = rest + Vector3.up * (bob - rest.y * squash);
-
-            float pitch = Mathf.Min(speed * 1.45f, 12f);
-            float roll = swing * 3f - Mathf.Clamp(turn * .018f, -7, 7) * Mathf.Clamp01(speed * .2f);
-            float arm = 0, spread = 12f + Mathf.Sin(time * 3f) * 3, armSwing = swing * 48f, kick = swing * 44f;
-            if (stunned)
+            // 급출발과 급정지에는 서로 반대 방향의 기울기를 주고, 시선은 회전을 앞선다.
+            float pitch = Mathf.Min(speed * 1.25f, 12f) + motion.Drive * driveLean +
+                landing * 10f + recovery * 19f + motion.Grade * 14f;
+            float roll = swing * 3f - turn * turnLean;
+            float twist = -swing * 4f;
+            float arm = -8f - 26f * recovery;
+            float spread = 13f + breath * 3f + Mathf.Abs(turn) * 12f + landing * 16f;
+            float armSwing = swing * 53f, kick = swing * 49f;
+            float hip = -pitch - motion.Grade * 34f;
+            float squash = landing * landingSquash + recovery * .065f - breath * .006f;
+            bool stepping = motion.Grounded && !motion.Diving && !motion.Stunned;
+            if (motion.Stunned)
             {
-                pitch = -22f;
-                roll = 0;
+                pitch = -13f;
+                roll = twist = hip = 0;
                 arm = -85f;
                 spread = 51f;
                 armSwing = kick = 0;
             }
-            else if (diving)
+            else if (motion.Diving)
             {
                 pitch = 74f;
-                roll = 0;
+                roll = twist = 0;
                 arm = -155f;
                 spread = 20f;
+                hip = 8f;
                 armSwing = kick = 0;
             }
-            else if (!grounded)
+            else if (!motion.Grounded)
             {
-                pitch = -Mathf.Clamp(velocity.y, -12f, 10f);
-                roll = 0;
-                arm = -25f;
-                spread = velocity.y > 0 ? 114f : 78f;
-                armSwing = 0;
-                kick = 32f;
+                // 상승·정점·하강의 속도에 따라 팔을 펴고 착지 전에 두 발을 모은다.
+                float rise = Mathf.Clamp(pose.Velocity.Y / 9f, -1, 1);
+                pitch = -rise * 11f + recovery * 31f;
+                roll = twist = armSwing = 0;
+                arm = -32f + rise * 13f - recovery * 37f;
+                spread = 99f + rise * 22f;
+                hip = -pitch + rise * 8f;
+                kick = 24f + rise * 16f;
+                squash = -Mathf.Max(0, rise) * .038f;
             }
 
+            pitch += recoil.Step(dt, 205, 34);
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);
             kick += knees.Step(dt, 245, 38);
-            Pose(transform, pitch, roll, blend);
-            Pose(head, -pitch * .43f + Mathf.Sin(time * 3f) * 2f, -roll * .45f + neck.Step(dt, 360, 18), blend);
+            Pose(transform, pitch, roll, blend, twist);
+            Pose(head, -pitch * .43f + breath * 2f, -roll * .45f + neck.Step(dt, 360, 18), blend, turn * 12f - twist);
             Pose(leftArm, arm + armSwing, -spread, blend);
             Pose(rightArm, arm - armSwing, spread, blend);
-            Pose(leftLeg, -kick, 0, blend);
-            Pose(rightLeg, kick, 0, blend);
+            Pose(leftLeg, hip - kick, 0, blend);
+            Pose(rightLeg, hip + kick, 0, blend);
             if (RagdollActive) impact.Blend(1f - Mathf.Exp(-36f * dt));
-            float blink = Mathf.Abs(Mathf.Repeat(time, 3.4f) - 1.1f);
-            eyes.localScale = new Vector3(1, stunned ? .18f : Mathf.Clamp(blink * 14f, .08f, 1), 1);
+            float blink = Mathf.Abs(Mathf.Repeat(time + breathPhase, 3.4f) - 1.1f);
+            eyes.localScale = new Vector3(1, motion.Stunned ? .18f : Mathf.Clamp(blink * 14f, .08f, 1), 1);
+
+            float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
+            AlignFeet(squash, lift, stepping, blend);
         }
 
-        private static void Pose(Transform joint, float pitch, float roll, float blend)
+        // 두 다리가 교차할 때만 살짝 뜨고, 다리를 벌렸을 때는 낮은 발이 닿도록 한다.
+        private void AlignFeet(float squash, float lift, bool stepping, float blend)
         {
-            joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(pitch, 0, roll), blend);
+            transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
+            float support = 0;
+            if (stepping && leftSole && rightSole && transform.parent)
+            {
+                var parent = transform.parent.worldToLocalMatrix;
+                float low = Mathf.Min(Bottom(parent, leftSole), Bottom(parent, rightSole));
+                support = Mathf.Clamp(transform.localPosition.y - low - rest.y * (1 - squash), -.1f, .1f);
+            }
+            footOffset += (support - footOffset) * blend;
+            transform.localPosition = rest + Vector3.up * (lift + footOffset - rest.y * squash);
+        }
+
+        // 밑창 타원체를 경사면의 상대 높이(y - 경사 × z)로 투영한다.
+        private float Bottom(Matrix4x4 parent, Transform sole)
+        {
+            var m = parent * sole.localToWorldMatrix;
+            var height = m.GetRow(1) - motion.Grade * m.GetRow(2);
+            return height.w - .5f * ((Vector3)height).magnitude;
+        }
+
+        private void Strike()
+        {
+            Vector3 hit = Vector3.ClampMagnitude(PlayerMotor.ToUnity(motion.Impact), 16f) * impactResponse;
+            if (Application.isPlaying)
+            {
+                impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg);
+                impact.Begin(hit);
+            }
+            // 진행 방향의 충격은 앞뒤, 측면 충격은 좌우로 전달한다. 위로만 뜨면 좌우로 꺾이지 않는다.
+            torso.Hit(58f * hit.x);
+            recoil.Hit(-56f * hit.z - 15f * hit.y);
+            neck.Hit(-45f * hit.x);
+            arms.Hit(97f * hit.x);
+            knees.Hit(-72f * hit.x);
+        }
+
+        private static void Pose(Transform joint, float pitch, float roll, float blend, float yaw = 0)
+        {
+            joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(pitch, yaw, roll), blend);
         }
     }
 }

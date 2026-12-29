@@ -14,11 +14,15 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float turnSpeed = 850f;
         [SerializeField, Min(0f)] private float airAcceleration = 15f;
         [SerializeField, Min(0f)] private float airBraking = 4f;
+        [Tooltip("기절한 채 바닥에 닿았을 때의 감속도 (m/s²)")]
+        [SerializeField, Min(0f)] private float stunGroundBraking = 12f;
 
         [Header("지면과 점프")]
         [SerializeField] private LayerMask groundLayers = 1;
         [SerializeField, Min(0f)] private float groundTolerance = 0.08f;
         [SerializeField, Min(0f)] private float groundStickSpeed = 3f;
+        [Tooltip("지상 이동 중 내리막을 따라 발을 내릴 수 있는 최대 거리 (m)")]
+        [SerializeField, Min(0f)] private float downhillSnapDistance = 0.16f;
         [SerializeField, Min(0.1f)] private float gravity = 25f;
         [SerializeField, Min(1f)] private float fallSpeedLimit = 40f;
         [SerializeField, Min(0f)] private float jumpHeight = 1.75f;
@@ -34,6 +38,8 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float diveLift = 2.6f;
         [SerializeField, Min(0.01f)] private float diveDuration = 0.28f;
         [SerializeField, Min(0f)] private float recoveryDuration = 0.23f;
+        [Tooltip("다이빙이 끝난 뒤 회복 중 바닥에서의 감속도 (m/s²)")]
+        [SerializeField, Min(0f)] private float recoveryGroundBraking = 28f;
 
         public Vector3 Velocity { get; private set; }
         public Vector3 Center => transform.TransformPoint(controller.center);
@@ -218,15 +224,17 @@ namespace WhoPutThatThere
             // 긴 프레임도 짧게 나누되 버튼을 누른 사건은 한 번만 소비한다.
             int count = Mathf.Max(1, Mathf.CeilToInt(deltaTime * 60f));
             float dt = deltaTime / count;
+            Vector3 normal = ResolveGround();
             for (int i = 0; i < count; ++i)
-                Step(command, dt, i == 0);
+            {
+                Vector3 groundTravel = Step(command, dt, i == 0, normal);
+                normal = ResolveGround(groundTravel);
+            }
             Velocity = (transform.position - start) / deltaTime;
 
             // 마지막 이동 후의 접촉은 같은 프레임의 포즈와 다음 프레임의 발판 추적에 쓴다.
-            UpdateGround(out _);
             if (IsGrounded)
             {
-                verticalSpeed = 0f;
                 SupportMomentum = previousSupport == support ? momentum : Vector3.zero;
                 supportLocalPoint = support.transform.InverseTransformPoint(transform.position);
             }
@@ -240,16 +248,8 @@ namespace WhoPutThatThere
             }
         }
 
-        private void Step(PlayerCommand command, float dt, bool first)
+        private Vector3 Step(PlayerCommand command, float dt, bool first, Vector3 normal)
         {
-            UpdateGround(out Vector3 normal);
-            if (IsGrounded)
-            {
-                verticalSpeed = 0f;
-                coyoteLeft = coyoteTime;
-                if (!IsDiving) usedDive = false;
-            }
-
             bool pressJump = first && command.JumpPressed && !IsStunned;
             if (pressJump)
                 bufferLeft = jumpBuffer;
@@ -280,13 +280,17 @@ namespace WhoPutThatThere
                     }
                 }
             }
+            else if (IsGrounded && !IsDiving)
+            {
+                // 조작 금지 중에도 바닥 마찰은 남는다. 공중 충격과 다이빙 돌진 자체는 유지한다.
+                float drag = IsStunned ? stunGroundBraking : recoveryGroundBraking;
+                planarVelocity = Vector3.MoveTowards(planarVelocity, Vector3.zero, GroundRate(drag, false) * dt);
+            }
 
             Vector3 motion;
             if (IsGrounded)
             {
-                // 경사면의 접선에 속도를 투영해 오르막과 내리막의 체감 속도를 맞춘다.
-                Vector3 tangent = Vector3.ProjectOnPlane(planarVelocity, normal);
-                motion = tangent.normalized * planarVelocity.magnitude - Vector3.up * groundStickSpeed;
+                motion = GroundVelocity(planarVelocity, normal) - Vector3.up * groundStickSpeed;
             }
             else
             {
@@ -295,28 +299,50 @@ namespace WhoPutThatThere
                 verticalSpeed = next;
             }
 
-            CollisionFlags flags = controller.Move(motion * dt);
+            Vector3 before = transform.position;
+            Vector3 requested = motion * dt;
+            CollisionFlags flags = controller.Move(requested);
+            Vector3 travel = transform.position - before;
             if ((flags & CollisionFlags.Above) != 0 && verticalSpeed > 0f)
                 verticalSpeed = 0f;
+            if (!CanControl && (flags & CollisionFlags.Sides) != 0)
+            {
+                // 벽에 막힌 방향의 충격만 지운다. 모서리를 지난 뒤 이전 속도로 튀어나오지 않는다.
+                Vector3 blocked = requested - travel;
+                blocked.y = 0f;
+                if (blocked.sqrMagnitude > .000001f && Vector3.Dot(blocked, planarVelocity) > 0f)
+                    planarVelocity = Vector3.ProjectOnPlane(planarVelocity, blocked);
+            }
 
             coyoteLeft = Mathf.Max(0f, coyoteLeft - dt);
             bufferLeft = Mathf.Max(0f, bufferLeft - dt);
             stunLeft = Mathf.Max(0f, stunLeft - dt);
-            if (IsDiving) diveLeft = Mathf.Max(0f, diveLeft - dt);
-            else recoveryLeft = Mathf.Max(0f, recoveryLeft - dt);
+            // 다이빙이 틱 중간에 끝나면 남은 시간은 같은 틱의 회복에 사용한다.
+            float recoveryStep = Mathf.Max(0f, dt - diveLeft);
+            diveLeft = Mathf.Max(0f, diveLeft - dt);
+            recoveryLeft = Mathf.Max(0f, recoveryLeft - recoveryStep);
+            return IsGrounded ? travel : Vector3.zero;
+        }
+
+        internal static Vector3 GroundVelocity(Vector3 planar, Vector3 normal)
+        {
+            // 경사 접선과 수평 입력이 위에서 봤을 때 평행해야 대각선으로 걸어도 옆으로 새지 않는다.
+            Vector3 tangent = planar * normal.y - Vector3.up * Vector3.Dot(planar, normal);
+            return tangent.normalized * planar.magnitude;
+        }
+
+        private float GroundRate(float rate, bool moving)
+        {
+            if (surface && surface.isActiveAndEnabled)
+                rate *= moving ? surface.Steering : surface.Braking;
+            return IceFloorLogic.Rate(rate, moving, steeringGrip, brakingGrip);
         }
 
         private void Steer(PlayerCommand command, float dt)
         {
             bool moving = command.Direction.sqrMagnitude > 0f;
             float rate = moving ? airAcceleration : airBraking;
-            if (IsGrounded)
-            {
-                rate = moving ? acceleration : braking;
-                if (surface && surface.isActiveAndEnabled)
-                    rate *= moving ? surface.Steering : surface.Braking;
-                rate = IceFloorLogic.Rate(rate, moving, steeringGrip, brakingGrip);
-            }
+            if (IsGrounded) rate = GroundRate(moving ? acceleration : braking, moving);
             Vector3 target = command.Direction * (command.Sprint ? sprintSpeed : walkSpeed);
             planarVelocity = Vector3.MoveTowards(planarVelocity, target, rate * dt);
             if (moving)
@@ -324,7 +350,20 @@ namespace WhoPutThatThere
                     Quaternion.LookRotation(command.Direction), turnSpeed * dt);
         }
 
-        private void UpdateGround(out Vector3 normal)
+        private Vector3 ResolveGround(Vector3 travel = default)
+        {
+            UpdateGround(out var normal, travel);
+            if (IsGrounded)
+            {
+                // 착지한 틱의 포즈에 즉시 기록한다. 다음 틱에 발판이 사라져도 점프 유예가 남는다.
+                verticalSpeed = 0f;
+                coyoteLeft = coyoteTime;
+                if (!IsDiving) usedDive = false;
+            }
+            return normal;
+        }
+
+        private void UpdateGround(out Vector3 normal, Vector3 travel = default)
         {
             normal = Vector3.up;
             float radius = controller.radius * 0.92f;
@@ -332,7 +371,8 @@ namespace WhoPutThatThere
             Vector3 feet = transform.TransformPoint(controller.center) - Vector3.up * (controller.height * 0.5f);
             Vector3 origin = feet + Vector3.up * (controller.radius + lift);
             float distance = lift + controller.radius - radius + groundTolerance;
-            if (verticalSpeed <= 0f && TryGround(origin, radius, distance, out var hit))
+            if (verticalSpeed <= 0f && (TryGround(origin, radius, distance, out var hit) ||
+                FollowDownhill(feet, lift, travel, out hit)))
             {
                 normal = hit.normal;
                 IsGrounded = true;
@@ -347,6 +387,25 @@ namespace WhoPutThatThere
             IsGrounded = false;
             support = null;
             surface = null;
+        }
+
+        private bool FollowDownhill(Vector3 feet, float lift, Vector3 travel, out RaycastHit hit)
+        {
+            hit = default;
+            travel.y = 0f;
+            if (downhillSnapDistance <= 0f || travel.sqrMagnitude < .000001f) return false;
+            if (!Physics.Raycast(feet + Vector3.up * lift, Vector3.down, out hit,
+                    lift + controller.skinWidth + downhillSnapDistance, groundLayers,
+                    QueryTriggerInteraction.Ignore)) return false;
+
+            // 발 중앙 아래의 보행 가능한 내리막만 따라간다. 공중 입력·평평한 아래층·낭떠러지 제외.
+            float downhill = Vector3.Dot(travel, hit.normal);
+            if (downhill <= 0f || hit.normal.y >= .9999f ||
+                hit.normal.y < Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad)) return false;
+            float drop = hit.distance - lift - controller.skinWidth;
+            if (drop <= 0f || drop * hit.normal.y > downhill + groundTolerance * hit.normal.y) return false;
+            controller.Move(Vector3.down * drop);
+            return true;
         }
 
         private bool TryGround(Vector3 origin, float radius, float distance, out RaycastHit hit)

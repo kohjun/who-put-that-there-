@@ -8,11 +8,13 @@ namespace WhoPutThatThere
         internal const string Testing = "테스트 주행";
         internal const string TestKeys = "F5 / Esc   편집으로 돌아가기       T   다시 출발       Space   점프";
         internal const string Complete = "완주!   F5로 편집하거나 T로 다시 도전하세요.";
-        internal const string EraseTip = "장치 또는 바닥을 클릭하세요. 출발과 결승은 옮길 수 있어요.";
-        internal const string GroupHelp = "지형과 장치를 선택하세요. Shift를 누르면 여러 개를 함께 편집할 수 있어요.";
+        internal const string EraseTip = "지울 조각이나 장치를 클릭하세요. 출발과 결승은 옮길 수 있어요.";
+        internal const string GroupHelp = "클릭하거나 드래그해서 선택하세요. Shift로 추가하고 Alt로 바닥만 고를 수 있어요.";
+        internal const string DragHelp = "조각과 장치의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소";
+        internal const string DragGroundHelp = "지형과 구조물의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소";
         internal const string Protected = "출발과 결승은 지형 탭에서 좌우로 옮길 수 있어요.";
-        internal const string Pick = "   ·   클릭하여 선택   /   Shift로 추가하거나 해제";
-        internal const string SelectKeys = "클릭   선택     Shift   추가·해제     Alt   바닥 우선     M   이동     C   복사     R   회전     Del   삭제     Esc   도구 닫기";
+        internal const string Pick = "   ·   클릭·드래그로 선택   /   Shift로 추가";
+        internal const string SelectKeys = "클릭·드래그   선택    Shift   추가    Alt   바닥만    M   이동    C   복사    R   회전    Del   삭제    Esc   취소";
         internal const string PositionHelp = "미리보기가 초록색이면 클릭하여 확정하세요.";
         internal const string TransformKeys = "좌클릭   확정     우클릭 / Esc   취소     R   회전     PageUp / PageDown   높이     WASD   이동     휠   확대";
         internal static string Transform(bool copy, int dx, int dz, int turn, int dy) =>
@@ -22,12 +24,16 @@ namespace WhoPutThatThere
         internal const string Place = "좌클릭   놓기     우클릭   취소     R   회전     X   지우개     Ctrl+Z   실행 취소";
         internal const string Camera = "WASD   이동      Q / E   시점 회전      휠   확대";
         internal const string TerrainHelp = "왼쪽에서 조각을 고르세요. 빈 맵은 ‘새 맵’을 누르세요.";
+        internal const string StructureHelp = "경사로와 계단은 화살표 쪽이 2m 높아요. R로 방향을 돌리세요.";
+        internal const string DecorHelp = "장식은 바닥 위나 빈 공간에 놓을 수 있어요. 캐릭터가 통과합니다.";
         internal const string DeviceHelp = "왼쪽에서 장치를 고르세요. ‘F5 주행’으로 직접 달려 보세요.";
         internal const string Empty = "빈 맵";
         internal const string Template = "구름 조립 라인";
+        internal const string Festival = "하늘 축제길";
         internal const string Sky = "Sky Factory";
         internal const string LobbyTip = "선택한 코스와 장치가 모두에게 전송됩니다. 변경 후 다시 준비해 주세요.";
         internal static string Position(CourseTile tile) =>
+            tile.IsIncline ? $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} → {tile.Height + tile.Rise} m    ·    R로 회전" :
             $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} m    ·    좌클릭으로 확정";
         internal static readonly string[] DeviceHints =
         {
@@ -35,7 +41,9 @@ namespace WhoPutThatThere
         };
         internal static readonly string[] TileHints =
         {
-            "10 × 10 m", "6 × 8 m", "2 × 10 m", "4 × 4 m", "출발 광장 옮기기", "결승 광장 옮기기"
+            "10 × 10 m", "6 × 8 m", "2 × 10 m", "4 × 4 m", "출발 광장 옮기기", "결승 광장 옮기기",
+            "4 × 8 m  ·  2m 상승", "4 × 6 m  ·  2m 상승", "4 × 12 m  ·  긴 다리", "2 × 2 m  ·  고정",
+            "경로 표시", "R로 방향 전환", "회전 날개", "하늘 장식"
         };
         internal static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
     }

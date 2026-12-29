@@ -11,7 +11,7 @@ namespace WhoPutThatThere
         public const int MaxDevices = 160;
         public const int MaxBytes = 3600; // 4096바이트 프레임에 방장 장치 설정 6종을 함께 실을 수 있다.
         private const uint Magic = 0x54545057; // WPTT
-        private const byte Format = 1;
+        private const byte LegacyFormat = 1, Format = 2;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         public static byte[] Encode(CourseLayout layout)
@@ -23,7 +23,8 @@ namespace WhoPutThatThere
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream, Utf8, true);
             writer.Write(Magic);
-            writer.Write(Format);
+            // 새 조각이 없는 맵은 원래 형식과 바이트 단위로 호환되게 보관한다.
+            writer.Write(layout.Tiles.Exists(t => t.Kind > TileKind.Finish) ? Format : LegacyFormat);
             writer.Write(layout.IsCustom);
             var name = Utf8.GetBytes(layout.Name);
             writer.Write((byte)name.Length);
@@ -57,7 +58,9 @@ namespace WhoPutThatThere
             {
                 using var stream = new MemoryStream(bytes, false);
                 using var reader = new BinaryReader(stream, Utf8);
-                if (reader.ReadUInt32() != Magic || reader.ReadByte() != Format)
+                uint magic = reader.ReadUInt32();
+                byte format = reader.ReadByte();
+                if (magic != Magic || (format != LegacyFormat && format != Format))
                     throw new InvalidDataException("지원하지 않는 코스 형식입니다.");
                 byte custom = reader.ReadByte();
                 int length = reader.ReadByte();
@@ -71,6 +74,8 @@ namespace WhoPutThatThere
                         Kind = (TileKind)reader.ReadByte(), X = reader.ReadSByte(), Z = reader.ReadByte(),
                         Height = reader.ReadSByte(), Rotation = reader.ReadByte()
                     });
+                if (format == LegacyFormat && layout.Tiles.Exists(t => t.Kind > TileKind.Finish))
+                    throw new InvalidDataException("이 코스 버전에서는 사용할 수 없는 조각입니다.");
                 if (!layout.Validate(out string reason)) throw new InvalidDataException(reason);
 
                 count = reader.ReadByte();

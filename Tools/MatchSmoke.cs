@@ -26,6 +26,18 @@ namespace WhoPutThatThere.Tools
                         Kind = DeviceKind.JumpPad, Position = new Vector3(x - 1, 0, z + offset), Owner = -1
                     });
             }
+            // 장치가 차지하지 않는 끝 구간에 새 조각을 모두 넣어 실제 전송과 재경기를 검사한다.
+            course.Tiles.AddRange(new[]
+            {
+                CourseTile.At(TileKind.Ramp, -16, 93, 0, 1),
+                CourseTile.At(TileKind.Stairs, -8, 93, 0, 3),
+                CourseTile.At(TileKind.Truss, 0, 94, 2),
+                CourseTile.At(TileKind.Piston, 5, 94, 1),
+                CourseTile.At(TileKind.Flag, 0, 94, 2),
+                CourseTile.At(TileKind.Sign, -8, 98, 2, 2),
+                CourseTile.At(TileKind.Pinwheel, 6, 98, 3),
+                CourseTile.At(TileKind.Balloon, 11, 95, -1)
+            });
             return course;
         }
 
@@ -75,8 +87,11 @@ namespace WhoPutThatThere.Tools
         private static void RunMockMatch()
         {
             Wait(() => Room.State == RoomState.Lobby && Room.Count == count, "전원 입장");
-            Check(Room.Layout?.Name == "시험 조립 라인" && Room.Layout.Tiles.Count == 82 &&
+            Check(Room.Layout?.Name == "시험 조립 라인" && Room.Layout.Tiles.Count == 90 &&
                   Room.Layout.Devices.Count == RoomSession.MaxPresetDevices && Room.RaceId == 1, "방장 코스 자동 수신");
+            var expected = CreateTestCourse().Tiles;
+            for (int i = 0; i < expected.Count; i++)
+                Check(Room.Layout.Tiles[i].Equals(expected[i]), $"코스 조각 {i} 위치·회전·높이");
             int slot = Room.LocalSlot;
             if (Room.IsHost)
             {

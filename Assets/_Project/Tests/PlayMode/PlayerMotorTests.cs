@@ -66,6 +66,39 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LandingOnLastSubstepGrantsGraceEvenIfFloorImmediatelyBreaks()
+        {
+            motor.Respawn(Origin + Vector3.up, Quaternion.identity);
+            for (int i = 0; i < 30 && !motor.IsGrounded; i++) Advance(1);
+            var landed = motor.CapturePose();
+            Assert.That(landed.Grounded, Is.True);
+            Assert.That(landed.Vertical, Is.Zero);
+            Assert.That(landed.Coyote, Is.GreaterThan(0f));
+            floor.enabled = false;
+            Physics.SyncTransforms();
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Vertical, Is.GreaterThan(8f));
+        }
+
+#if UNITY_EDITOR
+        [TestCase(6f)]
+        [TestCase(8f)]
+        public void DiagonalTravelOnInclinePreservesHeadingAndSpeed(float run)
+        {
+            var normal = new Vector3(0f, run, -2f).normalized;
+            foreach (float direction in new[] { -1f, 1f })
+            {
+                var command = new Vector3(1f, 0f, direction).normalized * 8.6f;
+                var tangent = PlayerMotor.GroundVelocity(command, normal);
+                Assert.That(Vector3.Dot(tangent, normal), Is.EqualTo(0f).Within(.0001f));
+                Assert.That(tangent.magnitude, Is.EqualTo(command.magnitude).Within(.0001f));
+                Assert.That(tangent.z, Is.EqualTo(tangent.x * direction).Within(.0001f));
+                Assert.That(tangent.y * direction, Is.GreaterThan(0f));
+            }
+        }
+#endif
+
+        [Test]
         public void JumpBufferedWhileFallingFiresAtLanding()
         {
             motor.Respawn(Origin + Vector3.up, Quaternion.identity);
@@ -100,6 +133,62 @@ namespace WhoPutThatThere.Tests
             Assert.That(motor.CanControl, Is.False);
             Advance(20);
             Assert.That(motor.CanControl, Is.True);
+        }
+
+        [Test]
+        public void LandedDiveBrakesDuringRecoveryAndReplaysFromConfirmedPose()
+        {
+            Advance(5);
+            motor.Simulate(new PlayerCommand(Vector3.forward, false, false, true), Dt);
+            Advance(20);
+            var confirmed = motor.CapturePose();
+            Assert.That(confirmed.Grounded, Is.True);
+            Assert.That(confirmed.Recovery, Is.EqualTo(.28f + .23f - 21 * Dt).Within(.0001f));
+            Assert.That(confirmed.Planar.Z, Is.InRange(8f, 11.5f));
+            Assert.That(motor.CanControl, Is.False);
+            Advance(6);
+            var expected = motor.CapturePose();
+            Assert.That(expected.Planar.Z, Is.LessThan(confirmed.Planar.Z));
+            motor.RestorePose(confirmed);
+            Advance(6);
+            var actual = motor.CapturePose();
+            Assert.That(actual.Planar.Z, Is.EqualTo(expected.Planar.Z).Within(.001f));
+            Assert.That(actual.Position.Z, Is.EqualTo(expected.Position.Z).Within(.01f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void GroundedStunSlidesWithFloorFrictionButRejectsInputs(bool ice)
+        {
+            Advance(5);
+            motor.SetGrip(ice ? .15f : 1f, ice ? .06f : 1f);
+            motor.ApplyKnockback(Vector3.right * 8f, 1f);
+            Advance(20, new PlayerCommand(Vector3.left, true, true, true));
+            var pose = motor.CapturePose();
+            Assert.That(motor.IsStunned, Is.True);
+            Assert.That(motor.IsDiving, Is.False);
+            Assert.That(pose.Grounded, Is.True);
+            Assert.That(pose.Buffer, Is.Zero);
+            Assert.That(pose.Planar.X, Is.EqualTo(ice ? 7.76f : 4f).Within(.02f));
+        }
+
+        [Test]
+        public void ImpactAtWallKeepsSlideButDoesNotRelaunchWhenWallDisappears()
+        {
+            Advance(5);
+            var wall = Child("Wall", Origin + new Vector3(1.2f, 1.8f, 0f)).AddComponent<BoxCollider>();
+            wall.size = new Vector3(.5f, 4f, 6f);
+            Physics.SyncTransforms();
+            motor.ApplyKnockback(new Vector3(10f, 0f, 6f), .7f);
+            Advance(10);
+            var slide = motor.CapturePose();
+            Assert.That(slide.Planar.X, Is.EqualTo(0f).Within(.1f));
+            Assert.That(slide.Planar.Z, Is.GreaterThan(1f));
+            wall.enabled = false;
+            Physics.SyncTransforms();
+            Advance(3);
+            Assert.That(motor.transform.position.x, Is.EqualTo(slide.Position.X).Within(.02f));
+            Assert.That(motor.transform.position.z, Is.GreaterThan(slide.Position.Z));
         }
 
         [Test]

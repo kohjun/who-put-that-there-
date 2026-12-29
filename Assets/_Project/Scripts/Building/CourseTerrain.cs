@@ -15,6 +15,8 @@ namespace WhoPutThatThere
             public readonly MeshFilter Filter;
             public readonly MeshRenderer Renderer;
             public readonly BoxCollider Floor;
+            private MeshRenderer rotor;
+            private Bounds pickBounds;
 
             public Piece(Transform parent, bool solid)
             {
@@ -23,7 +25,12 @@ namespace WhoPutThatThere
                 Root.SetParent(parent, false);
                 Filter = obj.AddComponent<MeshFilter>();
                 Renderer = obj.AddComponent<MeshRenderer>();
-                if (solid) Floor = obj.AddComponent<BoxCollider>();
+                if (solid)
+                {
+                    var deck = new GameObject("Surface");
+                    deck.transform.SetParent(Root, false);
+                    Floor = deck.AddComponent<BoxCollider>();
+                }
                 else
                 {
                     Renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -31,29 +38,71 @@ namespace WhoPutThatThere
                 }
             }
 
-            public void Show(CourseTile tile, Mesh mesh, Material[] palette)
+            public void Show(CourseTile tile, Mesh mesh, Mesh blades, Material[] palette)
             {
                 if (Filter.sharedMesh != mesh)
                 {
                     Filter.sharedMesh = mesh;
+                    pickBounds = mesh.bounds;
                     if (Floor)
                     {
-                        // 충돌체도 로컬 좌표 기준이므로 회전 전 크기를 사용한다.
+                        Floor.enabled = !tile.IsDecoration;
+                        // 윗면 중심과 두 끝을 메시와 일치시킨다. 계단도 발끝이 걸리지 않는 연속 경사를 쓴다.
                         var shape = new CourseTile { Kind = tile.Kind };
-                        Floor.size = new Vector3(shape.Width, .68f, shape.Depth);
+                        float run = shape.Depth;
+                        float angle = -Mathf.Atan2(tile.Rise, run) * Mathf.Rad2Deg;
+                        Floor.transform.SetLocalPositionAndRotation(Vector3.up * (tile.Rise * .5f), Quaternion.Euler(angle, 0, 0));
+                        Floor.size = new Vector3(shape.Width, .68f, Mathf.Sqrt(run * run + tile.Rise * tile.Rise));
                         Floor.center = Vector3.down * .34f;
                         Renderer.sharedMaterials = palette;
                     }
+                    if (blades)
+                    {
+                        if (!rotor)
+                        {
+                            var wheel = new GameObject("Rotor");
+                            wheel.transform.SetParent(Root, false);
+                            wheel.transform.localPosition = CourseTileMesh.Hub;
+                            wheel.AddComponent<MeshFilter>().sharedMesh = blades;
+                            rotor = wheel.AddComponent<MeshRenderer>();
+                            rotor.shadowCastingMode = Renderer.shadowCastingMode;
+                            rotor.receiveShadows = Renderer.receiveShadows;
+                        }
+                        pickBounds.Encapsulate(new Bounds(CourseTileMesh.Hub, new Vector3(1.85f, 1.85f, .5f)));
+                    }
+                    if (rotor) rotor.gameObject.SetActive(blades != null);
                 }
+                if (!Floor) Renderer.sharedMaterials = palette;
+                if (blades) rotor.sharedMaterials = palette;
                 Root.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + (Floor ? 0 : .05f), tile.Z),
                     Quaternion.Euler(0, tile.Rotation * 90, 0));
                 if (!Root.gameObject.activeSelf) Root.gameObject.SetActive(true);
+            }
+
+            public void Spin(Quaternion angle) => rotor.transform.localRotation = angle;
+
+            // 장식은 물리 레이어를 점유하지 않는다. 선택할 때만 로컬 메시의 범위를 검사한다.
+            public bool Hit(Ray ray, bool groundOnly, ref float distance)
+            {
+                if (Floor.enabled)
+                {
+                    if (!Floor.Raycast(ray, out var hit, distance)) return false;
+                    distance = hit.distance;
+                    return true;
+                }
+                if (groundOnly) return false;
+                var local = new Ray(Root.InverseTransformPoint(ray.origin), Root.InverseTransformDirection(ray.direction));
+                if (!pickBounds.IntersectRay(local, out float at) || at >= distance) return false;
+                distance = at;
+                return true;
             }
         }
 
         private readonly RaceCourse course;
         private readonly List<GameObject> hidden = new List<GameObject>();
         private readonly List<Piece> pieces = new List<Piece>();
+        private readonly List<Piece> spinners = new List<Piece>();
+        private Mesh blades;
         private readonly Dictionary<TileKind, Mesh> meshes = new Dictionary<TileKind, Mesh>();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
@@ -62,6 +111,7 @@ namespace WhoPutThatThere
         private Piece preview;
         private Material[] allowed, blocked;
         private bool? previewValid;
+        private CourseTile previewTile;
         private int activeCount;
 
         public CourseTerrain(RaceCourse course) => this.course = course;
@@ -92,11 +142,13 @@ namespace WhoPutThatThere
             }
 
             // 같은 프레임의 놓기와 되돌리기 사이에도 이전 콜라이더가 남지 않도록 풀을 재사용한다.
+            spinners.Clear();
             for (int i = 0; i < layout.Tiles.Count; i++)
             {
                 var tile = layout.Tiles[i];
                 if (i == pieces.Count) pieces.Add(new Piece(root, true));
-                pieces[i].Show(tile, MeshFor(tile.Kind), colors[tile.Kind]);
+                pieces[i].Show(tile, MeshFor(tile.Kind), RotorFor(tile.Kind), colors[tile.Kind]);
+                if (tile.Kind == TileKind.Pinwheel) spinners.Add(pieces[i]);
                 if (tile.Kind == TileKind.Start) spawn.localPosition = new Vector3(tile.X, .12f, tile.Z);
                 if (tile.Kind == TileKind.Finish) goal.transform.localPosition = new Vector3(tile.X, 0, tile.Z);
             }
@@ -105,15 +157,27 @@ namespace WhoPutThatThere
             Physics.SyncTransforms();
         }
 
-        public int Pick(Ray ray)
+        private Mesh RotorFor(TileKind kind)
+        {
+            if (kind != TileKind.Pinwheel) return null;
+            if (!blades) blades = new CourseTileMesh().MakeRotor();
+            return blades;
+        }
+
+        internal void Animate(float time)
+        {
+            if (spinners.Count == 0) return;
+            var spin = Quaternion.Euler(0, 0, time * -104f);
+            foreach (var piece in spinners) piece.Spin(spin);
+        }
+
+        public int Pick(Ray ray, bool groundOnly = false)
         {
             int index = -1;
             float distance = float.PositiveInfinity;
             for (int i = 0; i < activeCount; ++i)
             {
-                if (!pieces[i].Floor.Raycast(ray, out var hit, distance)) continue;
-                distance = hit.distance;
-                index = i;
+                if (pieces[i].Hit(ray, groundOnly, ref distance)) index = i;
             }
             return index;
         }
@@ -122,12 +186,10 @@ namespace WhoPutThatThere
         {
             if (!root || !root.gameObject.activeSelf) return;
             preview ??= new Piece(root, false);
-            if (valid != previewValid)
-            {
-                preview.Renderer.sharedMaterials = valid ? allowed : blocked;
-                previewValid = valid;
-            }
-            preview.Show(tile, MeshFor(tile.Kind), null);
+            if (valid == previewValid && tile.Equals(previewTile) && preview.Root.gameObject.activeSelf) return;
+            previewValid = valid;
+            previewTile = tile;
+            preview.Show(tile, MeshFor(tile.Kind), RotorFor(tile.Kind), valid ? allowed : blocked);
         }
 
         public void HidePreview()
@@ -143,6 +205,7 @@ namespace WhoPutThatThere
             course.Configure(originalSpawn, originalGoal);
             foreach (var obj in hidden) if (obj) obj.SetActive(true);
             hidden.Clear();
+            spinners.Clear();
             for (int i = 0; i < activeCount; ++i) pieces[i].Root.gameObject.SetActive(false);
             activeCount = 0;
             Physics.SyncTransforms();
@@ -178,6 +241,16 @@ namespace WhoPutThatThere
             colors[TileKind.Start] = new[] { white, orange, ink, teal };
             colors[TileKind.Finish] = new[] { mint, red, ink, white };
 
+            var violet = Paint(164, 134, 248);
+            colors[TileKind.Ramp] = new[] { mint, teal, ink, white };
+            colors[TileKind.Stairs] = new[] { cream, blue, ink, gold };
+            colors[TileKind.Truss] = new[] { sky, blue, ink, orange };
+            colors[TileKind.Piston] = new[] { gold, orange, ink, cream };
+            colors[TileKind.Flag] = new[] { red, white, ink, gold };
+            colors[TileKind.Sign] = new[] { gold, ink, ink, white };
+            colors[TileKind.Pinwheel] = new[] { mint, red, ink, gold };
+            colors[TileKind.Balloon] = new[] { violet, orange, ink, cream };
+
             var sample = DeviceDefinition.Load(DeviceKind.IceFloor);
             var good = sample && sample.Prefab ? sample.Prefab.PreviewMaterial(true) : mint;
             var bad = sample && sample.Prefab ? sample.Prefab.PreviewMaterial(false) : red;
@@ -205,6 +278,7 @@ namespace WhoPutThatThere
         {
             Restore();
             if (root) Object.Destroy(root.gameObject);
+            if (blades) Object.Destroy(blades);
             foreach (var mesh in meshes.Values) Object.Destroy(mesh);
             foreach (var material in paints) Object.Destroy(material);
         }

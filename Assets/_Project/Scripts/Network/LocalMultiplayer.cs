@@ -244,6 +244,7 @@ namespace WhoPutThatThere
             // 대기실·연결 종료 시에도 바뀐 코스의 충돌체와 시작점을 즉시 맞춘다.
             bool changed = !ReferenceEquals(applied, Room.Layout);
             ApplyLayout(Room.Layout);
+            terrain?.Animate(Time.time);
             if (Room.State == RoomState.Building)
             {
                 if (construction == null)

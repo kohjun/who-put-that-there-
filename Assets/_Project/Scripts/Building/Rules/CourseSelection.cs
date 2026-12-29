@@ -21,6 +21,15 @@ namespace WhoPutThatThere
             devices.Clear();
         }
 
+        // 선택 순서도 복구해야 Shift로 추가할 때 기존 회전 중심이 유지된다.
+        internal void CopyFrom(CourseSelection source)
+        {
+            if (source == this) return;
+            Clear();
+            tiles.AddRange(source.tiles);
+            devices.AddRange(source.devices);
+        }
+
         private static bool Selectable(CourseLayout source, int index) =>
             source.IsCustom && (uint)index < source.Tiles.Count && !source.Tiles[index].IsGate;
 
@@ -43,7 +52,7 @@ namespace WhoPutThatThere
             if (TileCount > 0 && Selectable(source, tiles[0]))
             {
                 var tile = source.Tiles[tiles[0]];
-                return new Vector3(tile.X, tile.Height, tile.Z);
+                return new Vector3(tile.X, tile.Height + tile.Rise * .5f, tile.Z);
             }
             return DeviceCount > 0 && (uint)devices[0] < source.Devices.Count
                 ? source.Devices[devices[0]].Position : Vector3.Zero;
@@ -89,11 +98,11 @@ namespace WhoPutThatThere
         {
             candidate = null;
             if (!CheckSelection(source, out reason)) return false;
-            reason = "지형은 1m 단위로 이동하세요.";
+            reason = "조각은 1m 단위로 이동하세요.";
             if (TileCount > 0 && ((dxHalf | dzHalf) & 1) != 0) return false;
             if (copy)
             {
-                reason = "지형과 장치는 각각 최대 160개까지 배치할 수 있습니다.";
+                reason = "조각과 장치는 각각 최대 160개까지 배치할 수 있습니다.";
                 if (source.Tiles.Count + TileCount > CourseLayout.MaxTiles ||
                     source.Devices.Count + DeviceCount > CourseCodec.MaxDevices) return false;
             }

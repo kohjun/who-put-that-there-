@@ -4,7 +4,7 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // 같은 모양은 메시를 공유한다. 윗판, 테두리, 기계, 표식의 네 색을 한 렌더러로 묶는다.
-    internal sealed class CourseTileMesh
+    internal sealed partial class CourseTileMesh
     {
         private const int Top = 0, Rim = 1, Ink = 2, Mark = 3;
         private readonly List<Vector3> points = new List<Vector3>();
@@ -13,6 +13,20 @@ namespace WhoPutThatThere
         public Mesh Make(TileKind kind)
         {
             var tile = new CourseTile { Kind = kind };
+            if (tile.IsDecoration) Decoration(kind);
+            else if (tile.IsIncline) Incline(tile);
+            else
+            {
+                Flat(tile);
+                if (kind == TileKind.Truss) Truss(tile);
+                if (kind == TileKind.Piston) Piston();
+            }
+            return Finish("Workshop" + kind);
+        }
+
+        private void Flat(CourseTile tile)
+        {
+            var kind = tile.Kind;
             float w = tile.Width, d = tile.Depth;
             Block(Top, 0, 0, 0, w, d, .54f, .15f);
             Block(Rim, 0, -.54f, 0, w - .08f, d - .08f, .24f, .19f);
@@ -20,7 +34,7 @@ namespace WhoPutThatThere
             if (kind == TileKind.Finish) Arch();
             else
             {
-                float size = kind == TileKind.Bridge ? .65f : 1;
+                float size = tile.Width == 2 ? .65f : 1;
                 Chevron(0, 0, size);
                 if (kind == TileKind.Bridge || tile.IsGate) Chevron(0, 2, size);
                 Stripe(Mark, 0, d / 2 - .32f, w - .48f, .25f);
@@ -35,8 +49,11 @@ namespace WhoPutThatThere
                         Stripe(Mark, side * (1 + 2 * j), -1.55f * i - .48f, 1.38f, .16f);
                 }
             }
+        }
 
-            var mesh = new Mesh { name = "Workshop" + kind };
+        private Mesh Finish(string name)
+        {
+            var mesh = new Mesh { name = name };
             mesh.SetVertices(points);
             mesh.subMeshCount = faces.Length;
             for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);

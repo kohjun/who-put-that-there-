@@ -37,10 +37,16 @@ namespace WhoPutThatThere
         }
 
         private readonly List<Rect> decks = new List<Rect>();
+        private readonly List<Rect> excluded = new List<Rect>();
         private readonly Rect bounds = new Rect(Left, Right, NearZ, FarZ);
 
         public void AddDeck(float left, float right, float back, float front, float height) =>
             decks.Add(new Rect(left, right, back, front, height));
+
+        // 장식은 캐릭터와 충돌하지 않지만 장치나 포털을 가릴 수 없다.
+        // 경사면도 평평한 지지면이나 이동 장치용 빈틈으로 취급하지 않는다.
+        internal void Exclude(float left, float right, float back, float front) =>
+            excluded.Add(new Rect(left, right, back, front));
 
         private static Rect Footprint(Vector3 at, int rotation, DeviceSpec spec, bool moving)
         {
@@ -96,6 +102,15 @@ namespace WhoPutThatThere
             if (request.Kind == DeviceKind.RotatingHammer &&
                 (point.Z - spec.ArmLength < NearZ || point.Z + spec.ArmLength > FarZ)) return false;
 
+            var support = exit ? new Rect(Math.Min(area.Left, point.X - ExitRadius),
+                Math.Max(area.Right, point.X + ExitRadius), Math.Min(area.Back, point.Z - ExitRadius),
+                Math.Max(area.Front, point.Z + ExitRadius)) : area;
+            foreach (var blocked in excluded)
+                if (blocked.Overlaps(support))
+                {
+                    reason = "장치나 이동 경로가 경사로, 계단 또는 장식과 겹칩니다.";
+                    return false;
+                }
             if (bridge)
             {
                 if (!BridgeHeight(area, out point.Y, out reason)) return false;
@@ -103,9 +118,6 @@ namespace WhoPutThatThere
             else
             {
                 // 작은 포털로 설정해도 출구에는 기본 캐릭터 캡슐이 들어갈 자리가 필요하다.
-                var support = exit ? new Rect(Math.Min(area.Left, point.X - ExitRadius),
-                    Math.Max(area.Right, point.X + ExitRadius), Math.Min(area.Back, point.Z - ExitRadius),
-                    Math.Max(area.Front, point.Z + ExitRadius)) : area;
                 if (!DeckHeight(support, out float height))
                 {
                     reason = exit ? "출구와 캐릭터가 들어갈 평평한 상판을 고르세요." : "장치 전체가 한 상판 위에 있어야 합니다.";

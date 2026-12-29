@@ -28,6 +28,7 @@ namespace WhoPutThatThere
                 body.centerOfMass = Vector3.up * (neck ? .09f : -.16f);
                 body.inertiaTensor = Vector3.one * (neck ? .065f : .014f);
                 body.angularDamping = 2.4f;
+                body.interpolation = RigidbodyInterpolation.Interpolate;
                 body.maxAngularVelocity = 14;
                 var joint = body.gameObject.AddComponent<CharacterJoint>();
                 joint.connectedBody = torso;
@@ -56,6 +57,7 @@ namespace WhoPutThatThere
         {
             root.SetActive(true);
             Vector3 kick = Vector3.ClampMagnitude(localImpact, 16f);
+            Vector3 spread = Mathf.Clamp01(kick.magnitude * .1f) * new Vector3(3, 1, 5);
             for (int i = 0; i < bones.Length; ++i)
             {
                 var body = bodies[i];
@@ -64,8 +66,8 @@ namespace WhoPutThatThere
                 body.linearVelocity = Vector3.zero;
                 // 관절에 전달된 충격을 질량 중심 기준의 회전으로 바꾼다.
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
-                Vector3 twist = Vector3.Cross(body.centerOfMass, -kick) * 4f;
-                body.angularVelocity = Vector3.ClampMagnitude(twist + side * new Vector3(3, 1, 5), 14);
+                Vector3 twist = Vector3.Cross(body.rotation * body.centerOfMass, -kick) * 4f;
+                body.angularVelocity = Vector3.ClampMagnitude(twist + side * spread, 14);
                 body.WakeUp();
             }
         }
@@ -73,7 +75,7 @@ namespace WhoPutThatThere
         public void Blend(float amount)
         {
             for (int i = 0; i < bones.Length; ++i)
-                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, bodies[i].rotation, amount);
+                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, bodies[i].transform.localRotation, amount);
         }
 
         public void Release()

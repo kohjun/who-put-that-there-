@@ -1,4 +1,5 @@
 using UnityEngine;
+using Point = System.Numerics.Vector2;
 
 namespace WhoPutThatThere
 {
@@ -6,6 +7,10 @@ namespace WhoPutThatThere
     internal sealed partial class WorkshopControls
     {
         internal readonly CourseSelection Group = new CourseSelection();
+        internal readonly CourseDrag Drag = new CourseDrag();
+        internal bool SelectionHeld => Drag.Held;
+        internal CourseSelection VisibleGroup => Drag.Dragging ? Drag.Preview : Group;
+        private System.Func<System.Numerics.Vector3, Point> projectCenter;
         internal bool Selecting { get; private set; }
         internal bool Transforming { get; private set; }
         internal bool Copying { get; private set; }
@@ -26,6 +31,7 @@ namespace WhoPutThatThere
 
         private void HideSelectionCursor()
         {
+            Drag.Cancel();
             HoverTile = HoverDevice = -1;
             previewSource = Preview = null;
             PreviewValid = false;
@@ -99,6 +105,60 @@ namespace WhoPutThatThere
             return -1;
         }
 
+        private Point ProjectCenter(System.Numerics.Vector3 center)
+        {
+            var lens = build.Lens;
+            Vector3 screen = lens.WorldToScreenPoint(PlayerMotor.ToUnity(center));
+            return screen.z < lens.nearClipPlane || screen.z > lens.farClipPlane
+                ? new Point(float.NaN, float.NaN) : new Point(screen.x, screen.y);
+        }
+
+        // 입력과 투영은 화면 픽셀 좌표로 비교한다. IMGUI 배율과 Y축 반전은 그릴 때만 적용한다.
+        private void UpdateSelectionPointer(bool inWorld, Vector3 mouse, bool canClick)
+        {
+            if (!inWorld || !canClick)
+            {
+                HideCursor();
+                return;
+            }
+            bool pressed = Input.GetMouseButtonDown(0);
+            bool groundOnly = Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt);
+            var point = new Point(mouse.x, mouse.y);
+            if (pressed && !Transforming)
+            {
+                float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+                Drag.Begin(Room.Layout, point, Mathf.Max(4f, 6f * scale), ShiftHeld, groundOnly);
+                hud.ClearNotice();
+            }
+            if (!Drag.Held)
+            {
+                AimSelection(build.Lens.ScreenPointToRay(mouse), pressed && Transforming, ShiftHeld, groundOnly);
+                return;
+            }
+            bool released = Input.GetMouseButtonUp(0);
+            if (!released && !Input.GetMouseButton(0))
+            {
+                HideCursor();
+                return;
+            }
+            Drag.Move(Room.Layout, Group, point, projectCenter ??= ProjectCenter);
+            if (!Drag.Held) { HideCursor(); return; }
+            if (!Drag.Dragging)
+            {
+                var origin = new Vector3(Drag.Start.X, Drag.Start.Y, 0);
+                AimSelection(build.Lens.ScreenPointToRay(origin), released, Drag.Additive, Drag.GroundOnly);
+                if (released) Drag.Cancel();
+                return;
+            }
+            HoverTile = HoverDevice = -1;
+            Hint = Drag.GroundOnly ? WorkshopText.DragGroundHelp : WorkshopText.DragHelp;
+            if (released)
+            {
+                Drag.Commit(Group);
+                Hint = null;
+            }
+        }
+
         internal void AimSelection(Ray ray, bool click, bool additive, bool groundOnly)
         {
             if (!Selecting || ray.direction.y >= 0) return;
@@ -108,12 +168,15 @@ namespace WhoPutThatThere
                 return;
             }
             var source = Room.Layout;
+            int previousDevice = HoverDevice, previousTile = HoverTile;
             HoverDevice = groundOnly ? -1 : PickDevice(ray);
-            int tile = HoverDevice < 0 && source.IsCustom ? terrain.Pick(ray) : -1;
+            int tile = HoverDevice < 0 && source.IsCustom ? terrain.Pick(ray, groundOnly) : -1;
             HoverTile = (uint)tile < source.Tiles.Count && !source.Tiles[tile].IsGate ? tile : -1;
-            Hint = tile >= 0 && HoverTile < 0 ? WorkshopText.Protected :
-                HoverDevice >= 0 ? BuildText.Names[(int)source.Devices[HoverDevice].Kind] + WorkshopText.Pick :
-                HoverTile >= 0 ? source.Tiles[HoverTile].Label + WorkshopText.Pick : null;
+            if (HoverDevice < 0 && HoverTile < 0)
+                Hint = tile >= 0 ? WorkshopText.Protected : null;
+            else if (previousDevice != HoverDevice || previousTile != HoverTile)
+                Hint = (HoverDevice >= 0 ? BuildText.Names[(int)source.Devices[HoverDevice].Kind] :
+                    source.Tiles[HoverTile].Label) + WorkshopText.Pick;
 
             if (!click) return;
             hud.ClearNotice();

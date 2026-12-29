@@ -167,11 +167,12 @@ namespace WhoPutThatThere.Tests
         [TestCase(2, 6)]
         [TestCase(1, 8)]
         [TestCase(3, 8)]
+        [TestCase(0, 9)]
         public void PreviousProtocolCannotJoin(int low, int high)
         {
             using var old = LoopbackTransport.Connect(host.Port);
             byte[] reply = null;
-            // Hello와 이전 프로토콜 0x57500602, 0x57500801, 0x57500803. 내용 해석 전에 버전을 대조해야 한다.
+            // 새 구조물과 장식을 해석할 수 없는 이전 버전은 맵 수신 전에 거절한다.
             old.Connected += id => old.Send(id, new byte[] { 0, (byte)low, (byte)high, 0x50, 0x57 });
             old.Received += (_, data) => reply = data;
             Until(() => { old.Poll(); return reply != null; });

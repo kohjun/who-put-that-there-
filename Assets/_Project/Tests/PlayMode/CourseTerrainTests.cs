@@ -90,6 +90,77 @@ namespace WhoPutThatThere.Tests
             Assert.That(course.ContainsGoal(stage.transform.TransformPoint(-5, 1, 112)), Is.True);
         }
 
+        [TestCase(TileKind.Stairs)]
+        [TestCase(TileKind.Ramp)]
+        public void InclineMatchesSurfaceAndPickingInEveryDirection(TileKind kind)
+        {
+            for (int turn = 0; turn < 4; ++turn)
+            {
+                var layout = CourseLayout.Empty();
+                var tile = CourseTile.At(kind, 0, 45, 1, turn);
+                layout.Tiles.Add(tile);
+                terrain.Apply(layout);
+                Vector3 dir = PlayerMotor.ToUnity(DeviceEffects.Forward(turn));
+                foreach (float offset in new[] { -2f, 0f, 2f })
+                {
+                    float x = dir.x * offset, z = dir.z * offset + tile.Z;
+                    var ray = Down(x, z);
+                    Assert.That(terrain.Pick(ray, true), Is.EqualTo(2));
+                    Assert.That(Physics.Raycast(ray, out var hit, 12, 1, QueryTriggerInteraction.Ignore), Is.True);
+                    Assert.That(hit.point.y, Is.EqualTo(tile.SurfaceHeight(x, z)).Within(.002f));
+                }
+            }
+        }
+
+        [Test]
+        public void DecorationsRemainSelectableWithoutLeavingCollidersInReusedPieces()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 0, 32));
+            map.Tiles.Add(CourseTile.At(TileKind.Piston, 8, 32));
+            terrain.Apply(map);
+            Assert.That(Hit(Down(8, 32)), Is.True);
+            foreach (var kind in new[] { TileKind.Flag, TileKind.Sign, TileKind.Pinwheel, TileKind.Balloon })
+            {
+                map.Tiles[3] = CourseTile.At(kind, 8, 32);
+                terrain.Apply(map);
+                terrain.Animate(1.25f);
+                Assert.That(Hit(Down(8, 32)), Is.False);
+                Assert.That(terrain.Pick(Down(8, 32)), Is.EqualTo(3));
+                Assert.That(terrain.Pick(Down(8, 32), true), Is.EqualTo(-1));
+                map.Tiles[3] = CourseTile.At(kind, 0, 32);
+                terrain.Apply(map);
+                Assert.That(terrain.Pick(Down(0, 32)), Is.EqualTo(3));
+                Assert.That(terrain.Pick(Down(0, 32), true), Is.EqualTo(2));
+            }
+            map.Tiles[3] = CourseTile.At(TileKind.Truss, 8, 32);
+            terrain.Apply(map);
+            Assert.That(Hit(Down(8, 32)), Is.True);
+        }
+
+        [Test]
+        public void FestivalRunnerClimbsBothSlopesAndJumpsToFinish()
+        {
+            terrain.Apply(CourseLayout.Festival());
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            runner.Respawn(course.Spawn.position, course.Spawn.rotation);
+            Physics.SyncTransforms();
+            bool jumped = false, firstBridge = false, secondBridge = false;
+            for (int tick = 0; tick < 1600; ++tick)
+            {
+                Vector3 p = runner.transform.position;
+                if (p.z > 28 && p.z < 36 && p.y > 1.95f && runner.IsGrounded) firstBridge = true;
+                if (p.z > 70 && p.z < 78 && p.y > 1.95f && runner.IsGrounded) secondBridge = true;
+                bool jump = !jumped && p.z >= 91.15f;
+                jumped |= jump;
+                runner.Simulate(new PlayerCommand(Vector3.forward, false, jump, false), Dt);
+                if (course.ContainsGoal(runner.Center)) break;
+                if (runner.transform.position.y < course.FallY) Assert.Fail("하늘 축제길 추락 " + p);
+            }
+            Assert.That(firstBridge && secondBridge && jumped, Is.True, runner.transform.position.ToString());
+            Assert.That(course.ContainsGoal(runner.Center), Is.True);
+        }
+
         [Test]
         public void RunnerWalksAndJumpsThroughTheTemplate()
         {

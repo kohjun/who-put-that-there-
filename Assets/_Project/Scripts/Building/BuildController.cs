@@ -75,6 +75,7 @@ namespace WhoPutThatThere
         private void OnApplicationFocus(bool focused)
         {
             if (focused) focusFrame = Time.frameCount;
+            else Lab?.HideCursor();
         }
 
         private void Update()
@@ -92,7 +93,7 @@ namespace WhoPutThatThere
 
             Vector3 mouse = Input.mousePosition;
             bool inWorld = Lens.pixelRect.Contains(mouse) && !hud.OverControls(mouse);
-            MoveView(mouse, inWorld);
+            if (Lab?.SelectionHeld != true) MoveView(mouse, inWorld);
             if (!CanEdit) return;
             if (Lab != null && Lab.UseTool(inWorld, mouse, Time.frameCount != focusFrame)) return;
             if (Input.GetMouseButtonDown(1) || Input.GetKeyDown(KeyCode.Escape))

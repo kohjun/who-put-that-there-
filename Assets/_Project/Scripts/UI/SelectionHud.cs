@@ -11,23 +11,25 @@ namespace WhoPutThatThere
 
         private void DrawSelectionPanel(WorkshopControls lab)
         {
-            var group = lab.Group;
+            var group = lab.VisibleGroup;
             if (lastTiles != group.TileCount || lastDevices != group.DeviceCount)
             {
                 lastTiles = group.TileCount;
                 lastDevices = group.DeviceCount;
-                groupCount = $"지형 {lastTiles}   ·   장치 {lastDevices}";
+                groupCount = $"조각 {lastTiles}   ·   장치 {lastDevices}";
             }
-            bool active = group.Count > 0;
+            bool active = !lab.SelectionHeld && group.Count > 0;
             bool moving = lab.Transforming;
             Box(26, 129, 196, 68, Well, 13);
-            Text(26, 132, 196, 30, !moving ? "선택한 항목" : lab.Copying ? "복사 위치 선택" : "이동 위치 선택", 17, Gold);
+            string title = lab.Drag.Dragging ? "영역 선택 중" : !moving ? "선택한 항목" :
+                lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
+            Text(26, 132, 196, 30, title, 17, Gold);
             Text(26, 161, 196, 30, groupCount, 16, Paper);
             bool move = Chip(26, 207, 94, 43, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
             bool copy = Chip(128, 207, 94, 43, "복사  C", moving && lab.Copying ? Gold : Mint, active);
             bool rotate = Chip(26, 259, 196, 43, "오른쪽으로 90°   R", Well, active);
-            bool lower = Chip(26, 311, 94, 43, "높이 −1", Well, group.TileCount > 0);
-            bool raise = Chip(128, 311, 94, 43, "높이 +1", Well, group.TileCount > 0);
+            bool lower = Chip(26, 311, 94, 43, "높이 −1", Well, active && group.TileCount > 0);
+            bool raise = Chip(128, 311, 94, 43, "높이 +1", Well, active && group.TileCount > 0);
             bool delete = Chip(26, 363, 196, 43, "선택 삭제   Del", Red, active && !moving);
             bool cancel = Chip(26, 415, 196, 43, moving ? "위치 선택 취소" : "선택 해제", Well, active);
             if (move || copy) lab.BeginTransform(copy);
@@ -43,7 +45,8 @@ namespace WhoPutThatThere
 
         private void DrawSelection(WorkshopControls lab)
         {
-            var selected = lab.Group;
+            var selected = lab.VisibleGroup;
+            if (lab.Drag.Dragging) DrawSelectionBox(lab.Drag);
             var source = build.Room.Layout;
             var next = lab.Preview;
             Color preview = lab.PreviewValid ? Mint : Red;
@@ -70,12 +73,28 @@ namespace WhoPutThatThere
             Dot(pivot, 4, Gold);
         }
 
+        private void DrawSelectionBox(CourseDrag drag)
+        {
+            float x = drag.Min.X / scale, y = h - drag.Max.Y / scale;
+            float width = (drag.Max.X - drag.Min.X) / scale, height = (drag.Max.Y - drag.Min.Y) / scale;
+            Color edge = drag.Additive ? Gold : Mint;
+            Box(x, y, width, height, new Color(edge.r, edge.g, edge.b, .16f), 0);
+            Box(x - 1, y - 1, width + 2, 2, edge, 0);
+            Box(x - 1, y + height - 1, width + 2, 2, edge, 0);
+            Box(x - 1, y, 2, height, edge, 0);
+            Box(x + width - 1, y, 2, height, edge, 0);
+        }
+
         private void TraceTile(CourseTile tile, Color tint, bool preview)
         {
-            var center = new Vector3(tile.X, tile.Height, tile.Z);
-            TraceBox(center, Vector3.right * (tile.Width * .5f), Vector3.forward * (tile.Depth * .5f), tint, preview);
+            // 회전 후에도 로컬 +Z 가장자리가 높은 쪽이다.
+            var center = new Vector3(tile.X, tile.Height + tile.Rise * .5f, tile.Z);
+            var shape = new CourseTile { Kind = tile.Kind };
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(tile.Rotation));
-            Arrow(ScreenPoint(center), ScreenPoint(center + forward * 1.4f), tint);
+            var right = Vector3.Cross(Vector3.up, forward) * (shape.Width * .5f);
+            var along = (forward * shape.Depth + Vector3.up * tile.Rise) * .5f;
+            TraceBox(center, right, along, tint, preview);
+            Arrow(ScreenPoint(center), ScreenPoint(center + along.normalized * Mathf.Min(1.4f, along.magnitude)), tint);
         }
 
         private void TraceDevice(PlacedDevice d, Color tint, bool preview)
