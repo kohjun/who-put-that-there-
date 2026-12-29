@@ -10,10 +10,10 @@ namespace WhoPutThatThere
         [SerializeField] private LocalMultiplayer game;
         [SerializeField] private Font font;
 
-        internal static readonly Color Ink = new Color32(28, 42, 79, 247);
-        internal static readonly Color Well = new Color32(49, 68, 111, 255);
+        internal static readonly Color Ink = new Color32(19, 38, 68, 249);
+        internal static readonly Color Well = new Color32(37, 66, 100, 255);
         internal static readonly Color Gold = new Color32(255, 207, 65, 255);
-        internal static readonly Color Mint = new Color32(115, 255, 217, 255);
+        internal static readonly Color Mint = new Color32(97, 240, 203, 255);
         internal static readonly Color Paper = new Color32(255, 253, 239, 255);
         internal static readonly Color Muted = new Color32(170, 193, 222, 255);
         internal static readonly Color Shade = new Color32(12, 24, 51, 131);
@@ -26,6 +26,26 @@ namespace WhoPutThatThere
         private float copyUntil, pasteUntil;
         private bool copied, pasted, hideMessage;
         private MatchHud match;
+        private Showroom stage;
+        private int first;
+        private readonly MenuFocus focus = new MenuFocus();
+        private bool english;
+
+        internal Showroom Stage => stage ??= new Showroom(game.Practice.Runner);
+        private void ReleaseStage()
+        {
+            stage?.Dispose();
+            stage = null;
+            first = 0;
+        }
+
+        private void LateUpdate()
+        {
+            if (stage == null) return;
+            if (!game || !game.enabled || coursePicker != null || options != null ||
+                game.Room.State is not (RoomState.Lobby or RoomState.RoundResult or RoomState.FinalResult))
+                ReleaseStage();
+        }
         private int colorIndex;
         private OutfitMenu outfit;
         private CourseShelf coursePicker;
@@ -59,14 +79,22 @@ namespace WhoPutThatThere
             outfit = null;
         }
 
-        private void OnDisable() => CloseOutfit();
+        private void OnDisable() { CloseOutfit(); ReleaseStage(); }
 
         private void OnGUI()
         {
             if (!game || !font) return;
+            if (english != UiLanguage.English)
+            {
+                english = UiLanguage.English;
+                match = new MatchHud(this, game);
+                lastPort = lastRaceCount = lastPlace = -1;
+                matchSummary = null;
+            }
             var room = game.Room;
             if (outfit != null && (room.State != RoomState.Menu || game.Busy)) CloseOutfit();
             if (room.State == RoomState.Building || game.MenuOpen) return;
+            focus.Begin((int)room.State * 10 + (coursePicker != null ? 1 : options != null ? 2 : outfit != null ? 3 : online ? 4 : 0));
             bool running = room.State == RoomState.Racing || room.State == RoomState.Countdown;
             if (running && Event.current.type != EventType.Repaint) return;
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
@@ -91,7 +119,7 @@ namespace WhoPutThatThere
             {
                 if (running)
                 {
-                    bool board = room.IsMatch && Application.isFocused && Input.GetKey(KeyCode.Tab);
+                    bool board = room.IsMatch && Application.isFocused && ControllerInput.Board;
                     if (!board) DrawNames(room, w, h, scale);
                     if (room.IsMatch) match.DrawRace(w, h);
                     else DrawPractice(room, w, h);
@@ -134,7 +162,9 @@ namespace WhoPutThatThere
                 GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
                 try
                 {
-                    Panel(0, 0, width, height, Ink, 32);
+                    Panel(0, 6, width, height - 6, Shade, 32);
+                    Panel(0, 0, width, height - 6, Ink, 32);
+                    Panel(width * .5f - 36, 9, 72, 5, Mint, 3);
                     if (coursePicker != null) DrawCoursePicker(room);
                     else if (lobby && options != null)
                     {
@@ -326,11 +356,11 @@ namespace WhoPutThatThere
             bool solo = Button(710, 38, 148, 46, Copy.Solo, Well);
             bool leave = Button(872, 38, 148, 46, Copy.Leave, Well);
             Panel(36, 110, 984, 48, Well, 13);
-            Text(55, 110, 75, 48, "코스", 16, Muted, true);
+            Text(55, 110, 75, 48, UiLanguage.T("코스","Course"), 16, Muted, true);
             Text(129, 110, 396, 48, room.Layout?.Name ?? WorkshopText.Sky, 19, Gold, true);
-            Text(526, 110, 325, 48, room.Layout == null ? "기본 코스" :
+            Text(526, 110, 325, 48, room.Layout == null ? UiLanguage.T("기본 코스", "Standard course") : UiLanguage.English ? $"{room.Layout.Devices.Count} devices  ·  Auto share" :
                 $"사전 장치 {room.Layout.Devices.Count}개    ·    자동 공유", 16, Paper);
-            bool choose = room.IsHost && Button(862, 114, 149, 38, "맵 선택", Mint);
+            bool choose = room.IsHost && Button(862, 114, 149, 38, UiLanguage.T("맵 선택","Pick map"), Mint);
             if (matchSummary == null || !room.Options.Equals(displayed) || displayedCourse != room.Layout)
             {
                 displayed = room.Options;
@@ -340,29 +370,46 @@ namespace WhoPutThatThere
                 matchStart = MatchText.Start(displayed.Rounds);
             }
             Panel(36, 164, 984, 48, Well, 13);
-            Text(55, 164, 75, 48, "대전", 16, Muted, true);
+            Text(55, 164, 75, 48, UiLanguage.T("대전","Match"), 16, Muted, true);
             Text(129, 164, 728, 24, matchSummary, 16, Paper, true);
             Text(129, 188, 728, 24, matchModifiers, 15, Mint, true);
             bool configure = room.IsHost && Button(862, 168, 149, 38, MatchText.Settings, Gold);
+            // 명단은 16석을 유지하고 왼쪽 무대만 네 명씩 전환한다.
+            first = Mathf.Min(first, Mathf.Max(0, (room.Count - 1) / 4 * 4));
+            Panel(36, 222, 480, 340, Well, 20);
+            Text(53, 228, 295, 34, "WPTT   /   CREW", 17, Mint, true);
+            if (Button(370, 228, 60, 32, "<", Ink, first > 0)) first -= 4;
+            if (Button(440, 228, 60, 32, ">", Ink, first + 4 < room.Count)) first += 4;
+            Stage.Draw(room, new Rect(40, 270, 472, 210), null, first);
+            Text(46, 517, 460, 37, UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow"), 16, Muted);
+            int filled = 0;
+            float stand = 472f / Mathf.Clamp(room.Count - first, 1, 4);
             for (int i = 0; i < room.Players.Length; i++)
             {
                 var player = room.Players[i];
-                float x = 36 + i % 2 * 500, y = 222 + i / 2 * 43;
+                float x = 530 + (i / 8) * 248, y = 222 + i % 8 * 43;
                 bool self = i == room.LocalSlot;
-                Panel(x, y, 484, 42, self ? Paper : Well, 12);
-                Text(x + 6, y, 36, 42, Seat(i), 15, self ? Ink : Muted);
+                Panel(x, y, 242, 39, self ? Paper : Well, 11);
                 if (player == null)
                 {
-                    Text(x + 54, y, 250, 42, Copy.Open, 16, Muted, true);
+                    Text(x + 12, y, 37, 39, Seat(i), 14, Muted);
+                    Text(x + 55, y, 174, 39, Copy.Open, 15, Muted, true);
                     continue;
                 }
-                Panel(x + 48, y + 7, 28, 28, Ink, 14);
-                Panel(x + 51, y + 10, 22, 22, RunnerColors.Get(player.Color), 11);
-                Text(x + 86, y, 240, 42, player.Name, 18, self ? Ink : Paper, true);
-                if (self) Text(x + 327, y, 38, 42, Copy.Me, 16, Ink);
+                var paint = RunnerColors.Get(player.Color);
+                int col = filled++ - first;
+                if (col >= 0 && col < 4)
+                {
+                    float u = 40 + stand * col;
+                    Panel(u + 11, 478, stand - 22, 5, paint, 2);
+                    Text(u + 4, 484, stand - 8, 30, player.Name, 16, Paper);
+                }
+                Panel(x + 6, y + 6, 27, 27, Ink, 14);
+                Panel(x + 9, y + 9, 21, 21, paint, 11);
+                Text(x + 36, y, 130, 39, player.Name, 16, self ? Ink : Paper, true);
                 string state = i == 0 ? Copy.Leader : player.Ready ? Copy.Ready : Copy.Waiting;
-                Panel(x + 371, y + 6, 104, 30, Ink, 14);
-                Text(x + 371, y + 6, 104, 30, state, 16, i == 0 ? Gold : player.Ready ? Mint : Muted);
+                Panel(x + 168, y + 5, 68, 29, Ink, 11);
+                Text(x + 170, y + 5, 64, 29, state, 14, i == 0 ? Gold : player.Ready ? Mint : Muted);
             }
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             bool ready = me != null && me.Ready;
@@ -408,29 +455,39 @@ namespace WhoPutThatThere
 
         private void DrawCoursePicker(RoomSession room)
         {
-            Text(32, 34, 992, 50, "함께 달릴 맵 선택", 30, Gold);
-            Text(32, 88, 992, 44, WorkshopText.LobbyTip, 18, Paper);
-            bool sky = Button(62, 151, 223, 60, WorkshopText.Sky, Mint);
-            bool lab = Button(298, 151, 223, 60, WorkshopText.Lab, Gold);
-            bool template = Button(534, 151, 223, 60, WorkshopText.Template, Mint);
-            bool festival = Button(770, 151, 223, 60, WorkshopText.Festival, Mint);
-            bool climb = Button(62, 221, 223, 50, CourseRoutes.ClimbName, Mint);
-            bool descent = Button(298, 221, 223, 50, CourseRoutes.DescentName, Mint);
-            bool straight = Button(534, 221, 223, 50, CourseRoutes.StraightName, Mint);
-            bool tower = Button(770, 221, 223, 50, CourseRoutes.TowerName, Gold);
-            Text(62, 281, 932, 44, "내가 저장한 맵", 18, Mint, true);
-            if (Button(62, 577, 255, 57, "이전 6개", Well)) coursePicker.Turn(-1);
-            if (Button(739, 577, 255, 57, "다음 6개", Well)) coursePicker.Turn(1);
+            Text(32, 13, 992, 44, UiLanguage.T("함께 달릴 맵 선택", "Choose a course"), 29, Gold);
+            Text(32, 57, 992, 31, WorkshopText.LobbyTip, 16, Paper);
+            for (int i = 0; i < OfficialCourses.Count; i++)
+            {
+                var theme = (CourseTheme)(i + 1);
+                if (Button(62 + i % 3 * 314, 94 + i / 3 * 56, 303, 48,
+                    UiLanguage.T(OfficialCourses.Name(theme), OfficialCourses.EnglishName(theme)), Gold))
+                {
+                    if (room.SelectCourse(OfficialCourses.Create(theme), out courseWarning)) coursePicker = null;
+                    return;
+                }
+            }
+            bool sky = Button(62, 212, 223, 46, WorkshopText.Sky, Mint);
+            bool lab = Button(298, 212, 223, 46, WorkshopText.Lab, Gold);
+            bool template = Button(534, 212, 223, 46, WorkshopText.Template, Mint);
+            bool festival = Button(770, 212, 223, 46, WorkshopText.Festival, Mint);
+            bool climb = Button(62, 266, 223, 46, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Mint);
+            bool descent = Button(298, 266, 223, 46, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Mint);
+            bool straight = Button(534, 266, 223, 46, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Mint);
+            bool tower = Button(770, 266, 223, 46, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Gold);
+            Text(62, 313, 932, 32, UiLanguage.T("내가 저장한 맵", "My saved courses"), 17, Mint, true);
+            if (Button(62, 577, 255, 57, UiLanguage.T("이전 6개", "Previous 6"), Well)) coursePicker.Turn(-1);
+            if (Button(739, 577, 255, 57, UiLanguage.T("다음 6개", "Next 6"), Well)) coursePicker.Turn(1);
             int slot = -1;
             for (int j = 0; j < CourseShelf.PageSize; ++j)
             {
                 int i = coursePicker.First + j;
-                float left = 62 + j % 2 * 476, top = 330 + j / 2 * 63;
+                float left = 62 + j % 2 * 476, top = 345 + j / 2 * 59;
                 if (Button(left, top, 456, 49, coursePicker.Labels[i], Well, coursePicker.Available[i])) slot = i;
                 CourseMiniMap.Draw(new Rect(left + 6, top + 3, 42, 43), coursePicker.Maps[i]);
             }
-            Text(40, 519, 976, 38, courseWarning, 16, Gold);
-            if (Button(346, 577, 364, 57, "대기실로 돌아가기", Well))
+            Text(40, 523, 976, 38, courseWarning, 16, Gold);
+            if (Button(346, 577, 364, 57, UiLanguage.T("대기실로 돌아가기", "Back to lobby"), Well))
             {
                 coursePicker = null;
                 return;
@@ -555,18 +612,19 @@ namespace WhoPutThatThere
         internal bool Button(float x, float y, float w, float h, string text, Color color, bool enabled = true)
         {
             var rect = new Rect(x, y, w, h);
+            bool selected = focus.Visit(rect, enabled);
             bool hover = enabled && rect.Contains(Event.current.mousePosition);
             float offset = hover && GUIUtility.hotControl != 0 ? 3 : 0;
             var fill = !enabled ? Well : hover ? Color.Lerp(color, Paper, .18f) : color;
             Panel(x, y + 4, w, h, Shade, 18);
             Panel(x, y + offset, w, h, fill, 18);
-            Text(x, y + offset, w, h, text, h > 50 ? 22 : 17, !enabled ? Muted : color == Well ? Paper : Ink);
+            Text(x, y + offset, w, h, text, h > 50 ? 22 : 17, !enabled ? Muted : color == Well || color == Ink ? Paper : Ink);
             // 준비 상태나 코드 유효성이 바뀌어도 뒤따르는 입력란의 IMGUI ID를 보존한다.
             bool previous = GUI.enabled;
             GUI.enabled = previous && enabled;
             try
             {
-                if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+                if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected) return false;
                 game.GetComponent<RaceAudio>()?.Select();
                 return true;
             }

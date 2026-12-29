@@ -150,15 +150,28 @@ namespace WhoPutThatThere
 
         internal void Dress(byte style)
         {
-            eyes.sharedMesh = skin.eyes[RoomOutfit.Eyes(style)];
-            SetPart(hat, skin.hats[RoomOutfit.Head(style)]);
-            SetPart(patch, skin.patches[RoomOutfit.Suit(style)]);
+            eyes.sharedMesh = WindupWardrobe.Eyes(skin, RoomOutfit.Eyes(style));
+            SetPart(hat, WindupWardrobe.Head(skin, RoomOutfit.Head(style)));
+            SetPart(patch, WindupWardrobe.Suit(skin, RoomOutfit.Suit(style)));
         }
 
         private static void SetPart(MeshFilter part, Mesh mesh)
         {
             part.sharedMesh = mesh;
             part.gameObject.SetActive(mesh != null);
+        }
+
+        internal void Accessory(float lag, float lean)
+        {
+            if (hat.gameObject.activeSelf)
+                hat.transform.localRotation = Quaternion.Euler(Mathf.Clamp(lag, -10, 10), 0, Mathf.Clamp(lean, -12, 12));
+        }
+
+        internal void PreviewHands(in RobotAct pose)
+        {
+            joints[7].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
+            joints[8].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
+            joints[10].localRotation = Quaternion.Euler(0, 0, pose.Wrist);
         }
 
         internal void ResetPose()
@@ -171,11 +184,12 @@ namespace WhoPutThatThere
             joints[3].localRotation = Quaternion.Euler(-8, 0, -13);
             joints[4].localRotation = Quaternion.Euler(-8, 0, 13);
             eyes.transform.localScale = Vector3.one;
+            hat.transform.localRotation = Quaternion.identity;
         }
 
         // 지지하는 발은 경사에 맞추고, 앞으로 넘어오는 발은 무릎부터 접는다.
         internal void Animate(in RunnerMotion motion, float pace, float phase, float swing, float kick,
-            float impulse, float twist, float blend)
+            float impulse, float twist, float blend, in RobotAct pose)
         {
             float bend = Mathf.Max(motion.Landing, motion.GetUp);
             float load = Mathf.Max(motion.HardLanding, motion.Recovery);
@@ -210,8 +224,8 @@ namespace WhoPutThatThere
                     elbow = 13 + 31 * motion.Launch;
                     boot = -knee * .24f + 20 * motion.Launch;
                 }
-                Turn(joints[7 + i], -Mathf.Clamp(elbow + lag, 0, 82), 0, blend);
-                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag), blend);
+                Turn(joints[7 + i], -Mathf.Clamp(elbow + lag + pose.Curl, 0, 82), 0, blend);
+                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag) + (i == 1 ? pose.Wrist : 0), blend);
                 Turn(joints[11 + i], Mathf.Clamp(knee - lag * .7f, 0, 79), 0, blend);
                 Turn(joints[13 + i], boot + lag * .58f, -motion.Slip * 11, blend);
             }

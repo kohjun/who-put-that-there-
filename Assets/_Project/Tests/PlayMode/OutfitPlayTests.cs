@@ -19,8 +19,10 @@ namespace WhoPutThatThere.Tests
                 PlayerPrefs.DeleteKey(key);
                 Assert.That(GamePreferences.LoadOutfit(), Is.Zero);
                 GamePreferences.SaveOutfit(35);
-                GamePreferences.SaveOutfit(36);
+                GamePreferences.SaveOutfit(RoomOutfit.Count);
                 Assert.That(GamePreferences.LoadOutfit(), Is.EqualTo(35));
+                GamePreferences.SaveOutfit(239);
+                Assert.That(GamePreferences.LoadOutfit(), Is.EqualTo(239));
                 PlayerPrefs.SetInt(key, 257);
                 Assert.That(GamePreferences.LoadOutfit(), Is.Zero);
                 PlayerPrefs.SetInt(key, -1);
@@ -32,6 +34,13 @@ namespace WhoPutThatThere.Tests
                 else PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
             }
+        }
+
+        private static GameObject StageFor(OutfitPreview preview)
+        {
+            foreach (var camera in Object.FindObjectsByType<Camera>(FindObjectsSortMode.None))
+                if (camera.targetTexture == preview.Texture) return camera.transform.parent.gameObject;
+            return null;
         }
 
         [Test]
@@ -47,12 +56,13 @@ namespace WhoPutThatThere.Tests
                 original.SetOutfit(17);
                 var pose = runner.CapturePose();
                 var preview = new OutfitPreview(runner, 4, 35);
+                GameObject stage = null;
                 try
                 {
                     if (SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
                     {
                         Assert.That(preview.Texture && preview.Texture.IsCreated(), Is.True);
-                        var stage = GameObject.Find("OutfitStage");
+                        stage = StageFor(preview);
                         Assert.That(stage, Is.Not.Null);
                         Assert.That(stage.GetComponentInChildren<PlayerMotor>(true), Is.Null);
                         Assert.That(stage.GetComponentInChildren<Collider>(true), Is.Null);
@@ -62,6 +72,14 @@ namespace WhoPutThatThere.Tests
                         preview.Front();
                         preview.Show(3);
                         Assert.That(copy.Outfit, Is.EqualTo(3));
+                        using var other = new OutfitPreview(runner, 7, 239);
+                        var neighbor = StageFor(other);
+                        Assert.That(neighbor, Is.Not.Null);
+                        Assert.That(Vector3.Distance(stage.transform.position, neighbor.transform.position),
+                            Is.GreaterThan(stage.GetComponentInChildren<Camera>().farClipPlane));
+                        other.Animate(RobotGesture.Cheer, .65f);
+                        Assert.That(neighbor.GetComponentInChildren<RunnerVisual>().Outfit, Is.EqualTo(239));
+                        Assert.That(copy.Outfit, Is.EqualTo(3));
                     }
                     else Assert.That(preview.Texture, Is.Null);
                     Assert.That(original.Outfit, Is.EqualTo(17));
@@ -69,7 +87,7 @@ namespace WhoPutThatThere.Tests
                 }
                 finally { preview.Dispose(); }
                 Assert.That(preview.Texture, Is.Null);
-                Assert.That(GameObject.Find("OutfitStage"), Is.Null);
+                Assert.That(stage && stage.activeSelf, Is.False);
             }
             finally
             {

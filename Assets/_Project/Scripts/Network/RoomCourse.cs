@@ -73,7 +73,7 @@ namespace WhoPutThatThere
             if (!ApplyCourse(layout, localSpecs, out reason)) return false;
             // 같은 슬롯을 연속해서 선택해도 준비가 다시 취소되거나 동일한 맵이 중복 전송되지 않는다.
             if (previous == null ? Layout == null : Layout != null && previous.Name == Layout.Name &&
-                previous.IsCustom == Layout.IsCustom && previous.Tiles.SequenceEqual(Layout.Tiles) &&
+                previous.Theme == Layout.Theme && previous.IsCustom == Layout.IsCustom && previous.Tiles.SequenceEqual(Layout.Tiles) &&
                 previous.Devices.SequenceEqual(Layout.Devices))
             {
                 Layout = previous;

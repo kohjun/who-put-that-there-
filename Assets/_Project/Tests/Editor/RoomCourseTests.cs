@@ -187,6 +187,35 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void HostSwapsSixDistrictsRethemesSameCourseAndResetsSky()
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            host.Host("방장", 0, 0);
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby, host, guest);
+            for (int i = 1; i <= OfficialCourses.Count; ++i)
+            {
+                var theme = (CourseTheme)i;
+                Assert.That(host.SelectCourse(OfficialCourses.Create(theme), out var reason), Is.True, reason);
+                Until(() => guest.RaceId == host.RaceId, host, guest);
+                Assert.That(guest.Layout.Theme, Is.EqualTo(theme));
+                Assert.That(guest.Layout.Tiles, Is.EqualTo(host.Layout.Tiles));
+                Assert.That(guest.Layout.Devices, Is.EqualTo(host.Layout.Devices));
+            }
+            int previous = host.RaceId;
+            var same = host.Layout.Clone();
+            same.Theme = CourseTheme.Bubble;
+            Assert.That(host.SelectCourse(same, out _), Is.True);
+            Assert.That(host.RaceId, Is.Not.EqualTo(previous));
+            Until(() => guest.RaceId == host.RaceId, host, guest);
+            Assert.That(guest.Layout.Theme, Is.EqualTo(same.Theme));
+            Assert.That(host.SelectCourse(null, out _), Is.True);
+            Until(() => guest.RaceId == host.RaceId, host, guest);
+            Assert.That(guest.Layout, Is.Null);
+        }
+
+        [Test]
         public void CourseReplacesReadinessOnceAndReachesLateJoinersBeforeRace()
         {
             using var host = new RoomSession();

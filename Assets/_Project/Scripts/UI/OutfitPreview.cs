@@ -6,6 +6,8 @@ namespace WhoPutThatThere
     // 조작·충돌·네트워크 컴포넌트는 복제하지 않는다. 연습 기록과 플레이어 자세를 그대로 둔다.
     internal sealed class OutfitPreview : System.IDisposable
     {
+        private static readonly System.Collections.Generic.HashSet<int> Occupied = new System.Collections.Generic.HashSet<int>();
+        private int berth = -1;
         private readonly GameObject stage;
         private readonly Transform pivot;
         private readonly Camera lens;
@@ -27,7 +29,10 @@ namespace WhoPutThatThere
 
             // 기존 카메라의 시야 밖에 전용 무대를 두고 프리뷰 렌즈의 촬영 범위를 짧게 제한한다.
             stage = new GameObject("OutfitStage");
-            stage.transform.position = Vector3.up * 2000;
+            int slot = 0;
+            while (!Occupied.Add(slot)) ++slot;
+            berth = slot;
+            stage.transform.position = new Vector3(16 * berth, 2000, 0);
             pivot = new GameObject("Turntable").transform;
             pivot.SetParent(stage.transform, false);
             model = Object.Instantiate(visual, pivot, false);
@@ -39,9 +44,9 @@ namespace WhoPutThatThere
             lens = new GameObject("OutfitCamera").AddComponent<Camera>();
             lens.transform.SetParent(stage.transform, false);
             lens.transform.localPosition = new Vector3(0, 1.34f, 4);
-            lens.transform.LookAt(stage.transform.position + Vector3.up);
+            lens.transform.LookAt(stage.transform.position + Vector3.up * 1.1f);
             lens.orthographic = true;
-            lens.orthographicSize = 1.17f;
+            lens.orthographicSize = 1.28f;
             lens.nearClipPlane = .1f;
             lens.farClipPlane = 8f;
             lens.clearFlags = CameraClearFlags.SolidColor;
@@ -54,11 +59,27 @@ namespace WhoPutThatThere
             if (model) model.SetOutfit(style);
         }
 
-        internal void Front() => pivot.localRotation = Quaternion.identity;
-        internal void Turn(float degrees) => pivot.Rotate(Vector3.up, degrees);
+        internal void Animate(RobotGesture gesture, float elapsed)
+        {
+            if (model) model.PreviewPose(gesture, elapsed);
+        }
+
+        internal void Front()
+        {
+            if (pivot) pivot.localRotation = Quaternion.identity;
+        }
+        internal void Turn(float degrees)
+        {
+            if (pivot) pivot.Rotate(Vector3.up, degrees);
+        }
 
         public void Dispose()
         {
+            if (berth >= 0)
+            {
+                Occupied.Remove(berth);
+                berth = -1;
+            }
             if (stage)
             {
                 stage.SetActive(false);

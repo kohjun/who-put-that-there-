@@ -151,6 +151,11 @@ namespace WhoPutThatThere.Tests
             Assert.That(bytes.Length, Is.EqualTo(3589));
             Assert.That(bytes.Length + 1, Is.LessThanOrEqualTo(4096));
             Assert.That(CourseCodec.Encode(CourseCodec.Decode(bytes)), Is.EqualTo(bytes));
+            map.Theme = CourseTheme.Midnight;
+            bytes = CourseCodec.Encode(map);
+            Assert.That(bytes.Length, Is.EqualTo(3590));
+            Assert.That(bytes.Length, Is.LessThanOrEqualTo(CourseCodec.MaxBytes));
+            Assert.That(CourseCodec.Encode(CourseCodec.Decode(bytes)), Is.EqualTo(bytes));
         }
 
         [Test]

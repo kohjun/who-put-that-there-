@@ -143,7 +143,7 @@ namespace WhoPutThatThere
                 foreach (Transform child in course.transform)
                 {
                     // 원경은 빌드 카메라 진입/복귀에 맞춰 SkyFactoryMotion에서 별도로 관리한다.
-                    if (!child.gameObject.activeSelf || child.name == "07_Horizon") continue;
+                    if (!child.gameObject.activeSelf || child.name == "07_Horizon" || child.name == "CourseSkyline") continue;
                     hidden.Add(child.gameObject);
                     child.gameObject.SetActive(false);
                 }

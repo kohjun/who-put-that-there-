@@ -4,12 +4,12 @@ using System.Text;
 
 namespace WhoPutThatThere
 {
-    internal enum Packet : byte { Hello, Reject, Roster, Ready, Input, Snapshot, Heartbeat, Deal, BuildRequest, Accepted, Denied, Clock, Course, Definitions }
+    internal enum Packet : byte { Hello, Reject, Roster, Ready, Input, Snapshot, Heartbeat, Deal, BuildRequest, Accepted, Denied, Clock, Course, Definitions, Gesture }
 
     // TCP 프레임 안에서는 고정 순서의 little-endian 필드를 사용한다.
     internal static class RoomProtocol
     {
-        public const int Version = 0x57501300;
+        public const int Version = 0x57501400;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         public static bool ValidName(string name)

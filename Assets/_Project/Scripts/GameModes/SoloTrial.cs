@@ -87,6 +87,7 @@ namespace WhoPutThatThere
         private void ReturnToStart()
         {
             runner.Respawn(course.Spawn.position, course.Spawn.rotation);
+            runner.GetComponentInChildren<RunnerVisual>()?.Perform(RobotGesture.Idle);
             previousCenter = runner.Center;
             view.Snap();
         }
@@ -106,6 +107,8 @@ namespace WhoPutThatThere
                 return;
             }
 
+            var action = RobotAct.Key();
+            if (action != RobotGesture.Idle) runner.GetComponentInChildren<RunnerVisual>()?.Perform(action);
             Tick(Time.deltaTime);
         }
 
@@ -125,6 +128,7 @@ namespace WhoPutThatThere
                 {
                     controls.MovementEnabled = false;
                     runner.SettleAtGoal(course.Goal);
+                    runner.GetComponentInChildren<RunnerVisual>()?.Perform(RobotGesture.Victory);
                 }
             }
 

@@ -118,12 +118,12 @@ namespace WhoPutThatThere
             if (!motor || !view || MenuOpen) return;
             if (!Application.isFocused || (Captured && !skipLook && Cursor.lockState != CursorLockMode.Locked))
                 SetCaptured(false);
-            if (!Captured && Application.isFocused && Input.GetMouseButtonDown(0))
+            if (!Captured && Application.isFocused && (Input.GetMouseButtonDown(0) || ControllerInput.Jump || ControllerInput.Move.sqrMagnitude > .1f))
                 SetCaptured(true);
 
             // 잠금 직후 OS가 마우스를 창 중앙으로 옮긴 변위를 시점 회전으로 해석하지 않는다.
             if (Captured && !skipLook)
-                view.Look(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")));
+                view.Look(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) + ControllerInput.Look * (95 * Time.unscaledDeltaTime));
             skipLook = false;
             if (Captured && MovementEnabled) ReadMovement();
             // 커서가 풀려도 중력, 발판 이동, 기절 시간은 계속 적용한다.
@@ -135,9 +135,12 @@ namespace WhoPutThatThere
         {
             float x = Axis(KeyCode.D, KeyCode.A);
             float z = Axis(KeyCode.W, KeyCode.S);
+            Vector2 pad = ControllerInput.Move;
+            if (x == 0 && z == 0) { x = pad.x; z = pad.y; }
             Vector3 direction = Quaternion.Euler(0f, view.Yaw, 0f) * new Vector3(x, 0f, z);
-            pending.Record(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift),
-                Input.GetKeyDown(KeyCode.Space), Input.GetKeyDown(KeyCode.LeftControl)));
+            pending.Record(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton5),
+                Input.GetKeyDown(KeyCode.Space) || ControllerInput.Jump,
+                Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.JoystickButton2)));
         }
 
         private static float Axis(KeyCode positive, KeyCode negative) =>

@@ -52,6 +52,10 @@ namespace WhoPutThatThere
         public RunnerPose Pose { get; internal set; }
         public int Acknowledged { get; internal set; }
 
+        internal RobotGesture Expression;
+        internal RoomState GestureState;
+        internal int GestureRace;
+        internal double GestureAt, NextGesture;
         internal int LastHitOwner = -1;
         internal int LastHitAt;
         internal int Peer;

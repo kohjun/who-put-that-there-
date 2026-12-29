@@ -240,6 +240,15 @@ namespace WhoPutThatThere
                 else if (Input.GetKeyDown(KeyCode.F3)) ReturnToLobby();
                 else if (Room.State == RoomState.Racing && !Room.IsMatch) reset |= Input.GetKeyDown(KeyCode.T);
             }
+            if (!controls.MenuOpen && Room.State is RoomState.Lobby or RoomState.Racing)
+            {
+                var action = RobotAct.Key();
+                if (action != RobotGesture.Idle)
+                {
+                    if (Room.IsLab) solo.Runner.GetComponentInChildren<RunnerVisual>()?.Perform(action);
+                    else Room.TryGesture(action);
+                }
+            }
             Room.Poll(Time.unscaledDeltaTime);
             if (pair != null)
             {

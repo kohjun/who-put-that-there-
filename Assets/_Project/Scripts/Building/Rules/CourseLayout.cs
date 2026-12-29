@@ -144,6 +144,7 @@ namespace WhoPutThatThere
         public readonly List<PlacedDevice> Devices = new List<PlacedDevice>();
         public string Name = "Sky Factory";
         public bool IsCustom;
+        public CourseTheme Theme;
 
         public static CourseLayout Empty()
         {
@@ -215,7 +216,7 @@ namespace WhoPutThatThere
 
         internal CourseLayout Clone(int extraTiles, int extraDevices)
         {
-            var copy = new CourseLayout { Name = Name, IsCustom = IsCustom };
+            var copy = new CourseLayout { Name = Name, IsCustom = IsCustom, Theme = Theme };
             copy.Tiles.Capacity = Tiles.Count + extraTiles;
             copy.Devices.Capacity = Devices.Count + extraDevices;
             copy.Tiles.AddRange(Tiles);
@@ -225,6 +226,8 @@ namespace WhoPutThatThere
 
         public bool Validate(out string reason)
         {
+            reason = "지원하지 않는 코스 테마입니다.";
+            if (Theme > CourseTheme.Scrap || !IsCustom && Theme != CourseTheme.Sky) return false;
             reason = "코스 이름을 1~20자로 입력하세요.";
             if (string.IsNullOrWhiteSpace(Name) || Name.Length > MaxNameLength) return false;
             reason = "코스 이름에 글자, 숫자, 공백, _-!?. 만 사용하세요.";

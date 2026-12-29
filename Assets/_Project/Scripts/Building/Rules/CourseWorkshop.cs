@@ -21,7 +21,7 @@ namespace WhoPutThatThere
 
         // 클립보드 공유 전에 지금 지형과 장치로 직접 완주했는지 확인한다.
         // 이름을 바꿔 저장해도 통과 기록을 유지하고, 실행 취소로 같은 맵으로 돌아오면 다시 공유할 수 있다.
-        private const string CodePrefix = "WPTT4-";
+        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-";
         private byte[] cleared;
 
         private byte[] Contents()
@@ -41,7 +41,7 @@ namespace WhoPutThatThere
         {
             code = null;
             if (!room.IsLab || cleared == null || !cleared.SequenceEqual(Contents())) return false;
-            code = CodePrefix + Convert.ToBase64String(CourseCodec.Encode(room.Layout));
+            code = (room.Layout.Theme == CourseTheme.Sky ? CodePrefix : ThemePrefix) + Convert.ToBase64String(CourseCodec.Encode(room.Layout));
             return true;
         }
 
@@ -51,10 +51,13 @@ namespace WhoPutThatThere
             if (string.IsNullOrEmpty(text) || text.Length > CodePrefix.Length + (CourseCodec.MaxBytes + 2) / 3 * 4 + 8)
                 return false;
             text = text.Trim();
-            if (!text.StartsWith(CodePrefix, StringComparison.Ordinal)) return false;
+            bool themed = text.StartsWith(ThemePrefix, StringComparison.Ordinal);
+            if (!themed && !text.StartsWith(CodePrefix, StringComparison.Ordinal)) return false;
             try
             {
-                map = CourseCodec.Decode(Convert.FromBase64String(text.Substring(CodePrefix.Length)));
+                var decoded = CourseCodec.Decode(Convert.FromBase64String(text.Substring(CodePrefix.Length)));
+                if (themed != (decoded.Theme != CourseTheme.Sky)) return false;
+                map = decoded;
                 return true;
             }
             catch (Exception ex) when (ex is FormatException || ex is InvalidDataException)

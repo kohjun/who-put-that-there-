@@ -160,7 +160,7 @@ namespace WhoPutThatThere
         {
             if (room.LocalSlot < 0 || room.Players[room.LocalSlot] == null) return;
             Refresh();
-            if (Application.isFocused && Input.GetKey(KeyCode.Tab))
+            if (Application.isFocused && ControllerInput.Board)
             {
                 DrawBoard(w, h);
                 return;
@@ -182,6 +182,8 @@ namespace WhoPutThatThere
             if (state == RoomState.Countdown)
             {
                 float mid = w * .5f, y = h * .37f;
+                float pulse = 93 + 10 * Mathf.Repeat((float)room.Remaining, 1);
+                Panel(mid - pulse, y - pulse, pulse * 2, pulse * 2, Mint, pulse);
                 Panel(mid - 90, y - 90, 180, 180, Ink, 90);
                 ui.Text(0, y - 81, w, 110, clock, 82, Gold);
                 ui.Text(0, y + 26, w, 32, Copy.Ready, 19, Mint);
@@ -196,8 +198,11 @@ namespace WhoPutThatThere
                 DrawLog(w);
                 if (Time.unscaledTime < rewardUntil)
                 {
-                    Panel(24, 246, 181, 40, Gold, 16);
-                    ui.Text(24, 246, 181, 40, reward, 18, Ink);
+                    float rise = 1 - Mathf.Clamp01((rewardUntil - Time.unscaledTime) * 2);
+                    float y = 266 - rise * 28;
+                    float bounce = 4 * Mathf.Sin(Mathf.Min(1, (rewardUntil - Time.unscaledTime) * 3) * Mathf.PI);
+                    Panel(24, y, 182 + bounce * 2, 40, Gold, 16);
+                    ui.Text(24, y, 182 + bounce * 2, 40, reward, 18 + Mathf.RoundToInt(bounce), Ink);
                 }
                 if (!local.Player.Done)
                 {
@@ -361,7 +366,24 @@ namespace WhoPutThatThere
             float step = Mathf.Min(46f, 448f / Mathf.Max(1, order.Length));
             float rowHeight = step - 1;
             float height = 242 + step * order.Length;
-            float x = w / 2 - 560, y = (h - height) * .5f;
+            float extra = settled && order.Length > 0 && height <= h - 208 ? 190 : 0;
+            float x = w / 2 - 560, y = (h - height + extra) * .5f;
+            if (extra > 0)
+            {
+                // 짧은 명단에서는 실제 누적 순위 상위 3명을 시상대에 배치한다.
+                int podium = Mathf.Min(3, order.Length);
+                Panel(x + 285, y - 190, 550, 181, Well, 22);
+                ui.Stage.Draw(room, new Rect(x + 305, y - 187, 510, 138), order, 0);
+                float width = 510f / podium;
+                for (int i = 0; i < podium; i++)
+                {
+                    float left = x + 305 + width * i;
+                    int place = Showroom.StageSlot(true, i, podium);
+                    Panel(left + 6, y - 48, width - 12, 32, place == 0 ? Gold : Paper, 13);
+                    ui.Text(left + 8, y - 48, 38, 32, ranks[place], 15, Ink);
+                    ui.Text(left + 46, y - 48, width - 60, 32, rows[order[place]].Player.Name, 16, Ink);
+                }
+            }
             float footer = y + height - 156;
             Panel(x, y, 1120, height, Ink, 30);
             ui.Text(x + 34, y + 5, 300, 46, title, 27, Paper, true);

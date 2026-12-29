@@ -15,6 +15,7 @@ namespace WhoPutThatThere
         private readonly float start, end, intensity, strength;
         private readonly bool fog;
         private bool active;
+        private CourseTheme current;
 
         public static FactoryDaylight Create(Camera lens, Transform course)
         {
@@ -49,23 +50,48 @@ namespace WhoPutThatThere
             strength = sun.shadowStrength;
         }
 
-        public void Tick(bool building)
+        // 상단·중간·수평선은 sRGB 벡터로 전달하고 셰이더가 프로젝트 색 공간에 맞춰 변환한다.
+        private void SetDistrict(CourseTheme theme)
+        {
+            (uint top, uint mid, uint horizon, uint sunTint, uint reflected) = theme switch
+            {
+                CourseTheme.Candy => (0xA768DFu, 0xFFADD0u, 0xFFF1DAu, 0xFFF0EAu, 0xF69CBDu),
+                CourseTheme.Clockwork => (0x30337Fu, 0xC082B5u, 0xFFD392u, 0xFFDAABu, 0xB26A65u),
+                CourseTheme.Bubble => (0x2265D5u, 0x3EDADCu, 0xDBFFF3u, 0xEDFFF6u, 0x4BC5C7u),
+                CourseTheme.Midnight => (0x131539u, 0x39347Eu, 0x935CA7u, 0xB7DEFFu, 0xBD69A5u),
+                CourseTheme.Express => (0x2575D3u, 0x77D2FFu, 0xFFFDF0u, 0xFFFAEDu, 0x76ACDFu),
+                CourseTheme.Scrap => (0x63578Au, 0xF89264u, 0xFFE8A8u, 0xFFD09Au, 0xD37751u),
+                _ => (0x2B63D9u, 0x52C2FEu, 0xDBF2FFu, 0xFFEDD1u, 0xCCA49Fu)
+            };
+            static Color Read(uint rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+            sky.SetVector("_Zenith", Read(top));
+            sky.SetVector("_Middle", Read(mid));
+            sky.SetVector("_Horizon", Read(horizon));
+            sky.SetFloat("_Night", theme == CourseTheme.Midnight ? 1 : 0);
+            sun.color = Read(sunTint);
+            sun.intensity = theme == CourseTheme.Midnight ? .95f : 1.22f;
+            sun.shadowStrength = .76f;
+            RenderSettings.ambientGroundColor = Read(reflected);
+            bool factory = theme == CourseTheme.Sky;
+            RenderSettings.ambientSkyColor = factory ? new Color32(185, 220, 255, 255) :
+                Color.Lerp(Read(mid), Color.white, .38f);
+            RenderSettings.ambientEquatorColor = factory ? new Color32(149, 188, 232, 255) :
+                Color.Lerp(Read(horizon), Read(top), .43f);
+            RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) : Read(horizon);
+            RenderSettings.fogStartDistance = 43;
+            RenderSettings.fogEndDistance = 212;
+        }
+
+        public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)
         {
             if (!lens || !sun || scene != SceneManager.GetActiveScene()) return;
-            if (!active)
+            if (!active || current != theme)
             {
                 active = true;
+                current = theme;
                 lens.clearFlags = CameraClearFlags.Skybox;
                 RenderSettings.skybox = sky;
-                RenderSettings.ambientSkyColor = new Color32(185, 220, 255, 255);
-                RenderSettings.ambientEquatorColor = new Color32(149, 188, 232, 255);
-                RenderSettings.ambientGroundColor = new Color32(204, 164, 159, 255);
-                RenderSettings.fogColor = new Color32(187, 227, 251, 255);
-                RenderSettings.fogStartDistance = 43;
-                RenderSettings.fogEndDistance = 212;
-                sun.color = new Color32(255, 237, 209, 255);
-                sun.intensity = 1.22f;
-                sun.shadowStrength = .76f;
+                SetDistrict(theme);
             }
             // 자유 비행 중에는 멀리 줌아웃해도 설치 범위를 선명하게 유지한다.
             if (RenderSettings.fog != (fog && !building)) RenderSettings.fog = fog && !building;

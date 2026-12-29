@@ -351,6 +351,7 @@ namespace WhoPutThatThere
             }
             if (slot < 0) throw new InvalidDataException();
             var player = Players[slot];
+            if (kind == Packet.Gesture) { ReadGesture(slot, r); return; }
             if (kind == Packet.BuildRequest) { ReadBuildRequest(slot, r); return; }
             if (kind == Packet.Ready)
             {
@@ -420,6 +421,7 @@ namespace WhoPutThatThere
                 return;
             }
             if (kind != Packet.Reject && specs == localSpecs) throw new InvalidDataException();
+            if (kind == Packet.Gesture) { ReadGesture(-1, r); return; }
             if (kind == Packet.Course) { ReadCourse(r); return; }
             if (kind == Packet.Reject) { Leave(r.ReadString()); return; }
             if (kind == Packet.Deal || kind == Packet.Accepted || kind == Packet.Denied || kind == Packet.Clock)

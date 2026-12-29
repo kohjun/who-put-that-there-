@@ -85,6 +85,40 @@ namespace WhoPutThatThere
             }
             signal?.ResetPose();
         }
+        private RobotGesture gesture;
+        private float gestureStart;
+        private Hinge ornament;
+        private float previousLanding;
+
+        internal void Perform(RobotGesture value, float age = 0)
+        {
+            gesture = value;
+            gestureStart = Time.time - age;
+        }
+
+        // 일시정지된 꾸미기 화면과 결과 화면에서는 전달받은 독립 시계만 사용한다.
+        internal void PreviewPose(RobotGesture value, float elapsed)
+        {
+            if (motor || !rig || !head) return;
+            var act = RobotAct.Sample(value, elapsed);
+            float breath = Mathf.Sin(elapsed * 3);
+            float squash = act.Crouch - .007f * breath;
+            transform.localPosition = Vector3.up * (.84f * (1 - squash) + act.Lift);
+            transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
+            transform.localRotation = Quaternion.Euler(act.Forward, 0, act.Tilt * .32f);
+            head.localRotation = Quaternion.Euler(act.Nodding + breath * 2f, act.Look, act.Tilt);
+            leftLeg.localRotation = rightLeg.localRotation = Quaternion.Euler(-act.Forward, 0, -act.Tilt * .32f);
+            leftArm.localRotation = Quaternion.Euler(-8, 0, -13 - breath * 3f - act.Left);
+            rightArm.localRotation = Quaternion.Euler(-8, 0, 13 + breath * 3f + act.Right);
+            key.localRotation = Quaternion.Euler(0, 0, elapsed * 32f + act.Nodding);
+            eyes.localScale = new Vector3(1, Blink(elapsed) * (1 - act.Face), 1);
+            rig.PreviewHands(act);
+            rig.Accessory(-act.Nodding * .42f, breath * 2f - act.Tilt * .5f);
+        }
+
+        private static float Blink(float time) =>
+            Mathf.Clamp(Mathf.Abs(Mathf.Repeat(time, 3.4f) - 1.1f) * 14f, .08f, 1);
+
         private ImpactRig impact;
         public bool RagdollActive => impact?.Active == true;
 
@@ -92,6 +126,7 @@ namespace WhoPutThatThere
         {
             impact?.Release();
             motion = default;
+            gesture = RobotGesture.Idle;
         }
 
         private void OnDestroy() => impact?.Dispose();
@@ -186,7 +221,10 @@ namespace WhoPutThatThere
             {
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
-                footOffset = keyAngle = 0;
+                footOffset = keyAngle = previousLanding = 0;
+                ornament = default;
+                if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
+                    gesture = RobotGesture.Idle;
                 breathPhase = Mathf.Repeat(pose.Position.X * .31f + pose.Position.Z * .73f, Mathf.PI * 2);
             }
             if (!motion.Stunned && RagdollActive) impact.Release();
@@ -201,6 +239,8 @@ namespace WhoPutThatThere
             float swing = Mathf.Sin(phase) * pace;
             float turn = motion.Turn;
             float landing = motion.Landing;
+            if (landing > 0 && previousLanding <= 0) ornament.Hit(55 + 82 * motion.HardLanding);
+            previousLanding = landing;
             float recovery = motion.Recovery;
             keyAngle = Mathf.Repeat(keyAngle + speed * dt * keyDegreesPerMetre, 360f);
             float windup = winding.Step(dt, 205, 48) + motion.Launch * 36f - landing * 23f + motion.GetUp * 24f;
@@ -281,6 +321,14 @@ namespace WhoPutThatThere
             }
 
             // 발과 캡슐이 먼저 밀린다. 상체는 관성으로 뒤에 남다가 기절이 풀릴 때 원래 자세로 돌아온다.
+            float elapsed = time - gestureStart;
+            if (elapsed >= RoomSession.GestureDuration && gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
+                gesture = RobotGesture.Idle;
+            var act = stepping && motion.Recovery <= 0 && landing <= 0 && (speed < .45f || gesture == RobotGesture.Wave)
+                ? RobotAct.Sample(gesture, gesture == RobotGesture.Idle ? time + breathPhase : elapsed) : default;
+            pitch += act.Forward;
+            hip -= act.Forward;
+            squash += act.Crouch;
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
             float down = Mathf.Clamp01(axis.Length() * impactResponse);
@@ -292,9 +340,10 @@ namespace WhoPutThatThere
             armSwing += arms.Step(dt, 290, 52);
             kick += knees.Step(dt, 245, 38);
             Pose(transform, pitch, roll, blend, twist);
-            Pose(head, -pitch * .43f + breath * 2f, -roll * .45f + neck.Step(dt, 360, 18), blend, turn * 12f - twist);
-            Pose(leftArm, arm + armSwing, -spread, blend);
-            Pose(rightArm, arm - armSwing, spread, blend);
+            Pose(head, -pitch * .43f + breath * 2f + act.Nodding, -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
+                blend, turn * 12f - twist + act.Look);
+            Pose(leftArm, arm + armSwing, -spread - act.Left, blend);
+            Pose(rightArm, arm - armSwing, spread + act.Right, blend);
             Pose(leftLeg, hip - kick, 0, blend);
             Pose(rightLeg, hip + kick, 0, blend);
             var reach = new Vector3(1, motion.Hanging ? 1.23f : 1, 1);
@@ -307,18 +356,20 @@ namespace WhoPutThatThere
             }
             if (rig)
                 rig.Animate(motion, pace, phase, swing, kick,
-                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend);
-            float blink = Mathf.Abs(Mathf.Repeat(time + breathPhase, 3.4f) - 1.1f);
-            float open = Mathf.Clamp(blink * 14f, .08f, 1);
+                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act);
+            float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(landing, motion.GetUp);
             eyes.localScale = new Vector3(1, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f), 1);
 
             float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);
-            AlignFeet(squash, lift - lower, stepping && down < .2f, blend);
+            AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f, blend);
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
             float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
             float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f;
+            if (rig)
+                rig.Accessory((ornament.Step(dt, 243, 11) + lag * .21f - act.Nodding * .25f) * springResponse,
+                    (sway * .35f - act.Tilt * .4f) * springResponse);
             signal?.Animate(head, motion, lag * springResponse, sway * springResponse, time, showSignals);
         }
 
@@ -354,6 +405,7 @@ namespace WhoPutThatThere
                 impact.Begin(hit);
             }
             // 진행 방향의 충격은 앞뒤, 측면 충격은 좌우로 전달한다. 위로만 뜨면 좌우로 꺾이지 않는다.
+            ornament.Hit(-19f * hit.z + 14f * hit.y);
             torso.Hit(58f * hit.x);
             recoil.Hit(-56f * hit.z - 15f * hit.y);
             neck.Hit(-45f * hit.x);

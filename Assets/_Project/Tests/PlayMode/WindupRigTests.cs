@@ -91,6 +91,49 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LegacyPartsStayBakedAndNineNewPartsUseTheRobotAtlas()
+        {
+            for (int i = 0; i < 4; i++)
+                Assert.IsTrue(WindupWardrobe.Head(rig.Skin, i) == rig.Skin.hats[i]);
+            for (int i = 0; i < 3; i++)
+            {
+                Assert.IsTrue(WindupWardrobe.Eyes(rig.Skin, i) == rig.Skin.eyes[i]);
+                Assert.IsTrue(WindupWardrobe.Suit(rig.Skin, i) == rig.Skin.patches[i]);
+            }
+
+            var meshes = new System.Collections.Generic.HashSet<Mesh>();
+            for (int i = 4; i < 8; i++) meshes.Add(WindupWardrobe.Head(rig.Skin, i));
+            for (int i = 3; i < 5; i++) meshes.Add(WindupWardrobe.Eyes(rig.Skin, i));
+            for (int i = 3; i < 6; i++) meshes.Add(WindupWardrobe.Suit(rig.Skin, i));
+            Assert.That(meshes.Count, Is.EqualTo(9));
+            foreach (var mesh in meshes)
+            {
+                Assert.That(mesh.bounds.size.sqrMagnitude, Is.Positive);
+                Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount));
+                Assert.That(System.Array.TrueForAll(mesh.uv, p => p.x > 0 && p.x < .75f), Is.True);
+            }
+        }
+
+        [Test]
+        public void PreviewGesturesMoveTheRigWithoutChangingTheMotor()
+        {
+            var before = runner.CapturePose();
+            model.PreparePreview();
+            model.SetOutfit(239);
+            var arm = model.transform.Find("RightArm");
+            var eyes = model.transform.Find("Head/Eyes");
+            model.PreviewPose(RobotGesture.Wave, .68f);
+            Assert.That(Quaternion.Angle(arm.localRotation, Quaternion.identity), Is.GreaterThan(80));
+            model.PreviewPose(RobotGesture.Bow, .7f);
+            Assert.That(Quaternion.Angle(model.transform.localRotation, Quaternion.identity), Is.GreaterThan(20));
+            model.PreviewPose(RobotGesture.Defeat, .7f);
+            var sad = eyes.localScale.y;
+            model.PreviewPose(RobotGesture.Victory, .7f);
+            Assert.That(eyes.localScale.y, Is.GreaterThan(sad));
+            Assert.That(runner.CapturePose(), Is.EqualTo(before));
+        }
+
+        [Test]
         public void AllOutfitsSwapOnlyTheIntendedPartsAndPreserveBothTints()
         {
             var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
@@ -100,15 +143,15 @@ namespace WhoPutThatThere.Tests
             for (byte i = 0; i < RoomOutfit.Count; i++)
             {
                 model.SetOutfit(i);
-                Assert.That(eyes.sharedMesh, Is.SameAs(rig.Skin.eyes[RoomOutfit.Eyes(i)]));
+                Assert.That(eyes.sharedMesh, Is.SameAs(WindupWardrobe.Eyes(rig.Skin, RoomOutfit.Eyes(i))));
                 Assert.That(hat.gameObject.activeSelf, Is.EqualTo(RoomOutfit.Head(i) != 0));
                 // 직렬화된 빈 메시 슬롯은 Unity의 null 비교를 사용한다.
-                Assert.That(hat.sharedMesh == rig.Skin.hats[RoomOutfit.Head(i)], Is.True, "머리 장식 " + i);
+                Assert.That(hat.sharedMesh == WindupWardrobe.Head(rig.Skin, RoomOutfit.Head(i)), Is.True, "머리 장식 " + i);
                 Assert.That(badge.gameObject.activeSelf, Is.EqualTo(RoomOutfit.Suit(i) != 0));
-                Assert.That(badge.sharedMesh == rig.Skin.patches[RoomOutfit.Suit(i)], Is.True, "작업복 " + i);
+                Assert.That(badge.sharedMesh == WindupWardrobe.Suit(rig.Skin, RoomOutfit.Suit(i)), Is.True, "작업복 " + i);
             }
             model.SetOutfit(255);
-            Assert.That(model.Outfit, Is.EqualTo(35));
+            Assert.That(model.Outfit, Is.EqualTo(RoomOutfit.Count - 1));
             var block = new MaterialPropertyBlock();
             foreach (var level in rig.GetComponent<LODGroup>().GetLODs())
             {

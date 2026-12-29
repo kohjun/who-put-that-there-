@@ -14,11 +14,11 @@ namespace WhoPutThatThere
         {
             for (int i = 0; i < CourseLibrary.Slots; ++i)
             {
-                string name = "빈 슬롯";
+                string name = UiLanguage.T("빈 슬롯", "Empty slot");
                 if (library.Exists(i))
                 {
                     Available[i] = library.Read(i, out Maps[i], out _);
-                    name = Available[i] ? Maps[i].Name : "읽을 수 없는 맵";
+                    name = Available[i] ? Maps[i].Name : UiLanguage.T("읽을 수 없는 맵", "Unreadable map");
                 }
                 Labels[i] = $"{i + 1}    {name}";
             }

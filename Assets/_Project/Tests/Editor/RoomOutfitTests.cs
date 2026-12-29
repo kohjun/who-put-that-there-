@@ -58,7 +58,7 @@ namespace WhoPutThatThere.Tests
                 Assert.That(RoomOutfit.Encode(i % 4, i / 4 % 3, i / 12), Is.EqualTo(i));
                 Assert.That(RoomOutfit.Encode(RoomOutfit.Head(i), RoomOutfit.Eyes(i), RoomOutfit.Suit(i)), Is.EqualTo(i));
             }
-            Assert.That(room.SelectOutfit(36), Is.False);
+            Assert.That(room.SelectOutfit(RoomOutfit.Count), Is.False);
             Assert.That(room.SelectOutfit(255), Is.False);
             Assert.That(room.SelectedOutfit, Is.EqualTo(35));
             Assert.That(room.StartLab(CourseLayout.Template(), out string reason), Is.True, reason);
@@ -69,14 +69,63 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void WardrobeIncludesAllCombinationsWithDistinctStableIndices()
+        {
+            var seen = new bool[RoomOutfit.Count];
+            Assert.That(seen.Length, Is.EqualTo(240));
+            using var room = new RoomSession();
+            for (int h = 0; h < RoomOutfit.HeadCount; h++)
+            for (int e = 0; e < RoomOutfit.EyeCount; e++)
+            for (int s = 0; s < RoomOutfit.SuitCount; s++)
+            {
+                byte code = RoomOutfit.Encode(h, e, s);
+                Assert.That(room.SelectOutfit(code), Is.True);
+                Assert.That(seen[code], Is.False);
+                seen[code] = true;
+                Assert.That(RoomOutfit.Head(code), Is.EqualTo(h));
+                Assert.That(RoomOutfit.Eyes(code), Is.EqualTo(e));
+                Assert.That(RoomOutfit.Suit(code), Is.EqualTo(s));
+            }
+            Assert.That(seen, Is.All.True);
+            Assert.Throws<ArgumentOutOfRangeException>(() => RoomOutfit.Encode(8, 4, 5));
+            Assert.Throws<ArgumentOutOfRangeException>(() => RoomOutfit.Encode(7, -1, 5));
+        }
+
+        [Test]
+        public void HostOwnsGestureIdentityAndRejectsRepeatedOrMalformedMessages()
+        {
+            using var host = new RoomSession();
+            var link = new Wire();
+            host.OpenOnline(link, true, "test", "방장", 0);
+            link.Ask(5, RoomProtocol.Version, 239);
+            Assert.That(host.Players[1].Outfit, Is.EqualTo(239));
+            byte[] Request(RobotGesture action) => new byte[] {
+                (byte)Packet.Gesture, (byte)action, 0, 0, 0, 0, (byte)RoomState.Lobby
+            };
+            link.Deliver(5, Request(RobotGesture.Wave));
+            Assert.That(host.Gesture(0, out _), Is.EqualTo(RobotGesture.Idle));
+            Assert.That(host.Gesture(1, out _), Is.EqualTo(RobotGesture.Wave));
+            link.Deliver(5, Request(RobotGesture.Cheer));
+            Assert.That(host.Gesture(1, out _), Is.EqualTo(RobotGesture.Wave));
+            host.Poll(RoomSession.GestureDuration);
+            Assert.That(host.Gesture(1, out _), Is.EqualTo(RobotGesture.Idle));
+            host.Poll(RoomSession.GestureInterval - RoomSession.GestureDuration);
+            link.Deliver(5, Request(RobotGesture.Bow));
+            Assert.That(host.Gesture(1, out _), Is.EqualTo(RobotGesture.Bow));
+            link.Deliver(5, Request(RobotGesture.Victory));
+            Assert.That(link.Closed, Is.EqualTo(1));
+            Assert.That(host.Count, Is.EqualTo(1));
+        }
+
+        [Test]
         public void InvalidHelloCannotTakeASeatAndFullRosterFitsRelayLimit()
         {
             using var host = new RoomSession();
             var wire = new Wire();
             host.OpenOnline(wire, true, "test", new string('옷', 12), 0);
-            wire.Ask(21, 0x57501200, null);
+            wire.Ask(21, 0x57501300, null);
             wire.Ask(22, RoomProtocol.Version, null);
-            wire.Ask(23, RoomProtocol.Version, 36);
+            wire.Ask(23, RoomProtocol.Version, RoomOutfit.Count);
             wire.Ask(24, RoomProtocol.Version, 255);
             Assert.That(wire.Closed, Is.EqualTo(4));
             Assert.That(host.Count, Is.EqualTo(1));
@@ -143,7 +192,7 @@ namespace WhoPutThatThere.Tests
                 }
             }
 
-            host.SelectOutfit(35);
+            host.SelectOutfit(239);
             guest.SelectOutfit(9);
             host.Host("방장", 2, 0);
             for (int i = 0; i < 2; i++)
@@ -151,19 +200,35 @@ namespace WhoPutThatThere.Tests
                 guest.Join("손님", 2, host.Port);
                 Assert.That(guest.SelectOutfit(1), Is.False);
                 Until(() => guest.State == RoomState.Lobby);
+                Assert.That(guest.TryGesture(RobotGesture.Wave), Is.True);
+                Assert.That(guest.TryGesture(RobotGesture.Cheer), Is.False);
+                Until(() => guest.Gesture(1, out _) == RobotGesture.Wave);
+                Assert.That(host.Gesture(1, out _), Is.EqualTo(RobotGesture.Wave));
                 guest.ToggleReady();
-                Until(() => host.CanStart);
+                Until(() => host.CanStart && guest.Players[1].Ready);
+                Assert.That(guest.Gesture(1, out _), Is.EqualTo(RobotGesture.Wave));
                 host.StartRace();
                 Until(() => guest.State == RoomState.Building);
                 guest.SkipBuild();
                 host.SkipBuild();
                 Until(() => guest.State == RoomState.Racing);
                 Assert.That(host.Players[1].Outfit, Is.EqualTo(9));
-                Assert.That(guest.Players[0].Outfit, Is.EqualTo(35));
+                Assert.That(guest.Players[0].Outfit, Is.EqualTo(239));
+                Assert.That(guest.Gesture(1, out _), Is.EqualTo(RobotGesture.Idle));
                 Assert.That(guest.Players[1].Color, Is.Not.EqualTo(2));
+                // 위 대기 루프는 논리 시간을 진행하지 않는다. 재접속해도 방장 동작의 재사용 제한은 유지된다.
+                if (i > 0)
+                {
+                    Assert.That(host.TryGesture(RobotGesture.Cheer), Is.False);
+                    host.Poll(RoomSession.GestureInterval);
+                    guest.Poll(RoomSession.GestureInterval);
+                }
+                Assert.That(host.TryGesture(RobotGesture.Cheer), Is.True);
+                Until(() => guest.Gesture(0, out _) == RobotGesture.Cheer);
                 host.ReturnToLobby();
                 Until(() => guest.State == RoomState.Lobby);
                 Assert.That(guest.Players[1].Outfit, Is.EqualTo(9));
+                Assert.That(guest.Gesture(0, out _), Is.EqualTo(RobotGesture.Idle));
                 guest.Leave();
                 Until(() => host.Count == 1);
             }

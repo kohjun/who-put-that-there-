@@ -20,6 +20,9 @@ namespace WhoPutThatThere
         private GUIStyle label;
         private Page page;
         private OutfitMenu outfit;
+        private OutfitPreview turntable;
+        private readonly MenuFocus focus = new MenuFocus();
+        private bool language;
         private bool title, frozeTime;
         private float savedTimeScale, savedUntil;
         private (float master, float music, float effects) savedMix;
@@ -35,6 +38,7 @@ namespace WhoPutThatThere
             cameraRig = view;
             font = korean;
             hud = practice.GetComponent<TrialHud>();
+            UiLanguage.Load();
             preferences.Load(view, !joiningLocalPair);
 #if UNITY_STANDALONE && !UNITY_EDITOR
             if (!joiningLocalPair) OpenMenu(true);
@@ -50,7 +54,12 @@ namespace WhoPutThatThere
                 Close();
                 return;
             }
-            if (!Input.GetKeyDown(KeyCode.Escape)) return;
+            if (!IsOpen && !input.ExternalSimulation && Input.GetKeyDown(KeyCode.Home))
+            {
+                ShowTitle();
+                return;
+            }
+            if (!Input.GetKeyDown(KeyCode.Escape) && !ControllerInput.Menu && !(IsOpen && ControllerInput.Back)) return;
             if (input.ExternalSimulation && TryGetComponent<LocalMultiplayer>(out var game) && game.Room.IsLab)
                 return;
             if (outfit != null) CloseOutfit();
@@ -91,6 +100,7 @@ namespace WhoPutThatThere
         internal void Close()
         {
             CloseOutfit();
+            ReleasePreview();
             if (!IsOpen) return;
             RestoreMix();
             page = Page.Closed;
@@ -100,8 +110,27 @@ namespace WhoPutThatThere
             if (hud) hud.MenuOpen = false;
         }
 
+        private void ReleasePreview()
+        {
+            turntable?.Dispose();
+            turntable = null;
+        }
+
         private void LateUpdate()
         {
+            if (title && page == Page.Home && outfit == null && solo && solo.Runner)
+            {
+                turntable ??= new OutfitPreview(solo.Runner, 0, solo.Outfit);
+                if (turntable.Texture)
+                {
+                    float t = Time.unscaledTime;
+                    turntable.Front();
+                    turntable.Turn(20 * Mathf.Sin(t * .86f));
+                    float phase = t % 7;
+                    turntable.Animate(phase < 1.75f ? RobotGesture.Wave : RobotGesture.Idle, phase);
+                }
+            }
+            else if (turntable != null) ReleasePreview();
             // 호스트가 경기를 끝내거나 연결이 끊긴 경우 결과 화면과 로비에 입력을 돌려준다.
             if (IsOpen && (!input || !input.isActiveAndEnabled)) Close();
         }
@@ -111,6 +140,7 @@ namespace WhoPutThatThere
         private void OnGUI()
         {
             if (!IsOpen) return;
+            focus.Begin((int)page + (outfit != null ? 10 : 0));
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
@@ -155,11 +185,23 @@ namespace WhoPutThatThere
             bool resume = false, practice, rooms, lab, editor;
             if (title)
             {
-                WindupBadge.Draw(24, 24);
+                if (turntable?.Texture)
+                {
+                    Panel(24, 24, 453, 538, Well, 28);
+                    GUI.DrawTexture(new Rect(112, 147, 280, 300), turntable.Texture);
+                    Panel(139, 447, 226, 5, Mint, 3);
+                    for (int j = 0; j < 5; ++j)
+                    {
+                        float y = 192 + j * 49 + Mathf.Sin(Time.unscaledTime * 2 + j) * 7;
+                        Panel(60, y, 9, 9, j % 2 == 0 ? Mint : Gold, 5);
+                        Panel(429, 599 - y, 9, 9, j % 2 == 0 ? Gold : Mint, 5);
+                    }
+                }
+                else WindupBadge.Draw(24, 24);
                 Text(24, 50, 452, 58, Copy.Title, 39, Gold);
-                Text(24, 109, 452, 38, TrialText.Title, 27, Paper);
+                Text(24, 109, 452, 38, UiLanguage.English ? "SKY FACTORY" : TrialText.Title, 27, Paper);
                 Text(24, 461, 452, 35, Copy.Motto, 21, Mint);
-                Text(24, 496, 452, 32, TrialText.Motto, 18, Paper);
+                Text(24, 496, 452, 32, UiLanguage.English ? "WPTT    /    0.27" : TrialText.Motto, 18, Paper);
                 Text(508, 24, 489, 47, Copy.Choose, 22, Paper, true);
                 practice = Mode(81, Copy.Solo, Copy.SoloHint, Gold);
                 rooms = Mode(172, Copy.Multi, solo.Steam?.Offered == true ?
@@ -197,7 +239,12 @@ namespace WhoPutThatThere
             bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, Well);
             bool quit = Button(start + total - item, bottom, item, Copy.Quit, Well);
             bool saved = Time.unscaledTime < savedUntil;
-            Text(start, bottom + (title ? 77 : 93), width * 2 + 16, 42,
+            if (!title && !multiplayer && Button(48, 505, 168, UiLanguage.T("타이틀 화면", "Title screen"), Well, true, 42))
+            {
+                title = true;
+                ReleasePreview();
+            }
+            Text(start + (!title && !multiplayer ? 174 : 0), bottom + (title ? 77 : 93), total - (!title && !multiplayer ? 174 : 0), 42,
                 saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
 
             if (resume) Close();
@@ -217,9 +264,10 @@ namespace WhoPutThatThere
                     else solo.Restart();
                 }
             }
-            else if (customize) outfit = new OutfitMenu(solo, font);
+            else if (customize) { ReleasePreview(); outfit = new OutfitMenu(solo, font); }
             else if (settings)
             {
+                language = UiLanguage.English;
                 preferences.ReadCurrent(cameraRig);
                 savedMix = (preferences.Volume, preferences.Music, preferences.Effects);
                 UpdateValues();
@@ -249,7 +297,9 @@ namespace WhoPutThatThere
 
         private void DrawSettings()
         {
-            Text(0, 25, 680, 56, Copy.Settings, 33, Gold);
+            Text(40, 25, 260, 56, Copy.Settings, 33, Gold);
+            if (Button(344, 31, 284, UiLanguage.English ? "Language    English" : "언어    한국어", Well, true, 44))
+                UiLanguage.English = !UiLanguage.English;
             int mouse = Stepper(86, Copy.Sensitivity, sensitivity, true);
             int sound = Stepper(152, Copy.Volume, volume, true);
             int song = Stepper(218, Copy.Music, music, true);
@@ -274,6 +324,7 @@ namespace WhoPutThatThere
             bool apply = Button(348, 579, 284, Copy.Apply, Mint);
             if (apply)
             {
+                UiLanguage.Save();
                 preferences.Save(cameraRig);
                 savedUntil = Time.unscaledTime + 2f;
             }
@@ -288,6 +339,7 @@ namespace WhoPutThatThere
         private void RestoreMix()
         {
             if (page != Page.Settings) return;
+            UiLanguage.English = language;
             (preferences.Volume, preferences.Music, preferences.Effects) = savedMix;
             preferences.ApplyMix();
         }
@@ -322,15 +374,18 @@ namespace WhoPutThatThere
         {
             const float x = 508, width = 488;
             var rect = new Rect(x, top, width, 79);
+            bool selected = focus.Visit(rect, true);
             bool hover = rect.Contains(Event.current.mousePosition);
             float y = top + (hover && GUIUtility.hotControl != 0 ? 3 : 0);
             Panel(x, top + 4, width, 79, Shade, 18);
             Panel(x, y, width, 79, hover ? Color.Lerp(color, Paper, .17f) : color, 18);
-            Text(x + 21, y + 6, 408, 35, caption, 23, color == Well ? Paper : Ink, true);
-            Text(x + 21, y + 41, 408, 29, description, 17, color == Well ? Paper : Ink, true);
-            Panel(x + 432, y + 21, 36, 36, Ink, 18);
-            Text(x + 432, y + 19, 36, 36, ">", 23, hover ? Gold : Paper);
-            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            Panel(x + 16, y + 15, 5, 48, color == Well ? Mint : Ink, 2);
+            Text(x + 32, y + 6, 394, 35, caption, 23, color == Well ? Paper : Ink, true);
+            Text(x + 32, y + 41, 394, 29, description, 17, color == Well ? Paper : Ink, true);
+            float lift = hover ? 3 * Mathf.Sin(8 * Time.unscaledTime) : 0;
+            Panel(x + 432 + lift, y + 21, 36, 36, Ink, 18);
+            Text(x + 432 + lift, y + 19, 36, 36, ">", 23, hover ? Gold : Paper);
+            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected) return false;
             solo.GetComponent<RaceAudio>()?.Select();
             return true;
         }
@@ -338,12 +393,13 @@ namespace WhoPutThatThere
         private bool Button(float x, float y, float width, string caption, Color color, bool active = true, float height = 65)
         {
             var rect = new Rect(x, y, width, height);
+            bool selected = focus.Visit(rect, active);
             bool hover = active && rect.Contains(Event.current.mousePosition);
             float offset = hover && GUIUtility.hotControl != 0 ? 3 : 0;
             Panel(x, y + 4, width, height, Shade, 17);
             Panel(x, y + offset, width, height, !active ? Well : hover ? Color.Lerp(color, Paper, .2f) : color, 17);
             Text(x, y + offset, width, height, caption, 21, !active ? Muted : color == Well ? Paper : Ink);
-            if (!active || !GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            if (!active || (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected)) return false;
             solo.GetComponent<RaceAudio>()?.Select();
             return true;
         }

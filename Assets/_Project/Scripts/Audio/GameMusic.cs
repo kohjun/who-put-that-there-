@@ -19,6 +19,7 @@ namespace WhoPutThatThere
         private float mix, accent;
         private double readyAt;
         private MusicPart current;
+        private CourseTheme tour;
         private bool started;
 
         internal static AudioClip Clip(MusicPart part) => Resources.Load<AudioClip>("Music/" + part);
@@ -73,12 +74,32 @@ namespace WhoPutThatThere
             if (!trial.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
             var room = !trial.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
             var part = Choose(trial.Clock.State, room?.State, room?.IsLab == true);
+            if (part == MusicPart.Run) SelectTour(room?.Layout?.Theme ?? CourseTheme.Sky);
             float gain = GamePreferences.MusicGain;
             if (!Application.isFocused) gain = 0;
             else if (room?.State == RoomState.Countdown) gain *= .28f;
             else if (pause && pause.IsOpen && part == MusicPart.Run) gain *= .45f;
             if (Time.unscaledTime < duckUntil) gain *= .52f;
             Tick(part, room?.BoostActive == true, gain, Time.unscaledDeltaTime, AudioSettings.dspTime);
+        }
+
+        // 32마디 테마는 기본 64마디 타악기와 같은 시작점에서 정확히 두 번 순환한다.
+        internal static AudioClip Tour(CourseTheme theme) =>
+            theme == CourseTheme.Sky ? Clip(MusicPart.Run) : Resources.Load<AudioClip>("Tours/" + theme);
+
+        internal void SelectTour(CourseTheme theme)
+        {
+            int run = (int)MusicPart.Run;
+            if (theme == tour || !voices[run]) return;
+            if (scheduled[run])
+            {
+                StopVoice(run);
+                StopVoice((int)MusicPart.Overtime);
+                started = false;
+            }
+            var music = Tour(theme);
+            tour = music ? theme : CourseTheme.Sky;
+            voices[run].clip = music ? music : Clip(MusicPart.Run);
         }
 
         internal void Tick(MusicPart part, bool boosted, float gain, float dt, double clock)
@@ -124,7 +145,8 @@ namespace WhoPutThatThere
                 if (scheduled[i]) voices[i].volume = level * Mathf.Sqrt(power[i]) *
                     (i == (int)MusicPart.Run ? 1 - accent * .1f : 1);
             int extra = (int)MusicPart.Overtime;
-            if (scheduled[extra]) voices[extra].volume = level * Mathf.Sqrt(power[(int)MusicPart.Run]) * accent;
+            if (scheduled[extra]) voices[extra].volume = level * Mathf.Sqrt(power[(int)MusicPart.Run]) * accent *
+                (tour == CourseTheme.Sky ? 1 : .73f);
         }
 
         private void StartVoice(int id)

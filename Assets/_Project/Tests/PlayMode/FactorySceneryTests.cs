@@ -58,6 +58,50 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(CourseTheme.Candy)]
+        [TestCase(CourseTheme.Clockwork)]
+        [TestCase(CourseTheme.Bubble)]
+        [TestCase(CourseTheme.Midnight)]
+        [TestCase(CourseTheme.Express)]
+        [TestCase(CourseTheme.Scrap)]
+        public void DistrictAnimatesWithoutCollidersAndYieldsToSkyFactory(CourseTheme theme)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Environment/SkyFactory.prefab");
+            var course = Object.Instantiate(prefab);
+            try
+            {
+                var horizon = course.transform.Find("07_Horizon");
+                using var motion = new SkyFactoryMotion(course.transform);
+                var map = OfficialCourses.Create(theme);
+                motion.Tick(0, false, map);
+                var district = course.transform.Find("CourseSkyline");
+                Assert.That(district, Is.Not.Null);
+                Assert.That(horizon.gameObject.activeSelf, Is.False);
+                Assert.That(district.GetComponentsInChildren<Collider>(true), Is.Empty);
+                var parts = district.GetComponentsInChildren<MeshFilter>();
+                Assert.That(parts.Length, Is.EqualTo(24));
+                Assert.That(parts.All(p => p.sharedMesh.vertexCount > 0), Is.True);
+                Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(2));
+                var hand = district.GetChild(0).GetChild(0);
+                var position = hand.localPosition;
+                var orientation = hand.localRotation;
+                motion.Tick(1, false, map);
+                Assert.That(hand.localPosition != position || hand.localRotation != orientation, Is.True);
+                motion.Tick(2, true, map);
+                Assert.That(district.gameObject.activeSelf, Is.False);
+                motion.Tick(3, false, map);
+                Assert.That(district.gameObject.activeSelf, Is.True);
+                motion.Tick(4, false);
+                Assert.That(!district || !district.gameObject.activeSelf, Is.True);
+                Assert.That(horizon.gameObject.activeSelf, Is.True);
+            }
+            finally
+            {
+                course.SetActive(false);
+                Object.Destroy(course);
+            }
+        }
+
         [Test]
         public void MorningSkyPreservesCustomScenesAndRestoresFog()
         {
@@ -96,7 +140,13 @@ namespace WhoPutThatThere.Tests
                 Assert.That(light, Is.Not.Null);
                 light.Tick(false);
                 Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+                var original = RenderSettings.skybox.GetVector("_Zenith");
+                light.Tick(false, CourseTheme.Midnight);
+                Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(1f));
+                Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.Not.EqualTo(original));
                 light.Tick(true);
+                Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(0f));
+                Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.EqualTo(original));
                 Assert.That(RenderSettings.fog, Is.False);
                 light.Restore();
                 Assert.That(RenderSettings.fog, Is.True);

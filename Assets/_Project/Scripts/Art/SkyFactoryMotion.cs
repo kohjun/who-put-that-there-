@@ -9,6 +9,9 @@ namespace WhoPutThatThere
         private readonly Transform horizon, launch;
         private readonly FactoryDocks docks;
         private readonly FactoryDaylight daylight;
+        private readonly Shader enamel;
+        private CourseTheme theme;
+        private CourseSkyline skyline;
         private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
         private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
         private readonly List<(Transform node, Vector3 basePoint)> steam = new List<(Transform, Vector3)>();
@@ -30,6 +33,9 @@ namespace WhoPutThatThere
             if (launch)
             {
                 docks = FactoryDocks.Create(launch, horizon);
+                var surface = launch.Find("LaunchPlaza/Deck");
+                if (surface && surface.TryGetComponent<MeshRenderer>(out var renderer) && renderer.sharedMaterial)
+                    enamel = renderer.sharedMaterial.shader;
                 daylight = FactoryDaylight.Create(lens, course);
             }
             foreach (Transform child in horizon.GetComponentsInChildren<Transform>())
@@ -45,14 +51,26 @@ namespace WhoPutThatThere
             }
         }
 
-        public void Tick(float time, bool building)
+        public void Tick(float time, bool building, CourseLayout layout = null)
         {
             // 쿼터뷰에서 공장과 구름이 설치 영역을 가리지 않게 한다.
-            if (horizon && horizon.gameObject.activeSelf == building) horizon.gameObject.SetActive(!building);
-            daylight?.Tick(building);
+            var next = layout?.Theme ?? CourseTheme.Sky;
+            if (next != theme)
+            {
+                skyline?.Dispose();
+                skyline = null;
+                theme = next;
+            }
+            bool original = theme == CourseTheme.Sky;
+            if (!building && !original && skyline == null && enamel && horizon)
+                skyline = new CourseSkyline(horizon.parent, enamel, theme);
+            bool showHorizon = !building && skyline == null;
+            if (horizon && horizon.gameObject.activeSelf != showHorizon) horizon.gameObject.SetActive(showHorizon);
+            skyline?.Tick(layout, time, !building);
+            daylight?.Tick(building, theme);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
-            docks?.Tick(time, !building && launch && launch.gameObject.activeSelf);
-            if (building) return;
+            docks?.Tick(time, showHorizon && launch && launch.gameObject.activeSelf);
+            if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)
             {
                 var (node, rest) = gears[i];
@@ -83,6 +101,9 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
+            skyline?.Dispose();
+            skyline = null;
+            theme = CourseTheme.Sky;
             daylight?.Restore();
             docks?.Tick(0, false);
             if (horizon) horizon.gameObject.SetActive(true);

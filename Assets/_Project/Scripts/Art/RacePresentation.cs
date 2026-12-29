@@ -34,7 +34,7 @@ namespace WhoPutThatThere
             if (!practice || !practice.Runner) return;
             if (!practice.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
             var room = !practice.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
-            factory.Tick(Time.time, room?.State == RoomState.Building);
+            factory.Tick(Time.time, room?.State == RoomState.Building, room?.Layout);
 
             bool running = room != null ? room.State == RoomState.Racing
                 : practice.enabled && practice.Clock.State != TrialClock.Stage.Ready;

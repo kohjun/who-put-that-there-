@@ -16,6 +16,7 @@ namespace WhoPutThatThere
         private readonly CourseDevices devices;
         private int predictedTick;
         private RunnerCorrection correction;
+        private readonly RunnerVisual[] visuals = new RunnerVisual[RoomSession.Capacity];
         private readonly PlayerMotor[] runners = new PlayerMotor[RoomSession.Capacity];
         private readonly Transform[] presentation = new Transform[RoomSession.Capacity];
         private readonly int[] respawns = new int[RoomSession.Capacity];
@@ -66,6 +67,7 @@ namespace WhoPutThatThere
                 runners[slot] = motor;
                 Spawn(slot);
                 var model = motor.GetComponentInChildren<RunnerVisual>();
+                visuals[slot] = model;
                 model.SetTint(RunnerColors.Get(member.Color));
                 model.SetOutfit(member.Outfit);
                 if (room.IsHost && slot != local)
@@ -126,6 +128,13 @@ namespace WhoPutThatThere
                 {
                     Remove(i);
                     continue;
+                }
+                if (!room.IsLab && visuals[i])
+                {
+                    var action = room.Gesture(i, out float age);
+                    if (member.Done)
+                        action = member.FinishPlace > 0 ? RobotGesture.Victory : RobotGesture.Defeat;
+                    visuals[i].Perform(action, age);
                 }
                 if (!updated) continue;
 
@@ -311,6 +320,7 @@ namespace WhoPutThatThere
                 runners[slot].gameObject.SetActive(false);
                 Object.Destroy(runners[slot].gameObject);
             }
+            visuals[slot] = null;
             runners[slot] = null;
             presentation[slot] = null;
         }
@@ -326,7 +336,11 @@ namespace WhoPutThatThere
                 runners[local].SetGrip(1, 1);
                 // 씬 전환 시 로봇 모델이 먼저 비활성화되더라도 원격 캐릭터 정리를 끝낸다.
                 var model = runners[local].GetComponentInChildren<RunnerVisual>(true);
-                if (model) model.ClearTint();
+                if (model)
+                {
+                    model.Perform(RobotGesture.Idle);
+                    model.ClearTint();
+                }
             }
             for (int i = 0; i < runners.Length; ++i) Remove(i);
         }

@@ -36,10 +36,22 @@ namespace WhoPutThatThere
         {
             var rect = new Rect(x, y, width, height);
             bool hover = active && rect.Contains(Event.current.mousePosition);
-            Color fill = !active ? Well : hover ? Color.Lerp(color, Paper, .2f) : color;
-            Box(x, y, width, height, fill, 13);
-            Text(x, y, width, height, text, size, !active ? Muted : color == Well || color == Ink ? Paper : Ink);
-            return active && GUI.Button(rect, GUIContent.none, GUIStyle.none);
+            float offset = hover && GUIUtility.hotControl != 0 ? 2 : 0;
+            Color fill = !active ? Well : hover ? Color.Lerp(color, Paper, .18f) : color;
+            float radius = Mathf.Min(15, height * .4f);
+            Box(x, y + 3, width, height, Shade, radius);
+            Box(x, y + offset, width, height, fill, radius);
+            Text(x, y + offset, width, height, text, size, !active ? Muted : color == Well || color == Ink ? Paper : Ink);
+            // 비활성 도구도 ID를 소비해야 편집 상태가 바뀐 프레임에 탭 클릭이 이웃 버튼으로 넘어가지 않는다.
+            bool previous = GUI.enabled;
+            GUI.enabled = previous && active;
+            try
+            {
+                if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+                build.GetComponent<RaceAudio>()?.Select();
+                return true;
+            }
+            finally { GUI.enabled = previous; }
         }
 
         private void DrawWorkshop(WorkshopControls lab)
@@ -62,12 +74,12 @@ namespace WhoPutThatThere
             // 1280 × 720 기준의 편집 화면. 좌측 도구함과 상하단 버튼을 월드 클릭에서 제외한다.
             Box(16, 16, 216, h - 32, Ink, 22);
             Text(22, 19, layout.IsCustom ? 102 : 204, 35, layout.IsCustom ? Copy.Editor : Copy.Lab, 19, Gold);
-            if (layout.IsCustom && Chip(128, 21, 94, 29, lab.SnapEnabled ? "연결 켬  G" : "연결 끔  G",
-                lab.SnapEnabled ? Mint : Well, !lab.SelectionHeld, 15)) lab.ToggleSnap();
-            bool devices = Chip(26, 55, 94, 31, "장치", lab.Tab == Palette.Devices ? Mint : Well);
-            bool tiles = Chip(128, 55, 94, 31, "지형", lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom);
-            bool structures = Chip(26, 90, 94, 31, "구조물", lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom);
-            bool decorations = Chip(128, 90, 94, 31, "장식", lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom);
+            if (layout.IsCustom && Chip(128, 21, 94, 29, lab.SnapEnabled ? UiLanguage.T("연결 켬  G", "Snap on  G") : UiLanguage.T("연결 끔  G", "Snap off  G"),
+                lab.SnapEnabled ? Mint : Well, !lab.SelectionHeld, 14)) lab.ToggleSnap();
+            bool devices = Chip(26, 55, 94, 31, UiLanguage.T("장치", "Devices"), lab.Tab == Palette.Devices ? Mint : Well);
+            bool tiles = Chip(128, 55, 94, 31, UiLanguage.T("지형", "Terrain"), lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom);
+            bool structures = Chip(26, 90, 94, 31, UiLanguage.T("구조물", "Structures"), lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom, UiLanguage.English ? 15 : 17);
+            bool decorations = Chip(128, 90, 94, 31, UiLanguage.T("장식", "Decor"), lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom);
             int selected = -1;
             if (lab.Selecting) DrawSelectionPanel(lab);
             else
@@ -78,7 +90,7 @@ namespace WhoPutThatThere
                 if (lab.Tab == Palette.Devices)
                 {
                     int pages = (lab.ToolCount + WorkshopControls.PageSize - 1) / WorkshopControls.PageSize;
-                    string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}    다음 장치  Tab";
+                    string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}{UiLanguage.T("    다음 장치  Tab", "    Next  Tab")}";
                     if (Chip(26, 422, 196, 39, page, Well)) lab.SwitchDevices();
                 }
                 else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
@@ -86,60 +98,61 @@ namespace WhoPutThatThere
                 {
                     bool decor = lab.Tab == Palette.Decorations;
                     Box(26, 385, 196, 76, Well, 13);
-                    Text(26, 392, 196, 29, decor ? "체크포인트는 평지 위에" : "연결 G   ·   1m 이내", 15, Gold);
-                    Text(26, 425, 196, 29, decor ? "바닥을 밟으면 복귀점" : "방향키로 조각 크기 변경", 14, Paper);
+                    Text(26, 392, 196, 29, decor ? UiLanguage.T("체크포인트는 평지 위에", "Use a flat deck") : UiLanguage.T("연결 G   ·   1m 이내", "G   Snap within 1 m"), 15, Gold);
+                    Text(26, 425, 196, 29, decor ? UiLanguage.T("바닥을 밟으면 복귀점", "Touch to set respawn") : UiLanguage.T("방향키로 조각 크기 변경", "Arrow keys resize"), 14, Paper);
                 }
             }
-            bool select = Chip(26, 474, 94, 45, "선택  V", lab.Selecting ? Gold : Well);
-            bool erase = Chip(128, 474, 94, 45, "지우개  X", lab.Erasing ? Red : Well);
-            bool undo = Chip(26, 528, 94, 45, "되돌리기", Well, lab.Edits.CanUndo, 16);
-            bool redo = Chip(128, 528, 94, 45, "다시 실행", Well, lab.Edits.CanRedo, 16);
+            bool select = Chip(26, 474, 94, 45, UiLanguage.T("선택  V", "Select  V"), lab.Selecting ? Gold : Well);
+            bool erase = Chip(128, 474, 94, 45, UiLanguage.T("지우개  X", "Erase  X"), lab.Erasing ? Red : Well);
+            bool undo = Chip(26, 528, 94, 45, UiLanguage.T("되돌리기", "Undo"), Well, lab.Edits.CanUndo, 16);
+            bool redo = Chip(128, 528, 94, 45, UiLanguage.T("다시 실행", "Redo"), Well, lab.Edits.CanRedo, 16);
             if (lab.Selecting)
                 Text(26, 584, 196, 42, "Ctrl+Z   /   Ctrl+Y", 15, Muted);
             else if (lab.TerrainTab)
             {
                 bool lower = Chip(26, 584, 42, 42, "−", Well, lab.Height > lab.MinimumHeight, 22);
-                Text(70, 584, 108, 42, $"높이 {lab.Height} m", 16, Mint);
+                Text(70, 584, 108, 42, $"{UiLanguage.T("높이 ", "Height ")}{lab.Height} m", 16, Mint);
                 bool raise = Chip(180, 584, 42, 42, "+", Well, lab.Height < CourseLayout.MaxHeight, 22);
                 if (lower || raise) lab.AdjustHeight(lower ? -1 : 1);
             }
-            else if (Chip(26, 584, 196, 42, "장치 모두 지우기", Well, layout.Devices.Count > 0))
+            else if (Chip(26, 584, 196, 42, UiLanguage.T("장치 모두 지우기", "Clear all devices"), Well, layout.Devices.Count > 0))
             {
                 var cleared = layout.Clone();
                 cleared.Devices.Clear();
                 lab.Replace(cleared, false);
             }
-            bool start = Chip(26, 641, 94, 46, "출발 위치", Well);
-            bool overview = Chip(128, 641, 94, 46, "전체 보기", Well);
+            bool start = Chip(26, 641, 94, 46, UiLanguage.T("출발 위치", "Start"), Well);
+            bool overview = Chip(128, 641, 94, 46, UiLanguage.T("전체 보기", "Overview"), Well);
 
             float bar = w - 707;
             Box(248, 16, w - 264, 70, Ink, 20);
             Text(264, 20, bar - 278, 34, layout.Name + (lab.Edits.Dirty ? " *" : ""), 16, Paper);
             Text(264, 49, bar - 278, 29,
+                UiLanguage.English ? $"Tiles {(layout.IsCustom ? layout.Tiles.Count.ToString() : "stock")}   ·   Devices {layout.Devices.Count}" :
                 $"조각 {(layout.IsCustom ? layout.Tiles.Count.ToString() : "기본")}    ·    장치 {layout.Devices.Count}", 15, Mint);
-            bool create = Chip(bar, 27, 104, 48, "새 맵", Well);
-            bool load = Chip(bar + 113, 27, 117, 48, "불러오기", Well);
-            bool save = Chip(bar + 239, 27, 106, 48, "저장", Mint);
-            bool play = Chip(bar + 354, 27, 167, 48, "F5   주행", Gold, true, 20);
-            bool leave = Chip(bar + 530, 27, 148, 48, "메인 메뉴", Well);
+            bool create = Chip(bar, 27, 104, 48, UiLanguage.T("새 맵", "New"), Well);
+            bool load = Chip(bar + 113, 27, 117, 48, UiLanguage.T("불러오기", "Open"), Well);
+            bool save = Chip(bar + 239, 27, 106, 48, UiLanguage.T("저장", "Save"), Mint);
+            bool play = Chip(bar + 354, 27, 167, 48, UiLanguage.T("F5   주행", "F5   Test run"), Gold, true, 20);
+            bool leave = Chip(bar + 530, 27, 148, 48, UiLanguage.T("메인 메뉴", "Main menu"), Well);
 
-            if (Chip(248, 94, 122, 36, build.Flying ? "비행 중  F" : "자유 비행  F", build.Flying ? Mint : Ink))
+            if (Chip(248, 94, 122, 36, build.Flying ? UiLanguage.T("비행 중  F", "Flying  F") : UiLanguage.T("자유 비행  F", "Fly  F"), build.Flying ? Mint : Ink))
                 build.ToggleFlight();
             if (layout.IsCustom)
             {
-                if (Chip(377, 94, 129, 36, $"색상  {Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming, 16)) lab.CycleTint();
+                if (Chip(377, 94, 129, 36, $"{UiLanguage.T("색상  ", "")}{Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming, 16)) lab.CycleTint();
                 bool sliced = !build.SingleLayer && !float.IsInfinity(build.Ceiling);
-                if (Chip(513, 94, 127, 36, "위층 숨김  H", sliced ? Mint : Ink)) build.ToggleLayers();
-                if (Chip(647, 94, 127, 36, "현재 층만  J", build.SingleLayer ? Mint : Ink)) build.ToggleLayers(true);
+                if (Chip(513, 94, 127, 36, UiLanguage.T("위층 숨김  H", "Cutaway  H"), sliced ? Mint : Ink)) build.ToggleLayers();
+                if (Chip(647, 94, 127, 36, UiLanguage.T("현재 층만  J", "One floor  J"), build.SingleLayer ? Mint : Ink)) build.ToggleLayers(true);
                 int lower = lab.AdjacentHeight(false), upper = lab.AdjacentHeight(true);
                 bool canJump = !lab.SelectionHeld && !lab.Transforming;
-                if (Chip(781, 94, 97, 36, lower == lab.Height ? "[   아래층" : $"[   {lower} m",
+                if (Chip(781, 94, 97, 36, lower == lab.Height ? UiLanguage.T("[   아래층", "[   Down") : $"[   {lower} m",
                     Ink, canJump && lower != lab.Height, 16)) lab.JumpLayer(false);
                 Box(885, 94, 175, 36, Well, 13);
                 Text(885, 94, 175, 36, $"{lab.Height} m   ·   PgUp / Dn", 15, Paper);
-                if (Chip(1067, 94, 97, 36, upper == lab.Height ? "위층   ]" : $"{upper} m   ]",
+                if (Chip(1067, 94, 97, 36, upper == lab.Height ? UiLanguage.T("위층   ]", "Up   ]") : $"{upper} m   ]",
                     Ink, canJump && upper != lab.Height, 16)) lab.JumpLayer(true);
-                if (Chip(w - 109, 94, 93, 36, mapOpen ? "지도 닫기" : "지도 열기", mapOpen ? Mint : Ink, true, 16))
+                if (Chip(w - 109, 94, 93, 36, mapOpen ? UiLanguage.T("지도 닫기", "Hide map") : UiLanguage.T("지도 열기", "Map"), mapOpen ? Mint : Ink, true, 16))
                     mapOpen = !mapOpen;
                 if (mapOpen) DrawMiniMap(layout);
             }
@@ -150,12 +163,13 @@ namespace WhoPutThatThere
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
-                    build.PickingExit ? $"{BuildText.Exit}   ·   입구 {build.Entrance.y:0.#}m" :
+                    build.PickingExit ? $"{BuildText.Exit}   ·   {UiLanguage.T("입구 ", "Entry ")}{build.Entrance.y:0.#}m" :
                     build.Kind == DeviceKind.TeleportPortal ? BuildText.Entry :
                     BuildText.Names[(int)build.Kind] + "    ·    " + Copy.DeviceHints[(int)build.Kind];
             }
             else if (build.SingleLayer && !lab.CurrentLevel.Used && lab.Hint == null && !lab.Transforming)
-                status = $"{lab.Height}m는 빈 층입니다. 조각을 놓거나 [ / ] 키로 다른 층을 찾아보세요.    ·    J 전체 층";
+                status = UiLanguage.English ? $"No pieces at {lab.Height} m. Place a piece or press [ / ] to change floors.    J   All floors" :
+                $"{lab.Height}m는 빈 층입니다. 조각을 놓거나 [ / ] 키로 다른 층을 찾아보세요.    ·    J 전체 층";
             Box(248, h - 100, w - 264, 84, Ink, 20);
             bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
             Text(260, h - 96, w - 288, 39, status, 18, invalid ? Red : Mint);
@@ -185,12 +199,12 @@ namespace WhoPutThatThere
             if (!tile.IsBarrier)
             {
                 if (Chip(26, 384, 38, 36, "−", Well, tile.Breadth > 2, 22)) lab.Resize(-2, 0);
-                Text(64, 384, 120, 36, $"가로 {tile.Breadth} m", 16, Gold);
+                Text(64, 384, 120, 36, $"{UiLanguage.T("가로 ", "Width ")}{tile.Breadth} m", 16, Gold);
                 if (Chip(184, 384, 38, 36, "+", Well, tile.Breadth < CourseTile.MaxSpan, 22)) lab.Resize(2, 0);
             }
-            else Text(26, 384, 196, 36, $"고정 높이 {tile.BarrierHeight:0.0} m", 15, Muted);
+            else Text(26, 384, 196, 36, $"{UiLanguage.T("고정 높이 ", "Fixed height ")}{tile.BarrierHeight:0.0} m", 15, Muted);
             if (Chip(26, 425, 38, 36, "−", Well, tile.Length > tile.MinLength, 22)) lab.Resize(0, -2);
-            Text(64, 425, 120, 36, $"길이 {tile.Length} m", 16, Gold);
+            Text(64, 425, 120, 36, $"{UiLanguage.T("길이 ", "Length ")}{tile.Length} m", 16, Gold);
             if (Chip(184, 425, 38, 36, "+", Well, tile.Length < CourseTile.MaxSpan, 22)) lab.Resize(0, 2);
         }
 
@@ -220,7 +234,8 @@ namespace WhoPutThatThere
                 }
                 else DeviceIcons.Draw(new Rect(31, center - 20, 40, 40), (DeviceKind)i);
             }
-            Text(74, center - 19, 146, 21, Copy.Keys[key] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
+            string name = lab.TerrainTab ? Copy.TileLabel(tile) : BuildText.Names[i];
+            Text(74, center - 19, 146, 21, Copy.Keys[key] + "  " + name,
                 15, chosen || hover ? Ink : Paper);
             Text(74, center, 146, 19, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
                 12, chosen || hover ? Ink : Muted);
@@ -316,51 +331,63 @@ namespace WhoPutThatThere
             bool saving = dialog == Dialog.Save;
             string title = dialog switch
             {
-                Dialog.Exit => "저장하지 않은 변경이 있습니다",
-                Dialog.New => "시작할 맵 선택",
-                Dialog.Replace => $"{saveSlot + 1}번 슬롯을 덮어쓸까요?",
-                Dialog.Load => "내 맵 불러오기",
-                _ => "내 맵 저장"
+                Dialog.Exit => UiLanguage.T("저장하지 않은 변경이 있습니다", "You have unsaved changes"),
+                Dialog.New => UiLanguage.T("시작할 맵 선택", "Choose a starting map"),
+                Dialog.Replace => UiLanguage.English ? $"Overwrite slot {saveSlot + 1}?" :
+                $"{saveSlot + 1}번 슬롯을 덮어쓸까요?",
+                Dialog.Load => UiLanguage.T("내 맵 불러오기", "Load a map"),
+                _ => UiLanguage.T("내 맵 저장", "Save your map")
             };
             Text(x, y + 20, 796, 60, title, 28, Gold);
-            if (Chip(x + 300, y + 420, 196, 52, "취소   Esc", Well)) { CloseDialog(); return; }
+            if (Chip(x + 300, y + 420, 196, 52, UiLanguage.T("취소   Esc", "Cancel   Esc"), Well)) { CloseDialog(); return; }
             if (dialog == Dialog.Exit || dialog == Dialog.Replace)
             {
                 bool exit = dialog == Dialog.Exit;
-                Text(x, y + 132, 796, 66, exit ? "저장 후 메인 메뉴로 돌아갈 수 있어요." : shelf.Labels[saveSlot], 21, Paper);
-                if (Chip(x + 168, y + 252, 460, 55, exit ? "저장 화면 열기" : "덮어쓰기", Mint))
+                Text(x, y + 132, 796, 66, exit ? UiLanguage.T("저장 후 메인 메뉴로 돌아갈 수 있어요.", "Save your changes before returning to the main menu.") : shelf.Labels[saveSlot], 21, Paper);
+                if (Chip(x + 168, y + 252, 460, 55, exit ? UiLanguage.T("저장 화면 열기", "Open save menu") : UiLanguage.T("덮어쓰기", "Overwrite"), Mint))
                 {
                     if (exit) RequestSave();
                     else Save(lab, true);
                 }
-                else if (exit && Chip(x + 168, y + 322, 460, 55, "저장하지 않고 나가기", Red)) lab.Exit();
+                else if (exit && Chip(x + 168, y + 322, 460, 55, UiLanguage.T("저장하지 않고 나가기", "Leave without saving"), Red)) lab.Exit();
                 return;
             }
             if (dialog == Dialog.New)
             {
-                Text(x, y + 90, 796, 48, "기존 편집은 되돌릴 수 있습니다. 저장한 파일은 유지됩니다.", 18, Paper);
-                if (Chip(x + 47, y + 143, 226, 76, CourseRoutes.ClimbName, Gold)) Replace(lab, CourseRoutes.Climb());
-                if (Chip(x + 285, y + 143, 226, 76, CourseRoutes.DescentName, Gold)) Replace(lab, CourseRoutes.Descent());
-                if (Chip(x + 523, y + 143, 226, 76, CourseRoutes.StraightName, Gold)) Replace(lab, CourseRoutes.Straight());
-                if (Chip(x + 47, y + 233, 226, 76, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
-                if (Chip(x + 285, y + 233, 226, 76, Copy.Template, Mint)) Replace(lab, CourseLayout.Template());
-                if (Chip(x + 523, y + 233, 226, 76, Copy.Festival, Mint)) Replace(lab, CourseLayout.Festival());
-                if (Chip(x + 47, y + 323, 226, 76, Copy.Sky, Well)) Replace(lab, new CourseLayout());
-                if (Chip(x + 285, y + 323, 226, 76, CourseRoutes.TowerName, Gold)) Replace(lab, CourseRoutes.Tower());
-                if (Chip(x + 523, y + 323, 226, 76, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
-                if (Chip(x + 47, y + 420, 226, 52, "맵 코드 복사", Mint))
+                Text(x, y + 78, 796, 38, UiLanguage.T("새 코스도 원래대로 되돌릴 수 있어요. 저장 파일은 그대로 유지됩니다.",
+                    "You can undo a course change. Saved files are kept."), 17, Paper);
+                for (int i = 0; i < OfficialCourses.Count; i++)
+                {
+                    var theme = (CourseTheme)(i + 1);
+                    if (Chip(x + 47 + (i % 3) * 238, y + 123 + (i / 3) * 55, 226, 48,
+                        UiLanguage.T(OfficialCourses.Name(theme), OfficialCourses.EnglishName(theme)), Mint))
+                    {
+                        Replace(lab, OfficialCourses.Create(theme));
+                        return;
+                    }
+                }
+                if (Chip(x + 47, y + 247, 226, 46, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Gold)) Replace(lab, CourseRoutes.Climb());
+                if (Chip(x + 285, y + 247, 226, 46, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Gold)) Replace(lab, CourseRoutes.Descent());
+                if (Chip(x + 523, y + 247, 226, 46, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Gold)) Replace(lab, CourseRoutes.Straight());
+                if (Chip(x + 47, y + 301, 226, 46, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
+                if (Chip(x + 285, y + 301, 226, 46, Copy.Template, Mint)) Replace(lab, CourseLayout.Template());
+                if (Chip(x + 523, y + 301, 226, 46, Copy.Festival, Mint)) Replace(lab, CourseLayout.Festival());
+                if (Chip(x + 47, y + 355, 226, 46, Copy.Sky, Well)) Replace(lab, new CourseLayout());
+                if (Chip(x + 285, y + 355, 226, 46, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Gold)) Replace(lab, CourseRoutes.Tower());
+                if (Chip(x + 523, y + 355, 226, 46, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
+                if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("맵 코드 복사", "Copy map code"), Mint))
                 {
                     if (lab.Edits.TryExport(out string code))
                     {
                         GUIUtility.systemCopyBuffer = code;
-                        ShowNotice("맵 코드를 복사했습니다. 친구에게 그대로 붙여넣어 보내세요.");
+                        ShowNotice(UiLanguage.T("맵 코드를 복사했습니다. 친구에게 그대로 붙여넣어 보내세요.", "Map code copied. Paste it into a message to a friend."));
                     }
-                    else ShowNotice("지금 만든 맵을 F5로 완주한 뒤 코드를 복사하세요.");
+                    else ShowNotice(UiLanguage.T("지금 만든 맵을 F5로 완주한 뒤 코드를 복사하세요.", "Press F5 and finish this map to copy its code."));
                 }
-                if (Chip(x + 523, y + 420, 226, 52, "코드 붙여넣기", Mint))
+                if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("코드 붙여넣기", "Paste code"), Mint))
                 {
                     if (CourseWorkshop.TryReadCode(GUIUtility.systemCopyBuffer, out var decoded)) Replace(lab, decoded);
-                    else ShowNotice("클립보드에 올바른 WPTT4- 맵 코드가 없습니다.");
+                    else ShowNotice(UiLanguage.T("클립보드에 올바른 WPTT4- 또는 WPTT5- 맵 코드가 없습니다.", "Copy a valid WPTT4- or WPTT5- map code first."));
                 }
                 return;
             }
@@ -373,10 +400,10 @@ namespace WhoPutThatThere
                 courseName = GUI.TextField(new Rect(x + 50, y + 83, 696, 52), courseName,
                     CourseLayout.MaxNameLength, nameField);
             }
-            Text(x, y + 137, 796, 40, saving ? "맵 이름을 입력하고 저장할 슬롯을 선택하세요." :
-                "불러온 뒤에도 이전 편집으로 되돌릴 수 있습니다.", 17, Paper);
-            if (Chip(x + 47, y + 420, 226, 52, "이전 6개", Well)) shelf.Turn(-1);
-            if (Chip(x + 523, y + 420, 226, 52, "다음 6개", Well)) shelf.Turn(1);
+            Text(x, y + 137, 796, 40, saving ? UiLanguage.T("맵 이름을 입력하고 저장할 슬롯을 선택하세요.", "Name your map and choose a save slot.") :
+                UiLanguage.T("불러온 뒤에도 이전 편집으로 되돌릴 수 있습니다.", "You can undo loading and return to your edits."), 17, Paper);
+            if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("이전 6개", "Previous 6"), Well)) shelf.Turn(-1);
+            if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("다음 6개", "Next 6"), Well)) shelf.Turn(1);
             for (int j = 0; j < CourseShelf.PageSize; j++)
             {
                 int i = shelf.First + j;
@@ -410,7 +437,8 @@ namespace WhoPutThatThere
                 return;
             }
             CloseDialog();
-            ShowNotice($"{saveSlot + 1}번 슬롯에 저장했습니다. 방을 만들고 ‘맵 선택’에서 불러오세요.");
+            ShowNotice(UiLanguage.English ? $"Saved to slot {saveSlot + 1}. Create a room and choose this map in the lobby." :
+                $"{saveSlot + 1}번 슬롯에 저장했습니다. 방을 만들고 ‘맵 선택’에서 불러오세요.");
         }
     }
 }

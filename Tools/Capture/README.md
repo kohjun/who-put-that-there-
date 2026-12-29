@@ -1,0 +1,24 @@
+# Who Put That There? 플레이 촬영
+
+Unity Editor의 PlayMode 전용 촬영 도구다. 플레이어 빌드나 계정 로그인이 필요 없다. 원본은 게임 카메라의 실제 URP 렌더링이고, 한글 상태와 순위 표식은 별도 파일로 합성한다. 영상에 나오는 로봇 세 명은 사람이 직접 플레이한 온라인 매치가 아니다. 실제 로컬 호스트와 클라이언트 두 명이 장치를 설치하고, 이후 미리 정한 이동 입력을 호스트 시뮬레이션에 넣는다. 컷 사이에 시작 위치와 카메라가 바뀐다.
+
+## 촬영 절차
+
+1. 저장소 루트의 SETUP.md에 따라 Sky Factory 씬과 프리팹을 생성하고 Validate Project를 통과한다.
+2. 이 폴더의 FactoryReel.cs를 Assets/_Project/Tests/PlayMode/에 임시 복사한다. Unity의 Window > General > Test Runner > PlayMode에서 FactoryReel의 CaptureProgrammedPlay만 실행한다. Linux 무인 실행 시 Xvfb와 OpenGL Core를 지원하는 그래픽 드라이버가 필요하다. Unity 실행 옵션으로 `-force-glcore -screen-width 1280 -screen-height 720`을 사용한다. `-nographics`에서는 촬영할 수 없다.
+3. 완료 후 임시로 복사한 스크립트를 Unity Project 창에서 제거한다. 촬영 원본과 투영 좌표, 실제 순위 등은 저장소 루트 TestResults/Capture/raw와 frames.txt에 남는다. 재촬영하면 같은 이름의 파일은 덮어쓴다.
+4. Python 3.10 이상, Pillow 10 이상과 ffmpeg가 있는 환경에서 아래 명령을 저장소 루트 기준으로 실행한다. 첫 명령은 게임의 한글 폰트로 촬영용 표식을 입히며 원본을 유지한다. 두 번째 명령은 30Hz 주행을 초당 24프레임으로 재생하는 무음 영상이다.
+
+```sh
+python3 Tools/Capture/Caption.py TestResults/Capture
+ffmpeg -framerate 24 -start_number 0 -i TestResults/Capture/film/%04d.jpg -frames:v 283 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/WhoPutThatThere.mp4
+```
+
+| 프레임 | 컷 | 대표 사진 |
+| --- | --- | --- |
+| 0–47 | 설치 미리보기와 호스트의 설치 확정 | 01_Build, 01_Placed |
+| 48–103 | 주자가 자신의 회전 망치에 맞는 순간과 직후 | 02_Contact, 02_Impact |
+| 104–162 | 결승 지점 주행과 세 명의 순위, 승리 동작 | 03_Gate, 03_Sprint, 03_Leaders, 03_Cheer |
+| 163–282 | 추가 공식 코스 여섯 곳을 각 20프레임씩 촬영 | 04_Candy ~ 09_Scrap |
+
+사진은 1600×900, 영상 프레임은 960×540이며 JPEG 품질은 97이다. 비어 있는 사진, 망치 미피격, 완주자 수 불일치, 접속 시간 초과는 테스트 실패로 기록한다. 촬영용 오버레이는 게임 HUD 검증을 대신하지 않는다.

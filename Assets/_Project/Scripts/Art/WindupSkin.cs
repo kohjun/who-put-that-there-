@@ -15,8 +15,8 @@ namespace WhoPutThatThere
 
         public bool Ready => joints?.Length == 15 && pivots?.Length == joints.Length &&
             frame && suit && frameFar && suitFar && visor && mark && signal &&
-            paint && enamel && ink && honey && lamp && eyes?.Length == RoomOutfit.EyeCount &&
-            hats?.Length == RoomOutfit.HeadCount && patches?.Length == RoomOutfit.SuitCount &&
+            paint && enamel && ink && honey && lamp && eyes?.Length == 3 &&
+            hats?.Length == 4 && patches?.Length == 3 &&
             eyes[0] && eyes[1] && eyes[2] && hats[1] && hats[2] && hats[3] && patches[1] && patches[2];
     }
 }

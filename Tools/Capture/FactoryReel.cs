@@ -1,0 +1,396 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Globalization;
+using System.IO;
+using System.Threading;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.Rendering;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+using Object = UnityEngine.Object;
+
+namespace WhoPutThatThere.Tests
+{
+    // 요청한 실행에서만 PlayMode 테스트 어셈블리에 복사한다. 다른 테스트와 배포본에는 포함되지 않는다.
+    // 호스트 판정과 모터, 프리팹은 게임 그대로 사용한다. 컷마다 로봇의 출발 위치와 촬영 카메라만 지정한다.
+    public sealed class FactoryReel
+    {
+        private const string PathInProject = "Assets/_Project/Scenes/SkyFactory.unity";
+        private const string Folder = "TestResults/Capture";
+        private const float Step = NetworkRace.Step;
+        private Scene loaded, previous;
+        private int oldRate, frame;
+        private Camera lens;
+        private PlayerMotor runner;
+        private RaceCourse course;
+        private BuildController tool;
+        private SkyFactoryMotion sky;
+        private NetworkRace race;
+        private RoomSession room, mint, iris;
+        private DeviceSignals signals;
+        private RaceParticles particles;
+        private StreamWriter info;
+        private readonly Surface film = new Surface(960, 540);
+        private readonly Surface still = new Surface(1600, 900);
+
+        // WaitForEndOfFrame은 에디터 무인 모드에서 호출되지 않는다. 동일한 URP 카메라를 명시적으로 렌더한다.
+        private sealed class Surface : IDisposable
+        {
+            private readonly int width, height;
+            private RenderTexture target;
+            private Texture2D image;
+
+            public Surface(int w, int h) { width = w; height = h; }
+
+            public void Save(Camera camera, string file)
+            {
+                if (!target)
+                {
+                    target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
+                    image = new Texture2D(width, height, TextureFormat.RGB24, false);
+                }
+                var previousTarget = camera.targetTexture;
+                var active = RenderTexture.active;
+                try
+                {
+                    camera.targetTexture = target;
+                    camera.Render();
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                    image.Apply(false, false);
+                    var bytes = image.EncodeToJPG(97);
+                    File.WriteAllBytes(Folder + "/raw/" + file + ".jpg", bytes);
+                    if (width > 1000)
+                    {
+                        // 검은 화면이나 빈 하늘을 정상적인 사진으로 보고하지 않는다.
+                        float min = 1, max = 0;
+                        for (int x = 3; x < width; x += 27)
+                        for (int y = 4; y < height; y += 23)
+                        {
+                            float light = image.GetPixel(x, y).grayscale;
+                            min = Mathf.Min(min, light);
+                            max = Mathf.Max(max, light);
+                        }
+                        Assert.That(max - min, Is.GreaterThan(.16f), file + " 빈 화면");
+                    }
+                }
+                finally
+                {
+                    camera.targetTexture = previousTarget;
+                    RenderTexture.active = active;
+                }
+            }
+
+            public void Dispose()
+            {
+                if (target) { target.Release(); Object.Destroy(target); }
+                if (image) Object.Destroy(image);
+            }
+        }
+
+        private void OnLoaded(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.path != PathInProject) return;
+            loaded = scene;
+            SceneManager.SetActiveScene(loaded);
+            foreach (var root in loaded.GetRootGameObjects())
+            {
+                if (root.TryGetComponent<SoloTrial>(out var solo))
+                {
+                    // 전용 호스트가 같은 모터를 제어하므로 연습 입력과 자동 재시작을 함께 진행하지 않는다.
+                    runner = solo.Runner;
+                    course = solo.Course;
+                    runner.GetComponent<LocalPlayerInput>().enabled = false;
+                    root.SetActive(false);
+                }
+                if (root.TryGetComponent<Camera>(out var camera) && camera.name == "RaceCamera")
+                {
+                    lens = camera;
+                    lens.enabled = false;
+                    lens.GetComponent<RaceCamera>().enabled = false;
+                    lens.GetComponent<AudioListener>().enabled = false;
+                    lens.aspect = 16f / 9f;
+                }
+            }
+        }
+
+        private void View(Vector3 eye, Vector3 target, float fov)
+        {
+            lens.orthographic = false;
+            lens.fieldOfView = fov;
+            lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye));
+        }
+
+        private string Project(Vector3 position)
+        {
+            var uv = lens.WorldToViewportPoint(position);
+            return FormattableString.Invariant($"{uv.x:F5},{1 - uv.y:F5}");
+        }
+
+        // 원본 프레임 옆에 표시용 데이터를 따로 둔다. 순위는 실제 게임의 RaceOrder 계산을 쓴다.
+        private void Record(string cut, string name = null, string detail = "")
+        {
+            void Save(Surface surface, string id)
+            {
+                surface.Save(lens, id);
+                info.WriteLine(id + "\t" + cut + "\t" + detail);
+                info.Flush();
+            }
+            Save(film, "film/" + frame++.ToString("D4", CultureInfo.InvariantCulture));
+            if (name != null) Save(still, name);
+        }
+
+        private void WaitFor(Func<bool> ready)
+        {
+            var timer = System.Diagnostics.Stopwatch.StartNew();
+            while (!ready())
+            {
+                room.Poll(.001);
+                mint.Poll(.001);
+                iris?.Poll(.001);
+                if (timer.ElapsedMilliseconds > 5000) Assert.Fail("촬영용 로컬 방 대기 시간 초과 " + room.State);
+                Thread.Sleep(1);
+            }
+        }
+
+        private void SetUpRoom()
+        {
+            Physics.SyncTransforms();
+            var field = SkyBuildField.Read(course);
+            var specs = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < specs.Length; ++i) specs[i] = DeviceSpec.Default((DeviceKind)i);
+            RoomSession Open(int hat, int eyes, int suit)
+            {
+                var s = new RoomSession(27);
+                s.ConfigureBuild(field, specs);
+                s.SelectOutfit(RoomOutfit.Encode(hat, eyes, suit));
+                return s;
+            }
+            room = Open(1, 0, 2);
+            room.Host("귤이", 0, 0);
+            mint = Open(4, 1, 3);
+            mint.Join("민트", 5, room.Port);
+            WaitFor(() => mint.State == RoomState.Lobby);
+            iris = Open(6, 3, 5);
+            iris.Join("보라", 10, room.Port);
+            WaitFor(() => iris.State == RoomState.Lobby && mint.Count == 3);
+            mint.ToggleReady();
+            iris.ToggleReady();
+            WaitFor(() => room.CanStart);
+            room.StartMatch();
+            WaitFor(() => iris.State == RoomState.Building && mint.State == RoomState.Building);
+        }
+
+        [UnityTest, NUnit.Framework.Timeout(900000)]
+        public IEnumerator CaptureProgrammedPlay()
+        {
+            Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
+                "그래픽 장치를 제공하는 Unity 에디터에서 실행하세요.");
+            oldRate = Time.captureFramerate;
+            Time.captureFramerate = RoomSession.TickRate;
+            previous = SceneManager.GetActiveScene();
+            SceneManager.sceneLoaded += OnLoaded;
+            yield return SceneManager.LoadSceneAsync(PathInProject, LoadSceneMode.Additive);
+            SceneManager.sceneLoaded -= OnLoaded;
+            Assert.That(lens && runner && course, Is.True);
+            Directory.CreateDirectory(Folder + "/raw/film");
+            info = new StreamWriter(Folder + "/frames.txt", false, new System.Text.UTF8Encoding(false));
+            sky = new SkyFactoryMotion(course.transform, lens);
+            signals = new DeviceSignals(course.transform);
+            particles = new RaceParticles(course.transform, course.GetComponentInChildren<MeshRenderer>().sharedMaterial);
+            SetUpRoom();
+            using var devices = new CourseDevices(room);
+            tool = lens.gameObject.AddComponent<BuildController>();
+            tool.enabled = false;
+            tool.Configure(room, lens, null);
+            tool.Select(Array.IndexOf(room.Players[0].Cards, DeviceKind.RotatingHammer));
+            mint.Place(DeviceKind.JumpPad, -6, 30, 0, 0, 0);
+            iris.Place(DeviceKind.IceFloor, 6, 30, 0, 0, 0);
+            WaitFor(() => !mint.BuildPending && !iris.BuildPending);
+            devices.AddApproved();
+            for (int f = 0; f < 48; ++f)
+            {
+                float t = Mathf.SmoothStep(0, 1, f / 47f);
+                sky.Tick(f * Step, true);
+                View(new Vector3(-4 + 5 * t, 9 - 3 * t, 21 + 1.5f * t),
+                    new Vector3(0, .3f, 30), 55);
+                if (f < 36)
+                {
+                    float x = Mathf.SmoothStep(-3, 0, Mathf.Clamp01(f / 23f));
+                    Assert.That(tool.AimAt(new Vector3(x, 0, 30), f == 35), Is.True, tool.Reason);
+                    if (f == 35) devices.AddApproved();
+                }
+                yield return null;
+                Record("Build", f == 30 ? "01_Build" : f == 43 ? "01_Placed" : null,
+                    Project(tool.Target) + "\t" + room.Players[0].Credits + "\t" +
+                    RoomSession.DeviceCost(DeviceKind.RotatingHammer) + "\t" + (f < 35 ? "preview" : "placed"));
+            }
+            tool.ClearPreview();
+            Assert.That(room.Devices[room.Devices.Count - 1].Kind, Is.EqualTo(DeviceKind.RotatingHammer));
+            room.SkipBuild();
+            mint.SkipBuild();
+            iris.SkipBuild();
+            WaitFor(() => mint.State == RoomState.Countdown && iris.State == RoomState.Countdown);
+            room.Poll(RoomSession.CountdownDuration);
+            WaitFor(() => mint.State == RoomState.Racing && iris.State == RoomState.Racing);
+            race = new NetworkRace(room, course, runner, devices);
+            yield return Hammer();
+            yield return FinalStretch();
+            race.Dispose();
+            race = null;
+            signals.Clear();
+            particles.Clear();
+            yield return Explore();
+        }
+
+        private int move;
+
+        private void Drive(bool sprint)
+        {
+            // 대기실, 장치 승인, 카운트다운은 실제 루프백으로 동기화한다.
+            // 촬영 중에는 벽시계와 무관하게 원격 슬롯에도 한 틱씩 같은 이동 명령을 넣는다.
+            move++;
+            for (int i = 1; i < 3; ++i)
+                Assert.That(room.Players[i].Enqueue(new MoveInput(move, 0, 1,
+                    sprint ? MoveButtons.Sprint : MoveButtons.None)), Is.True);
+            race.Simulate(new PlayerCommand(Vector3.forward, sprint, false, false), false);
+            // 완주한 로봇의 승리 동작도 일반 주행과 같은 경로로 반영한다.
+            race.Synchronize();
+            race.Interpolate(Step);
+            sky.Tick(frame * Step, false);
+        }
+
+        private void Locate(int slot, float x, float z) =>
+            race.Runner(slot).Respawn(new Vector3(x, .03f, z), Quaternion.identity);
+
+        private IEnumerator Hammer()
+        {
+            Locate(0, 2.2f, 26.5f);
+            Locate(1, -2.8f, 26.9f);
+            Locate(2, -4.3f, 25.7f);
+            Physics.SyncTransforms();
+            int hit = -1;
+            for (int i = 0; i < 56; ++i)
+            {
+                Drive(false);
+                if (hit < 0 && runner.IsStunned) hit = i;
+                Vector3 center = Vector3.Lerp(new Vector3(0, 1, 30),
+                    runner.transform.position + Vector3.up, .63f);
+                float t = i / 55f;
+                View(center + new Vector3(4.3f - t * 2.4f, 2.1f, 5.1f), center, 41);
+                signals.Tick(room, lens.transform, Step);
+                yield return null;
+                int age = hit < 0 ? -1 : i - hit;
+                string name = age == 0 ? "02_Contact" : age == 4 ? "02_Impact" : null;
+                Record("Impact", name, age.ToString(CultureInfo.InvariantCulture));
+            }
+            Assert.That(hit, Is.GreaterThanOrEqualTo(0), "회전 망치 피격 없음");
+        }
+
+        private IEnumerator FinalStretch()
+        {
+            // 결승 앞 7m 구간부터 다시 시작. 완주 순서, 정지와 점수는 실제 모터와 경기 판정에 맡긴다.
+            Locate(0, 0, 106.15f);
+            Locate(1, 2.15f, 105.35f);
+            Locate(2, -2.15f, 104.5f);
+            Physics.SyncTransforms();
+            signals.Clear();
+            int finishers = 0;
+            for (int i = 0; i < 59; ++i)
+            {
+                Drive(true);
+                if (room.FinishCount > finishers)
+                {
+                    finishers = room.FinishCount;
+                    particles.Celebrate(race.Runner(finishers - 1).transform.position + Vector3.up * .5f, 3);
+                }
+                particles.Tick(Step);
+                if (i < 15)
+                {
+                    var look = new Vector3(0, 1.65f, runner.transform.position.z);
+                    View(look + new Vector3(.8f, .9f, -6.2f), look, 51);
+                }
+                else
+                {
+                    var look = new Vector3(0, 1.3f, runner.transform.position.z);
+                    float zoom = Mathf.SmoothStep(40, 35, (i - 24) / 34f);
+                    View(look + new Vector3(1.1f - (i - 15) * .047f, .93f, 6.1f), look, zoom);
+                }
+                yield return null;
+                string status = "";
+                for (int k = 0; k < 3; ++k)
+                {
+                    var p = room.Players[k];
+                    status += (k == 0 ? "" : "\t") + string.Join(",",
+                        Project(race.Runner(k).transform.position + Vector3.up * 2.15f),
+                        RaceOrder.Position(room, k), p.Name, p.FinishPlace);
+                }
+                Record("Leaders", i == 8 ? "03_Gate" : i == 18 ? "03_Sprint" :
+                    i == 34 ? "03_Leaders" : i == 49 ? "03_Cheer" : null, status);
+            }
+            Assert.That(room.FinishCount, Is.EqualTo(3), "세 주자가 모두 완주해야 합니다.");
+        }
+
+        private IEnumerator Explore()
+        {
+            using var terrain = new CourseTerrain(course);
+            for (int index = 1; index <= OfficialCourses.Count; ++index)
+            {
+                var theme = (CourseTheme)index;
+                var route = OfficialCourses.Create(theme);
+                using var lab = new RoomSession();
+                Assert.That(lab.StartLab(route, out var reason), Is.True, reason);
+                terrain.Apply(lab.Layout);
+                lab.SetLabPlaying(true);
+                using var local = new NetworkRace(lab, course, runner);
+                Physics.SyncTransforms();
+                // 교체 직후에는 직전 코스의 프리팹이 아직 파괴 대기 중일 수 있다.
+                sky.Tick(frame * Step, false, lab.Layout);
+                yield return null;
+                for (int i = 0; i < 20; ++i)
+                {
+                    float t = i / 19f;
+                    local.Simulate(new PlayerCommand(Vector3.forward, true, false, false), false);
+                    sky.Tick(frame * Step, false, lab.Layout);
+                    terrain.Animate(frame * Step);
+                    var spawn = course.Spawn.position;
+                    if (theme == CourseTheme.Clockwork)
+                        View(new Vector3(-34 + t * 10, 56, -39),
+                            new Vector3(15, 31, 15), 56);
+                    else if (theme == CourseTheme.Scrap)
+                        View(new Vector3(-36 + t * 17, 56, -9),
+                            new Vector3(2, 22, 40), 57);
+                    else
+                        View(spawn + new Vector3(-18f + t * 12, 17 - t * 3, 3 + t * 8),
+                            spawn + new Vector3(0, 1, 29 + t * 4), 56);
+                    yield return null;
+                    Record("Tour", i == 11 ? "0" + (index + 3) + "_" + theme : null,
+                        OfficialCourses.Name(theme) + "\t" + OfficialCourses.EnglishName(theme));
+                }
+            }
+        }
+
+        [UnityTearDown]
+        public IEnumerator Restore()
+        {
+            Time.captureFramerate = oldRate;
+            SceneManager.sceneLoaded -= OnLoaded;
+            info?.Dispose();
+            room?.Dispose();
+            mint?.Dispose();
+            iris?.Dispose();
+            race?.Dispose();
+            signals?.Dispose();
+            particles?.Dispose();
+            sky?.Dispose();
+            film.Dispose();
+            still.Dispose();
+            if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
+            if (loaded.IsValid() && loaded.isLoaded)
+                yield return SceneManager.UnloadSceneAsync(loaded);
+        }
+    }
+}
+#endif
