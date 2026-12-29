@@ -19,7 +19,8 @@ namespace WhoPutThatThere
         public static FactoryDaylight Create(Camera lens, Transform course)
         {
             var sun = RenderSettings.sun;
-            if (!lens || lens.name != "RaceCamera" || lens.clearFlags != CameraClearFlags.SolidColor ||
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null ||
+                !lens || lens.name != "RaceCamera" || lens.clearFlags != CameraClearFlags.SolidColor ||
                 !sun || sun.name != "MorningSun" || sun.type != LightType.Directional ||
                 sun.gameObject.scene != course.gameObject.scene || lens.gameObject.scene != course.gameObject.scene ||
                 SceneManager.GetActiveScene() != course.gameObject.scene || RenderSettings.skybox ||
@@ -59,9 +60,9 @@ namespace WhoPutThatThere
                 RenderSettings.ambientSkyColor = new Color32(185, 220, 255, 255);
                 RenderSettings.ambientEquatorColor = new Color32(149, 188, 232, 255);
                 RenderSettings.ambientGroundColor = new Color32(204, 164, 159, 255);
-                RenderSettings.fogColor = new Color32(228, 239, 245, 255);
-                RenderSettings.fogStartDistance = 33;
-                RenderSettings.fogEndDistance = 178;
+                RenderSettings.fogColor = new Color32(187, 227, 251, 255);
+                RenderSettings.fogStartDistance = 43;
+                RenderSettings.fogEndDistance = 212;
                 sun.color = new Color32(255, 237, 209, 255);
                 sun.intensity = 1.22f;
                 sun.shadowStrength = .76f;

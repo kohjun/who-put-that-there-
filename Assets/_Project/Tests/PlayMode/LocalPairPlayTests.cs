@@ -57,6 +57,12 @@ namespace WhoPutThatThere.Tests
         [UnityTest]
         public IEnumerator SkyFactoryOpensTwoSlotsAndRestoresSoloAfterDisconnect()
         {
+            var music = trial.GetComponent<GameMusic>();
+            var effects = trial.GetComponent<RaceAudio>();
+            Assert.That(music && effects, Is.True);
+            var loops = trial.GetComponents<AudioSource>();
+            Assert.That(loops.Length, Is.EqualTo(GameMusic.Count));
+            Assert.That(System.Array.TrueForAll(loops, v => v.clip && v.loop), Is.True);
             var input = trial.Runner.GetComponent<LocalPlayerInput>();
             host.OpenLocalPair(0);
             Assert.That(host.Room.IsHost, Is.True, host.Message);
@@ -99,6 +105,10 @@ namespace WhoPutThatThere.Tests
             host.BackToSolo();
             Assert.That(trial.enabled && input.enabled && !input.ExternalSimulation, Is.True);
             Assert.That(trial.Runner.transform.position, Is.EqualTo(trial.Course.Spawn.position));
+            // 로컬 방을 닫아도 음원과 재생 채널은 씬에 한 벌만 남아야 한다.
+            CollectionAssert.AreEqual(new[] { music }, trial.GetComponents<GameMusic>());
+            CollectionAssert.AreEqual(new[] { effects }, trial.GetComponents<RaceAudio>());
+            CollectionAssert.AreEqual(loops, trial.GetComponents<AudioSource>());
         }
 
         private IEnumerator Until(System.Func<bool> ready)

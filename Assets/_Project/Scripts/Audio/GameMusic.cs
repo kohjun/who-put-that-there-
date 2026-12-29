@@ -138,7 +138,12 @@ namespace WhoPutThatThere
 
         private void StopVoice(int id)
         {
-            if (voices[id]) voices[id].Stop();
+            // Stop은 직전 프레임의 음량을 보존한다. 예약을 해제할 때 출력도 명시적으로 닫는다.
+            if (voices[id])
+            {
+                voices[id].volume = 0;
+                voices[id].Stop();
+            }
             power[id] = 0;
             scheduled[id] = false;
         }

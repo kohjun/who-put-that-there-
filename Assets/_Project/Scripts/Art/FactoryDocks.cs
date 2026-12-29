@@ -8,6 +8,8 @@ namespace WhoPutThatThere
     internal sealed class FactoryDocks : System.IDisposable
     {
         private const int Ink = 0, Blue = 1, Mint = 2, Gold = 3, Orange = 4, Ivory = 5, Ice = 6, Aqua = 7;
+        // GameObject.layer는 비트마스크가 아니라 레이어 인덱스를 받는다.
+        private static readonly int SceneryLayer = LayerMask.NameToLayer("Ignore Raycast");
         private readonly Transform port, trim;
         private readonly Mesh hull, markings;
         private readonly Texture2D palette;
@@ -82,14 +84,14 @@ namespace WhoPutThatThere
 
         private static Transform Node(Transform parent, string name)
         {
-            var node = new GameObject(name) { layer = Physics.IgnoreRaycastLayer };
+            var node = new GameObject(name) { layer = SceneryLayer };
             node.transform.SetParent(parent, false);
             return node.transform;
         }
 
         private static void Finish(MeshRenderer render, Material material)
         {
-            render.gameObject.layer = Physics.IgnoreRaycastLayer;
+            render.gameObject.layer = SceneryLayer;
             render.sharedMaterial = material;
             render.shadowCastingMode = ShadowCastingMode.Off;
             render.lightProbeUsage = LightProbeUsage.Off;
@@ -181,6 +183,23 @@ namespace WhoPutThatThere
                 var center = course.InverseTransformPoint(deck.parent.position);
                 var size = deck.localScale;
                 if (!Mathf.Approximately(size.y, .68f) || size.x < 2 || size.z < 3) continue;
+                if (deck.parent.name == "LaunchPlaza" && size.x >= 12 && size.z >= 8)
+                {
+                    // 기존 출발 차선 사이에만 체커를 넣고 점프선과 화살표는 비운다.
+                    for (int i = 0; i < 20; ++i)
+                    for (int j = 0; j < 2; ++j)
+                        m.Box((i + j) % 2 == 0 ? Ink : Ivory, center + new Vector3((i - 9.5f) * .51f,
+                            .002f, 1.44f + j * .51f), new Vector3(.51f, .011f, .51f));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Box(Orange, center + new Vector3(0, .002f, 1.695f + .57f * s),
+                            new Vector3(10.2f, .011f, .115f));
+                        for (int i = 0; i < 3; i++)
+                        for (int arm = -1; arm <= 1; arm += 2)
+                            m.Box(Mint, center + new Vector3(s * 3.51f + arm * .55f, .003f, -2.5f + i),
+                                new Vector3(1.09f, .012f, .26f), new Vector3(0, arm * 31, 0));
+                    }
+                }
                 int count = Mathf.Clamp(Mathf.RoundToInt(size.z / 2), 2, 8);
                 float step = (size.z - 1.5f) / count;
                 for (int s = -1; s <= 1; s += 2)

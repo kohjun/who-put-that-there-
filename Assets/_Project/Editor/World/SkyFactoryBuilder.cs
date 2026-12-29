@@ -71,7 +71,8 @@ namespace WhoPutThatThere.EditorTools
             arrow.localRotation = Quaternion.Euler(0, yaw, 0);
             for (int side = -1; side <= 1; side += 2)
             {
-                var wing = Art.Box(arrow, "Wing", new Vector3(side * 0.5f, 0f, 0f),
+                // 꼭짓점이 겹치는 두 상면을 3mm 분리해 깊이 충돌을 피한다.
+                var wing = Art.Box(arrow, "Wing", new Vector3(side * 0.5f, side > 0 ? .003f : 0f, 0f),
                     new Vector3(1.21f, 0.022f, 0.31f), color);
                 wing.transform.localRotation = Quaternion.Euler(0, side * 31f, 0);
             }

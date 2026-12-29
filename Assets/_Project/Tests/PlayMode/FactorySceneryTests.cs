@@ -32,7 +32,7 @@ namespace WhoPutThatThere.Tests
                 Assert.That(rotors[0].sharedMaterial.GetTexture("_BaseMap"),
                     Is.SameAs(Resources.Load<Texture2D>("Factory/spacebits_texture")));
                 Assert.That(rotors.All(r => r.sharedMaterial == rotors[0].sharedMaterial &&
-                    r.shadowCastingMode == ShadowCastingMode.Off), Is.True);
+                    r.gameObject.layer == LayerMask.NameToLayer("Ignore Raycast") && r.shadowCastingMode == ShadowCastingMode.Off), Is.True);
                 var rest = rotors[0].transform.localRotation;
                 motion.Tick(1, false);
                 Assert.That(Quaternion.Angle(rest, rotors[0].transform.localRotation), Is.GreaterThan(10));
@@ -64,8 +64,6 @@ namespace WhoPutThatThere.Tests
             var shader = Resources.Load<Shader>("Factory/FactorySky");
             Assert.That(shader, Is.Not.Null);
             Assert.That(ShaderUtil.ShaderHasError(shader), Is.False);
-            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
-                Assert.Ignore("헤드리스 환경의 그래픽 장치에서는 하늘 셰이더를 검증할 수 없습니다.");
             var camera = new GameObject("RaceCamera").AddComponent<Camera>();
             var sun = new GameObject("MorningSun").AddComponent<Light>();
             var oldSky = RenderSettings.skybox;
@@ -86,6 +84,15 @@ namespace WhoPutThatThere.Tests
                 Assert.That(FactoryDaylight.Create(camera, camera.transform), Is.Null);
                 camera.clearFlags = CameraClearFlags.SolidColor;
                 using var light = FactoryDaylight.Create(camera, camera.transform);
+                if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                {
+                    Assert.That(light, Is.Null);
+                    Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));
+                    Assert.That(RenderSettings.skybox, Is.Null);
+                    Assert.That(RenderSettings.fog, Is.True);
+                    Assert.That(RenderSettings.fogColor, Is.EqualTo(oldMist));
+                    return;
+                }
                 Assert.That(light, Is.Not.Null);
                 light.Tick(false);
                 Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));

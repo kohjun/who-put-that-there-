@@ -33,9 +33,9 @@ Shader "WhoPutThatThere/FactorySky"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 d = normalize(input.ray);
-                half3 sky = lerp(half3(.99,.925,.815), half3(.54,.842,.993), smoothstep(-.07,.245,d.y));
-                sky = lerp(sky, half3(.235,.47,.88), smoothstep(.14,.98,d.y));
-                sky = lerp(sky, half3(.39,.73,.946), 1 - smoothstep(-.53,.0,d.y));
+                half3 sky = lerp(half3(.86,.95,1), half3(.32,.76,.996), smoothstep(-.065,.185,d.y));
+                sky = lerp(sky, half3(.17,.39,.85), smoothstep(.14,.98,d.y));
+                sky = lerp(sky, half3(.28,.66,.92), 1 - smoothstep(-.53,.0,d.y));
 
                 // 낮은 운해의 두 층. 방향만 사용해 카메라 회전 시 이음매가 생기지 않는다.
                 float band = d.y + .033*sin(d.z*11 + d.x*5) + .018*sin(d.x*24 - d.z*22);
