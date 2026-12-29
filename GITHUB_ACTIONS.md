@@ -6,7 +6,7 @@
 
 1. **Actions → Unity Windows → Run workflow → Branch → main**을 고른다.
 2. 기본으로 선택된 **Unity 테스트 통과 후 Windows x64 빌드** 체크를 **해제**한다. Project ID는 비워 둔다. **Run workflow**를 누른다. CLI에서는 `gh workflow run unity-windows.yml --ref main -f build_windows=false`를 쓴다.
-3. 독립 검사 후 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
+3. 독립 검사에서 기본 크레딧 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
 ## 게임 빌드가 허용된 경우
@@ -60,7 +60,7 @@ GitHub **Code** 탭의 `main` 최상위에 `.github/workflows/unity-windows.yml`
 2. 같은 프로젝트에서 **Products → Gaming Services → Multiplayer → Relay**를 열고 **Get started** 또는 **Set up Relay**가 나타나면 사용 조건과 비용을 확인하고 시작한다. [Relay 대시보드](https://dashboard.unity3d.com/relay)에서도 프로젝트를 선택할 수 있다. **Gaming Services → Authentication**에서 기본 환경을 확인한다. 게임은 익명 로그인으로 연결하므로 외부 로그인 제공자나 Steam 키를 추가할 필요가 없다.
 3. [GitHub의 Actions 변수](https://github.com/kohjun/who-put-that-there-/settings/variables/actions)에서 **Settings → Secrets and variables → Actions → Variables → New repository variable**을 누른다. **Name**에 `UNITY_PROJECT_ID`, **Value**에 복사한 Project ID를 넣고 **Add variable**을 누른다. 입력란이 **Name / Secret**이면 **Variables** 탭으로 옮긴다. 기존 라이선스 Secrets는 유지한다.
 4. [Unity Windows](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 **Run workflow → main**을 선택하고 **Windows x64 빌드** 체크를 유지한다. 변수를 저장했다면 Project ID 입력란은 비워 둔다. 한 번만 사용할 때는 3단계를 생략하고 수동 실행의 **이번 빌드만 사용할 공개 Unity Cloud Project ID**에 UUID를 넣을 수 있다. 이 입력이 저장된 변수보다 우선한다. **Run workflow**를 누른다. 변수 등록으로 기존 ZIP이 바뀌거나 빌드가 자동 실행되지는 않는다.
-5. 성공한 실행의 **Summary → Artifacts**에서 `WhoPutThatThere-Windows-x64-UGS-…`를 내려받는다. ZIP 전체를 친구에게 전달하고 양쪽 모두 압축을 푼다. 방장이 **멀티플레이 → 인터넷 → 닉네임과 색상 → 인터넷 방 만들기 → 맵 선택 → 코드 복사**를 누른다. 친구는 **인터넷 → 닉네임과 색상 → 붙여넣기 → 코드로 참가 → 준비**를 누른다. 이후 방장이 **5라운드 대전**을 시작한다.
+5. 성공한 실행의 **Summary → Artifacts**에서 `WhoPutThatThere-Windows-x64-UGS-…`를 내려받는다. ZIP 전체를 친구에게 전달하고 양쪽 모두 압축을 푼다. 방장이 **멀티플레이 → 인터넷 → 닉네임과 색상 → 인터넷 방 만들기 → 맵 선택 → 코드 복사**를 누른다. 친구는 **인터넷 → 닉네임과 색상 → 붙여넣기 → 코드로 참가 → 준비**를 누른다. 이후 방장이 **3라운드 대전**을 시작한다. 시작 전에 **대전 설정**을 바꾸면 참가자가 다시 준비해야 한다.
 
 ID를 비우면 `-Local-` 빌드로 구분된다. UUID 형식이나 Unity 에디터와 최종 Windows 설정이 일치하지 않으면 배포가 중단된다. `-UGS-` 표시는 지정한 ID가 포함됐다는 뜻이다. 해당 프로젝트의 소유권이나 Relay 이용 권한은 로그인과 방 생성으로 별도 확인한다. 실제 플레이어가 인터넷 버튼을 누를 때 UGS 요청이 발생한다.
 
