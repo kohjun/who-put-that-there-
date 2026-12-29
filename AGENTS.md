@@ -2,6 +2,11 @@
 
 공식 한국어명은 **누가 여기다 놨어?**, 식별자는 `WhoPutThatThere`, 약칭은 WPTT다. 메뉴와 Product Name은 영문명, 기본 UI와 개발 보고는 한국어를 쓴다. 경로와 C# 네임스페이스에는 공백이나 물음표가 들어가지 않는 식별자를 쓴다.
 
+## 빌드와 테스트
+
+- 소유자 요청에 따라 게임이 최종 완성되거나 소유자가 별도로 요청하기 전까지 플레이어를 빌드하지 않는다. 자동 빌드를 유발하는 일반 push도 피한다. 현재 워크플로에서 main에 올리는 커밋 제목에는 `[skip ci]`를 넣는다. 게임 빌드가 필요한 Run Local Pair, Run Device Pair, Run Online Pair, VerifyWindows.cmd 등은 보류한다.
+- Unity 테스트가 필요하면 [테스트만 실행하기](GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)를 따른다. 에디터의 Setup·Validate와 Test Runner, 독립 로직 및 소켓 검사는 가능하다. 테스트 실행과 EXE 생성 여부를 나눠 보고한다. 아래의 플레이어 빌드·배포 절차는 빌드가 허용된 시점에 적용한다.
+
 ## 작업 순서
 
 1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
@@ -49,3 +54,4 @@
 - GitHub 변수 `UNITY_PROJECT_ID`에는 공개 UUID만 사용한다. CI의 Local과 UGS 산출물을 구분하고, ID가 포함된 빌드 검사와 실제 Relay 접속을 따로 기록한다.
 - 그룹 편집 변경 시 두 포털 끝, 출발·결승 보호, 미리보기와 확정 결과, 저장 시점과 실행 취소·다시 실행, F5 전환을 확인한다. 발판은 방향 반전 전후 도약과 호스트 자세 복원 뒤의 재실행을 비교한다.
 - 모의 대전의 응답 대기 시간과 경기 시간을 분리한다. 가능하면 [Toxiproxy로 지연을 재현](SETUP.md#toxiproxy로-로컬-tcp-지연-재현)한다. Relay 시험의 지연·손실 옵션은 일반 플레이어나 원래의 Run Online Pair에 적용하지 않는다.
+- 조각을 추가할 때는 CourseTile 치수·회전, CourseCodec 형식과 방 호환성, CourseTerrain 판정, 메시, 도구함과 미리보기를 같이 확인한다. 장식은 충돌을 끄고 풀 재사용 시 상판 판정을 되살린다. 드래그 선택은 역방향, Shift·Alt, 포털 쌍, UI 진입과 취소를 함께 검사한다.

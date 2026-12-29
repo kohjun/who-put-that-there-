@@ -1,6 +1,17 @@
 # Who Put That There? GitHub Actions 실행 안내
 
-목표는 `main`에 코드를 올렸을 때 GitHub에서 Unity 컴파일, EditMode와 PlayMode 검사, Windows x64 빌드를 순서대로 통과한 ZIP을 받는 것이다. 워크플로 이름은 **Unity Windows**다. GitHub가 제공하는 Ubuntu VM에서 Unity 6000.0.75f1과 Windows Build Support (Mono)가 들어 있는 GameCI 이미지를 사용한다. 집 PC는 빌드 중 켜 둘 필요가 없다.
+## 게임 빌드 없이 테스트만 실행하기
+
+현재 개발 중에는 Windows 플레이어 빌드를 보류한다. 기본 워크플로는 일반 main push에서 Windows 빌드까지 실행하므로 코드를 올릴 때 커밋 제목에 `[skip ci]`를 넣는다. 아래 수동 실행은 건너뛰기 표시가 있어도 동작한다.
+
+1. **Actions → Unity Windows → Run workflow → Branch → main**을 고른다.
+2. 기본으로 선택된 **Unity 테스트 통과 후 Windows x64 빌드** 체크를 **해제**한다. Project ID는 비워 둔다. **Run workflow**를 누른다. CLI에서는 `gh workflow run unity-windows.yml --ref main -f build_windows=false`를 쓴다.
+3. 독립 검사 후 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
+4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
+
+## 게임 빌드가 허용된 경우
+
+전체 실행에서는 Unity 컴파일, EditMode와 PlayMode 검사, Windows x64 빌드를 순서대로 통과한 ZIP을 받는다. 워크플로 이름은 **Unity Windows**다. GitHub가 제공하는 Ubuntu VM에서 Unity 6000.0.75f1과 Windows Build Support (Mono)가 들어 있는 GameCI 이미지를 사용한다. 집 PC는 빌드 중 켜 둘 필요가 없다.
 
 ## 1. 저장소에 처음 올리기
 
