@@ -47,6 +47,8 @@ namespace WhoPutThatThere
         [Tooltip("태엽과 안테나가 충격, 방향 전환과 도약에 따라 튀는 정도")]
         [SerializeField, Range(0, 1.5f)] private float springResponse = 1f;
         [SerializeField] private bool showSignals = true;
+        [Tooltip("이전 기본 모델을 직접 수정했다면 자동 외형 전환을 건너뜁니다.")]
+        [SerializeField] private bool keepCustomModel = false;
 
         private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
         private MaterialPropertyBlock tint;
@@ -57,6 +59,32 @@ namespace WhoPutThatThere
         private Hinge torso, recoil, neck, arms, knees;
         private Hinge winding, mastPitch, mastRoll;
         private RunnerSignal signal;
+        private Hinge wristPitch, wristRoll;
+        private WindupRig rig;
+        [SerializeField] private byte outfit;
+        public byte Outfit => outfit;
+
+        public void SetOutfit(byte style)
+        {
+            if (!RoomOutfit.IsValid(style)) return;
+            outfit = style;
+            if (!rig) rig = GetComponent<WindupRig>();
+            if (rig) rig.Dress(style);
+        }
+
+        // 미리보기 복제본이 원본 모터를 따라가거나 기절 상태의 자세를 보여주지 않게 한다.
+        public void PreparePreview()
+        {
+            enabled = false;
+            motor = null;
+            if (!rig) rig = GetComponent<WindupRig>();
+            if (rig)
+            {
+                rig.ResetPose();
+                transform.localPosition = Vector3.up * .84f;
+            }
+            signal?.ResetPose();
+        }
         private ImpactRig impact;
         public bool RagdollActive => impact?.Active == true;
 
@@ -133,12 +161,15 @@ namespace WhoPutThatThere
 
         private void Awake()
         {
+            rig = GetComponent<WindupRig>();
+            if (!rig && !keepCustomModel) rig = WindupRig.Upgrade(this, motor);
+            if (rig) SetOutfit(outfit);
             rest = transform.localPosition;
             leftArmScale = leftArm ? leftArm.localScale : Vector3.one;
             rightArmScale = rightArm ? rightArm.localScale : Vector3.one;
             // 기본 로봇의 타원형 밑창이 있는 경우만 높이를 보정한다.
-            leftSole = leftLeg ? leftLeg.Find("Sole") : null;
-            rightSole = rightLeg ? rightLeg.Find("Sole") : null;
+            leftSole = rig ? rig.LeftSole : leftLeg ? leftLeg.Find("Sole") : null;
+            rightSole = rig ? rig.RightSole : rightLeg ? rightLeg.Find("Sole") : null;
             PrepareSignal();
         }
 
@@ -154,7 +185,7 @@ namespace WhoPutThatThere
             if (reset)
             {
                 torso = recoil = neck = arms = knees = default;
-                winding = mastPitch = mastRoll = default;
+                winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 footOffset = keyAngle = 0;
                 breathPhase = Mathf.Repeat(pose.Position.X * .31f + pose.Position.Z * .73f, Mathf.PI * 2);
             }
@@ -274,6 +305,9 @@ namespace WhoPutThatThere
                 float weight = Mathf.Clamp01(pose.Stun / .10f);
                 impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
             }
+            if (rig)
+                rig.Animate(motion, pace, phase, swing, kick,
+                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend);
             float blink = Mathf.Abs(Mathf.Repeat(time + breathPhase, 3.4f) - 1.1f);
             float open = Mathf.Clamp(blink * 14f, .08f, 1);
             float brace = Mathf.Max(landing, motion.GetUp);
@@ -326,6 +360,8 @@ namespace WhoPutThatThere
             arms.Hit(97f * hit.x);
             knees.Hit(-72f * hit.x);
             winding.Hit(55f * hit.x - 39f * hit.z + 28f * hit.y);
+            wristPitch.Hit(-57f * hit.z + 34f * hit.y);
+            wristRoll.Hit(61f * hit.x);
             mastRoll.Hit(73f * hit.x);
             mastPitch.Hit(-73f * hit.z - 19f * hit.y);
         }

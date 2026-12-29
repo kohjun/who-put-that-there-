@@ -12,6 +12,9 @@ namespace WhoPutThatThere
         [SerializeField] private Material allowedPreview;
         [SerializeField] private Material blockedPreview;
         [SerializeField] private Renderer[] markings;
+        [SerializeField, Tooltip("직접 만든 기계를 쓸 때 자동 장식과 모서리 마감을 생략합니다.")]
+        private bool keepCustomModel = false;
+        private ToyPlacementGuide guide;
         private Renderer[] previewParts;
         private bool? previousValidity;
 
@@ -34,8 +37,13 @@ namespace WhoPutThatThere
             var view = Instantiate(definition.Prefab);
             // 프리팹 생성 후 Inspector에서 크기를 바꿔도 호스트의 실제 판정 범위와 일치시킨다.
             view.model.localScale = new Vector3(spec.Width / view.originalSize.x, 1, spec.Depth / view.originalSize.y);
+            if (!view.keepCustomModel) ToyDeviceShell.Fit(kind, view.transform, view.model, spec.AngularSpeed);
             view.Prepare(spec, owner, exit, preview);
-            if (preview) view.MakePreview();
+            if (preview)
+            {
+                view.guide = new ToyPlacementGuide(view.transform, kind, spec);
+                view.MakePreview();
+            }
             return view;
         }
 
@@ -48,6 +56,7 @@ namespace WhoPutThatThere
             {
                 foreach (var part in previewParts)
                     part.sharedMaterial = PreviewMaterial(valid);
+                guide.Show(valid);
                 previousValidity = valid;
             }
             SetSurface(solid, shaking, tick);

@@ -30,6 +30,8 @@ namespace WhoPutThatThere
         private LocalPair pair;
         public int Spectating { get; private set; } = -1;
         public bool Busy => Room.Busy;
+        internal SoloTrial Practice => solo;
+        internal int DeviceTick => race?.DeviceTick ?? Room.SnapshotTick;
         internal SteamParty Steam => solo ? solo.Steam : null;
         public string ConnectionStatus => Room.ConnectionStatus;
         public string Message => Room.Message;
@@ -82,7 +84,9 @@ namespace WhoPutThatThere
             var match = Resources.Load<MatchSettings>("MatchSettings");
             Room.Scores = match ? match.Scores : new ScoreRules();
             Room.ConfigureBuild(SkyBuildField.Read(solo.Course), definitions);
-            return true;
+            // 자동 참가도 OnGUI를 기다리지 않고 미리 보기의 카메라와 텍스처를 정리한다.
+            if (multiplayerHud) multiplayerHud.CloseOutfit();
+            return Room.SelectOutfit(solo.Outfit);
         }
 
         public void OpenLab(bool custom)

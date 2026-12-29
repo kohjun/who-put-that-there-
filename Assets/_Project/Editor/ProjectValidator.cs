@@ -14,6 +14,7 @@ namespace WhoPutThatThere.EditorTools
         public static void Check()
         {
             CheckSettings();
+            WindupBaker.Check(ProjectSetup.Required<WindupSkin>(WindupBaker.Output));
             var icons = ProjectSetup.Required<Texture2D>(ProjectSetup.IconPath);
             Require(icons.width == 960 && icons.height == 960,
                 "장치 아이콘 이미지의 원본 해상도(960×960)와 NPOT 설정(None)을 확인하세요.");
@@ -259,6 +260,8 @@ namespace WhoPutThatThere.EditorTools
         private static void CheckVisual(PlayerMotor motor, RunnerVisual visual)
         {
             CheckLink(visual, "motor", motor);
+            if (visual.TryGetComponent<WindupRig>(out var rig))
+                Require(rig.Valid(), "태엽 로봇의 관절 및 근거리·원거리 메시를 확인하세요.");
             using var data = new SerializedObject(visual);
             // 물리 관절과 색상 패널은 각 로봇의 자식만 참조해야 한다.
             foreach (var field in new[] { "head", "eyes", "key", "leftArm", "rightArm", "leftLeg", "rightLeg" })

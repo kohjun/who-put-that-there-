@@ -16,6 +16,7 @@ namespace WhoPutThatThere.Tests
         public void SetUp()
         {
             host = NewRoom();
+            host.SelectOutfit(35);
             host.Host("방장", 0, 0);
             Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
             Assert.That(host.State, Is.EqualTo(RoomState.Lobby), host.Message);
@@ -44,6 +45,7 @@ namespace WhoPutThatThere.Tests
         private RoomSession Join()
         {
             var client = NewRoom();
+            client.SelectOutfit(9);
             client.Join("손님" + rooms.Count, 0, host.Port);
             Until(() => client.State == RoomState.Lobby);
             return client;
@@ -386,6 +388,8 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices, Is.Empty);
             Assert.That(guest.Players[0].Score, Is.Zero);
             Assert.That(guest.Players[1].Score, Is.Zero);
+            Assert.That(guest.Players[0].Outfit, Is.EqualTo(35));
+            Assert.That(host.Players[1].Outfit, Is.EqualTo(9));
         }
 
         [Test]

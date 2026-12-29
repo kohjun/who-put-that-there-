@@ -19,6 +19,16 @@ namespace WhoPutThatThere
         public TrialClock Clock { get; } = new TrialClock();
         public RaceCourse Course => course;
         public PlayerMotor Runner => runner;
+        public byte Outfit { get; private set; }
+
+        internal void ApplyOutfit(byte style)
+        {
+            if (!RoomOutfit.IsValid(style)) return;
+            Outfit = style;
+            var model = runner.GetComponentInChildren<RunnerVisual>(true);
+            if (model) model.SetOutfit(style);
+        }
+
         public bool Captured => controls.Captured;
         public float Progress => Clock.State == TrialClock.Stage.Finished
             ? 1f : course.Progress(runner.transform.position);
@@ -35,6 +45,7 @@ namespace WhoPutThatThere
 
         private void Start()
         {
+            ApplyOutfit(GamePreferences.LoadOutfit());
             Restart();
             pause = gameObject.AddComponent<PauseMenu>();
             int pairPort = 0;

@@ -184,6 +184,8 @@ namespace WhoPutThatThere
             {
                 room.RecordHit(lava, slot, tick);
                 player.LastDevice = lava;
+                // 즉시 복귀하면 주자의 LastDevice가 지워진다. 분출 위치는 기존 장치 스냅샷에 남긴다.
+                room.TriggerTicks[lava] = tick;
                 player.LastDeviceTick = LastActivationTick = lethalTicks[slot] = tick;
                 return true;
             }

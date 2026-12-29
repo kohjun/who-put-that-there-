@@ -21,6 +21,8 @@ namespace WhoPutThatThere.Tests
         {
             host = new RoomSession();
             client = new RoomSession();
+            host.SelectOutfit(35);
+            client.SelectOutfit(9);
             host.Host("가람", 0, 0);
             client.Join("하늘", 1, host.Port);
             PollUntil(() => client.State == RoomState.Lobby);
@@ -108,6 +110,18 @@ namespace WhoPutThatThere.Tests
             finally
             {
                 foreach (var peer in more) peer?.Dispose();
+            }
+        }
+
+        [Test]
+        public void HostAndGuestDisplayBothOutfitsAfterInstantiatingRemoteModels()
+        {
+            foreach (var world in new[] { serverWorld, clientWorld })
+            {
+                var first = world.Runner(0).GetComponentInChildren<RunnerVisual>();
+                var second = world.Runner(1).GetComponentInChildren<RunnerVisual>();
+                Assert.That(first.Outfit, Is.EqualTo(35));
+                Assert.That(second.Outfit, Is.EqualTo(9));
             }
         }
 

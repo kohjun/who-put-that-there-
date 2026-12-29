@@ -42,6 +42,8 @@ namespace WhoPutThatThere
                 joint.swing1Limit = new SoftJointLimit { limit = limit * .75f };
                 joint.swing2Limit = new SoftJointLimit { limit = limit * .5f };
             }
+            // 첫 피격은 이어 맞은 충격으로 계산하지 않는다.
+            root.SetActive(false);
         }
 
         private Rigidbody NewBody(string part)

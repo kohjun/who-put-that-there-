@@ -25,6 +25,8 @@ namespace WhoPutThatThere
         private int tick;
         private int lastSnapshot;
         private float blendAge;
+        // 장치 연출은 마지막 수신 시각 대신 현재 화면의 장치 위치를 산출한 틱을 따른다.
+        internal int DeviceTick => room.IsHost ? tick : predictedTick;
         public int RaceId { get; }
         public event Action LocalRespawned;
 
@@ -65,6 +67,7 @@ namespace WhoPutThatThere
                 Spawn(slot);
                 var model = motor.GetComponentInChildren<RunnerVisual>();
                 model.SetTint(RunnerColors.Get(member.Color));
+                model.SetOutfit(member.Outfit);
                 if (room.IsHost && slot != local)
                 {
                     // 호스트의 판정 캡슐은 현재 틱에 두고 모델만 직전 틱에서 보간한다.

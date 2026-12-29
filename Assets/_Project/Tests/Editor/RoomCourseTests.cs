@@ -141,6 +141,52 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SharedSignalsSurviveLavaRecoveryAndDoNotReplaceOtherDeviceTriggers()
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            var map = CourseLayout.Template();
+            map.Devices.Add(new PlacedDevice { Kind = DeviceKind.Lava, Position = new Vector3(0, 0, 13) });
+            map.Devices.Add(new PlacedDevice { Kind = DeviceKind.FakeFloor, Position = new Vector3(0, 0, 19) });
+            host.Host("방장", 0, 0);
+            Assert.That(host.SelectCourse(map, out var reason), Is.True, reason);
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby, host, guest);
+            guest.ToggleReady();
+            Until(() => host.CanStart, host, guest);
+            host.StartMatch();
+            Until(() => guest.State == RoomState.Building, host, guest);
+            host.SkipBuild();
+            guest.SkipBuild();
+            Until(() => host.State == RoomState.Countdown, host, guest);
+            host.Poll(RoomSession.CountdownDuration);
+            Until(() => guest.State == RoomState.Racing, host, guest);
+
+            var effects = new DeviceSimulation(host);
+            var pose = new RunnerPose { Position = host.Devices[1].Position, Grounded = true };
+            effects.Resolve(1, 0, ref pose, out _);
+            Assert.That(host.TriggerTicks[0], Is.EqualTo(-1));
+            pose.Position = host.Devices[0].Position;
+            effects.Resolve(2, 1, ref pose, out _);
+            Assert.That(effects.LethalHit(2, 1), Is.True);
+            host.SetResult(1, default, true, false, false, 2);
+            host.Publish(2);
+            Until(() => guest.SnapshotTick == 2, host, guest);
+            Assert.That(guest.Players[1].Respawns, Is.EqualTo(1));
+            Assert.That(guest.Players[1].LastDevice, Is.EqualTo(-1));
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(2));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(1));
+
+            // 보호 중에는 분출 시각을 갱신하지 않는다. 다음 스냅샷에도 두 기록이 함께 남는다.
+            effects.Resolve(3, 1, ref pose, out _);
+            Assert.That(effects.LethalHit(3, 1), Is.False);
+            host.Publish(4);
+            Until(() => guest.SnapshotTick == 4, host, guest);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(2));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(1));
+        }
+
+        [Test]
         public void CourseReplacesReadinessOnceAndReachesLateJoinersBeforeRace()
         {
             using var host = new RoomSession();

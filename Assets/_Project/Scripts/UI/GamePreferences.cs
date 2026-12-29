@@ -7,6 +7,19 @@ namespace WhoPutThatThere
     internal sealed class GamePreferences
     {
         private const string Prefix = "WhoPutThatThere.";
+        internal static byte LoadOutfit()
+        {
+            int style = PlayerPrefs.GetInt(Prefix + "Outfit", 0);
+            return RoomOutfit.IsValid(style) ? (byte)style : (byte)0;
+        }
+
+        internal static void SaveOutfit(byte style)
+        {
+            if (!RoomOutfit.IsValid(style)) return;
+            PlayerPrefs.SetInt(Prefix + "Outfit", style);
+            PlayerPrefs.Save();
+        }
+
         internal float Sensitivity, Volume;
         internal bool InvertY, Fullscreen;
         internal readonly List<Vector2Int> Sizes = new List<Vector2Int>();

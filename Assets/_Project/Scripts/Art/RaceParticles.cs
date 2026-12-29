@@ -12,7 +12,8 @@ namespace WhoPutThatThere
             public float Life, Age, Gravity;
         }
 
-        private const int Capacity = 96;
+        private const int Confetti = 80, Movement = 48;
+        private const int Capacity = Confetti + Movement;
         private const int Corners = 6;
         private readonly Particle[] pool = new Particle[Capacity];
         private readonly Vector3[] vertices = new Vector3[Capacity * Corners];
@@ -20,7 +21,7 @@ namespace WhoPutThatThere
         private readonly MeshRenderer renderer;
         private readonly Mesh mesh;
         private readonly System.Random random = new System.Random(871);
-        private int next;
+        private int next, paper;
         private bool active;
 
         public RaceParticles(Transform parent, Material paint)
@@ -60,10 +61,13 @@ namespace WhoPutThatThere
 
         private float Sample(float min, float max) => Mathf.Lerp(min, max, (float)random.NextDouble());
 
-        private void Emit(Vector3 start, Vector3 velocity, Vector3 size, float life, float gravity)
+        private void Emit(Vector3 start, Vector3 velocity, Vector3 size, float life, float gravity, bool confetti = false)
         {
-            pool[next] = new Particle { Start = start, Velocity = velocity, Size = size, Life = life, Gravity = gravity };
-            next = (next + 1) % Capacity;
+            // 이동과 기절 반응을 색종이로 덮어쓰지 않는다.
+            int index = confetti ? Movement + paper : next;
+            pool[index] = new Particle { Start = start, Velocity = velocity, Size = size, Life = life, Gravity = gravity };
+            if (confetti) paper = (paper + 1) % Confetti;
+            else next = (next + 1) % Movement;
             active = true;
         }
 
@@ -84,14 +88,14 @@ namespace WhoPutThatThere
             Emit(feet + back * .38f + offset, back * 1.5f + Vector3.up, Vector3.one * Sample(.06f, .13f), .24f, 3f);
         }
 
-        public void Celebrate(Vector3 origin)
+        public void Celebrate(Vector3 origin, int group = 1)
         {
-            for (int i = 0; i < 80; i++)
+            for (int i = 0; i < Confetti / Mathf.Max(1, group); i++)
             {
                 int side = i % 2 == 0 ? -1 : 1;
                 Vector3 velocity = new Vector3(-side * Sample(-2, 4), Sample(5, 10), Sample(-1, 3));
                 Emit(origin + new Vector3(side * 1.9f, .4f, .6f), velocity, new Vector3(.08f, .16f, .023f),
-                    Sample(1.1f, 2f), 10f);
+                    Sample(1.1f, 2f), 10f, true);
             }
         }
 

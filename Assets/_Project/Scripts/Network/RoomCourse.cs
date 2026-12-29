@@ -116,7 +116,7 @@ namespace WhoPutThatThere
             IsHost = IsLab = true;
             LocalSlot = 0;
             Count = 1;
-            Players[0] = new RoomPlayer { Name = "테스터", Color = 0, Ready = true };
+            Players[0] = new RoomPlayer { Name = "테스터", Color = 0, Outfit = SelectedOutfit, Ready = true };
             Standings = new[] { 0 };
             SetLabPlaying(false);
             return true;

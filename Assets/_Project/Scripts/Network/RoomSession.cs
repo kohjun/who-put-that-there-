@@ -62,6 +62,15 @@ namespace WhoPutThatThere
             for (int i = 0; i < specs.Length; i++) specs[i] = DeviceSpec.Default((DeviceKind)i);
         }
 
+        public byte SelectedOutfit { get; private set; }
+
+        public bool SelectOutfit(byte style)
+        {
+            if (Busy || State != RoomState.Menu || !RoomOutfit.IsValid(style)) return false;
+            SelectedOutfit = style;
+            return true;
+        }
+
         public void Host(string name, int shade, int port) => Open(true, name, shade, port);
         public void Join(string name, int shade, int port) => Open(false, name, shade, port);
 
@@ -120,7 +129,7 @@ namespace WhoPutThatThere
             if (host)
             {
                 LocalSlot = 0;
-                Players[0] = new RoomPlayer { Name = nickname, Color = color, Ready = true };
+                Players[0] = new RoomPlayer { Name = nickname, Color = color, Outfit = SelectedOutfit, Ready = true };
                 Count = 1;
                 State = RoomState.Lobby;
             }
@@ -204,6 +213,7 @@ namespace WhoPutThatThere
             writer.Write(RoomProtocol.Version);
             writer.Write(nickname);
             writer.Write((byte)color);
+            writer.Write(SelectedOutfit);
             Send(0, output.ToArray());
         }
 
@@ -307,16 +317,29 @@ namespace WhoPutThatThere
             int slot = SlotOf(peer);
             if (slot < 0 && kind == Packet.Hello)
             {
-                if (r.ReadInt32() != RoomProtocol.Version) { Reject(peer, "게임 버전이 다릅니다."); return; }
+                if (r.ReadInt32() != RoomProtocol.Version)
+                {
+                    // 구 버전의 남은 필드는 형식이 다르다. 거절 후 같은 연결을 다시 닫지 않는다.
+                    r.BaseStream.Position = r.BaseStream.Length;
+                    Reject(peer, "게임 버전이 다릅니다.");
+                    return;
+                }
                 string name = r.ReadString().Trim();
                 int shade = r.ReadByte();
+                byte outfit = r.ReadByte();
+                if (r.BaseStream.Position != r.BaseStream.Length) throw new InvalidDataException();
+                if (!RoomOutfit.IsValid(outfit))
+                {
+                    Reject(peer, "로봇 꾸미기 정보가 잘못됐습니다.");
+                    return;
+                }
                 if (!RoomProtocol.ValidName(name) || shade >= Capacity) { Reject(peer, "이름 또는 색상이 잘못됐습니다."); return; }
                 if (State != RoomState.Lobby) { Reject(peer, "이미 레이스가 시작됐습니다."); return; }
                 if (Count >= Capacity) { Reject(peer, "방이 가득 찼습니다."); return; }
 
                 int free = Array.IndexOf(Players, null);
                 while (Array.Exists(Players, p => p?.Color == shade)) shade = (shade + 1) % Capacity;
-                Players[free] = new RoomPlayer { Name = name, Color = shade, Peer = peer };
+                Players[free] = new RoomPlayer { Name = name, Color = shade, Outfit = outfit, Peer = peer };
                 Count++;
                 // 장치 설정은 한 방에서 고정이다. 가장 큰 코스와 합치지 않고 접속 때 한 번만 보낸다.
                 Begin(Packet.Definitions);
@@ -372,6 +395,7 @@ namespace WhoPutThatThere
                 writer.Write((byte)i);
                 writer.Write(p.Name);
                 writer.Write((byte)p.Color);
+                writer.Write(p.Outfit);
                 writer.Write(p.Ready);
                 WriteStanding(p);
             }
@@ -429,10 +453,13 @@ namespace WhoPutThatThere
                     if (state == RoomState.Lobby || race != RaceId) p.Reset();
                     p.Name = r.ReadString();
                     p.Color = r.ReadByte();
+                    p.Outfit = r.ReadByte();
                     p.Ready = r.ReadBoolean();
                     ReadStanding(r, p, state);
                     FinishCount = Math.Max(FinishCount, p.FinishPlace);
-                    if (!RoomProtocol.ValidName(p.Name) || p.Color >= Capacity) throw new InvalidDataException();
+                    // 색상은 충돌 때문에 바뀔 수 있지만 개인 장식은 참가 요청과 같아야 한다.
+                    if (!RoomProtocol.ValidName(p.Name) || p.Color >= Capacity || !RoomOutfit.IsValid(p.Outfit) ||
+                        (slot == local && p.Outfit != SelectedOutfit)) throw new InvalidDataException();
                 }
                 for (int i = 0; i < Capacity; ++i)
                     if ((seen & (1 << i)) == 0) Players[i] = null;

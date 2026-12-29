@@ -31,18 +31,31 @@ namespace WhoPutThatThere
             if (!socket && !stars)
             {
                 var visor = head.Find("Visor");
-                var crest = head.Find("Crest");
-                var indicator = body.Find("Indicator");
-                if (!visor || !crest || !indicator) return null;
-                if (!visor.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return null;
+                if (!visor || !visor.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh) return null;
                 var sphere = filter.sharedMesh;
                 // 사용자 메시를 안테나나 별로 복제하지 않도록 원래의 구형 부품 조합만 허용한다.
                 Material Paint(Transform part) =>
                     part.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh == sphere &&
                     part.TryGetComponent<MeshRenderer>(out var surface) ? surface.sharedMaterial : null;
-                var ink = Paint(visor);
-                var gold = Paint(crest);
-                var mint = Paint(indicator);
+                Material ink, gold, mint;
+                bool skinned = body.TryGetComponent<WindupRig>(out var rig);
+                if (skinned)
+                {
+                    if (sphere != rig.Skin.visor) return null;
+                    sphere = rig.Skin.signal;
+                    ink = rig.Skin.ink;
+                    gold = rig.Skin.honey;
+                    mint = rig.Skin.lamp;
+                }
+                else
+                {
+                    var crest = head.Find("Crest");
+                    var indicator = body.Find("Indicator");
+                    if (!crest || !indicator) return null;
+                    ink = Paint(visor);
+                    gold = Paint(crest);
+                    mint = Paint(indicator);
+                }
                 if (!ink || !gold || !mint) return null;
 
                 void Ball(Transform parent, string name, Vector3 offset, Vector3 size, Material paint)
@@ -55,7 +68,7 @@ namespace WhoPutThatThere
                     renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
                 }
 
-                socket = Joint(head, "SignalBeacon", new Vector3(.205f, .408f, -.09f));
+                socket = Joint(head, "SignalBeacon", skinned ? new Vector3(.285f, .42f, -.147f) : new Vector3(.205f, .408f, -.09f));
                 Ball(socket, "Base", Vector3.zero, new Vector3(.163f, .112f, .163f), ink);
                 var joint = Joint(socket, "Mast", Vector3.zero);
                 Ball(joint, "Stem", Vector3.up * .135f, new Vector3(.046f, .28f, .046f), ink);
@@ -88,6 +101,15 @@ namespace WhoPutThatThere
             joint.localPosition = offset;
             joint.gameObject.layer = parent.gameObject.layer;
             return joint;
+        }
+
+        internal void ResetPose()
+        {
+            sparks.gameObject.SetActive(false);
+            mast.localRotation = Quaternion.identity;
+            lens.localScale = Vector3.one * .175f;
+            lamp.SetPropertyBlock(null);
+            lastColor = default;
         }
 
         internal void Animate(Transform head, in RunnerMotion motion, float pitch, float roll, float time, bool visible)

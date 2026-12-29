@@ -32,6 +32,7 @@ namespace WhoPutThatThere.EditorTools
             EnsureFolders();
             var font = Required<Font>(FontPath);
             EnsurePipeline();
+            WindupBaker.Ensure();
             PlayerSettings.productName = Product;
 
             // 기존 에셋을 다시 쓰지 않는다. 생성 중인 프리팹은 임시 씬 안에만 둔다.

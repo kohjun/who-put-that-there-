@@ -1,0 +1,144 @@
+using UnityEngine;
+using UnityEngine.Rendering;
+
+namespace WhoPutThatThere
+{
+    // 오래된 자동 생성 프리팹도 복제본에만 장식을 조립한다. 원본 에셋·동작축·콜라이더는 그대로 둔다.
+    internal static class ToyDeviceShell
+    {
+        internal const string Part = "ToyTrim";
+        private static readonly Mesh[] Details = new Mesh[DeviceSpec.Count];
+        private static Mesh roundedBox, roundedDrum;
+        private static Material enamel;
+        private static readonly Color32[] Paint =
+        {
+            new Color32(23, 39, 77, 255), new Color32(255, 239, 204, 255),
+            new Color32(255, 183, 10, 255), new Color32(254, 49, 67, 255),
+            new Color32(0, 207, 189, 255), new Color32(147, 221, 249, 255),
+            new Color32(255, 77, 26, 255), new Color32(141, 100, 255, 255)
+        };
+
+        internal static void Fit(DeviceKind kind, Transform root, Transform body, float spin = 0)
+        {
+            if (!body || body.name != "Body" || body.parent != root) return;
+            Transform mount = Mount(kind, root, body);
+            if (!mount || mount.Find(Part)) return;
+
+            // 생성기에서 만든 원본 부품이 남아 있는 경우에만 적용한다.
+            var anchor = body.Find(Anchor(kind));
+            if (!anchor || !anchor.TryGetComponent<MeshFilter>(out var basis) ||
+                !IsFactoryPart(basis, out var material)) return;
+            if (!enamel) enamel = Palette(material);
+
+            // 장치 축의 회전은 공통 시계에서 계산하므로 여기서는 역회전 방향에 맞춰 인쇄와 톱날만 뒤집는다.
+            if (spin < 0 && (kind == DeviceKind.Turntable || kind == DeviceKind.Saw))
+            {
+                var size = body.localScale;
+                body.localScale = new Vector3(-size.x, size.y, size.z);
+            }
+
+            foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (!IsFactoryPart(filter, out _)) continue;
+                switch (filter.sharedMesh.name)
+                {
+                    case "Cube":
+                        if (!roundedBox)
+                        {
+                            var mould = new ToyMould();
+                            mould.Box(0, Vector3.zero, Vector3.one, rounded: true);
+                            roundedBox = mould.Finish("SoftBox");
+                        }
+                        filter.sharedMesh = roundedBox;
+                        break;
+                    case "Cylinder":
+                        if (!roundedDrum)
+                        {
+                            var mould = new ToyMould();
+                            mould.Drum();
+                            roundedDrum = mould.Finish("SoftDrum");
+                        }
+                        filter.sharedMesh = roundedDrum;
+                        break;
+                }
+            }
+
+            int id = (int)kind;
+            if (!Details[id]) Details[id] = ToyDeviceDesign.Cast(kind);
+            var trim = new GameObject(Part) { layer = mount.gameObject.layer };
+            trim.transform.SetParent(mount, false);
+            trim.AddComponent<MeshFilter>().sharedMesh = Details[id];
+            var renderer = trim.AddComponent<MeshRenderer>();
+            renderer.sharedMaterial = enamel;
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+        }
+
+        private static bool IsFactoryPart(MeshFilter filter, out Material paint)
+        {
+            paint = null;
+            if (!filter.sharedMesh || !filter.TryGetComponent<MeshRenderer>(out var renderer)) return false;
+            paint = renderer.sharedMaterial;
+            if (!paint || !paint.shader || paint.shader.name != "Universal Render Pipeline/Lit") return false;
+            var texture = paint.GetTexture("_BaseMap");
+            if (texture && texture != Texture2D.whiteTexture) return false;
+            string name = paint.name;
+            if (!string.IsNullOrEmpty(name) && !name.StartsWith("Toy_", System.StringComparison.Ordinal)) return false;
+            string shape = filter.sharedMesh.name;
+            return shape == "Cube" || shape == "Cylinder";
+        }
+
+        private static string Anchor(DeviceKind kind)
+        {
+            switch (kind)
+            {
+                case DeviceKind.MovingPlatform:
+                case DeviceKind.FakeFloor: return "Plate";
+                case DeviceKind.TeleportPortal:
+                case DeviceKind.Mine: return "Socket";
+                case DeviceKind.IceFloor:
+                case DeviceKind.BlackHole:
+                case DeviceKind.Turntable: return "Rim";
+                case DeviceKind.Fan: return "Sled";
+                case DeviceKind.Conveyor: return "Belt";
+                case DeviceKind.Cannon: return "Mount";
+                case DeviceKind.Pendulum: return "Footing";
+                case DeviceKind.Banana: return "Spot";
+                case DeviceKind.BlinkPlatform: return "Float";
+                case DeviceKind.Saw: return "Disc";
+                default: return "Base";
+            }
+        }
+
+        // 1종당 1개 렌더러만 추가한다. 박자·회전·경고와 파괴 상태를 기존 장치 계층에서 상속한다.
+        private static Transform Mount(DeviceKind kind, Transform root, Transform body)
+        {
+            switch (kind)
+            {
+                case DeviceKind.RotatingHammer: return root.Find("Mallet");
+                case DeviceKind.Cannon: return body.Find("Barrel");
+                case DeviceKind.Mine: return body.Find("PressurePlate");
+                case DeviceKind.Pendulum: return root.Find("Pivot/Bob");
+                case DeviceKind.Punch: return root.Find("Fist");
+                case DeviceKind.Crusher: return body.Find("Piston");
+                case DeviceKind.ElectricFloor: return body.Find("Charge");
+                case DeviceKind.BlackHole: return body.Find("Spiral");
+                default: return body;
+            }
+        }
+
+        private static Material Palette(Material seed)
+        {
+            var palette = new Texture2D(Paint.Length, 1, TextureFormat.RGBA32, false)
+            {
+                name = "FactoryEnamel", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+            palette.SetPixels32(Paint);
+            palette.Apply(false, true);
+            var result = new Material(seed.shader) { name = "FactoryTrim", enableInstancing = true };
+            result.SetTexture("_BaseMap", palette);
+            result.SetColor("_BaseColor", Color.white);
+            result.SetFloat("_Smoothness", .62f);
+            return result;
+        }
+    }
+}

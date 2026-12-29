@@ -28,6 +28,7 @@ namespace WhoPutThatThere
     {
         public string Name { get; internal set; }
         public int Color { get; internal set; }
+        public byte Outfit { get; internal set; }
         public bool Ready { get; internal set; }
         public DeviceKind[] Cards { get; internal set; } = Array.Empty<DeviceKind>();
         public bool Built { get; internal set; }

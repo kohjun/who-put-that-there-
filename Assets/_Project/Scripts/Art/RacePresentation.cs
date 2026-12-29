@@ -10,6 +10,7 @@ namespace WhoPutThatThere
         private LocalMultiplayer multiplayer;
         private SkyFactoryMotion factory;
         private RaceParticles particles;
+        private DeviceSignals signals;
         private bool racing, grounded, stunned;
         private int finishedMask;
         private float trailTimer;
@@ -34,11 +35,18 @@ namespace WhoPutThatThere
             if (!practice.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
             var room = !practice.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
             factory.Tick(Time.time, room?.State == RoomState.Building);
-            if (particles == null) return;
 
             bool running = room != null ? room.State == RoomState.Racing
                 : practice.enabled && practice.Clock.State != TrialClock.Stage.Ready;
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
+            // 장치 연출은 전용 메시를 써서 16명이 한꺼번에 완주해도 가려지지 않는다.
+            if (running && room != null && multiplayer.Lens)
+            {
+                signals ??= new DeviceSignals(transform);
+                signals.Tick(room, multiplayer.Lens.transform, Time.deltaTime, multiplayer);
+            }
+            else signals?.Clear();
+            if (particles == null) return;
             if (!running && !result)
             {
                 racing = false;
@@ -57,6 +65,9 @@ namespace WhoPutThatThere
             }
             else
             {
+                int finishers = 0;
+                for (int i = 0; i < room.Players.Length; ++i)
+                    if (room.Players[i]?.FinishPlace > 0 && (finishedMask & (1 << i)) == 0) finishers++;
                 for (int i = 0; i < room.Players.Length; i++)
                 {
                     var member = room.Players[i];
@@ -65,7 +76,7 @@ namespace WhoPutThatThere
                     if (member.FinishPlace <= 0 || (finishedMask & (1 << i)) != 0) continue;
                     // 결과 화면으로 넘어간 프레임에는 캐릭터가 이미 출발점으로 돌아갈 수 있다.
                     var p = member.Pose.Position;
-                    Finish(i, new Vector3(p.X, p.Y, p.Z));
+                    Finish(i, new Vector3(p.X, p.Y, p.Z), finishers);
                 }
             }
 
@@ -92,20 +103,25 @@ namespace WhoPutThatThere
             particles.Tick(Time.deltaTime);
         }
 
-        private void Finish(int slot, Vector3 position)
+        private void Finish(int slot, Vector3 position, int group = 1)
         {
             int bit = 1 << slot;
             if ((finishedMask & bit) != 0) return;
             finishedMask |= bit;
-            particles.Celebrate(position);
+            particles.Celebrate(position, group);
         }
 
         private void OnDisable()
         {
             factory?.Restore();
             particles?.Clear();
+            signals?.Clear();
         }
 
-        private void OnDestroy() => particles?.Dispose();
+        private void OnDestroy()
+        {
+            particles?.Dispose();
+            signals?.Dispose();
+        }
     }
 }

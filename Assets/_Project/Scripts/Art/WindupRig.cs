@@ -1,0 +1,221 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // Blender의 기계 부품마다 하나의 관절에 가중치 1을 준다. 손·발을 접어도 외장이 늘어나지 않는다.
+    [DisallowMultipleComponent]
+    public sealed class WindupRig : MonoBehaviour
+    {
+        private static readonly int[] Parents = { 0,0,0,0,0,0,0,3,4,7,8,5,6,11,12 };
+        [SerializeField] private WindupSkin skin;
+        [SerializeField] private Transform[] joints;
+        [SerializeField] private Transform leftSole, rightSole;
+        [SerializeField] private MeshFilter eyes, hat, patch;
+        [SerializeField, Range(0, 70)] private float kneeLift = 48;
+        [SerializeField, Range(0, 55)] private float elbowCurl = 34;
+        [SerializeField, Range(0, 1.5f)] private float followThrough = 1;
+
+        public WindupSkin Skin => skin;
+        internal Transform LeftSole => leftSole;
+        internal Transform RightSole => rightSole;
+
+        public bool Valid()
+        {
+            if (!skin || !skin.Ready || !eyes || !hat || !patch || !leftSole || !rightSole ||
+                joints?.Length != Parents.Length || joints[0] != transform || !GetComponent<LODGroup>()) return false;
+            for (int i = 1; i < joints.Length; ++i)
+                if (!joints[i] || joints[i].parent != joints[Parents[i]]) return false;
+            var renderers = GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            if (renderers.Length != 4) return false;
+            foreach (var r in renderers)
+            {
+                if (!r.sharedMesh || !r.sharedMaterial || r.rootBone != transform) return false;
+                var bones = r.bones;
+                if (bones.Length != joints.Length) return false;
+                for (int i = 0; i < bones.Length; ++i)
+                    if (bones[i] != joints[i]) return false;
+            }
+            return true;
+        }
+
+        public static WindupRig Install(RunnerVisual visual, PlayerMotor motor, WindupSkin data)
+        {
+            if (visual.TryGetComponent<WindupRig>(out var existing)) return existing;
+            var rig = visual.gameObject.AddComponent<WindupRig>();
+            rig.skin = data;
+            var bones = rig.joints = new Transform[Parents.Length];
+            bones[0] = visual.transform;
+            for (int i = 1; i < bones.Length; i++)
+                bones[i] = Joint(bones[Parents[i]], i == 2 ? "WindupKey" : data.joints[i], data.pivots[i] - data.pivots[Parents[i]]);
+            rig.leftSole = Sole(bones[13]);
+            rig.rightSole = Sole(bones[14]);
+
+            var frame = rig.Skinned(data.frame, data.paint);
+            var suit = rig.Skinned(data.suit, data.enamel);
+            var far = rig.Skinned(data.frameFar, data.paint);
+            var distantSuit = rig.Skinned(data.suitFar, data.enamel);
+            var group = visual.gameObject.AddComponent<LODGroup>();
+            group.SetLODs(new[] {
+                new LOD(.115f, new Renderer[] { frame, suit }),
+                new LOD(0, new Renderer[] { far, distantSuit })
+            });
+            group.localReferencePoint = Vector3.zero;
+            group.size = 2;
+            rig.Part(bones[1], "Visor", data.visor);
+            rig.Part(bones[1], "Mark", data.mark);
+            rig.eyes = rig.Part(bones[1], "Eyes", data.eyes[0]);
+            rig.eyes.transform.localPosition = new Vector3(0, -.0363f, .44814f);
+            rig.hat = rig.Part(bones[1], "Headgear", null);
+            rig.patch = rig.Part(bones[0], "Patch", null);
+            visual.Configure(motor, bones[1], rig.eyes.transform, bones[2], bones[3], bones[4], bones[5],
+                bones[6], new Renderer[] { suit, distantSuit });
+            rig.Dress(visual.Outfit);
+            return rig;
+        }
+
+        // 기존 자동 생성 프리팹은 디스크에 그대로 두고 표준 부품이 모두 일치하는 인스턴스만 전환한다.
+        internal static WindupRig Upgrade(RunnerVisual visual, PlayerMotor motor)
+        {
+            var body = visual.transform;
+            if (!Application.isPlaying || body.name != "WindupRunner" || body.GetComponent<LODGroup>() ||
+                body.GetComponentInChildren<SkinnedMeshRenderer>(true)) return null;
+            var visor = body.Find("Head/Visor");
+            if (!visor || !visor.TryGetComponent<MeshFilter>(out var source) || !source.sharedMesh ||
+                source.sharedMesh.name != "Sphere" || visor.localScale != new Vector3(.758f,.457f,.275f)) return null;
+            foreach (var path in new[] { "Head/Crest", "Head/HardHat", "Indicator", "Overalls", "LeftArm/Mitten",
+                                        "RightArm/Mitten", "LeftLeg/Sole", "RightLeg/Sole" })
+            {
+                var part = body.Find(path);
+                if (!part || !part.TryGetComponent<MeshFilter>(out var filter) || filter.sharedMesh != source.sharedMesh)
+                    return null;
+            }
+            if (body.GetComponentInChildren<Collider>(true)) return null;
+            // v0.20 기본형은 외장 34개, 안테나와 기절 장식 10개다.
+            var parts = body.GetComponentsInChildren<Renderer>(true);
+            if (parts.Length != (body.Find("StunSparks") ? 44 : 34)) return null;
+            foreach (var part in parts)
+            {
+                if (!part.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh ||
+                    !(filter.sharedMesh.name is "Sphere" or "Cylinder" or "Cube") ||
+                    !part.sharedMaterial || !part.sharedMaterial.name.StartsWith("Toy_", System.StringComparison.Ordinal))
+                    return null;
+            }
+            var data = Resources.Load<WindupSkin>(WindupSkin.Resource);
+            if (!data || !data.Ready) return null;
+            var previous = Joint(body, "LegacyModel", Vector3.zero);
+            previous.gameObject.SetActive(false);
+            while (body.childCount > 1) body.GetChild(0).SetParent(previous, false);
+            return Install(visual, motor, data);
+        }
+
+        private static Transform Joint(Transform parent, string name, Vector3 offset)
+        {
+            var t = new GameObject(name).transform;
+            t.gameObject.layer = parent.gameObject.layer;
+            t.SetParent(parent, false);
+            t.localPosition = offset;
+            return t;
+        }
+
+        private static Transform Sole(Transform boot)
+        {
+            var sole = Joint(boot, "Sole", new Vector3(0, -.241f, .067f));
+            sole.localScale = new Vector3(.29f, .043f, .39f);
+            return sole;
+        }
+
+        private SkinnedMeshRenderer Skinned(Mesh mesh, Material material)
+        {
+            var part = Joint(transform, mesh.name, Vector3.zero).gameObject.AddComponent<SkinnedMeshRenderer>();
+            part.quality = SkinQuality.Bone1;
+            part.bones = joints;
+            part.rootBone = transform;
+            part.sharedMesh = mesh;
+            part.sharedMaterial = material;
+            part.localBounds = new Bounds(Vector3.zero, Vector3.one * 3);
+            part.skinnedMotionVectors = false;
+            return part;
+        }
+
+        private MeshFilter Part(Transform parent, string name, Mesh mesh)
+        {
+            var part = Joint(parent, name, Vector3.zero).gameObject;
+            var filter = part.AddComponent<MeshFilter>();
+            filter.sharedMesh = mesh;
+            part.AddComponent<MeshRenderer>().sharedMaterial = skin.paint;
+            return filter;
+        }
+
+        internal void Dress(byte style)
+        {
+            eyes.sharedMesh = skin.eyes[RoomOutfit.Eyes(style)];
+            SetPart(hat, skin.hats[RoomOutfit.Head(style)]);
+            SetPart(patch, skin.patches[RoomOutfit.Suit(style)]);
+        }
+
+        private static void SetPart(MeshFilter part, Mesh mesh)
+        {
+            part.sharedMesh = mesh;
+            part.gameObject.SetActive(mesh != null);
+        }
+
+        internal void ResetPose()
+        {
+            foreach (var bone in joints)
+            {
+                bone.localRotation = Quaternion.identity;
+                bone.localScale = Vector3.one;
+            }
+            joints[3].localRotation = Quaternion.Euler(-8, 0, -13);
+            joints[4].localRotation = Quaternion.Euler(-8, 0, 13);
+            eyes.transform.localScale = Vector3.one;
+        }
+
+        // 지지하는 발은 경사에 맞추고, 앞으로 넘어오는 발은 무릎부터 접는다.
+        internal void Animate(in RunnerMotion motion, float pace, float phase, float swing, float kick,
+            float impulse, float twist, float blend)
+        {
+            float bend = Mathf.Max(motion.Landing, motion.GetUp);
+            float load = Mathf.Max(motion.HardLanding, motion.Recovery);
+            float flight = Mathf.Cos(phase) * pace;
+            bool run = motion.Grounded && !motion.Diving && !motion.Hanging && !motion.Stunned;
+            for (int i = 0; i < 2; i++)
+            {
+                float side = i == 0 ? 1 : -1;
+                float lag = followThrough * (impulse + twist * side);
+                float knee, elbow, boot;
+                if (run)
+                {
+                    knee = kneeLift * Mathf.Max(0, side * flight) + 25 * bend + 28 * load;
+                    elbow = 9 + elbowCurl * (pace - side * swing) * .5f + 18 * load;
+                    boot = Mathf.Clamp(side * kick - knee * .66f - motion.Grade * 21, -31, 28);
+                }
+                else if (motion.Stunned)
+                {
+                    knee = 29 + side * twist;
+                    elbow = 24 + side * impulse;
+                    boot = 12;
+                }
+                else if (motion.Diving || motion.Hanging)
+                {
+                    knee = motion.Diving ? 11 : 37 + side * swing * 9;
+                    elbow = motion.Diving ? 3 : 13;
+                    boot = motion.Diving ? 38 : -20;
+                }
+                else
+                {
+                    knee = 17 + motion.Launch * 37 + Mathf.Max(0, side * kick) * .65f;
+                    elbow = 13 + 31 * motion.Launch;
+                    boot = -knee * .24f + 20 * motion.Launch;
+                }
+                Turn(joints[7 + i], -Mathf.Clamp(elbow + lag, 0, 82), 0, blend);
+                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag), blend);
+                Turn(joints[11 + i], Mathf.Clamp(knee - lag * .7f, 0, 79), 0, blend);
+                Turn(joints[13 + i], boot + lag * .58f, -motion.Slip * 11, blend);
+            }
+        }
+
+        private static void Turn(Transform joint, float angle, float roll, float blend) =>
+            joint.localRotation = Quaternion.Slerp(joint.localRotation, Quaternion.Euler(angle, 0, roll), blend);
+    }
+}

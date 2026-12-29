@@ -27,6 +27,7 @@ namespace WhoPutThatThere
         private bool copied, pasted, hideMessage;
         private MatchHud match;
         private int colorIndex;
+        private OutfitMenu outfit;
         private CourseShelf coursePicker;
         private MatchOptionsHud options;
         private string matchSummary, matchModifiers, matchStart;
@@ -52,10 +53,19 @@ namespace WhoPutThatThere
             match = new MatchHud(this, game);
         }
 
+        internal void CloseOutfit()
+        {
+            outfit?.Dispose();
+            outfit = null;
+        }
+
+        private void OnDisable() => CloseOutfit();
+
         private void OnGUI()
         {
             if (!game || !font) return;
             var room = game.Room;
+            if (outfit != null && (room.State != RoomState.Menu || game.Busy)) CloseOutfit();
             if (room.State == RoomState.Building || game.MenuOpen) return;
             bool running = room.State == RoomState.Racing || room.State == RoomState.Countdown;
             if (running && Event.current.type != EventType.Repaint) return;
@@ -96,6 +106,22 @@ namespace WhoPutThatThere
                 }
 
                 Panel(0, 0, w, h, Shade, 0);
+                if (outfit != null)
+                {
+                    GUI.BeginGroup(new Rect((w - OutfitMenu.Width) / 2, (h - OutfitMenu.Height) / 2,
+                        OutfitMenu.Width, OutfitMenu.Height));
+                    try
+                    {
+                        if (Event.current.type == EventType.KeyDown && Event.current.keyCode == KeyCode.Escape)
+                        {
+                            Event.current.Use();
+                            CloseOutfit();
+                        }
+                        else if (outfit.Draw()) CloseOutfit();
+                    }
+                    finally { GUI.EndGroup(); }
+                    return;
+                }
                 bool lobby = room.State == RoomState.Lobby;
                 bool connecting = room.State == RoomState.Connecting || game.Busy;
                 if (!lobby || !room.IsHost)
@@ -182,7 +208,8 @@ namespace WhoPutThatThere
                 if (entered != portText) hideMessage = true;
                 portText = entered;
             }
-            Text(40, 238, 230, 32, Copy.Color, 18, Paper, true);
+            Text(40, 238, 130, 32, Copy.Color, 18, Paper, true);
+            bool customize = Button(180, 233, 174, 40, OutfitMenu.Title, Mint);
             Text(382, 238, 362, 32, Copy.AutoColor, 16, Muted);
             for (int i = 0; i < RoomSession.Capacity; i++)
             {
@@ -218,13 +245,14 @@ namespace WhoPutThatThere
                 validName && (online ? validCode.Length > 0 : validPort));
 
             // 현재 화면의 컨트롤 ID가 모두 발급된 뒤에만 상태를 전환한다.
-            if (readInvite || localTab || onlineTab || solo || host || join || paste || clear) GUI.FocusControl(null);
+            if (customize || readInvite || localTab || onlineTab || solo || host || join || paste || clear) GUI.FocusControl(null);
             if (host || join)
             {
                 hideMessage = false;
                 pasteUntil = copyUntil = 0;
             }
-            if (readInvite) steam.ReadInvite(game.Room, Time.realtimeSinceStartupAsDouble);
+            if (customize) outfit = new OutfitMenu(game.Practice, font, colorIndex);
+            else if (readInvite) steam.ReadInvite(game.Room, Time.realtimeSinceStartupAsDouble);
             else if (paste)
             {
                 // 붙여넣기는 입력란만 채운다. 정상 코드여도 사용자가 참가를 눌러야 한다.

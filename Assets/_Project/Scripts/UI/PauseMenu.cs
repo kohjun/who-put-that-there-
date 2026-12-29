@@ -19,6 +19,7 @@ namespace WhoPutThatThere
         private Font font;
         private GUIStyle label;
         private Page page;
+        private OutfitMenu outfit;
         private bool title, frozeTime;
         private float savedTimeScale, savedUntil;
         private string sensitivity, volume, resolution, pauseStatus;
@@ -51,7 +52,8 @@ namespace WhoPutThatThere
             if (!Input.GetKeyDown(KeyCode.Escape)) return;
             if (input.ExternalSimulation && TryGetComponent<LocalMultiplayer>(out var game) && game.Room.IsLab)
                 return;
-            if (!IsOpen) OpenMenu(false);
+            if (outfit != null) CloseOutfit();
+            else if (!IsOpen) OpenMenu(false);
             else if (page != Page.Home) page = Page.Home;
             else if (title) page = Page.Quit;
             else Close();
@@ -75,8 +77,15 @@ namespace WhoPutThatThere
             Time.timeScale = 0;
         }
 
+        private void CloseOutfit()
+        {
+            outfit?.Dispose();
+            outfit = null;
+        }
+
         internal void Close()
         {
+            CloseOutfit();
             if (!IsOpen) return;
             page = Page.Closed;
             if (frozeTime) Time.timeScale = savedTimeScale;
@@ -102,6 +111,11 @@ namespace WhoPutThatThere
             float w = Screen.width / scale, h = Screen.height / scale;
             float height = page == Page.Settings ? 592 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
             float width = title && page == Page.Home ? 1024 : 680;
+            if (outfit != null)
+            {
+                width = OutfitMenu.Width;
+                height = OutfitMenu.Height;
+            }
             var matrix = GUI.matrix;
             int depth = GUI.depth;
             GUI.depth = -100;
@@ -110,6 +124,11 @@ namespace WhoPutThatThere
             GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
             try
             {
+                if (outfit != null)
+                {
+                    if (outfit.Draw()) CloseOutfit();
+                    return;
+                }
                 Panel(0, 7, width, height - 7, Shade, 34);
                 Panel(0, 0, width, height - 7, Ink, 34);
                 if (width == 680) Panel(295, 17, 90, 6, Mint, 3);
@@ -166,8 +185,11 @@ namespace WhoPutThatThere
             }
             float bottom = title ? 452 : multiplayer ? 333 : 417;
             float start = title ? 508 : 48, width = title ? 236 : 284;
-            bool settings = Button(start, bottom, width, Copy.Settings, Well);
-            bool quit = Button(start + width + 16, bottom, width, Copy.Quit, Well);
+            float total = width * 2 + 16;
+            float item = multiplayer ? width : (total - 32) / 3;
+            bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, Well);
+            bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, Well);
+            bool quit = Button(start + total - item, bottom, item, Copy.Quit, Well);
             bool saved = Time.unscaledTime < savedUntil;
             Text(start, bottom + (title ? 77 : 93), width * 2 + 16, 42,
                 saved ? Copy.Saved : title ? Copy.Hint : Copy.Return, 17, saved ? Mint : Muted);
@@ -189,6 +211,7 @@ namespace WhoPutThatThere
                     else solo.Restart();
                 }
             }
+            else if (customize) outfit = new OutfitMenu(solo, font);
             else if (settings)
             {
                 preferences.ReadCurrent(cameraRig);

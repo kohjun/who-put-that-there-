@@ -1,0 +1,169 @@
+using UnityEngine;
+
+namespace WhoPutThatThere
+{
+    // 플레이어별 최근 두 접촉을 보관한다. 예측 모터나 카메라 대상 변경은 발동 근거로 사용하지 않는다.
+    internal sealed class DeviceSignals
+    {
+        private struct Contact
+        {
+            public DeviceKind Kind;
+            public int Tick, Device;
+            public Vector3 Feet, Direction, Entrance;
+            public float Remaining;
+        }
+
+        private const int VisibleLimit = 48;
+        private const float Radius = 28f;
+        private const float Duration = .38f;
+        private readonly Contact[] contacts = new Contact[RoomSession.Capacity * 2];
+        private readonly int[] nearby = new int[VisibleLimit];
+        private readonly float[] distances = new float[VisibleLimit];
+        private readonly SignalMesh mesh;
+        private readonly DeviceStrokes strokes;
+        private int race = -1;
+        private RoomSession current;
+        internal int ContactCount { get; private set; }
+
+        public DeviceSignals(Transform parent)
+        {
+            mesh = new SignalMesh(parent);
+            strokes = new DeviceStrokes(mesh);
+        }
+
+        public void Clear()
+        {
+            if (current == null) return;
+            current = null;
+            ContactCount = 0;
+            System.Array.Clear(contacts, 0, contacts.Length);
+            mesh.Hide();
+        }
+
+        public void Dispose() => mesh.Dispose();
+
+        private void Observe(RoomSession room, int slot)
+        {
+            var runner = room.Players[slot];
+            if (runner == null || (uint)runner.LastDevice >= room.Devices.Count) return;
+            int tick = runner.LastDeviceTick;
+            ref var last = ref contacts[slot * 2];
+            if (tick <= last.Tick || room.SnapshotTick - tick > RoomSession.TickRate / 5) return;
+            var d = room.Devices[runner.LastDevice];
+            // 낙하·폭발·분출은 여러 주자가 함께 밟아도 장치별로 한 번만 표시한다.
+            if (d.Kind == DeviceKind.FakeFloor || d.Kind == DeviceKind.Mine || d.Kind == DeviceKind.Lava) return;
+            bool continuous = d.Kind is DeviceKind.MovingPlatform or DeviceKind.IceFloor or DeviceKind.Fan or
+                DeviceKind.Conveyor or DeviceKind.Turntable or DeviceKind.BlackHole or DeviceKind.BlinkPlatform or
+                DeviceKind.StickyFloor;
+            if (continuous && runner.LastDevice == last.Device && last.Tick > 0 && tick - last.Tick < 7) return;
+            var force = PlayerMotor.ToUnity(runner.Pose.Planar);
+            var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
+            contacts[slot * 2 + 1] = last;
+            last = new Contact
+            {
+                Kind = d.Kind,
+                Tick = tick,
+                Device = runner.LastDevice,
+                Feet = PlayerMotor.ToUnity(runner.Pose.Position),
+                Direction = force.sqrMagnitude > .02f ? force.normalized : forward,
+                Entrance = PlayerMotor.ToUnity(d.Position),
+                Remaining = Duration
+            };
+            ContactCount++;
+        }
+
+        // 출구 쪽 관전자도 포함한다. 맵 전체 크기와 무관하게 카메라 주변 48개만 그린다.
+        private int Nearest(RoomSession room, Vector3 eye, Vector3 look)
+        {
+            int count = 0;
+            for (int i = 0; i < room.Devices.Count; ++i)
+            {
+                var d = room.Devices[i];
+                // 접촉 때만 표시하는 장치는 주변 경고 수를 깎지 않는다.
+                if (d.Kind is DeviceKind.JumpPad or DeviceKind.IceFloor or DeviceKind.SpeedPad or
+                    DeviceKind.Banana or DeviceKind.StickyFloor or DeviceKind.Bumper) continue;
+                if (d.Kind is DeviceKind.Mine or DeviceKind.FakeFloor)
+                {
+                    int trigger = room.TriggerTicks[i];
+                    if (trigger < 0 || room.SnapshotTick - trigger >= DeviceEffects.Ticks(room.Spec(d.Kind).Delay) + 13)
+                        continue;
+                }
+
+                var offset = PlayerMotor.ToUnity(d.Position) - eye;
+                if (d.Kind == DeviceKind.TeleportPortal)
+                {
+                    var exit = PlayerMotor.ToUnity(d.Exit) - eye;
+                    if (exit.sqrMagnitude < offset.sqrMagnitude || Vector3.Dot(offset, look) < -2f) offset = exit;
+                }
+                else if (d.Kind is DeviceKind.Cannon or DeviceKind.Laser or DeviceKind.MovingWall or
+                    DeviceKind.Fan or DeviceKind.Punch or DeviceKind.MovingPlatform)
+                {
+                    // 발사점이 카메라 뒤에 있어도 장치 이동 구간까지의 최단 거리로 판별한다.
+                    var dir = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
+                    offset += dir * Mathf.Clamp(-Vector3.Dot(offset, dir), 0f, room.Spec(d.Kind).Travel);
+                }
+                float range = offset.sqrMagnitude;
+                if (range > Radius * Radius || Vector3.Dot(offset, look) < -8f) continue;
+                int index = count;
+                while (index > 0 && distances[index - 1] > range)
+                {
+                    if (index < VisibleLimit)
+                    {
+                        distances[index] = distances[index - 1];
+                        nearby[index] = nearby[index - 1];
+                    }
+                    index--;
+                }
+                if (index == VisibleLimit) continue;
+                nearby[index] = i;
+                distances[index] = range;
+                if (count < VisibleLimit) count++;
+            }
+            return count;
+        }
+
+        public void Tick(RoomSession room, Transform camera, float delta, LocalMultiplayer game = null)
+        {
+            if (room != current || room.RaceId != race)
+            {
+                Clear();
+                current = room;
+                race = room.RaceId;
+            }
+            mesh.Begin(camera);
+            Vector3 eye = camera.position;
+            // 움직이는 모델의 궤적만 표시 틱을 따른다. 접촉과 보호는 호스트 기록에서 읽는다.
+            int tick = game ? game.DeviceTick : room.SnapshotTick;
+            for (int slot = 0; slot < RoomSession.Capacity; ++slot)
+            {
+                Observe(room, slot);
+                var runner = room.Players[slot];
+                if (runner == null || runner.Done || runner.ProtectedUntil <= 0 ||
+                    room.SnapshotTick > runner.ProtectedUntil) continue;
+                var visual = game ? game.Runner(slot) : null;
+                Vector3 feet = visual ? visual.position : PlayerMotor.ToUnity(runner.Pose.Position);
+                if ((feet - eye).sqrMagnitude <= Radius * Radius) strokes.Protection(feet, room.SnapshotTick);
+            }
+            for (int i = 0; i < contacts.Length; ++i)
+            {
+                ref Contact effect = ref contacts[i];
+                if (effect.Remaining <= 0) continue;
+                if ((eye - effect.Feet).sqrMagnitude <= Radius * Radius ||
+                    (eye - effect.Entrance).sqrMagnitude <= Radius * Radius)
+                    strokes.Contact(effect.Kind, effect.Feet, effect.Direction, effect.Entrance, 1f - effect.Remaining / Duration);
+                effect.Remaining -= delta;
+            }
+
+            int count = Nearest(room, eye, camera.forward);
+            for (int n = 0; n < count && mesh.Count < SignalMesh.MaxQuads - 32; ++n)
+            {
+                int id = nearby[n];
+                var d = room.Devices[id];
+                int frame = d.Kind is DeviceKind.Lava or DeviceKind.Mine or DeviceKind.FakeFloor
+                    ? room.SnapshotTick : tick;
+                strokes.Device(d, room.Spec(d.Kind), frame, room.TriggerTicks[id]);
+            }
+            mesh.Submit();
+        }
+    }
+}
