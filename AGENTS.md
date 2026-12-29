@@ -30,6 +30,7 @@
 ## 멀티플레이 인수 규칙
 
 - F2에서 혼자 연습, 연습 레이스, 기본 및 클래식 대전 간 전환을 보존한다. 로컬 방에서 UGS 인증을 요구하지 않는다. 인터넷 서비스는 사용자가 인터넷 방 버튼을 눌렀을 때만 시작한다.
+- 장치 그림은 `Tools/Art/DeviceIcons.svg`에서 관리하고 PNG와 함께 갱신한다. DeviceKind 순서, DeviceShelf 분류·가격 필터와 슬롯, DeviceIcons 좌표, SetupTests와 Python 검사도 확인한다. [내보내기와 편집 측정](SETUP.md#장치-그림과-편집-성능-검사)을 참고한다.
 - 장치 추가 시 DeviceKind, DeviceSpec, 배치 검증, 효과, 시각화, 카드 문구, 생성기와 테스트를 같이 확인한다. 장치 순번은 경기 내 모든 스냅샷의 참조다. 퇴장자 장치를 중간에 삭제하거나 재배열하지 않는다.
 - Linux에 Unity 6.0이 있으면 저장소 루트에서 `bash Tools/RunLogicTests.sh`로 순수 테스트를 실행한다. 다른 경로는 환경 변수 UNITY_EDITOR_DATA에 Editor/Data 경로를 넣는다. 에디터 Test Runner와 실기 검증은 별개다.
 - 장치 변경 시 `bash Tools/RunRoomSmoke.sh 2 devices`로 양쪽의 25종 설정과 본인·상대 판정을 비교한다. Unity에서는 **Run Device Pair**와 **Run Local Pair**를 각각 실행한다. 접속 직후 장치 연습은 카드부터, 기본 연습은 빈 맵부터 시작한다. 배치 검사와 미리보기는 같은 BuildField를 사용한다.
