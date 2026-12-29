@@ -24,13 +24,26 @@
 
 완주 시 혼자 연습과 멀티플레이 호스트 모두 PlayerMotor.SettleAtGoal로 수평 속도와 예약 점프를 초기화하고 결승 영역 위에 착지시킨다. 탑승 위치는 마지막 지지 콜라이더가 여전히 활성 상태일 때만 적용한다.
 
-## 코스 제작 · 0.9.0
+### 이동 발판에서 이탈할 때
+
+`PlayerMotor.FollowSupport`는 이전 틱의 지지점에서 이번 틱까지 캡슐이 실제로 이동한 수평 거리를 시간으로 나눈다. 상한을 적용하고 전달 비율을 곱한다. 지면 보정과 단차의 수직 변위는 제외한다. 급경사 옆면이 먼저 검출되면 발 중앙에서 아래로 한 번 더 검사해 걸을 수 있는 바닥을 찾는다.
+
+- 점프·다이빙·가장자리 이탈 시 이미 운반한 거리만큼 다시 이동하지 않도록 속도만 넘긴다. 공중에서는 기존 `RunnerPose.Planar`가 이 값을 유지하므로 예측 재실행에 새 패킷 필드가 필요 없다.
+- 계속 같은 발판에 서 있으면 해당 틱의 `SupportMomentum`만 보관한다. `NetworkRace`가 이를 호스트의 `DeviceSimulation.Resolve`에 전달한다. 망치가 지면에서 들어 올릴 때만 한 번 더하며 수평 타격에는 접지를 유지한다. 점프 발판은 자체 속도를 정하고 포털이 마지막에 속도를 초기화한다. 자세 복원 시 이전 지지점과 임시 속도를 비운다.
+
+## 코스 제작 · 0.10.0
 
 1. `PauseMenu`에서 `LocalMultiplayer.OpenLab`으로 들어간다. `RoomSession.StartLab`은 연결을 열지 않고 한 명을 생성한다. 카드 6개와 시간 제한 없는 Building 상태에서 `SetLabPlaying`으로 Racing에 들어간다. 주행과 재시작 시 RaceId를 바꿔 기존 장치 효과를 정리하고 같은 `NetworkRace`와 `DeviceSimulation`으로 시험한다.
-2. `BuildController`가 카메라와 장치 조준을 담당한다. `WorkshopControls`가 지형 선택과 삭제, `WorkshopHud`가 도구함과 파일 창을 맡는다. `CourseWorkshop`의 직전 코스 사본은 40회까지 되돌릴 수 있다. `CourseLibrary`는 파일명을 슬롯 번호로만 결정하고 임시 파일 기록이 끝나면 교체한다.
+2. `BuildController`가 카메라와 장치 조준을 담당한다. `WorkshopControls`가 입력을, `WorkshopHud`가 도구함과 파일 창을 맡는다. `CourseWorkshop`은 직전 코스 사본으로 최대 40회의 실행 취소와 다시 실행을 지원한다. 저장 시점을 기억하고 되돌린 뒤 새로 편집하면 이전 분기의 복원 목록을 비운다. `CourseLibrary`는 파일명을 슬롯 번호로만 결정하고 임시 파일 기록이 끝나면 교체한다.
 3. `CourseLayout`은 종류, 중심 좌표, 높이, 회전, 장치와 이름만 가진다. `CourseTerrain`과 `CourseTileMesh`가 실제 상판 메시와 충돌체를 만들고 이전 `RaceCourse`의 출발·결승 참조를 교체한다. 원래 코스에 돌아갈 때 숨겼던 객체와 참조를 복구한다. 실제 지형은 `BuildField`를 생성한 것과 같은 치수를 쓴다. 장치 높이와 겹침 여부는 새 지형에서 다시 계산한다.
 4. 디스크와 방 전송은 `CourseCodec` 버전 1을 공유한다. WPTT 헤더, UTF-8 이름, 최대 160조각과 사전 장치 160개만 읽으며 코스 최대 크기는 3,600바이트다. 장치 설정 여섯 벌과 패킷 종류를 합쳐도 4,096바이트 이하다. 경로와 실행 코드는 전달하지 않는다.
 5. 방장의 `SelectCourse`는 대기실에서만 허용된다. `RoomCourse`가 지형과 장치를 검증한 뒤 달라진 코스를 동기화하고 참가자 준비를 해제한다. 늦게 들어온 플레이어는 명단보다 먼저 코스를 받는다. 저장 맵은 상대 PC에 자동 기록하지 않는다. 설치 목록은 중립 장치(Owner −1, Round 0) 뒤에 각 라운드 승인분을 이어 붙인다. 탈락 원인의 1바이트 값 255는 귀속 장치가 없음을 뜻한다.
+
+### 선택과 미리보기
+
+- `WorkshopSelection.cs`에서 카메라의 광선으로 장치와 바닥을 구분한다. `CourseSelection`은 선택한 번호를 보관한다. 첫 지형 또는 첫 장치를 기준으로 회전하고 포털의 두 좌표를 같이 변환한다. 복제본은 원본 목록 순서대로 끝에 추가한다. 출발·결승은 대상에서 제외한다.
+- 원본, 위치, 회전, 높이가 달라지면 후보를 다시 만든다. `RoomSession.TryPreviewLayout`과 실제 적용 경로가 같은 `ResolveCourse`를 써서 바닥을 바꾼 뒤 장치 높이·경로·간격과 출구를 다시 검사한다. `SelectionHud.cs`는 직교 카메라에 투영한 설치 면적과 방향을 그린다. 미리보기가 충돌체나 원본을 변경하지 않는다.
+- 최종 확정만 `CourseWorkshop.Change`를 거친다. 선택, 미리보기, 실행 취소 기록은 편집기 안에만 남으며 완성된 코스의 저장·전송 규격은 유지한다.
 
 ## 멀티플레이
 
@@ -98,6 +111,13 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 - `RoomSnapshot`은 프로토콜 `0x57500900`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. 향후 Steam 초대도 이 메서드에 넘길 수 있다. Steamworks SDK와 앱 ID 의존성은 없다.
 - `Tools/RoomSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
+
+### 네트워크 검사 시계와 오픈소스 활용
+
+- `Tools/RoomSmoke.Wait`는 `Poll(0)`으로 소켓을 처리하며 실시간 12초 제한은 `Stopwatch`로 잰다. 대전 시간은 `MatchSmoke`에서 명시적으로 전진한다. 실제 게임의 시간 처리에는 적용하지 않는다. 예상하지 않은 퇴장과 응답 지연을 구분한다.
+- [Toxiproxy 2.13.0](https://github.com/Shopify/toxiproxy/releases/tag/v2.13.0) 갱신 시 Linux amd64 바이너리 SHA-256과 [양방향 설정](https://github.com/Shopify/toxiproxy/issues/655)을 확인한다. `Tools/ToxiproxySmoke.py`에서 별도 프로세스로 실행하는 MIT 라이선스 시험 도구다. 게임과 ZIP에 배포하지 않는다.
+- `Run Online Pair With Lag`는 Unity Transport 2.7.5의 `WithNetworkSimulatorParameters`를 사용한다. 에디터는 Play 종료 시 플래그를 지운다. 시험용 참가자는 `WPTT_LOCAL_PLAYER` 빌드에서만 두 인자의 조합을 검사한다. 배포 빌드에는 이 설정 호출을 컴파일하지 않는다.
+- [OpenKCC의 지지점 속도](https://github.com/nicholas-maltbie/OpenKCC/blob/v1.5.0/Packages/com.nickmaltbie.openkcc/OpenKCC/Character/KCCMovementEngine.cs#L250-L275)와 [이동 발판 사례](https://github.com/nicholas-maltbie/OpenKCC/issues/19)를 참고해 기존 모터에서 관성을 계산한다. [OutlineFx의 렌더 타깃 조건](https://github.com/NullTale/OutlineFx/blob/934eb46689eb71c1ded0bced36a53659c16de7c1/Runtime/OutlineFx.Pass.cs#L97-L102)과 [RuntimeTransformHandle의 직교 카메라 사례](https://github.com/pshtif/RuntimeTransformHandle/issues/23)를 검토해 현재 직교 설치 화면에서 직접 윤곽선을 그린다. 세 패키지의 코드나 에셋을 포함하지 않았으며 기존 URP 렌더러를 유지한다.
 
 ## GitHub Actions와 Windows 빌드
 

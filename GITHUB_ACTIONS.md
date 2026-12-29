@@ -67,6 +67,8 @@ ID를 비우면 `-Local-` 빌드로 구분된다. UUID 형식이나 Unity 에디
 | `main` push · 등록 후 | 독립 검사 → Unity 컴파일·프로젝트 생성 → PlayMode 및 EditMode → Windows x64 ZIP |
 | 수동 실행 | `main`만 허용. 인증이 없거나 불완전하면 오류로 중단. Windows 빌드는 체크박스로 선택 |
 
+자동 검사에서는 일반 TCP 방과 모의 대전을 실행한다. [Toxiproxy 지연 시험](SETUP.md#toxiproxy로-로컬-tcp-지연-재현)과 [Relay 두 창 지연 시험](SETUP.md#relay-지연과-손실-시험)은 개발자가 별도 실행한다. UGS ZIP 생성 성공은 지정한 프로젝트 ID가 포함됐음을 뜻한다. 실제 인터넷 대전 결과는 별도로 기록한다.
+
 ## 5. 실행이 실패하면
 
 - **Unity Windows가 안 보임** — 기본 브랜치 `main`의 최상위 경로, Actions 허용 정책과 첫 push 성공 여부를 확인한다. GitHub 웹 업로드에서 숨긴 폴더가 빠질 수 있다.

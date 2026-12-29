@@ -1,5 +1,13 @@
 # Who Put That There? 변경 기록
 
+## 0.10.0 · 맵 그룹 편집, 이동 발판과 지연 검사
+
+- [GitHub Actions #10](https://github.com/kohjun/who-put-that-there-/actions/runs/52417272451)에서 Unity EditMode 195건, PlayMode 70건을 통과하고 Windows x64 UGS ZIP을 생성했다. [검증 범위와 다운로드](KNOWN_ISSUES.md)
+- 맵 만들기와 장치 실험실에 선택 도구를 추가했다. 지형과 장치의 묶음 이동·복사·회전·높이 조절·삭제, 포털 연동, 유효 위치 표시와 40단계 실행 취소·다시 실행을 지원한다. 저장 슬롯 및 방 통신 형식을 유지했다.
+- 발판 반전 직후를 포함해 이탈 순간의 수평 속도를 한 번 이어받도록 했다. 수직 힘이 없는 망치가 탑승자를 강제로 공중 상태로 바꾸던 문제와 낮은 단차 옆에서 발밑을 놓칠 수 있는 문제를 고쳤다.
+- 모의 대전에서 통신 대기만큼 경기 시간이 추가로 흐르면서 4라운드가 일찍 끝나던 문제를 고쳤다. 퇴장한 슬롯과 무응답을 구분하고 시간 초과 직전과 직후를 확인한다.
+- Toxiproxy 양방향 지연 검사와 에디터의 **Run Online Pair With Lag**를 추가했다. 일반 Windows 플레이어에는 지연·손실 설정 호출을 포함하지 않는다.
+
 ## 0.9.0 · 장치 실험실과 사용자 맵
 
 - [GitHub Actions #9](https://github.com/kohjun/who-put-that-there-/actions/runs/52292786171)에서 소유자의 Project ID를 지정한 Windows x64 UGS ZIP을 만들었다. 최종 플레이어의 ID를 확인했다. 실제 Relay 방 생성과 두 PC 간 플레이는 미검증이다.
