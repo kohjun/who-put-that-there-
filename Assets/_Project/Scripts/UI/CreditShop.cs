@@ -27,7 +27,7 @@ namespace WhoPutThatThere
             if (product != name)
             {
                 product = name;
-                purchase = $"{name}   ·   설치 비용 {RoomSession.DeviceCost(build.Kind)}   |   {balance}";
+                purchase = $"{name}   ·   {RoomSession.DeviceCost(build.Kind)}코인   |   잔액 {credits} / {allowance}";
             }
             return purchase;
         }

@@ -13,11 +13,18 @@ for lib in "$mono"/lib/mono/4.5/{mscorlib,System,System.Core,System.Numerics,Sys
     args+=("-r:$lib")
 done
 src=Assets/_Project/Scripts
-tests=()
+tests=(Tools/LogicTestRunner.cs)
 for file in Assets/_Project/Tests/Editor/*Tests.cs; do
     if [[ "$file" != */SetupTests.cs ]]; then tests+=("$file"); fi
 done
+if [[ "${1:-}" == --measure-workshop ]]; then
+    args+=(-optimize+)
+    tests=(Tools/WorkshopMeasure.cs)
+elif [[ $# -gt 0 ]]; then
+    echo '사용법  bash Tools/RunLogicTests.sh [--measure-workshop]' >&2
+    exit 2
+fi
 "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/LogicTests.exe" \
-    Tools/LogicTestRunner.cs "${tests[@]}" "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
+    "${tests[@]}" "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
     "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite}.cs
 "$mono/bin/mono" "$work/LogicTests.exe"
