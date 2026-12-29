@@ -6,7 +6,7 @@
 
 1. **Actions → Unity Windows → Run workflow → Branch → main**을 고른다.
 2. 기본으로 선택된 **Unity 테스트 통과 후 Windows x64 빌드** 체크를 **해제**한다. Project ID는 비워 둔다. **Run workflow**를 누른다. CLI에서는 `gh workflow run unity-windows.yml --ref main -f build_windows=false`를 쓴다.
-3. 독립 검사에서 기본 크레딧 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
+3. 독립 검사에서 기본 설치 코인 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
 ## 게임 빌드가 허용된 경우
