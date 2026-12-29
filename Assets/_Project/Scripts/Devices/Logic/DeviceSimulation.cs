@@ -1,3 +1,5 @@
+using System.Numerics;
+
 namespace WhoPutThatThere
 {
     // 장치의 설치 순서와 무관하게 바닥 → 발사 → 타격 → 순간이동 순으로 합성한다.
@@ -43,9 +45,13 @@ namespace WhoPutThatThere
         public bool Resolve(int tick, int slot, ref RunnerPose pose, out bool warped) =>
             Resolve(tick, slot, DeviceEffects.Previous(tick, pose), ref pose, out warped);
 
+        public bool Resolve(int tick, int slot, in RunnerPose start, ref RunnerPose pose, out bool warped) =>
+            Resolve(tick, slot, start, ref pose, out warped, Vector3.Zero);
+
         // 이동 발판이 옮긴 거리까지 포함해 틱 시작 위치에서 검사한다.
         // 반환값은 모터에 새 위치나 속도를 써야 하는지 나타낸다. 바닥 붕괴는 공용 상태만 바꾼다.
-        public bool Resolve(int tick, int slot, in RunnerPose start, ref RunnerPose pose, out bool warped)
+        public bool Resolve(int tick, int slot, in RunnerPose start, ref RunnerPose pose, out bool warped,
+            Vector3 supportMomentum)
         {
             warped = false;
             if (!room.IsHost || room.State != RoomState.Racing || tick < 0 || (uint)slot >= RoomSession.Capacity)
@@ -87,6 +93,7 @@ namespace WhoPutThatThere
 
             bool changed = pad >= 0 && effects[pad].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _);
             if (changed) last = pad;
+            bool riding = pose.Grounded;
 
             // 망치마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 망치에 귀속한다.
             float lastStrike = -1f;
@@ -100,6 +107,13 @@ namespace WhoPutThatThere
                     lastStrike = hitTime;
                     last = i;
                 }
+            }
+            // 발판에서 망치가 들어 올린 경우만 관성을 넘긴다. 점프 발판은 발사 속도를
+            // 직접 정하고, 이미 공중으로 점프한 경우에는 모터가 이탈 속도를 반영했다.
+            if (riding && lastStrike >= 0 && pose.Vertical > 0f)
+            {
+                pose.Planar += supportMomentum;
+                pose.Velocity += supportMomentum;
             }
             if (portal >= 0 && effects[portal].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _))
             {

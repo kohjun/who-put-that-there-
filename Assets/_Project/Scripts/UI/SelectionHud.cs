@@ -1,0 +1,131 @@
+using UnityEngine;
+using Copy = WhoPutThatThere.WorkshopText;
+using static WhoPutThatThere.MultiplayerHud;
+
+namespace WhoPutThatThere
+{
+    internal sealed partial class BuildHud
+    {
+        private int lastTiles = -1, lastDevices = -1;
+        private string groupCount;
+
+        private void DrawSelectionPanel(WorkshopControls lab)
+        {
+            var group = lab.Group;
+            if (lastTiles != group.TileCount || lastDevices != group.DeviceCount)
+            {
+                lastTiles = group.TileCount;
+                lastDevices = group.DeviceCount;
+                groupCount = $"지형 {lastTiles}   ·   장치 {lastDevices}";
+            }
+            bool active = group.Count > 0;
+            bool moving = lab.Transforming;
+            Box(26, 129, 196, 68, Well, 13);
+            Text(26, 132, 196, 30, !moving ? "선택한 항목" : lab.Copying ? "복사 위치 선택" : "이동 위치 선택", 17, Gold);
+            Text(26, 161, 196, 30, groupCount, 16, Paper);
+            bool move = Chip(26, 207, 94, 43, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
+            bool copy = Chip(128, 207, 94, 43, "복사  C", moving && lab.Copying ? Gold : Mint, active);
+            bool rotate = Chip(26, 259, 196, 43, "오른쪽으로 90°   R", Well, active);
+            bool lower = Chip(26, 311, 94, 43, "높이 −1", Well, group.TileCount > 0);
+            bool raise = Chip(128, 311, 94, 43, "높이 +1", Well, group.TileCount > 0);
+            bool delete = Chip(26, 363, 196, 43, "선택 삭제   Del", Red, active && !moving);
+            bool cancel = Chip(26, 415, 196, 43, moving ? "위치 선택 취소" : "선택 해제", Well, active);
+            if (move || copy) lab.BeginTransform(copy);
+            else if (rotate) lab.RotateSelection();
+            else if (lower || raise) lab.ShiftHeight(lower ? -1 : 1);
+            else if (delete) lab.DeleteGroup();
+            else if (cancel)
+            {
+                if (moving) lab.StopTransform();
+                else lab.SelectTool();
+            }
+        }
+
+        private void DrawSelection(WorkshopControls lab)
+        {
+            var selected = lab.Group;
+            var source = build.Room.Layout;
+            var next = lab.Preview;
+            Color preview = lab.PreviewValid ? Mint : Red;
+            int copyTile = source.Tiles.Count, copyDevice = source.Devices.Count;
+            for (int i = 0; i < source.Tiles.Count; i++)
+            {
+                if (!selected.HasTile(i)) continue;
+                TraceTile(source.Tiles[i], Gold, false);
+                if (next != null) TraceTile(next.Tiles[lab.Copying ? copyTile++ : i], preview, true);
+            }
+            for (int i = 0; i < source.Devices.Count; i++)
+            {
+                if (!selected.HasDevice(i)) continue;
+                TraceDevice(source.Devices[i], Gold, false);
+                if (next != null) TraceDevice(next.Devices[lab.Copying ? copyDevice++ : i], preview, true);
+            }
+            if ((uint)lab.HoverTile < source.Tiles.Count && !selected.HasTile(lab.HoverTile))
+                TraceTile(source.Tiles[lab.HoverTile], Paper, false);
+            if ((uint)lab.HoverDevice < source.Devices.Count && !selected.HasDevice(lab.HoverDevice))
+                TraceDevice(source.Devices[lab.HoverDevice], Paper, false);
+            if (selected.Count == 0) return;
+            var pivot = ScreenPoint(PlayerMotor.ToUnity(selected.Pivot(source)));
+            Dot(pivot, 6, Ink);
+            Dot(pivot, 4, Gold);
+        }
+
+        private void TraceTile(CourseTile tile, Color tint, bool preview)
+        {
+            var center = new Vector3(tile.X, tile.Height, tile.Z);
+            TraceBox(center, Vector3.right * (tile.Width * .5f), Vector3.forward * (tile.Depth * .5f), tint, preview);
+            var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(tile.Rotation));
+            Arrow(ScreenPoint(center), ScreenPoint(center + forward * 1.4f), tint);
+        }
+
+        private void TraceDevice(PlacedDevice d, Color tint, bool preview)
+        {
+            var spec = build.Room.Spec(d.Kind);
+            var dir = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
+            var right = Vector3.Cross(Vector3.up, dir) * (spec.Width * .5f);
+            var forward = dir * (spec.Depth * .5f);
+            var center = PlayerMotor.ToUnity(d.Position);
+            TraceBox(center, right, forward, tint, preview);
+            if (d.Kind == DeviceKind.TeleportPortal)
+            {
+                var exit = PlayerMotor.ToUnity(d.Exit);
+                TraceBox(exit, right, forward, tint, preview);
+                Arrow(ScreenPoint(center), ScreenPoint(exit), tint);
+            }
+            else if (d.Kind == DeviceKind.MovingPlatform) DrawTrack(center, d.Rotation, tint);
+            else if (d.Kind == DeviceKind.JumpPad || d.Kind == DeviceKind.RotatingHammer)
+            {
+                float length = d.Kind == DeviceKind.JumpPad ? spec.Depth : spec.ArmLength;
+                Arrow(ScreenPoint(center), ScreenPoint(center + dir * length), tint);
+            }
+        }
+
+        // 직교 투영한 설치 면적을 채운다. 확대·축소해도 윤곽선 너비는 UI 기준으로 고정한다.
+        private void TraceBox(Vector3 center, Vector3 right, Vector3 forward, Color tint, bool preview)
+        {
+            var a = ScreenPoint(center - right - forward);
+            var b = ScreenPoint(center + right - forward);
+            var c = ScreenPoint(center + right + forward);
+            var d = ScreenPoint(center - right + forward);
+            if (preview)
+            {
+                var matrix = GUI.matrix;
+                var quad = Matrix4x4.identity;
+                quad.SetColumn(0, new Vector4(b.x - a.x, b.y - a.y, 0, 0));
+                quad.SetColumn(1, new Vector4(d.x - a.x, d.y - a.y, 0, 0));
+                quad.SetColumn(3, new Vector4(a.x, a.y, 0, 1));
+                GUI.matrix = matrix * quad;
+                Box(0, 0, 1, 1, new Color(tint.r, tint.g, tint.b, .32f), 0);
+                GUI.matrix = matrix;
+            }
+            Line(a, b, Ink, 5);
+            Line(b, c, Ink, 5);
+            Line(c, d, Ink, 5);
+            Line(d, a, Ink, 5);
+            Line(a, b, tint, 3);
+            Line(b, c, tint, 3);
+            Line(c, d, tint, 3);
+            Line(d, a, tint, 3);
+        }
+    }
+}

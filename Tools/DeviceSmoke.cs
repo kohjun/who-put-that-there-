@@ -38,13 +38,13 @@ namespace WhoPutThatThere.Tools
                 Wait(() =>
                 {
                     pair.Advance(.001);
-                    return Room.State == RoomState.Building && Room.Players[Room.LocalSlot].Cards.Length == 3;
+                    return Room.State == RoomState.Building && Player(Room.LocalSlot).Cards.Length == 3;
                 }, "장치 연습 시작");
                 int slot = Room.LocalSlot;
-                var hand = Room.Players[slot].Cards;
-                Check(!Room.IsMatch && Room.Devices.Count <= 1 && !Room.Players[slot].Built, "연습 초기화");
+                var hand = Player(slot).Cards;
+                Check(!Room.IsMatch && Room.Devices.Count <= 1 && !Player(slot).Built, "연습 초기화");
                 Check(hand[0] != hand[1] && hand[1] != hand[2] && hand[0] != hand[2], "서로 다른 세 장");
-                if (!Room.IsHost) Check(Room.Players[0].Cards.Length == 0, "패 비공개");
+                if (!Room.IsHost) Check(Player(0).Cards.Length == 0, "패 비공개");
                 var pick = hand[0];
                 foreach (var kind in hand)
                     if ((seen[slot] & (1 << (int)kind)) == 0) { pick = kind; break; }
@@ -66,7 +66,7 @@ namespace WhoPutThatThere.Tools
                     CheckActivation(sim, index, 6 + owner * 42);
                     seen[owner] |= 1 << (int)device.Kind;
                     // 두 번째 스냅샷 또는 대기실 복귀가 첫 번째 판독보다 앞서지 않게 한다.
-                    if (Room.IsHost) Wait(() => Room.Players[1].Consume().Sequence == owner + 1, "장치 수신 확인");
+                    if (Room.IsHost) Wait(() => Player(1).Consume().Sequence == owner + 1, "장치 수신 확인");
                     else Room.Submit(new MoveInput(owner + 1, 0, 0, MoveButtons.None));
                 }
                 if (Room.IsHost) Room.ReturnToLobby();
@@ -77,12 +77,12 @@ namespace WhoPutThatThere.Tools
             if (Room.IsHost)
             {
                 Wait(() => Room.CanStart, "마지막 복귀 확인");
-                Wait(() => Room.Count == 1, "참가자 종료");
+                Wait(() => Room.Count == 1, "참가자 종료", allowDeparture: true);
             }
             else
             {
                 Room.ToggleReady();
-                Wait(() => Room.Players[1].Ready, "마지막 준비 확인");
+                Wait(() => Player(1).Ready, "마지막 준비 확인");
             }
             Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 {session}회  " +
                 $"양쪽 각 6종  본인·상대 판정 {session * 4}건  스냅샷 {session * 2}건  통과");
@@ -114,7 +114,7 @@ namespace WhoPutThatThere.Tools
 
             for (int i = 0; i < 2; i++)
             {
-                var player = Room.Players[i];
+                var player = Player(i);
                 var pose = player.Pose;
                 Check(player.LastDevice == index && player.LastDeviceTick == tick, "최근 접촉 장치와 시점");
                 var motion = sim.Motion(index, tick);

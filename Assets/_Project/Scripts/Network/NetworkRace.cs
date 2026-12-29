@@ -237,7 +237,8 @@ namespace WhoPutThatThere
                 pose = motor.SettleAtGoal(course.Goal);
             }
             else if (active && !reset && !fell &&
-                     devices.Simulation.Resolve(tick, slot, start, ref pose, out bool warped))
+                     devices.Simulation.Resolve(tick, slot, start, ref pose, out bool warped,
+                         PlayerMotor.ToNumerics(motor.SupportMomentum)))
             {
                 motor.RestorePose(pose);
                 if (warped)

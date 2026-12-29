@@ -147,6 +147,30 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Players[1].Pose.Position.X, Is.EqualTo(-.5f).Within(.08f));
         }
 
+        [Test]
+        public void FirstJumpAfterPlatformReversalReachesGuestWithoutExtraCarry()
+        {
+            Deal(5);
+            host.Place(DeviceKind.TeleportPortal, 3, 30, 0, -11, 63);
+            guest.Place(DeviceKind.MovingPlatform, -1.5f, 37, 1, 0, 0);
+            StartRace();
+            StandOn(0, 1);
+            for (int tick = 1; tick <= 36; ++tick) authority.Simulate(default, false);
+            Until(() => guest.SnapshotTick == 36);
+            var deck = guest.Players[0].Pose;
+            Assert.That(deck.Grounded, Is.True);
+            Assert.That(deck.Position.X, Is.EqualTo(1.5f).Within(.08f));
+
+            authority.Simulate(new PlayerCommand(Vector3.zero, false, true, false), false);
+            authority.Simulate(default, false);
+            Until(() => guest.SnapshotTick == 38);
+            var airborne = guest.Players[0].Pose;
+            Assert.That(airborne, Is.EqualTo(host.Players[0].Pose));
+            Assert.That(airborne.Grounded, Is.False);
+            Assert.That(airborne.Planar.X, Is.InRange(-2.49f, -2.2f));
+            Assert.That(airborne.Position.X - deck.Position.X, Is.EqualTo(-.16f).Within(.03f));
+        }
+
         [TearDown]
         public void Cleanup()
         {

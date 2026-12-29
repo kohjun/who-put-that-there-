@@ -144,6 +144,54 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(36, 1)]
+        [TestCase(37, -1)]
+        public void JumpAtTurnUsesCurrentPlatformLegAndReplaysFromGroundedSnapshot(int launch, int sign)
+        {
+            var spec = DeviceSpec.Default(DeviceKind.MovingPlatform);
+            var deck = Spawn(DeviceKind.MovingPlatform, spec);
+            var effect = new DeviceEffects(new PlacedDevice
+            {
+                Kind = DeviceKind.MovingPlatform, Rotation = 1, Position = PlayerMotor.ToNumerics(Origin)
+            }, spec);
+            void MoveDeck(int tick)
+            {
+                var motion = effect.At(tick);
+                deck.Show(PlayerMotor.ToUnity(motion.Position), motion.Yaw, true, false, true, tick);
+                Physics.SyncTransforms();
+            }
+
+            var motor = StandOnDeck();
+            for (int tick = 1; tick < launch; ++tick)
+            {
+                MoveDeck(tick);
+                motor.Simulate(default, Tick);
+            }
+            var confirmed = motor.CapturePose();
+            Assert.That(confirmed.Grounded, Is.True);
+            Assert.That(confirmed.Planar.X, Is.EqualTo(0f).Within(.01f));
+            for (int replay = 0; replay < 2; ++replay)
+            {
+                if (replay == 1)
+                {
+                    MoveDeck(launch - 1);
+                    motor.RestorePose(confirmed);
+                }
+                MoveDeck(launch);
+                motor.Simulate(new PlayerCommand(Vector3.zero, false, true, false), Tick);
+                var jump = motor.CapturePose();
+                Assert.That(jump.Grounded, Is.False);
+                Assert.That(jump.Planar.X, Is.EqualTo(spec.Speed * sign).Within(.03f));
+                Assert.That(jump.Position.X - confirmed.Position.X,
+                    Is.EqualTo(spec.Speed * sign * Tick).Within(.01f), "이탈한 틱에는 한 번만 이동");
+
+                // 이미 공중에 뜬 이후에는 발판이 방향을 바꿔도 기존 진행 방향을 유지한다.
+                MoveDeck(launch + 1);
+                motor.Simulate(default, Tick);
+                Assert.That(motor.CapturePose().Planar.X * sign, Is.InRange(2.20f, 2.49f));
+            }
+        }
+
         [Test]
         public void FakeFloorSupportsDuringWarningThenDropsRunnerAndRecovers()
         {

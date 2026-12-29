@@ -25,6 +25,10 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float coyoteTime = 0.12f;
         [SerializeField, Min(0f)] private float jumpBuffer = 0.14f;
 
+        [Header("발판에서 이탈할 때")]
+        [SerializeField, Range(0f, 1f)] private float platformMomentum = 1f;
+        [SerializeField, Min(0f)] private float maxPlatformLaunchSpeed = 15f;
+
         [Header("다이빙")]
         [SerializeField, Min(0f)] private float diveSpeed = 12f;
         [SerializeField, Min(0f)] private float diveLift = 2.6f;
@@ -37,6 +41,9 @@ namespace WhoPutThatThere
         public bool IsDiving => diveLeft > 0f;
         public bool IsStunned => stunLeft > 0f;
         public bool CanControl => !IsStunned && !IsDiving && recoveryLeft <= 0f;
+
+        // 모터가 이동한 직후 같은 틱에 망치가 타격할 때만 판정기에 전달한다.
+        internal Vector3 SupportMomentum { get; private set; }
 
         private CharacterController controller;
         private Vector3 planarVelocity;
@@ -153,6 +160,7 @@ namespace WhoPutThatThere
             // 되감기 전의 발판 접점과 바닥 마찰을 버린다.
             support = null;
             surface = null;
+            SupportMomentum = Vector3.zero;
             SetGrip(1f, 1f);
         }
 
@@ -172,9 +180,30 @@ namespace WhoPutThatThere
             diveLeft = recoveryLeft = coyoteLeft = bufferLeft = 0f;
             if (verticalSpeed > 0f)
             {
+                if (IsGrounded && HasSupport) planarVelocity += SupportMomentum;
+                SupportMomentum = Vector3.zero;
                 IsGrounded = false;
                 support = null;
+                surface = null;
             }
+            Velocity = planarVelocity + Vector3.up * verticalSpeed;
+        }
+
+        private bool HasSupport => support && support.enabled && !support.isTrigger && support.gameObject.activeInHierarchy;
+
+        // OpenKCC의 접점 속도와 전달 가중치 개념을 사용한다. 반전 직후에는 직전 방향이
+        // 섞이지 않도록 현재 틱에 충돌체가 실제 운반한 변위만 측정한다.
+        private Vector3 FollowSupport(float dt)
+        {
+            if (!IsGrounded || !HasSupport) return Vector3.zero;
+            Vector3 before = transform.position;
+            Vector3 carry = support.transform.TransformPoint(supportLocalPoint) - before;
+            if (carry.sqrMagnitude <= 0.0000001f) return Vector3.zero;
+
+            controller.Move(carry);
+            Vector3 actual = transform.position - before;
+            actual.y = 0f; // 지면 보정이나 계단 오르기로 점프 높이가 커지지 않는다.
+            return Vector3.ClampMagnitude(actual / dt, maxPlatformLaunchSpeed) * platformMomentum;
         }
 
         // 로컬 프레임 또는 네트워크 틱 중 한 곳에서만 호출한다.
@@ -183,15 +212,8 @@ namespace WhoPutThatThere
             if (!controller || !controller.enabled || deltaTime <= 0f)
                 return;
 
-            if (IsGrounded && support && support.enabled && !support.isTrigger && support.gameObject.activeInHierarchy)
-            {
-                // 월드 속도 대신 발판 위의 접점으로 이동과 회전을 모두 반영한다.
-                // 이전 틱에 밟았더라도 발판이 무너지거나 비활성화되면 더 이상 따라가지 않는다.
-                Vector3 carry = support.transform.TransformPoint(supportLocalPoint) - transform.position;
-                if (carry.sqrMagnitude > 0.0000001f)
-                    controller.Move(carry);
-            }
-
+            var previousSupport = support;
+            Vector3 momentum = FollowSupport(deltaTime);
             Vector3 start = transform.position;
             // 긴 프레임도 짧게 나누되 버튼을 누른 사건은 한 번만 소비한다.
             int count = Mathf.Max(1, Mathf.CeilToInt(deltaTime * 60f));
@@ -202,9 +224,20 @@ namespace WhoPutThatThere
 
             // 마지막 이동 후의 접촉은 같은 프레임의 포즈와 다음 프레임의 발판 추적에 쓴다.
             UpdateGround(out _);
-            if (IsGrounded) verticalSpeed = 0f;
-            if (support)
+            if (IsGrounded)
+            {
+                verticalSpeed = 0f;
+                SupportMomentum = previousSupport == support ? momentum : Vector3.zero;
                 supportLocalPoint = support.transform.InverseTransformPoint(transform.position);
+            }
+            else
+            {
+                // 이번 틱의 운반은 이미 끝났다. 다시 Move하지 않고 다음 틱의 수평 속도에
+                // 한 번만 더한다. 탑승 중 가만히 있을 때는 달리기 모션이 나오지 않는다.
+                planarVelocity += momentum;
+                Velocity += momentum;
+                SupportMomentum = Vector3.zero;
+            }
         }
 
         private void Step(PlayerCommand command, float dt, bool first)
@@ -299,10 +332,7 @@ namespace WhoPutThatThere
             Vector3 feet = transform.TransformPoint(controller.center) - Vector3.up * (controller.height * 0.5f);
             Vector3 origin = feet + Vector3.up * (controller.radius + lift);
             float distance = lift + controller.radius - radius + groundTolerance;
-            if (verticalSpeed <= 0f &&
-                Physics.SphereCast(origin, radius, Vector3.down, out RaycastHit hit, distance,
-                    groundLayers, QueryTriggerInteraction.Ignore) &&
-                hit.normal.y >= Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad))
+            if (verticalSpeed <= 0f && TryGround(origin, radius, distance, out var hit))
             {
                 normal = hit.normal;
                 IsGrounded = true;
@@ -317,6 +347,18 @@ namespace WhoPutThatThere
             IsGrounded = false;
             support = null;
             surface = null;
+        }
+
+        private bool TryGround(Vector3 origin, float radius, float distance, out RaycastHit hit)
+        {
+            if (!Physics.SphereCast(origin, radius, Vector3.down, out hit, distance,
+                    groundLayers, QueryTriggerInteraction.Ignore)) return false;
+
+            float minNormal = Mathf.Cos(controller.slopeLimit * Mathf.Deg2Rad);
+            if (hit.normal.y >= minNormal) return true;
+            // 단차 옆면에 구가 먼저 닿아도 발 중앙 바로 아래 상판은 지면으로 인정한다.
+            return Physics.Raycast(origin, Vector3.down, out hit, distance + radius, groundLayers,
+                QueryTriggerInteraction.Ignore) && hit.normal.y >= minNormal;
         }
     }
 }

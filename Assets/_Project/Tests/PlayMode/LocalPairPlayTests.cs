@@ -270,6 +270,62 @@ namespace WhoPutThatThere.Tests
         }
 
         [UnityTest]
+        public IEnumerator GroupPreviewCommitsOnlyValidTargetsAndSurvivesTestDrive()
+        {
+            host.OpenLab(true);
+            yield return null;
+            var build = host.GetComponent<BuildController>();
+            var lab = build.Lab;
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Plaza, 0, 32));
+            map.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.TeleportPortal,
+                Position = new System.Numerics.Vector3(-2, 0, 32),
+                Exit = new System.Numerics.Vector3(2, 0, 32)
+            });
+            Assert.That(lab.Replace(map, false), Is.True);
+            yield return null;
+            Ray At(float x, float z) => new Ray(new Vector3(x, 12, z), Vector3.down);
+            lab.SelectTool();
+            lab.AimSelection(At(2, 32), true, false, false); // 출구만 클릭해도 쌍 선택
+            lab.AimSelection(At(2, 32), true, true, true);   // Alt + Shift로 바닥 추가
+            Assert.That(lab.Group.Count, Is.EqualTo(2));
+            lab.BeginTransform(true);
+            lab.AimSelection(At(0, 32), true, false, false);
+            Assert.That(lab.PreviewValid, Is.False);
+            Assert.That(lab.Transforming, Is.True);
+            Assert.That(host.Room.Layout.Tiles.Count, Is.EqualTo(3));
+
+            lab.RotateSelection();
+            lab.ShiftHeight(1);
+            lab.AimSelection(At(-5, 52), false, false, false);
+            Assert.That(lab.PreviewValid, Is.True, lab.Hint);
+            Assert.That(lab.Preview.Devices[1].Exit.Y, Is.EqualTo(1));
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(1));
+            lab.AimSelection(At(-5, 52), true, false, false);
+            Assert.That(lab.Group.HasDevice(1) && lab.Group.HasTile(3), Is.True);
+            Assert.That(host.Room.Devices[1].Exit, Is.EqualTo(new System.Numerics.Vector3(-5, 1, 50)));
+            yield return null;
+            lab.BeginTransform(false);
+            lab.AimSelection(At(5, 54), true, false, false);
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(2));
+            Assert.That(host.Room.Devices[1].Position, Is.EqualTo(new System.Numerics.Vector3(5, 1, 56)));
+            lab.DeleteGroup();
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(1));
+            lab.Undo();
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            yield return null;
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(2));
+            Assert.That(host.ToggleLabPlay(), Is.True);
+            yield return null;
+            Assert.That(build.Lab.Group.Count, Is.Zero);
+            build.Lab.Redo();
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(1));
+            Assert.That(host.Room.Layout.Tiles.Count, Is.EqualTo(3));
+        }
+
+        [UnityTest]
         public IEnumerator LabToggleConsumesOneTransitionBeforeCameraHandoff()
         {
             host.OpenLab(true);

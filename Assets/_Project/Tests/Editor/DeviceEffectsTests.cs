@@ -63,6 +63,23 @@ namespace WhoPutThatThere.Tests
             Assert.That(hammer.Apply(1, 0, ref runner, ref until, true), Is.True);
         }
 
+        [Test]
+        public void HorizontalHammerPreservesSupportWithoutGrantingAirbornePlayersGround()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.RotatingHammer);
+            spec.Lift = 0;
+            var hammer = Device(DeviceKind.RotatingHammer, spec: spec);
+            var rider = Standing(z: 1.5f);
+            var airborne = rider;
+            airborne.Grounded = false;
+            int until = 0;
+            Assert.That(hammer.Apply(0, 0, ref rider, ref until, true), Is.True);
+            Assert.That(rider.Grounded, Is.True);
+            Assert.That(rider.Planar.X, Is.EqualTo(spec.Force));
+            Assert.That(hammer.Apply(0, 1, ref airborne, ref until, true), Is.True);
+            Assert.That(airborne.Grounded, Is.False);
+        }
+
         [TestCase(720f, .55f)]
         [TestCase(-720f, -.55f)]
         public void LongHammerCannotMissShaftCloseToPivot(float speed, float x)

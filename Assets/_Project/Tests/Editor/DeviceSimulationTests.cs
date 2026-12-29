@@ -115,6 +115,49 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.Players[0].LastDeviceTick, Is.EqualTo(1));
         }
 
+        [TestCase(true)]
+        [TestCase(false)]
+        public void DoubleStrikeInheritsPlatformMomentumOnlyOnceOnLift(bool grounded)
+        {
+            const DeviceKind hammer = DeviceKind.RotatingHammer;
+            var effects = Start(3, () =>
+            {
+                host.Place(hammer, 1, 18, 0, 0, 0);
+                guest.Place(hammer, -1, 18, 0, 0, 0);
+            });
+            var start = Standing(-1, 20.5f);
+            var still = Standing(1, 20.5f);
+            still.Grounded = grounded;
+            var carried = still;
+            Vector3 momentum = new Vector3(-2, 0, 1);
+            Assert.That(effects.Resolve(1, 0, start, ref still, out _), Is.True);
+            Assert.That(effects.Resolve(1, 1, start, ref carried, out _, momentum), Is.True);
+            var expected = grounded ? momentum : Vector3.Zero;
+            Assert.That(carried.Planar, Is.EqualTo(still.Planar + expected));
+            Assert.That(carried.Velocity, Is.EqualTo(still.Velocity + expected));
+            Assert.That(carried.Vertical, Is.EqualTo(2 * host.Spec(hammer).Lift));
+            Assert.That(host.Players[1].LastDevice, Is.Zero);
+        }
+
+        [Test]
+        public void SpringOverridesGroundMomentumBeforeHammerStrike()
+        {
+            var effects = Start(0, () =>
+            {
+                host.Place(DeviceKind.RotatingHammer, 0, 18, 0, 0, 0);
+                guest.Place(DeviceKind.JumpPad, 0, 20, 0, 0, 0);
+            });
+            var start = Standing(0);
+            var still = start;
+            var carried = start;
+            Assert.That(effects.Resolve(1, 0, start, ref still, out _), Is.True);
+            Assert.That(effects.Resolve(1, 1, start, ref carried, out _, Vector3.UnitX * 3), Is.True);
+            Assert.That(carried.Vertical, Is.EqualTo(19f));
+            Assert.That(carried.Planar, Is.EqualTo(still.Planar));
+            Assert.That(carried.Velocity, Is.EqualTo(still.Velocity));
+            Assert.That(host.Players[1].LastDevice, Is.Zero);
+        }
+
         [Test]
         public void PlatformCarryCountsForSweepWhilePassiveContactIsSilent()
         {

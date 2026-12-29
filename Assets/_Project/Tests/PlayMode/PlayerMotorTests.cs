@@ -77,6 +77,17 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LowLedgeBesideFootDoesNotHideWalkableFloorDuringTakeoff()
+        {
+            // 발끝에서 32cm 옆의 단차 모서리가 구 검사에 먼저 닿을 수 있다.
+            var ledge = Child("Ledge", Origin + new Vector3(.42f, -.015f, 0)).AddComponent<BoxCollider>();
+            ledge.size = new Vector3(.2f, .5f, 2f);
+            Physics.SyncTransforms();
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Vertical, Is.GreaterThan(8f));
+        }
+
+        [Test]
         public void DiveHasBurstAndRecovery()
         {
             Advance(5);
@@ -117,6 +128,58 @@ namespace WhoPutThatThere.Tests
             Physics.SyncTransforms();
             Advance(1);
             Assert.That(motor.transform.position.x - start.x, Is.EqualTo(1.25f).Within(0.05f));
+        }
+
+        [Test]
+        public void LaunchFromMovingFloorAddsMomentumOnceThenRespawnClearsIt()
+        {
+            Advance(5);
+            floor.transform.position += Vector3.right * (3f * Dt);
+            Physics.SyncTransforms();
+            Advance(1);
+            Assert.That(motor.CapturePose().Planar.X, Is.Zero);
+            motor.ApplyKnockback(Vector3.up * 4f, .2f);
+            motor.ApplyKnockback(Vector3.forward, .2f);
+            var pose = motor.CapturePose();
+            Assert.That(pose.Grounded, Is.False);
+            Assert.That(pose.Planar.X, Is.EqualTo(3f).Within(.03f));
+            Assert.That(pose.Planar.Z, Is.EqualTo(1f).Within(.01f));
+            Assert.That(pose.Vertical, Is.EqualTo(4f));
+            motor.Respawn(Origin + Vector3.up * .05f, Quaternion.identity);
+            Advance(1);
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Planar.X, Is.Zero);
+        }
+
+        [Test]
+        public void LargePlatformDisplacementDoesNotBecomeUnlimitedLaunchSpeed()
+        {
+            Advance(5);
+            floor.transform.position += Vector3.right * 1.25f;
+            Physics.SyncTransforms();
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Planar.X, Is.EqualTo(15f).Within(.01f));
+            Assert.That(motor.transform.position.x - Origin.x, Is.EqualTo(1.25f).Within(.05f));
+        }
+
+        [Test]
+        public void WalkingOverEdgeRetainsPlatformMotionForCoyoteJump()
+        {
+            floor.size = new Vector3(6, 1, 2);
+            Physics.SyncTransforms();
+            Advance(5);
+            var forward = new PlayerCommand(Vector3.forward, false, false, false);
+            for (int i = 0; i < 40 && motor.IsGrounded; ++i)
+            {
+                floor.transform.position += Vector3.right * (3f * Dt);
+                Physics.SyncTransforms();
+                motor.Simulate(forward, Dt);
+            }
+            Assert.That(motor.IsGrounded, Is.False);
+            Assert.That(motor.CapturePose().Planar.X, Is.EqualTo(3f).Within(.03f));
+            motor.Simulate(Jump, Dt);
+            Assert.That(motor.CapturePose().Vertical, Is.GreaterThan(8f));
+            Assert.That(motor.CapturePose().Planar.X, Is.InRange(2.8f, 3.05f));
         }
 
         [TestCase(false)]

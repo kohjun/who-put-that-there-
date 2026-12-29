@@ -3,7 +3,7 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // UI, 마우스 좌표와 편집 명령을 연결한다. 변경을 승인하기 전에는 실제 충돌체를 만들지 않는다.
-    internal sealed class WorkshopControls
+    internal sealed partial class WorkshopControls
     {
         private readonly BuildController build;
         private readonly CourseTerrain terrain;
@@ -40,6 +40,7 @@ namespace WhoPutThatThere
         internal void HideCursor()
         {
             terrain.HidePreview();
+            HideSelectionCursor();
             Hint = null;
             EraseDevice = EraseTile = -1;
         }
@@ -50,6 +51,9 @@ namespace WhoPutThatThere
             build.ClearPreview();
             lastTile = null;
             Erasing = false;
+            Selecting = false;
+            Group.Clear();
+            StopTransform();
             Tool = -1;
             hud.ClearNotice();
         }
@@ -86,6 +90,13 @@ namespace WhoPutThatThere
             if (!Room.Layout.IsCustom) TerrainTab = false;
         }
 
+        internal void Redo()
+        {
+            Deselect();
+            if (!Edits.Redo(out string error)) hud.ShowNotice(error);
+            if (!Room.Layout.IsCustom) TerrainTab = false;
+        }
+
         internal bool Replace(CourseLayout next, bool loaded)
         {
             if (!Edits.Change(next, out string error, loaded))
@@ -115,15 +126,28 @@ namespace WhoPutThatThere
             if (Input.GetKeyDown(KeyCode.F2)) { hud.RequestExit(); return true; }
             if (Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.RightControl))
             {
-                if (Input.GetKeyDown(KeyCode.Z)) Undo();
-                if (Input.GetKeyDown(KeyCode.S)) hud.RequestSave();
+                if (Input.GetKeyDown(KeyCode.Z)) { if (ShiftHeld) Redo(); else Undo(); }
+                else if (Input.GetKeyDown(KeyCode.Y)) Redo();
+                else if (Input.GetKeyDown(KeyCode.S)) hud.RequestSave();
+                else if (Input.GetKeyDown(KeyCode.D)) BeginTransform(true);
                 return true;
             }
             if (Input.GetMouseButtonDown(1) || escape)
             {
-                if (build.PickingExit) build.Cancel();
+                if (Transforming) StopTransform();
+                else if (build.PickingExit) build.Cancel();
                 else Deselect();
                 return true;
+            }
+            if (Input.GetKeyDown(KeyCode.V)) { SelectTool(); return true; }
+            if (Selecting && Group.Count > 0)
+            {
+                if (Input.GetKeyDown(KeyCode.M)) { BeginTransform(false); return true; }
+                if (Input.GetKeyDown(KeyCode.C)) { BeginTransform(true); return true; }
+                if (Input.GetKeyDown(KeyCode.Delete)) { if (!Transforming) DeleteGroup(); return true; }
+                if (Input.GetKeyDown(KeyCode.R)) { RotateSelection(); return true; }
+                if (Input.GetKeyDown(KeyCode.PageUp)) { ShiftHeight(1); return true; }
+                if (Input.GetKeyDown(KeyCode.PageDown)) { ShiftHeight(-1); return true; }
             }
             if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.X)) { Erase(); return true; }
             for (int i = 0; i < 6; ++i)
@@ -133,6 +157,14 @@ namespace WhoPutThatThere
 
         internal bool UseTool(bool inWorld, Vector3 mouse, bool canClick)
         {
+            if (Selecting)
+            {
+                if (inWorld)
+                    AimSelection(build.Lens.ScreenPointToRay(mouse), canClick && Input.GetMouseButtonDown(0),
+                        ShiftHeld, Input.GetKey(KeyCode.LeftAlt) || Input.GetKey(KeyCode.RightAlt));
+                else HideCursor();
+                return true;
+            }
             if (!Erasing && !TerrainTab) return false;
             if (Input.GetKeyDown(KeyCode.R)) { rotation = (rotation + 1) % 4; canClick = false; }
             if (Input.GetKeyDown(KeyCode.PageUp)) { AdjustHeight(1); canClick = false; }
@@ -178,18 +210,7 @@ namespace WhoPutThatThere
         private void PickErase(Ray ray, bool confirm)
         {
             EraseDevice = EraseTile = -1;
-            // 장치에는 모두 물리 콜라이더가 있지 않다. 배치에 썼던 상판과 입·출구를 직접 검사한다.
-            for (int i = Room.Devices.Count - 1; i >= 0; --i)
-            {
-                var d = Room.Devices[i];
-                var spec = Room.Spec(d.Kind);
-                if (Hit(ray, d.Position, spec, d.Rotation) ||
-                    d.Kind == DeviceKind.TeleportPortal && Hit(ray, d.Exit, spec, d.Rotation))
-                {
-                    EraseDevice = i;
-                    break;
-                }
-            }
+            EraseDevice = PickDevice(ray);
             if (EraseDevice >= 0)
             {
                 Hint = BuildText.Names[(int)Room.Devices[EraseDevice].Kind] + WorkshopText.Remove;

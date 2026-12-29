@@ -87,7 +87,7 @@ namespace WhoPutThatThere.Tools
             }
             else
             {
-                Check(!Room.CanStart && !Room.Players[slot].Ready, "참가자 대기");
+                Check(!Room.CanStart && !Player(slot).Ready, "참가자 대기");
                 // 참가자의 단독 시작은 무시되고 준비 패킷을 보낸 뒤에만 참가한다.
                 Room.StartMatch();
                 Check(Room.State == RoomState.Lobby, "방장만 시작");
@@ -116,13 +116,13 @@ namespace WhoPutThatThere.Tools
                 Room.Rematch();
             }
             Wait(() => finalSeen && Room.State == RoomState.Building && Room.RaceId == 7 &&
-                Room.Players[slot].Cards.Length == 3, "재대전 카드");
+                Player(slot).Cards.Length == 3, "재대전 카드");
             Check(Room.Round == 1 && Room.Devices.Count == RoomSession.MaxPresetDevices, "재대전 장치 초기화");
             for (int i = 0; i < Room.Devices.Count; ++i)
                 Check(Room.Devices[i].Owner == -1 && Room.Devices[i].Equals(Room.Layout.Devices[i]), "기본 장치만 복구");
             for (int i = 0; i < count; i++)
             {
-                var p = Room.Players[i];
+                var p = Player(i);
                 Check(!p.Done && !p.TimedOut && p.Score == 0 && p.RoundScore == 0 &&
                       p.LastDevice == -1 && p.EliminatedBy == -1, "재대전 점수·귀속 초기화");
             }
@@ -133,9 +133,10 @@ namespace WhoPutThatThere.Tools
                 ObserveMatch();
                 Room.ReturnToLobby();
                 ObserveMatch();
-                Wait(() => Room.Count == 1, "복귀 확인 후 전원 퇴장");
+                Check(lobbySeen, "방장 대기실 복귀");
+                Wait(() => Room.Count == 1, "복귀 확인 후 전원 퇴장", allowDeparture: true);
             }
-            Wait(() => lobbySeen, "모의 대전 대기실 복귀");
+            else Wait(() => lobbySeen, "모의 대전 대기실 복귀");
             Console.WriteLine($"모의 온라인 대전 통과 · 로컬 TCP · PID {Process.GetCurrentProcess().Id} · 슬롯 {slot} · " +
                 $"사용자 맵 기본 {RoomSession.MaxPresetDevices}개 + 5라운드 장치 {count * 5}개 · 추락·시간 초과·귀속·정산 · 1위 슬롯 {winner} {winningScore}점 · 재대전·복귀");
         }
@@ -151,7 +152,7 @@ namespace WhoPutThatThere.Tools
             for (int i = 1; i < count; i++)
             {
                 MoveInput received = default;
-                Wait(() => (received = Room.Players[i].Consume()).Sequence == sequence, "참가자 입력 확인");
+                Wait(() => (received = Player(i).Consume()).Sequence == sequence, "참가자 입력 확인");
                 Check(received.Equals(ActionAt(i, sequence)), "슬롯별 입력");
             }
         }
@@ -181,7 +182,13 @@ namespace WhoPutThatThere.Tools
                 for (int time = 8; time <= 88; time += 8)
                 {
                     int at = time * RoomSession.TickRate;
-                    if (Room.IsHost) { Room.Poll(8); Room.Publish(at); }
+                    if (Room.IsHost)
+                    {
+                        Room.Poll(8);
+                        Check(Room.State == RoomState.Racing && Room.Remaining == RoomSession.RaceDuration - time,
+                            $"가상 레이스 시계 {time}초 · 남은 시간 {Room.Remaining:F3}초");
+                        Room.Publish(at);
+                    }
                     else Wait(() => Room.SnapshotTick == at, "시간 초과 직전까지 동기화");
                     ConfirmStep(++sequence);
                 }
@@ -204,8 +211,9 @@ namespace WhoPutThatThere.Tools
             for (int i = 0; i < count; i++)
             {
                 int index = Contact(round, i);
-                Check(Room.Players[i].LastDevice == index &&
-                      Room.Players[i].LastDeviceTick == (index < 0 ? 0 : tick), "판정 전 장치 접촉");
+                var player = Player(i);
+                Check(player.LastDevice == index &&
+                      player.LastDeviceTick == (index < 0 ? 0 : tick), "판정 전 장치 접촉");
             }
             ConfirmStep(++sequence);
             if (!Room.IsHost) return;
@@ -221,7 +229,15 @@ namespace WhoPutThatThere.Tools
                 Room.SetResult(slot, pose, fell, false, !fell, end);
             }
             Room.Publish(end);
-            if (round == 4) Room.Poll(Room.Remaining + .001);
+            if (round == 4)
+            {
+                // 응답 대기와 분리한 시계에서도 만료 직전·직후 판정을 모두 확인한다.
+                Check(Room.Remaining == 2 && Player(0).FinishPlace == 1, "88초 완주");
+                Room.Poll(1.999);
+                Check(Room.State == RoomState.Racing && !Player(1).Done, "90초 직전 조기 탈락 금지");
+                Room.Poll(.002);
+                Check(Room.State == RoomState.RoundResult && Player(1).TimedOut, "90초 만료 정산");
+            }
         }
 
         // 실제 점수 계산기를 재사용하지 않고 이 시나리오에서 기대하는 항목별 점수를 비교한다.
@@ -229,7 +245,7 @@ namespace WhoPutThatThere.Tools
         {
             for (int i = 0; i < count; i++)
             {
-                var p = Room.Players[i];
+                var p = Player(i);
                 int place = round switch
                 {
                     1 => i + 1,

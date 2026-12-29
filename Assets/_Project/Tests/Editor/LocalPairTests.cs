@@ -25,6 +25,17 @@ namespace WhoPutThatThere.Tests
             Assert.That(valid, Is.EqualTo(65535));
         }
 
+        [Test]
+        public void ArtificialLagRequiresOneExplicitOnlineGuestAndLagFlag()
+        {
+            string online = LocalPair.OnlineGuestArgument, lag = LocalPair.LagArgument;
+            Assert.That(LocalPair.IsLaggedGuest(new[] { online, lag, "-screen-width", "960" }), Is.True);
+            Assert.That(LocalPair.IsLaggedGuest(new[] { online }), Is.False);
+            Assert.That(LocalPair.IsLaggedGuest(new[] { lag }), Is.False);
+            Assert.That(LocalPair.IsLaggedGuest(new[] { online, lag, lag }), Is.False);
+            Assert.That(LocalPair.IsLaggedGuest(new[] { online, lag, LocalPair.JoinArgument, "7777" }), Is.False);
+        }
+
         private static void PollUntil(RoomSession host, RoomSession client, Func<bool> done,
             LocalPair server = null, LocalPair guest = null)
         {

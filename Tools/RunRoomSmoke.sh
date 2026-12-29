@@ -1,16 +1,24 @@
 #!/usr/bin/env bash
 set -euo pipefail
+if [[ "${1:-}" == latency ]]; then
+    if [[ $# != 2 || ! -x "$2" || ! -f "$2" ]]; then
+        echo "사용법: bash Tools/RunRoomSmoke.sh latency /path/to/toxiproxy-server-linux-amd64"
+        exit 2
+    fi
+    proxy="$(realpath "$2")"
+else
+    count="${1:-16}"
+    [[ "$count" =~ ^([2-9]|1[0-6])$ ]] || { echo "2~16 사이의 프로세스 수를 지정하세요."; exit 2; }
+    mode="${2:-room}"
+    if [[ "$mode" != room && "$mode" != match && ( "$mode" != devices || "$count" != 2 ) ]]; then
+        echo "기본 검사는 2~16, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
+        exit 2
+    fi
+    if [[ "$mode" == match ]]; then
+        echo "온라인 방 모의 시험 · 로컬 TCP $count개 프로세스 · 시험용 좌표와 가속 시계 · UGS·Relay·Unity 물리 미사용"
+    fi
+fi
 cd "$(dirname "$0")/.."
-count="${1:-16}"
-[[ "$count" =~ ^([2-9]|1[0-6])$ ]] || { echo "2~16 사이의 프로세스 수를 지정하세요."; exit 2; }
-mode="${2:-room}"
-if [[ "$mode" != room && "$mode" != match && ( "$mode" != devices || "$count" != 2 ) ]]; then
-    echo "기본 검사는 2~16, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
-    exit 2
-fi
-if [[ "$mode" == match ]]; then
-    echo "온라인 방 모의 시험 · 로컬 TCP $count개 프로세스 · 시험용 좌표와 가속 시계 · UGS·Relay·Unity 물리 미사용"
-fi
 data="${UNITY_EDITOR_DATA:-/workspace/Unity/6000.0.75f1/Editor/Data}"
 mono="$data/MonoBleedingEdge"
 work="$(mktemp -d)"
@@ -27,6 +35,10 @@ else
         Tools/RoomSmoke.cs Tools/DeviceSmoke.cs Tools/MatchSmoke.cs "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
         "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,Platform/RoomInvite}.cs
     launch=("$mono/bin/mono" "$work/RoomSmoke.exe")
+fi
+if [[ "${1:-}" == latency ]]; then
+    python3 -B Tools/ToxiproxySmoke.py "$proxy" "${launch[@]}"
+    exit 0
 fi
 "${launch[@]}" "$count" 0 "$work/port" "$mode" &
 pids=("$!")

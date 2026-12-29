@@ -51,6 +51,16 @@ namespace WhoPutThatThere
             try
             {
                 settings.WithRelayParameters(ref server);
+#if UNITY_EDITOR || WPTT_LOCAL_PLAYER
+                // 테스트 두 창의 송신에만 한 번씩 적용한다. 실제 배포 빌드에는 시뮬레이터 설정이 없다.
+#if UNITY_EDITOR
+                bool simulate = LocalPair.SimulateRelayLag;
+#else
+                bool simulate = LocalPair.IsLaggedGuest(Environment.GetCommandLineArgs());
+#endif
+                if (simulate)
+                    settings.WithNetworkSimulatorParameters(sendDelayMS: 100, sendJitterMS: 20, sendPacketLossPercent: 1);
+#endif
                 settings.WithNetworkConfigParameters(receiveQueueCapacity: 512, sendQueueCapacity: 512);
                 settings.WithFragmentationStageParameters(RoomOutbox.MaxPayload);
                 settings.WithReliableStageParameters(windowSize: ReliableWindow);

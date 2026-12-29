@@ -26,7 +26,7 @@ namespace WhoPutThatThere.Tools
     {
         private static readonly RoomSession Room = new RoomSession(78);
         private static int count;
-        private static bool match;
+        private static bool match, fullRosterSeen;
 
         private sealed class SmokeFailure : Exception
         {
@@ -38,13 +38,36 @@ namespace WhoPutThatThere.Tools
             if (!valid) throw new SmokeFailure($"{step}  {Room.State}, {Room.Round}라운드 " + (match ? "" : Room.Message));
         }
 
-        private static void Wait(Func<bool> ready, string step)
+        private static RoomPlayer Player(int slot)
+        {
+            // Poll 도중 퇴장하면 기존 객체를 계속 소비하거나 null에 접근하지 않는다.
+            if ((uint)slot >= RoomSession.Capacity || Room.Players[slot] == null)
+                throw new SmokeFailure($"슬롯 {slot} 이탈 또는 누락 · {Room.State}, {Room.Round}라운드 · {Room.Count}/{count}명");
+            return Room.Players[slot];
+        }
+
+        private static void Wait(Func<bool> ready, string step, bool allowDeparture = false)
         {
             var timeout = Stopwatch.StartNew();
-            while (!ready())
+            while (true)
             {
-                Room.Poll(.001);
-                Check(Room.State != RoomState.Menu && timeout.ElapsedMilliseconds < 12000, step);
+                // 출발 직전 이탈로 방이 대기실로 돌아가도 무응답으로 오인하지 않는다.
+                if (Room.IsHost && !allowDeparture)
+                {
+                    if (Room.Count == count) fullRosterSeen = true;
+                    else if (fullRosterSeen)
+                    {
+                        int missing = Array.FindIndex(Room.Players, player => player == null);
+                        throw new SmokeFailure($"{step} 중 슬롯 {missing} 이탈 · {Room.Count}/{count}명");
+                    }
+                }
+                if (timeout.ElapsedMilliseconds >= 12000)
+                    throw new SmokeFailure($"{step} 12초 초과 · {Room.State}, {Room.Round}라운드 · {Room.Count}/{count}명");
+                if (ready()) return;
+
+                // 대기 중에는 소켓만 갱신한다. 가상 경기 시간은 시나리오가 명시적으로 전진시킨다.
+                Room.Poll(0);
+                Check(Room.State != RoomState.Menu, step);
                 Thread.Sleep(1);
             }
         }
@@ -108,7 +131,7 @@ namespace WhoPutThatThere.Tools
                         if (i != 0)
                         {
                             MoveInput received = default;
-                            Wait(() => (received = Room.Players[i].Consume()).Sequence == tick, "연습 입력");
+                            Wait(() => (received = Player(i).Consume()).Sequence == tick, "연습 입력");
                             Check(action.Equals(received), "이동·점프·다이빙 및 입력 소유권");
                             action = received;
                         }
@@ -121,7 +144,7 @@ namespace WhoPutThatThere.Tools
                 else Wait(() => Room.SnapshotTick == tick, "연습 스냅샷");
                 for (int i = 0; i < count; i++)
                 {
-                    var player = Room.Players[i];
+                    var player = Player(i);
                     Check(player.Pose.Equals(Probe(ActionAt(i, tick))), "연습 위치·회전·다이빙");
                     Check(player.Acknowledged == (i == 0 ? 0 : tick), "입력 슬롯");
                 }
@@ -130,13 +153,13 @@ namespace WhoPutThatThere.Tools
             if (Room.IsHost)
             {
                 for (int i = 1; i < count; i++)
-                    Wait(() => Room.Players[i].Consume().Sequence == 31, "연습 수신 확인");
+                    Wait(() => Player(i).Consume().Sequence == 31, "연습 수신 확인");
                 Room.ReturnToLobby();
             }
             else Room.Submit(new MoveInput(31, 0, 0, MoveButtons.None));
             Wait(() => Room.State == RoomState.Lobby, "대기실 복귀");
             if (Room.IsHost) ObserveLocalRoster();
-            Check(lobbySeen && !Room.CanStart && (Room.IsHost || !Room.Players[slot].Ready), "재준비");
+            Check(lobbySeen && !Room.CanStart && (Room.IsHost || !Player(slot).Ready), "재준비");
         }
 
         // 한 번의 Poll 안에서 복귀와 다른 참가자의 준비, 정산과 다음 카드가 연달아 올 수 있다.
@@ -144,7 +167,7 @@ namespace WhoPutThatThere.Tools
         {
             if (Room.State == RoomState.Lobby && Room.RaceId == 1 && !lobbySeen)
             {
-                Check(Room.SnapshotTick == 0 && Room.ReadyCount == 1 && Room.Players[0].Ready, "연습 후 준비 초기화");
+                Check(Room.SnapshotTick == 0 && Room.ReadyCount == 1 && Player(0).Ready, "연습 후 준비 초기화");
                 lobbySeen = true;
             }
             if (Room.State == RoomState.RoundResult)
@@ -152,7 +175,7 @@ namespace WhoPutThatThere.Tools
                 Check(Room.Round == settled + 1 && Room.Count == count, "라운드 정산 순서");
                 Check(Room.SnapshotTick == 30 && Room.FinishCount == count, "결과표의 마지막 틱과 완주 인원");
                 for (int i = 0; i < count; ++i)
-                    Check(Room.Players[i].Score == Room.Round * Math.Max(40, 100 - 20 * i) &&
+                    Check(Player(i).Score == Room.Round * Math.Max(40, 100 - 20 * i) &&
                           Room.Standings[i] == i, "점수·순위");
                 settled = Room.Round;
             }
@@ -160,7 +183,7 @@ namespace WhoPutThatThere.Tools
             {
                 Check(settled == RoomSession.MaxRounds && Room.Count == count, "최종 순위");
                 winner = Room.Standings[0];
-                winningScore = Room.Players[winner].Score;
+                winningScore = Player(winner).Score;
                 Check(winner == 0 && winningScore == 100 * settled, "최종 우승자와 점수");
                 finalSeen = true;
             }
@@ -170,10 +193,10 @@ namespace WhoPutThatThere.Tools
         {
             int slot = Room.LocalSlot;
             Wait(() => Room.Round == round && Room.State == RoomState.Building &&
-                Room.Players[slot].Cards.Length == 3, "카드");
-            var hand = Room.Players[slot].Cards;
+                Player(slot).Cards.Length == 3, "카드");
+            var hand = Player(slot).Cards;
             Check(hand[0] != hand[1] && hand[1] != hand[2] && hand[0] != hand[2], "서로 다른 카드 세 장");
-            if (!Room.IsHost) Check(Room.Players[0].Cards.Length == 0, "방장의 카드 비공개");
+            if (!Room.IsHost) Check(Player(0).Cards.Length == 0, "방장의 카드 비공개");
             var kind = Array.Find(hand, k => k == DeviceKind.JumpPad || k == DeviceKind.RotatingHammer ||
                 k == DeviceKind.IceFloor);
             if (kind == default) kind = DeviceKind.FakeFloor;
@@ -211,8 +234,11 @@ namespace WhoPutThatThere.Tools
                 {
                     for (int i = 1; i < count; ++i)
                     {
-                        var p = Room.Players[i];
-                        Wait(() => p.Acknowledged == tick || p.Consume().Sequence == tick, "명령");
+                        Wait(() =>
+                        {
+                            var player = Player(i);
+                            return player.Acknowledged == tick || player.Consume().Sequence == tick;
+                        }, "명령");
                     }
                     for (int i = 0; i < count; ++i)
                     {
@@ -227,20 +253,19 @@ namespace WhoPutThatThere.Tools
                     Room.Submit(new MoveInput(tick - 1, 0, 1, MoveButtons.Sprint));
                     Room.Submit(new MoveInput(tick, 0, 1, MoveButtons.Sprint));
                     Wait(() => Room.SnapshotTick == tick, "스냅샷");
-                    Check(Room.Players[slot].Acknowledged == tick, "승인");
+                    Check(Player(slot).Acknowledged == tick, "승인");
                 }
                 for (int i = 0; i < count; ++i)
-                    Check(Room.Players[i].Pose.Position.Z == tick * 2 + i, "위치");
+                    Check(Player(i).Pose.Position.Z == tick * 2 + i, "위치");
             }
             // 모든 참가자가 마지막 위치와 승인 순번을 대조한 뒤 정산으로 넘어간다.
             if (Room.IsHost)
             {
                 for (int i = 1; i < count; ++i)
                 {
-                    var player = Room.Players[i];
-                    Wait(() => player.Consume().Sequence == 31, "마지막 스냅샷 확인");
+                    Wait(() => Player(i).Consume().Sequence == 31, "마지막 스냅샷 확인");
                 }
-                for (int i = 0; i < count; ++i) Room.SetResult(i, Room.Players[i].Pose, false, false, true);
+                for (int i = 0; i < count; ++i) Room.SetResult(i, Player(i).Pose, false, false, true);
                 Wait(() => Room.State == RoomState.RoundResult, "방장 정산");
                 ObserveLocalRoster();
                 Advance(7);
@@ -314,7 +339,7 @@ namespace WhoPutThatThere.Tools
                     Wait(() => Room.State == RoomState.FinalResult, "방장 최종 순위");
                     ObserveLocalRoster();
                     Room.ReturnToLobby();
-                    Wait(() => Room.Count == 1, "최종 결과 수신 후 전원 퇴장");
+                    Wait(() => Room.Count == 1, "최종 결과 수신 후 전원 퇴장", allowDeparture: true);
                 }
                 else Wait(() => finalSeen && Room.State == RoomState.Lobby, "최종 순위와 복귀");
                 Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 30틱  대기실 복귀  장치 {count * settled}  스냅샷 75  1위 {winningScore}점");
@@ -325,7 +350,7 @@ namespace WhoPutThatThere.Tools
                 if (Environment.GetEnvironmentVariable("GITHUB_ACTIONS") == "true")
                     Console.Error.WriteLine($"::error::TCP {count}명 · 슬롯 {Room.LocalSlot} · " +
                         (error is SmokeFailure ? error.Message : error.GetType().Name));
-                if (match) Console.Error.WriteLine("모의 대전 실패 · " +
+                if (match) Console.Error.WriteLine($"모의 대전 실패 · 로컬 슬롯 {Room.LocalSlot} · " +
                     (error is SmokeFailure ? error.Message : error.GetType().Name));
                 else Console.Error.WriteLine(error);
                 return 1;

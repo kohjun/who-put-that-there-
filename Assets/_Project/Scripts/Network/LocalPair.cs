@@ -8,6 +8,16 @@ namespace WhoPutThatThere
         public const string JoinArgument = "-wpttLocalJoin";
         public const string OnlineGuestArgument = "-wpttOnlineGuest";
 
+        public const string LagArgument = "-wpttRelayLag";
+#if UNITY_EDITOR
+        public static bool SimulateRelayLag { get; set; }
+#endif
+        public static bool IsLaggedGuest(string[] arguments)
+        {
+            int flag = System.Array.IndexOf(arguments, LagArgument);
+            return flag >= 0 && flag == System.Array.LastIndexOf(arguments, LagArgument) && IsOnlineGuest(arguments);
+        }
+
         // 명령행에는 참가 코드를 싣지 않는다. 인터넷 탭만 열고 직접 참가를 기다린다.
         public static bool IsOnlineGuest(string[] arguments)
         {

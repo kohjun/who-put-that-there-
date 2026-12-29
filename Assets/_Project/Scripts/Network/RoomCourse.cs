@@ -13,13 +13,19 @@ namespace WhoPutThatThere
         private BuildField skyField;
 
         public bool CanUseLayout(CourseLayout source, out string reason) =>
-            ApplyCourse(source, specs, out reason, preview: true);
+            TryPreviewLayout(source, out _, out reason);
+
+        // 미리보기에도 저장될 높이와 중립 소유권을 그대로 돌려준다. 현재 코스는 건드리지 않는다.
+        internal bool TryPreviewLayout(CourseLayout source, out CourseLayout preview, out string reason) =>
+            ResolveCourse(source, specs, out preview, out _, out reason);
 
         // 지형 변경과 모든 장치 재검사가 끝난 뒤에만 기존 맵을 바꾼다. 저장된 소유자·높이는 신뢰하지 않는다.
-        private bool ApplyCourse(CourseLayout source, DeviceSpec[] definitions, out string reason, bool preview = false)
+        private bool ResolveCourse(CourseLayout source, DeviceSpec[] definitions, out CourseLayout resolved,
+            out BuildField map, out string reason)
         {
             reason = string.Empty;
-            var map = skyField;
+            resolved = null;
+            map = skyField;
             if (source != null)
             {
                 if (!source.Validate(out reason)) return false;
@@ -42,12 +48,17 @@ namespace WhoPutThatThere
                     placed.Round = 0;
                     copy.Devices.Add(placed);
                 }
-                source = copy;
+                resolved = copy;
             }
-            if (preview) return true;
+            return true;
+        }
+
+        private bool ApplyCourse(CourseLayout source, DeviceSpec[] definitions, out string reason)
+        {
+            if (!ResolveCourse(source, definitions, out var resolved, out var map, out reason)) return false;
             specs = definitions;
             field = map;
-            Layout = source;
+            Layout = resolved;
             return true;
         }
 

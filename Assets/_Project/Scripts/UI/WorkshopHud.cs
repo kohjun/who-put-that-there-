@@ -54,7 +54,8 @@ namespace WhoPutThatThere
             if (Event.current.type == EventType.Repaint)
             {
                 DrawZone();
-                if (lab.Erasing) HighlightRemoval(lab);
+                if (lab.Selecting) DrawSelection(lab);
+                else if (lab.Erasing) HighlightRemoval(lab);
             }
 
             // 1280 × 720 기준의 편집 화면. 좌측 도구함과 상하단 버튼을 월드 클릭에서 제외한다.
@@ -63,11 +64,17 @@ namespace WhoPutThatThere
             bool devices = Chip(26, 75, 94, 42, "장치", lab.TerrainTab ? Well : Mint);
             bool tiles = Chip(128, 75, 94, 42, "지형", lab.TerrainTab ? Mint : Well, layout.IsCustom);
             int selected = -1;
-            for (int i = 0; i < 6; ++i)
-                if (DrawTool(lab, i)) selected = i;
-            bool erase = Chip(26, 528, 94, 45, "지우개  X", lab.Erasing ? Red : Well);
-            bool undo = Chip(128, 528, 94, 45, "되돌리기", Well, lab.Edits.CanUndo);
-            if (lab.TerrainTab)
+            if (lab.Selecting) DrawSelectionPanel(lab);
+            else
+                for (int i = 0; i < 6; ++i)
+                    if (DrawTool(lab, i)) selected = i;
+            bool select = Chip(26, 474, 94, 45, "선택  V", lab.Selecting ? Gold : Well);
+            bool erase = Chip(128, 474, 94, 45, "지우개  X", lab.Erasing ? Red : Well);
+            bool undo = Chip(26, 528, 94, 45, "되돌리기", Well, lab.Edits.CanUndo, 16);
+            bool redo = Chip(128, 528, 94, 45, "다시 실행", Well, lab.Edits.CanRedo, 16);
+            if (lab.Selecting)
+                Text(26, 584, 196, 42, "Ctrl+Z   /   Ctrl+Y", 15, Muted);
+            else if (lab.TerrainTab)
             {
                 bool lower = Chip(26, 584, 42, 42, "−", Well, lab.Height > CourseLayout.MinHeight, 22);
                 Text(70, 584, 108, 42, $"높이 {lab.Height} m", 16, Mint);
@@ -94,7 +101,8 @@ namespace WhoPutThatThere
             bool play = Chip(bar + 354, 27, 167, 48, "F5   주행", Gold, true, 20);
             bool leave = Chip(bar + 530, 27, 148, 48, "메인 메뉴", Well);
 
-            string status = lab.Hint ?? (lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
+            string status = lab.Hint ?? (lab.Transforming ? Copy.PositionHelp : lab.Selecting ? Copy.GroupHelp :
+                lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
@@ -102,14 +110,18 @@ namespace WhoPutThatThere
                     BuildText.Names[(int)build.Kind] + "    ·    " + Copy.DeviceHints[(int)build.Kind];
             }
             Box(248, h - 100, w - 264, 84, Ink, 20);
-            Text(260, h - 96, w - 288, 39, status, 18, build.HasTarget && !build.Valid ? Red : Mint);
-            Text(260, h - 57, w - 288, 34, Copy.Camera + "       " + Copy.Place, 15, Paper);
+            bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
+            Text(260, h - 96, w - 288, 39, status, 18, invalid ? Red : Mint);
+            string keys = lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys : Copy.Camera + "       " + Copy.Place;
+            Text(260, h - 57, w - 288, 34, keys, 15, Paper);
             DrawNotice();
 
             if (devices || tiles) lab.SetTab(tiles);
             else if (selected >= 0) lab.Choose(selected);
+            else if (select) lab.SelectTool();
             else if (erase) lab.Erase();
             else if (undo) lab.Undo();
+            else if (redo) lab.Redo();
             else if (overview || start) build.Focus(overview ? 55 : 20, overview);
             else if (create) OpenDialog(Dialog.New);
             else if (save) RequestSave();
@@ -120,13 +132,13 @@ namespace WhoPutThatThere
 
         private bool DrawTool(WorkshopControls lab, int i)
         {
-            float y = 128 + i * 66;
-            Rect area = new Rect(26, y, 196, 58);
+            float y = 126 + i * 58;
+            Rect area = new Rect(26, y, 196, 52);
             bool chosen = lab.Tool == i;
             bool hover = area.Contains(Event.current.mousePosition);
             var tint = chosen ? Gold : hover ? Mint : Well;
             Box(area.x, area.y, area.width, area.height, tint, 13);
-            Box(31, y + 5, 50, 48, Ink, 10);
+            Box(31, y + 2, 50, 48, Ink, 10);
             var tile = new CourseTile { Kind = (TileKind)i };
             if (Event.current.type == EventType.Repaint)
             {
@@ -140,14 +152,14 @@ namespace WhoPutThatThere
                 else
                 {
                     var matrix = GUI.matrix;
-                    GUI.matrix *= Matrix4x4.TRS(new Vector3(56, y + 29, 0), Quaternion.identity, Vector3.one * .39f);
+                    GUI.matrix *= Matrix4x4.TRS(new Vector3(56, y + 26, 0), Quaternion.identity, Vector3.one * .39f);
                     DrawIcon(0, 0, (DeviceKind)i);
                     GUI.matrix = matrix;
                 }
             }
-            Text(83, y + 5, 138, 24, Copy.Keys[i] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
+            Text(83, y + 2, 138, 24, Copy.Keys[i] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
                 15, chosen || hover ? Ink : Paper);
-            Text(83, y + 29, 138, 23, lab.TerrainTab ? Copy.TileHints[i] : Copy.DeviceHints[i],
+            Text(83, y + 26, 138, 23, lab.TerrainTab ? Copy.TileHints[i] : Copy.DeviceHints[i],
                 13, chosen || hover ? Ink : Muted);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
@@ -156,20 +168,10 @@ namespace WhoPutThatThere
         {
             if (lab.EraseDevice >= 0 && lab.EraseDevice < build.Room.Devices.Count)
             {
-                var d = build.Room.Devices[lab.EraseDevice];
-                var spec = build.Room.Spec(d.Kind);
-                var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
-                var right = Vector3.Cross(Vector3.up, forward) * (spec.Width / 2);
-                forward *= spec.Depth / 2;
-                Outline(PlayerMotor.ToUnity(d.Position), right, forward, Red);
-                if (d.Kind == DeviceKind.TeleportPortal) Outline(PlayerMotor.ToUnity(d.Exit), right, forward, Red);
+                TraceDevice(build.Room.Devices[lab.EraseDevice], Red, true);
             }
             else if (lab.EraseTile >= 0 && lab.EraseTile < build.Room.Layout.Tiles.Count)
-            {
-                var tile = build.Room.Layout.Tiles[lab.EraseTile];
-                Outline(new Vector3(tile.X, tile.Height, tile.Z),
-                    Vector3.right * (tile.Width / 2f), Vector3.forward * (tile.Depth / 2f), Red);
-            }
+                TraceTile(build.Room.Layout.Tiles[lab.EraseTile], Red, true);
         }
 
         private void DrawNotice()
