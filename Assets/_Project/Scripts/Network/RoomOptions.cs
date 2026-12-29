@@ -38,8 +38,9 @@ namespace WhoPutThatThere
         public MatchOptions Options { get; private set; } = MatchOptions.Default;
         public bool EliminationRace => IsMatch && Options.Elimination;
         public bool CreditBuild => IsMatch && Options.UseCredits;
+        // 호스트도 스냅샷과 같은 정밀도로 60초 경계를 판정한다. 누적 오차로 한 틱 늦어지는 것을 막는다.
         public bool BoostActive => IsMatch && State == RoomState.Racing && Options.FinalBoost &&
-            Remaining > 0 && Remaining <= BoostSeconds;
+            Remaining > 0 && (float)Remaining <= BoostSeconds;
 
         // 포털은 입구와 출구를 한 쌍으로 승인할 때 한 번만 차감한다.
         public static int DeviceCost(DeviceKind kind) => kind switch

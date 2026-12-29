@@ -189,6 +189,23 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices.Count, Is.EqualTo(2));
         }
 
+        [Test]
+        public void BoostStartsOnTheSameSnapshotDespiteAccumulatedClockRounding()
+        {
+            var options = MatchOptions.Default;
+            options.RaceSeconds = 61;
+            Assert.That(host.SetOptions(options), Is.True);
+            Begin();
+            Race();
+            // 누적 시계에 남은 미세한 오차가 스냅샷 전송 때 반올림되는 경계를 재현한다.
+            host.Poll(.9999999);
+            host.Publish(30);
+            Until(() => guest.SnapshotTick == 30);
+            Assert.That(guest.Remaining, Is.EqualTo(RoomSession.BoostSeconds));
+            Assert.That(guest.BoostActive, Is.True);
+            Assert.That(host.BoostActive, Is.EqualTo(guest.BoostActive));
+        }
+
         [TestCase(true)]
         [TestCase(false)]
         public void HostOptionsInvalidateReadinessAndControlBothClocksAndBoost(bool boost)
