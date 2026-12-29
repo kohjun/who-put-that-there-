@@ -138,6 +138,88 @@ namespace WhoPutThatThere.Tests
             Assert.That(Hit(Down(8, 32)), Is.True);
         }
 
+        [TestCase(TileKind.Wall, 2.8f)]
+        [TestCase(TileKind.Railing, 1.1f)]
+        public void ResizedBarrierBlocksMovementAndReturnsItsFloorToThePool(TileKind kind, float expected)
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 0, 34).Sized(12, 12));
+            map.Tiles.Add(CourseTile.At(kind, 0, 34, 0, 1).Sized(0, 10));
+            terrain.Apply(map);
+            var ray = Down(4, 34);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(3));
+            Assert.That(terrain.Pick(ray, true), Is.EqualTo(2));
+            Assert.That(Physics.Raycast(ray, out var top, 12, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(top.point.y, Is.EqualTo(expected).Within(.002f));
+            var from = stage.transform.TransformPoint(0, .55f, 31);
+            Assert.That(Physics.Raycast(from, Vector3.forward, out var hit, 5, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.distance, Is.EqualTo(2.8f).Within(.002f));
+            map.Tiles[3] = CourseTile.At(TileKind.Checkpoint, 0, 34);
+            terrain.Apply(map);
+            Assert.That(terrain.Pick(Down(0, 34)), Is.EqualTo(3));
+            Assert.That(terrain.Pick(Down(0, 34), true), Is.EqualTo(2));
+            Assert.That(Physics.Raycast(from, Vector3.forward, 5, 1, QueryTriggerInteraction.Ignore), Is.False);
+            Assert.That(Physics.Raycast(ray, out top, 12, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(top.point.y, Is.EqualTo(0).Within(.002f));
+        }
+
+        [Test]
+        public void ChangingOnlySizeUpdatesThePooledMeshAndColliderAndRaisedGates()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles[0] = CourseTile.At(TileKind.Start, 0, 0, 20);
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 0, 14);
+            map.Tiles.Add(CourseTile.At(TileKind.Ramp, 0, 35, 1, 1));
+            terrain.Apply(map);
+            Assert.That(course.Spawn.localPosition.y, Is.EqualTo(20.12f).Within(.001f));
+            Assert.That(course.ContainsGoal(stage.transform.TransformPoint(0, 15, CourseLayout.FinishZ)), Is.True);
+            Assert.That(course.ContainsGoal(stage.transform.TransformPoint(0, 1, CourseLayout.FinishZ)), Is.False);
+            var ray = Down(6, 37);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(-1));
+            map.Tiles[2] = map.Tiles[2].Sized(8, 16);
+            terrain.Apply(map);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(2));
+            Assert.That(Physics.Raycast(ray, out var hit, 12, 1, QueryTriggerInteraction.Ignore), Is.True);
+            Assert.That(hit.point.y, Is.EqualTo(2.75f).Within(.002f));
+            var mesh = hit.collider.GetComponentInParent<MeshFilter>().sharedMesh;
+            Assert.That(mesh.bounds.size.x, Is.EqualTo(8).Within(.002f));
+            Assert.That(mesh.bounds.size.z, Is.EqualTo(16).Within(.002f));
+            map.Tiles[2] = map.Tiles[2].Sized(4, 8);
+            terrain.Apply(map);
+            Assert.That(terrain.Pick(ray), Is.EqualTo(-1));
+        }
+
+        [TestCase(1)]
+        [TestCase(-1)]
+        [TestCase(0)]
+        public void RouteRunnerPassesBothGatesAndJumpsTheMiddleGap(int direction)
+        {
+            var map = direction == 1 ? CourseRoutes.Climb() :
+                direction == -1 ? CourseRoutes.Descent() : CourseRoutes.Straight();
+            terrain.Apply(CourseCodec.Decode(CourseCodec.Encode(map)));
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            runner.Respawn(course.Spawn.position, course.Spawn.rotation);
+            Physics.SyncTransforms();
+            bool jumped = false, airborne = false;
+            int gates = 0;
+            for (int tick = 0; tick < 1500; ++tick)
+            {
+                var p = runner.transform.position;
+                bool jump = !jumped && p.z >= 47;
+                jumped |= jump;
+                runner.Simulate(new PlayerCommand(Vector3.forward, true, jump, false), Dt);
+                if (p.z > 50 && p.z < 51 && !runner.IsGrounded) airborne = true;
+                foreach (var gate in map.Tiles)
+                    if (gate.Kind == TileKind.Checkpoint && p.z < gate.Z && runner.transform.position.z >= gate.Z &&
+                        Mathf.Abs(runner.transform.position.y - gate.Height) < .3f) ++gates;
+                if (course.ContainsGoal(runner.Center)) break;
+                if (runner.transform.position.y < course.FallY) Assert.Fail(map.Name + " 추락 " + p);
+            }
+            Assert.That(gates, Is.EqualTo(2), map.Name);
+            Assert.That(airborne, Is.True, map.Name);
+            Assert.That(course.ContainsGoal(runner.Center), Is.True, map.Name + " " + runner.transform.position);
+        }
+
         [Test]
         public void FestivalRunnerClimbsBothSlopesAndJumpsToFinish()
         {

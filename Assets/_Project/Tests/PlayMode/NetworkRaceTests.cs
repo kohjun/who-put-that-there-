@@ -41,7 +41,8 @@ namespace WhoPutThatThere.Tests
             PollUntil(() => host.CanStart);
             if (match) host.StartMatch();
             else host.StartRace();
-            PollUntil(() => client.State == RoomState.Building && client.Players[1].Cards.Length == 3);
+            PollUntil(() => client.State == RoomState.Building &&
+                client.Players[1].Cards.Length == (host.CreditBuild ? DeviceSpec.Count : 3));
             host.SkipBuild();
             client.SkipBuild();
             PollUntil(() => client.State == (match ? RoomState.Countdown : RoomState.Racing));
@@ -268,11 +269,86 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void DefaultRaceReturnsGuestToRaisedCheckpointAndBothWorldsUseFinalBoost()
+        {
+            host.ReturnToLobby();
+            PollUntil(() => client.State == RoomState.Lobby);
+            var options = MatchOptions.Default;
+            options.RaceSeconds = 60;
+            Assert.That(host.SetOptions(options), Is.True);
+            var track = CourseRoutes.Climb();
+            Assert.That(host.SelectCourse(track, out var reason), Is.True, reason);
+            PollUntil(() => client.RaceId == host.RaceId && client.Layout != null);
+            Assert.That(client.Options, Is.EqualTo(options));
+            StartRound(true);
+
+            var local = serverWorld.Runner(0);
+            var predicted = clientWorld.Runner(1);
+            serverWorld.Dispose();
+            clientWorld.Dispose();
+            // 사용자 코스와 방에 저장하는 위치는 동일한 월드 좌표계를 쓴다.
+            stage.transform.position = Vector3.zero;
+            using var terrain = new CourseTerrain(course);
+            terrain.Apply(track);
+            serverWorld = new NetworkRace(host, course, local);
+            clientWorld = new NetworkRace(client, course, predicted);
+            host.Poll(RoomSession.CountdownDuration);
+            PollUntil(() => client.State == RoomState.Racing);
+            Assert.That(host.BoostActive && client.BoostActive, Is.True);
+
+            int index = track.Tiles.FindIndex(t => t.Kind == TileKind.Checkpoint);
+            var checkpoint = track.Tiles[index];
+            var center = new Vector3(checkpoint.X, checkpoint.Height + .12f, checkpoint.Z);
+            var guest = serverWorld.Runner(1);
+            var normal = Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            normal.Respawn(center, Quaternion.identity);
+            local.Respawn(center, Quaternion.identity);
+            guest.Respawn(center, Quaternion.identity);
+            Physics.SyncTransforms();
+            for (int tick = 0; tick < 8; ++tick)
+            {
+                normal.Simulate(default, NetworkRace.Step);
+                serverWorld.Simulate(default, false);
+            }
+            PollUntil(() => client.SnapshotTick == 8);
+            clientWorld.Synchronize();
+            Assert.That(client.Players[1].CheckpointIndex, Is.EqualTo(index));
+            Assert.That(guest.IsGrounded && predicted.IsGrounded && normal.IsGrounded, Is.True);
+
+            int snaps = 0;
+            clientWorld.LocalRespawned += () => ++snaps;
+            guest.Respawn(Vector3.up * (course.FallY - 2), Quaternion.identity);
+            serverWorld.Simulate(default, false);
+            PollUntil(() => client.SnapshotTick == 9);
+            clientWorld.Synchronize();
+            Assert.That(client.Players[1].Respawns, Is.EqualTo(1));
+            Assert.That(client.Players[1].Done, Is.False);
+            Assert.That(snaps, Is.EqualTo(1));
+            Assert.That(Vector3.Distance(guest.transform.position, center), Is.LessThan(.01f));
+            Assert.That(Vector3.Distance(predicted.transform.position, center), Is.LessThan(.01f));
+
+            for (int tick = 0; tick < 9; ++tick) serverWorld.Simulate(default, false);
+            PollUntil(() => client.SnapshotTick == 18);
+            clientWorld.Synchronize();
+            var jump = new PlayerCommand(Vector3.zero, false, true, false);
+            normal.Simulate(jump, NetworkRace.Step);
+            serverWorld.Simulate(jump, false);
+            clientWorld.Simulate(jump, false);
+            float ordinary = normal.CapturePose().Vertical;
+            Assert.That(ordinary, Is.GreaterThan(0));
+            Assert.That(local.CapturePose().Vertical, Is.GreaterThan(ordinary));
+            Assert.That(predicted.CapturePose().Vertical, Is.EqualTo(local.CapturePose().Vertical).Within(.01f));
+            Assert.That(snaps, Is.EqualTo(1));
+        }
+
+        [Test]
         public void CountdownDoesNotMoveAndFirstTickResultReachesClientBeforeSettlement()
         {
             var local = serverWorld.Runner(0);
             host.ReturnToLobby();
             PollUntil(() => client.State == RoomState.Lobby);
+            Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
+            PollUntil(() => client.Options.Elimination);
             StartRound(true);
             serverWorld.Dispose();
             serverWorld = new NetworkRace(host, course, local);

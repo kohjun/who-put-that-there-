@@ -40,7 +40,11 @@ namespace WhoPutThatThere
                     motion.Solid = true;
                     break;
                 case DeviceKind.RotatingHammer:
+                case DeviceKind.Turntable:
                     motion.Yaw = RotatingHammerLogic.Yaw(motion.Yaw, spec.AngularSpeed, tick);
+                    break;
+                case DeviceKind.Mine:
+                    MineLogic.Evaluate(spec, TriggerTick, tick, out motion.Solid, out motion.Shaking);
                     break;
                 case DeviceKind.FakeFloor:
                     FakeFloorLogic.Evaluate(spec, TriggerTick, tick, out motion.Solid, out motion.Shaking);
@@ -51,6 +55,28 @@ namespace WhoPutThatThere
 
         public bool OnIce(RunnerPose pose) => placement.Kind == DeviceKind.IceFloor && StandingOn(pose);
 
+        // 입력 가속도와 분리한 외부 이동이다. 실제 충돌은 캐릭터 모터가 함께 해결한다.
+        public Vector3 FieldVelocity(in RunnerPose pose)
+        {
+            switch (placement.Kind)
+            {
+                case DeviceKind.Fan:
+                    return FanLogic.Velocity(placement, spec, pose);
+                case DeviceKind.Conveyor when StandingOn(pose):
+                    return ConveyorLogic.Velocity(placement.Rotation, spec);
+                case DeviceKind.Turntable when StandingOn(pose):
+                    return TurntableLogic.Velocity(pose.Position - placement.Position, spec);
+                default: return Vector3.Zero;
+            }
+        }
+
+        internal bool ArmMine(int tick, in RunnerPose start, in RunnerPose end)
+        {
+            if (!MineLogic.Armed(spec, TriggerTick, tick) || EntryTime(start, end) > 1f) return false;
+            TriggerTick = tick;
+            return true;
+        }
+
         // 이전 위치를 직접 제공하지 않는 호출자는 모터에서 얻은 한 틱의 변위를 쓴다.
         internal static RunnerPose Previous(int tick, RunnerPose pose)
         {
@@ -60,7 +86,10 @@ namespace WhoPutThatThere
 
         public bool Apply(int tick, int slot, ref RunnerPose pose, ref int portalUntil, bool authority)
         {
-            return authority && Apply(tick, slot, Previous(tick, pose), ref pose, ref portalUntil, out _);
+            if (!authority || (uint)slot >= RoomSession.Capacity || tick < 0) return false;
+            var start = Previous(tick, pose);
+            if (placement.Kind == DeviceKind.Mine) ArmMine(tick, start, pose);
+            return Apply(tick, slot, start, ref pose, ref portalUntil, out _);
         }
 
         internal bool Apply(int tick, int slot, in RunnerPose start, ref RunnerPose pose,
@@ -74,6 +103,21 @@ namespace WhoPutThatThere
                 case DeviceKind.RotatingHammer:
                     if (!RotatingHammerLogic.TryStrike(placement, spec, tick, start.Position, ref pose, out hitTime))
                         return false;
+                    break;
+                case DeviceKind.Pendulum:
+                    if (!PendulumLogic.TryStrike(placement, spec, tick, start.Position, ref pose, out hitTime))
+                        return false;
+                    break;
+                case DeviceKind.Cannon:
+                    if (!CannonLogic.TryStrike(placement, spec, tick, start.Position, ref pose,
+                        out int nextShot, out hitTime)) return false;
+                    // 한 포탄이 여러 명에게 맞을 수는 있지만 같은 사람은 한 번만 타격한다.
+                    nextHit[slot] = nextShot;
+                    return true;
+                case DeviceKind.Mine:
+                    if (!MineLogic.Blast(spec, TriggerTick, tick) ||
+                        !MineLogic.TryStrike(placement, spec, ref pose)) return false;
+                    hitTime = 1;
                     break;
                 case DeviceKind.TeleportPortal:
                     if (tick < portalUntil || EntryTime(start, pose) > 1f) return false;

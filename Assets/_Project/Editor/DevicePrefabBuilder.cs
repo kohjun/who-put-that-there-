@@ -6,7 +6,7 @@ using UnityEngine.Rendering;
 
 namespace WhoPutThatThere.EditorTools
 {
-    public static class DevicePrefabBuilder
+    public static partial class DevicePrefabBuilder
     {
         private const string Ink = "23345A";
         private const string Cream = "FFF3D6";
@@ -104,6 +104,35 @@ namespace WhoPutThatThere.EditorTools
                 case DeviceKind.IceFloor:
                     view = root.AddComponent<DeviceView>();
                     Ice(model);
+                    break;
+                case DeviceKind.Fan:
+                    var fan = root.AddComponent<FanView>();
+                    guide = Fan(fan, model);
+                    view = fan;
+                    break;
+                case DeviceKind.Conveyor:
+                    var conveyor = root.AddComponent<ConveyorView>();
+                    guide = Conveyor(conveyor, model, spec);
+                    view = conveyor;
+                    break;
+                case DeviceKind.Cannon:
+                    var cannon = root.AddComponent<CannonView>();
+                    guide = Cannon(cannon, model);
+                    view = cannon;
+                    break;
+                case DeviceKind.Mine:
+                    var mine = root.AddComponent<MineView>();
+                    guide = Mine(mine, model);
+                    view = mine;
+                    break;
+                case DeviceKind.Turntable:
+                    view = root.AddComponent<DeviceView>();
+                    guide = Turntable(model, spec);
+                    break;
+                case DeviceKind.Pendulum:
+                    var pendulum = root.AddComponent<PendulumView>();
+                    guide = Pendulum(pendulum, model, spec);
+                    view = pendulum;
                     break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }

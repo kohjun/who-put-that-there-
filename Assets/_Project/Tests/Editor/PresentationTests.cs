@@ -54,6 +54,7 @@ namespace WhoPutThatThere.Tests
             }
 
             host.Host("태엽", 0, 0);
+            Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
             guest.Join("공장", 1, host.Port);
             Wait(() => guest.State == RoomState.Lobby);
             guest.ToggleReady();

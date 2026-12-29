@@ -67,7 +67,7 @@ namespace WhoPutThatThere.Tests
                 new CourseTile { Kind = TileKind.Finish, Z = 77 },
                 CourseTile.At((TileKind)255, 0, 20),
                 CourseTile.At(TileKind.Step, 0, 20, -3),
-                CourseTile.At(TileKind.Plaza, 0, 20, 4),
+                CourseTile.At(TileKind.Plaza, 0, 20, CourseLayout.MaxHeight + 1),
                 CourseTile.At(TileKind.Step, 0, 20, 1, -1),
                 CourseTile.At(TileKind.Deck, 0, 20, 0, 4),
                 CourseTile.At(TileKind.Step, int.MinValue, 20),

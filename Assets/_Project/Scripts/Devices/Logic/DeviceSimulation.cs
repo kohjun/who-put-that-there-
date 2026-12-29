@@ -29,17 +29,26 @@ namespace WhoPutThatThere
             return effects[index].At(tick);
         }
 
-        public void Grip(RunnerPose pose, out float steering, out float braking)
+        public void Grip(RunnerPose pose, out float steering, out float braking) =>
+            EnvironmentVelocity(pose, out steering, out braking);
+
+        public Vector3 EnvironmentVelocity(in RunnerPose pose, out float steering, out float braking)
         {
             steering = braking = 1;
+            var velocity = Vector3.Zero;
             for (int i = 0; i < effects.Length; i++)
             {
-                if (!effects[i].OnIce(pose)) continue;
-                var ice = room.Spec(DeviceKind.IceFloor);
-                steering = ice.Steering;
-                braking = ice.Braking;
-                return;
+                if (effects[i].OnIce(pose))
+                {
+                    var ice = room.Spec(DeviceKind.IceFloor);
+                    steering = ice.Steering;
+                    braking = ice.Braking;
+                }
+                else velocity += effects[i].FieldVelocity(pose);
             }
+            // 한 칸에 바람을 집중시켜도 한 틱에 멀리 떨어진 발판까지 건너뛰지 않게 한다.
+            const float limit = 24;
+            return velocity.LengthSquared() > limit * limit ? Vector3.Normalize(velocity) * limit : velocity;
         }
 
         public bool Resolve(int tick, int slot, ref RunnerPose pose, out bool warped) =>
@@ -58,6 +67,9 @@ namespace WhoPutThatThere
                 return false;
             var player = room.Players[slot];
             if (player == null || player.Done) return false;
+            // 착지 보정이나 제자리 점프만으로 바닥 장치의 이동 점수를 주지 않는다.
+            Vector3 travel = pose.Position - start.Position;
+            bool moved = travel.X * travel.X + travel.Z * travel.Z > .000001f;
             int last = -1;
             int pad = -1, portal = -1;
             float padAt = float.PositiveInfinity, portalAt = float.PositiveInfinity;
@@ -67,6 +79,25 @@ namespace WhoPutThatThere
                 switch (room.Devices[i].Kind)
                 {
                     case DeviceKind.IceFloor:
+                        if (moved && effect.OnIce(start)) room.RecordHit(i, slot);
+                        if (effect.SupportedBy(pose, tick)) last = i;
+                        break;
+                    case DeviceKind.Fan:
+                    case DeviceKind.Conveyor:
+                    case DeviceKind.Turntable:
+                        if (moved && effect.FieldVelocity(start) != Vector3.Zero)
+                        {
+                            last = i;
+                            room.RecordHit(i, slot);
+                        }
+                        break;
+                    case DeviceKind.Mine:
+                        if (effect.ArmMine(tick, start, pose))
+                        {
+                            room.TriggerTicks[i] = effect.TriggerTick;
+                            LastActivationTick = tick;
+                        }
+                        break;
                     case DeviceKind.MovingPlatform:
                         if (effect.SupportedBy(pose, tick)) last = i;
                         break;
@@ -75,6 +106,7 @@ namespace WhoPutThatThere
                         last = i;
                         if (triggered)
                         {
+                            room.RecordHit(i, slot);
                             room.TriggerTicks[i] = effect.TriggerTick;
                             LastActivationTick = tick;
                         }
@@ -95,12 +127,15 @@ namespace WhoPutThatThere
             if (changed) last = pad;
             bool riding = pose.Grounded;
 
-            // 망치마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 망치에 귀속한다.
+            // 타격체마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 장치에 귀속한다.
             float lastStrike = -1f;
             for (int i = 0; i < effects.Length; ++i)
             {
-                if (room.Devices[i].Kind != DeviceKind.RotatingHammer ||
-                    !effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime)) continue;
+                var kind = room.Devices[i].Kind;
+                if (kind != DeviceKind.RotatingHammer && kind != DeviceKind.Mine &&
+                    kind != DeviceKind.Cannon && kind != DeviceKind.Pendulum) continue;
+                if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime)) continue;
+                room.RecordHit(i, slot);
                 changed = true;
                 if (hitTime >= lastStrike)
                 {
@@ -108,7 +143,7 @@ namespace WhoPutThatThere
                     last = i;
                 }
             }
-            // 발판에서 망치가 들어 올린 경우만 관성을 넘긴다. 점프 발판은 발사 속도를
+            // 발판에서 타격으로 들어 올린 경우만 관성을 넘긴다. 점프 발판은 발사 속도를
             // 직접 정하고, 이미 공중으로 점프한 경우에는 모터가 이탈 속도를 반영했다.
             if (riding && lastStrike >= 0 && pose.Vertical > 0f)
             {

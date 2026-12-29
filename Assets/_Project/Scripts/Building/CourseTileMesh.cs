@@ -10,10 +10,11 @@ namespace WhoPutThatThere
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
-        public Mesh Make(TileKind kind)
+        public Mesh Make(CourseTile tile)
         {
-            var tile = new CourseTile { Kind = kind };
-            if (tile.IsDecoration) Decoration(kind);
+            var kind = tile.Kind;
+            if (tile.IsBarrier) Barrier(tile);
+            else if (tile.IsDecoration) Decoration(kind);
             else if (tile.IsIncline) Incline(tile);
             else
             {
@@ -36,7 +37,7 @@ namespace WhoPutThatThere
             {
                 float size = tile.Width == 2 ? .65f : 1;
                 Chevron(0, 0, size);
-                if (kind == TileKind.Bridge || tile.IsGate) Chevron(0, 2, size);
+                if (kind == TileKind.Bridge && tile.Length >= 6 || tile.IsGate) Chevron(0, 2, size);
                 Stripe(Mark, 0, d / 2 - .32f, w - .48f, .25f);
                 for (int side = -1; side <= 1; side += 2)
                 {

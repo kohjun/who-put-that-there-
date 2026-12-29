@@ -141,6 +141,7 @@ namespace WhoPutThatThere
             Layout = null;
             ClearBuild();
             specs = localSpecs;
+            Options = MatchOptions.Default;
             Array.Clear(Players, 0, Players.Length);
             Standings = Array.Empty<int>();
             State = RoomState.Menu;
@@ -262,7 +263,7 @@ namespace WhoPutThatThere
         {
             try
             {
-                if (bytes.Length == 0 || bytes.Length > 4096) throw new InvalidDataException();
+                if (bytes.Length == 0 || bytes.Length > RoomOutbox.MaxPayload) throw new InvalidDataException();
                 if (bytes[0] == (byte)Packet.Snapshot || bytes[0] == (byte)Packet.Input)
                 {
                     // 숫자만 담는 고빈도 메시지에 한해 세션당 하나의 판독기를 재사용한다.
@@ -315,6 +316,10 @@ namespace WhoPutThatThere
                 while (Array.Exists(Players, p => p?.Color == shade)) shade = (shade + 1) % Capacity;
                 Players[free] = new RoomPlayer { Name = name, Color = shade, Peer = peer };
                 Count++;
+                // 장치 설정은 한 방에서 고정이다. 가장 큰 코스와 합치지 않고 접속 때 한 번만 보낸다.
+                Begin(Packet.Definitions);
+                foreach (var spec in specs) RoomProtocol.WriteSpec(writer, spec);
+                Send(peer, output.ToArray());
                 if (Layout != null) SendCourse(peer);
                 SendRoster();
                 return;
@@ -355,6 +360,7 @@ namespace WhoPutThatThere
             writer.Write(RaceId);
             writer.Write((byte)Round);
             writer.Write(IsMatch);
+            WriteOptions();
             writer.Write((float)Remaining);
             writer.Write((byte)Count);
             for (int i = 0; i < Capacity; ++i)
@@ -381,6 +387,13 @@ namespace WhoPutThatThere
 
         private void ReadHost(Packet kind, BinaryReader r)
         {
+            if (kind == Packet.Definitions)
+            {
+                if (State != RoomState.Connecting || specs != localSpecs) throw new InvalidDataException();
+                specs = ReadDefinitions(r);
+                return;
+            }
+            if (kind != Packet.Reject && specs == localSpecs) throw new InvalidDataException();
             if (kind == Packet.Course) { ReadCourse(r); return; }
             if (kind == Packet.Reject) { Leave(r.ReadString()); return; }
             if (kind == Packet.Deal || kind == Packet.Accepted || kind == Packet.Denied || kind == Packet.Clock)
@@ -395,10 +408,13 @@ namespace WhoPutThatThere
                 int race = r.ReadInt32();
                 int round = r.ReadByte();
                 IsMatch = r.ReadBoolean();
+                var options = ReadOptions(r);
+                if (state != RoomState.Lobby && !options.Equals(Options)) throw new InvalidDataException();
+                Options = options;
                 deadline = now + RoomProtocol.ReadFloat(r);
                 int count = r.ReadByte();
                 if (local < 1 || local >= Capacity || count < 2 || count > Capacity ||
-                    round > MaxRounds || state < RoomState.Lobby || state > RoomState.FinalResult)
+                    round > Options.Rounds || state < RoomState.Lobby || state > RoomState.FinalResult)
                     throw new InvalidDataException();
                 if (state == RoomState.Lobby || race != RaceId) ResetRoundRecords();
                 int seen = 0;
@@ -502,14 +518,16 @@ namespace WhoPutThatThere
             p.Pose = pose;
             if (p.Done) return;
             if (fell) p.Falls++;
-            if (fell && IsMatch)
+            else if (reset && !IsMatch) p.CheckpointIndex = -1;
+            else if (!finished) SaveCheckpoint(p, pose);
+            if (fell && EliminationRace)
             {
                 p.Eliminated = true;
                 int age = (tick < 0 ? SnapshotTick : tick) - p.LastDeviceTick;
                 if (p.LastDevice >= 0 && age >= 0 && age <= Scores.CreditSeconds * TickRate)
                     p.EliminatedBy = p.LastDevice;
             }
-            else if (!IsMatch && (fell || reset))
+            else if (fell || (!IsMatch && reset))
             {
                 p.Respawns++;
                 p.LastDevice = -1;

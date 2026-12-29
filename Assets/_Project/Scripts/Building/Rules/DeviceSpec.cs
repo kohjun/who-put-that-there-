@@ -5,7 +5,8 @@ namespace WhoPutThatThere
 {
     public enum DeviceKind : byte
     {
-        MovingPlatform, RotatingHammer, TeleportPortal, FakeFloor, JumpPad, IceFloor
+        MovingPlatform, RotatingHammer, TeleportPortal, FakeFloor, JumpPad, IceFloor,
+        Fan, Conveyor, Cannon, Mine, Turntable, Pendulum
     }
 
     public struct PlacedDevice
@@ -19,7 +20,7 @@ namespace WhoPutThatThere
     [Serializable]
     public struct DeviceSpec
     {
-        public const int Count = 6;
+        public const int Count = (int)DeviceKind.Pendulum + 1;
         public float Width, Depth, Travel, Speed, ArmLength, AngularSpeed;
         public float Force, Lift, Stun, Cooldown, Delay, Restore, Steering, Braking;
 
@@ -57,12 +58,54 @@ namespace WhoPutThatThere
                     data.Steering = .15f;
                     data.Braking = .06f;
                     break;
+                case DeviceKind.Fan:
+                    data.Width = 2;
+                    data.Travel = 5;
+                    data.Speed = 7;
+                    break;
+                case DeviceKind.Conveyor:
+                    data.Depth = 3.2f;
+                    data.Speed = 5;
+                    break;
+                case DeviceKind.Cannon:
+                    data.Travel = 9;
+                    data.Speed = 12;
+                    data.Force = 10;
+                    data.Lift = 4;
+                    data.Stun = .35f;
+                    data.Cooldown = 1.2f;
+                    break;
+                case DeviceKind.Mine:
+                    data.Width = data.Depth = 1.2f;
+                    data.ArmLength = 2.6f;
+                    data.Delay = .2f;
+                    data.Cooldown = 4;
+                    data.Force = 8;
+                    data.Lift = 11;
+                    data.Stun = .4f;
+                    break;
+                case DeviceKind.Turntable:
+                    data.Width = data.Depth = 3.6f;
+                    data.AngularSpeed = 160;
+                    break;
+                case DeviceKind.Pendulum:
+                    data.ArmLength = 2.8f;
+                    data.AngularSpeed = 130;
+                    data.Force = 12;
+                    data.Lift = 6;
+                    data.Stun = .35f;
+                    data.Cooldown = .8f;
+                    break;
                 default: throw new ArgumentOutOfRangeException(nameof(kind));
             }
             return data;
         }
 
         private static bool Finite(float value) => !float.IsNaN(value) && !float.IsInfinity(value);
+
+        private bool Spins() => Math.Abs(AngularSpeed) > 0 && Math.Abs(AngularSpeed) <= 720;
+        private bool Hits() => Stun >= 0 && Stun <= 10 && Force > 0 && Force <= 60 &&
+            Lift >= 0 && Lift <= 40 && Cooldown >= .1f && Cooldown <= 60;
 
         public bool Valid(DeviceKind kind)
         {
@@ -75,9 +118,16 @@ namespace WhoPutThatThere
             {
                 case DeviceKind.MovingPlatform: return Travel > 0 && Travel <= 12 && Speed > 0 && Speed <= 15;
                 case DeviceKind.RotatingHammer:
-                    return ArmLength > 0 && ArmLength <= 6 && Math.Abs(AngularSpeed) > 0 &&
-                           Math.Abs(AngularSpeed) <= 720 && Stun >= 0 && Stun <= 10 &&
-                           Force > 0 && Force <= 60 && Lift >= 0 && Lift <= 40 && Cooldown >= .1f && Cooldown <= 60;
+                case DeviceKind.Pendulum:
+                    return ArmLength > 0 && ArmLength <= 6 && Spins() && Hits();
+                case DeviceKind.Fan:
+                    return Travel > 0 && Travel <= 12 && Speed > 0 && Speed <= 15;
+                case DeviceKind.Conveyor: return Speed > 0 && Speed <= 15;
+                case DeviceKind.Cannon:
+                    return Travel > Depth * .5f && Travel <= 24 && Speed >= 1 && Speed <= 60 && Hits();
+                case DeviceKind.Mine:
+                    return ArmLength >= .5f && ArmLength <= 6 && Delay > 0 && Delay <= 10 && Hits();
+                case DeviceKind.Turntable: return Width == Depth && Spins();
                 case DeviceKind.TeleportPortal: return Cooldown >= .1f && Cooldown <= 60;
                 case DeviceKind.FakeFloor: return Delay > 0 && Delay <= 30 && Restore > 0 && Restore <= 60;
                 case DeviceKind.JumpPad:

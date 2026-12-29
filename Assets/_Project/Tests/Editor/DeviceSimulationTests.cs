@@ -59,11 +59,31 @@ namespace WhoPutThatThere.Tests
         private static RunnerPose Standing(float x, float z = 20) =>
             new RunnerPose { Position = new Vector3(x, 0, z), Grounded = true };
 
+        [Test]
+        public void AirAndConveyorCombineInHostMovementAndClientPrediction()
+        {
+            var effects = Start(14, () =>
+            {
+                host.Place(DeviceKind.Conveyor, 0, 20, 1, 0, 0);
+                guest.Place(DeviceKind.Fan, 0, 17, 0, 0, 0);
+            });
+            var replica = new DeviceSimulation(guest);
+            var runner = Standing(0);
+            var velocity = effects.EnvironmentVelocity(runner, out _, out _);
+            Assert.That(velocity, Is.EqualTo(new Vector3(5, 0, 7)));
+            Assert.That(replica.EnvironmentVelocity(runner, out _, out _), Is.EqualTo(velocity));
+            var end = runner;
+            end.Position += velocity / RoomSession.TickRate;
+            Assert.That(effects.Resolve(1, 0, runner, ref end, out _), Is.False);
+            Assert.That(host.Players[0].LastDevice, Is.EqualTo(1));
+            Assert.That(effects.LastActivationTick, Is.EqualTo(-1));
+        }
+
         [TestCase(DeviceKind.JumpPad)]
         [TestCase(DeviceKind.TeleportPortal)]
         public void FirstCrossingWinsEvenIfItWasInstalledSecond(DeviceKind kind)
         {
-            var effects = Start(7, () =>
+            var effects = Start(543, () =>
             {
                 host.Place(kind, .5f, 20, 0, 6, 20);
                 guest.Place(kind, -.5f, 20, 1, -6, 20);
@@ -100,7 +120,7 @@ namespace WhoPutThatThere.Tests
         public void DoubleStrikeCreditsLastContactAndCooldownDoesNotSignal()
         {
             const DeviceKind hammer = DeviceKind.RotatingHammer;
-            var effects = Start(3, () =>
+            var effects = Start(18, () =>
             {
                 host.Place(hammer, 1, 18, 0, 0, 0);
                 guest.Place(hammer, -1, 18, 0, 0, 0);
@@ -120,7 +140,7 @@ namespace WhoPutThatThere.Tests
         public void DoubleStrikeInheritsPlatformMomentumOnlyOnceOnLift(bool grounded)
         {
             const DeviceKind hammer = DeviceKind.RotatingHammer;
-            var effects = Start(3, () =>
+            var effects = Start(18, () =>
             {
                 host.Place(hammer, 1, 18, 0, 0, 0);
                 guest.Place(hammer, -1, 18, 0, 0, 0);
@@ -142,7 +162,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void SpringOverridesGroundMomentumBeforeHammerStrike()
         {
-            var effects = Start(0, () =>
+            var effects = Start(5958, () =>
             {
                 host.Place(DeviceKind.RotatingHammer, 0, 18, 0, 0, 0);
                 guest.Place(DeviceKind.JumpPad, 0, 20, 0, 0, 0);
@@ -161,7 +181,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void PlatformCarryCountsForSweepWhilePassiveContactIsSilent()
         {
-            var effects = Start(1, () =>
+            var effects = Start(10, () =>
             {
                 host.Place(DeviceKind.RotatingHammer, -9, 18, 3, 0, 0);
                 guest.Place(DeviceKind.MovingPlatform, -11, 18, 0, 0, 0);
@@ -180,7 +200,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void OnlyNewFloorWarningsSignalAndIceGripClearsOnDeparture()
         {
-            var effects = Start(0, () =>
+            var effects = Start(5958, () =>
             {
                 host.Place(DeviceKind.IceFloor, -9, 18, 0, 0, 0);
                 guest.Place(DeviceKind.FakeFloor, -11, 18, 0, 0, 0);

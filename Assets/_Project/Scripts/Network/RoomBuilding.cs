@@ -7,7 +7,7 @@ namespace WhoPutThatThere
 {
     public sealed partial class RoomSession
     {
-        public const double BuildDuration = 30;
+        public const int BuildDuration = 30;
         private readonly Random random = new Random();
         private readonly DeviceSpec[] localSpecs = new DeviceSpec[DeviceSpec.Count];
         private DeviceSpec[] specs;
@@ -58,6 +58,7 @@ namespace WhoPutThatThere
                 if (player == null) continue;
                 player.Cards = Array.Empty<DeviceKind>();
                 player.Built = false;
+                player.Credits = CreditBuild ? Options.Credits : 0;
             }
             BuildPending = false;
             BuildMessage = string.Empty;
@@ -67,26 +68,28 @@ namespace WhoPutThatThere
         {
             ClearBuild(Round > 1, true);
             State = RoomState.Building;
-            deadline = now + BuildDuration;
+            deadline = now + (IsMatch ? Options.BuildSeconds : BuildDuration);
             SendRoster();
             for (int i = 0; i < Capacity; i++)
             {
                 var player = Players[i];
                 if (player == null) continue;
-                // 각 플레이어의 덱을 독립적으로 섞고 본인에게만 세 장을 보낸다.
+                // 실험실처럼 모든 장치를 열거나, 카드전과 연습에선 세 장씩 따로 섞어 배부한다.
                 var pool = (DeviceKind[])Enum.GetValues(typeof(DeviceKind));
-                player.Cards = new DeviceKind[3];
-                for (int card = 0; card < 3; card++)
+                player.Cards = CreditBuild ? pool : new DeviceKind[3];
+                if (!CreditBuild)
                 {
-                    int pick = random.Next(card, pool.Length);
-                    player.Cards[card] = pool[pick];
-                    pool[pick] = pool[card];
+                    for (int card = 0; card < player.Cards.Length; card++)
+                    {
+                        int pick = random.Next(card, pool.Length);
+                        player.Cards[card] = pool[pick];
+                        pool[pick] = pool[card];
+                    }
                 }
                 if (i == 0) continue;
                 Begin(Packet.Deal);
                 writer.Write(RaceId);
                 foreach (var kind in player.Cards) writer.Write((byte)kind);
-                foreach (var spec in specs) RoomProtocol.WriteSpec(writer, spec);
                 Send(player.Peer, output.ToArray());
             }
         }
@@ -121,8 +124,14 @@ namespace WhoPutThatThere
                 reason = $"기본 장치는 최대 {MaxPresetDevices}개까지 배치할 수 있습니다.";
                 return false;
             }
-            reason = "받은 카드 중 하나를 선택하세요.";
-            if (Array.IndexOf(Players[slot].Cards, request.Kind) < 0) return false;
+            reason = "사용할 수 없는 장치입니다.";
+            if ((int)request.Kind >= DeviceSpec.Count || Array.IndexOf(Players[slot].Cards, request.Kind) < 0 ||
+                devices.Count >= MaxDevices) return false;
+            if (CreditBuild && Players[slot].Credits < DeviceCost(request.Kind))
+            {
+                reason = "남은 크레딧이 부족합니다.";
+                return false;
+            }
             return field.Validate(request, specs, devices, entryOnly, out result, out reason);
         }
 
@@ -202,7 +211,7 @@ namespace WhoPutThatThere
                 return;
             }
 
-            Players[slot].Built = true;
+            RecordApproval(Players[slot], skip, placed.Kind);
             Begin(Packet.Accepted);
             writer.Write(RaceId);
             writer.Write((byte)slot);
@@ -217,6 +226,18 @@ namespace WhoPutThatThere
             }
             Broadcast(output.ToArray());
             CheckBuildEnd();
+        }
+
+        // 방장과 참가자는 순서가 보장된 승인에서만 잔액을 갱신한다. 포털 미리보기와 거절은 무료다.
+        private void RecordApproval(RoomPlayer player, bool skip, DeviceKind kind)
+        {
+            if (CreditBuild && !skip)
+            {
+                int cost = DeviceCost(kind);
+                if (player.Credits < cost) throw new InvalidDataException();
+                player.Credits -= cost;
+            }
+            player.Built = skip || !CreditBuild || player.Credits < MatchOptions.MinCredits;
         }
 
         private void CheckBuildEnd()
@@ -255,17 +276,14 @@ namespace WhoPutThatThere
             {
                 case Packet.Deal:
                     if (Players[LocalSlot].Cards.Length != 0) throw new InvalidDataException();
-                    var cards = new DeviceKind[3];
+                    var cards = new DeviceKind[CreditBuild ? DeviceSpec.Count : 3];
                     for (int i = 0; i < cards.Length; i++)
                     {
                         cards[i] = (DeviceKind)r.ReadByte();
                         if ((int)cards[i] >= DeviceSpec.Count || Array.IndexOf(cards, cards[i], 0, i) >= 0)
                             throw new InvalidDataException();
                     }
-                    // 다른 방의 설정을 로컬 설정에 덮어쓰지 않는다. 검증을 마친 전체 묶음만 사용한다.
-                    var received = ReadDefinitions(r);
                     Players[LocalSlot].Cards = cards;
-                    specs = received;
                     // 설치 마감은 직전 명단의 시각을 따른다. 카드 수신 지연만큼 다시 늘리지 않는다.
                     break;
                 case Packet.Clock:
@@ -279,9 +297,12 @@ namespace WhoPutThatThere
                     int slot = r.ReadByte();
                     if (slot >= Capacity || Players[slot] == null || Players[slot].Built)
                         throw new InvalidDataException();
-                    Players[slot].Built = true;
                     if (slot == LocalSlot) BuildPending = false;
-                    if (r.ReadBoolean()) break;
+                    if (r.ReadBoolean())
+                    {
+                        RecordApproval(Players[slot], true, default);
+                        break;
+                    }
                     var placed = new PlacedDevice
                     {
                         Owner = slot, Round = Round, Kind = (DeviceKind)r.ReadByte(), Rotation = r.ReadByte(),
@@ -289,6 +310,7 @@ namespace WhoPutThatThere
                     };
                     if ((int)placed.Kind >= DeviceSpec.Count || placed.Rotation > 3 || devices.Count >= MaxDevices)
                         throw new InvalidDataException();
+                    RecordApproval(Players[slot], false, placed.Kind);
                     devices.Add(placed);
                     break;
                 default: throw new InvalidDataException();

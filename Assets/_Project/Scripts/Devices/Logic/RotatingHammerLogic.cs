@@ -54,13 +54,7 @@ namespace WhoPutThatThere
                 {
                     hitTime = (float)time;
                     Vector3 tangent = new Vector3(cos, 0f, -sin) * Math.Sign(spec.AngularSpeed);
-                    pose.Planar += tangent * spec.Force;
-                    pose.Vertical += spec.Lift;
-                    pose.Velocity = pose.Planar + Vector3.UnitY * pose.Vertical;
-                    pose.Stun = Math.Max(pose.Stun, spec.Stun);
-                    pose.Dive = pose.Recovery = pose.Coyote = pose.Buffer = 0f;
-                    // 수평 타격은 다음 틱에도 발판과 함께 이동한다. 실제로 떴을 때만 접촉을 끊는다.
-                    if (pose.Vertical > 0f) pose.Grounded = false;
+                    DeviceImpact.Strike(tangent, spec, ref pose);
                     return true;
                 }
                 if (gap > maxTravel * (1 - time)) break;

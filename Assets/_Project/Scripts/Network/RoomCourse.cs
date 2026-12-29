@@ -77,9 +77,7 @@ namespace WhoPutThatThere
                 Layout = previous;
                 return true;
             }
-            RaceId++;
-            for (int i = 1; i < Capacity; ++i)
-                if (Players[i] != null) Players[i].Ready = false;
+            InvalidateReady();
             SendCourse();
             SendRoster();
             return true;
@@ -89,11 +87,7 @@ namespace WhoPutThatThere
         private void SendCourse(int? joiningPeer = null)
         {
             Begin(Packet.Course);
-            if (Layout != null)
-            {
-                foreach (var spec in specs) RoomProtocol.WriteSpec(writer, spec);
-                writer.Write(CourseCodec.Encode(Layout));
-            }
+            if (Layout != null) writer.Write(CourseCodec.Encode(Layout));
             if (joiningPeer.HasValue) Send(joiningPeer.Value, output.ToArray());
             else Broadcast(output.ToArray());
         }
@@ -101,16 +95,14 @@ namespace WhoPutThatThere
         private void ReadCourse(BinaryReader reader)
         {
             if (State != RoomState.Lobby && State != RoomState.Connecting) throw new InvalidDataException();
-            var definitions = localSpecs;
             CourseLayout layout = null;
             if (reader.BaseStream.Position != reader.BaseStream.Length)
             {
-                definitions = ReadDefinitions(reader);
                 int size = (int)(reader.BaseStream.Length - reader.BaseStream.Position);
                 if (size > CourseCodec.MaxBytes) throw new InvalidDataException();
                 layout = CourseCodec.Decode(reader.ReadBytes(size));
             }
-            if (!ApplyCourse(layout, definitions, out _)) throw new InvalidDataException();
+            if (!ApplyCourse(layout, specs, out _)) throw new InvalidDataException();
         }
 
         public bool StartLab(CourseLayout layout, out string reason)

@@ -82,8 +82,13 @@ namespace WhoPutThatThere
         public Transform DisplayRoot(int slot) =>
             presentation[slot] ? presentation[slot] : runners[slot]?.transform;
 
-        private void Spawn(int slot)
+        private void Spawn(int slot, bool afterFall = false)
         {
+            if (afterFall && room.TryCheckpoint(slot, out var point, out int turn))
+            {
+                runners[slot].Respawn(PlayerMotor.ToUnity(point), Quaternion.Euler(0, turn * 90, 0));
+                return;
+            }
             // 4열 4행, 앞줄 중앙 두 칸부터 배정한다.
             int column = slot % 4;
             float x = (column % 2 == 0 ? -1 : 1) * (column < 2 ? 1f : 3f);
@@ -190,7 +195,8 @@ namespace WhoPutThatThere
                     if (!runners[i] || player == null) continue;
                     bool done = player.Done;
                     HostStep(i, i == local ? input : player.Consume());
-                    resolved |= !done && player.Done;
+                    resolved |= !done && (player.Done || player.Respawns != respawns[i]);
+                    respawns[i] = player.Respawns;
                 }
                 // 한 틱에 여러 명이 장치를 밟거나 피격돼도 완성된 상태를 한 번만 보낸다.
                 if (tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
@@ -222,12 +228,12 @@ namespace WhoPutThatThere
             bool active = !player.Done;
             bool reset = !room.IsMatch && active && (input.Buttons & MoveButtons.Reset) != 0;
             Vector3 before = motor.Center;
-            if (!reset) devices.Move(motor, active ? ToCommand(input) : default);
+            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && room.BoostActive);
             bool fell = motor.transform.position.y < course.FallY;
             bool finished = active && !reset && !fell && course.CrossedGoal(before, motor.Center);
-            if ((fell && !room.IsMatch) || reset)
+            if ((fell && !room.EliminationRace) || reset)
             {
-                Spawn(slot);
+                Spawn(slot, fell && !reset);
                 if (slot == local) LocalRespawned?.Invoke();
                 else blendFrom[slot] = motor.CapturePose();
             }
@@ -255,7 +261,7 @@ namespace WhoPutThatThere
             // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
             devices.SetTick(++predictedTick);
             if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
-            else devices.Move(runners[local], ToCommand(input));
+            else devices.Move(runners[local], ToCommand(input), room.BoostActive);
         }
 
         private static PlayerCommand ToCommand(MoveInput input) =>

@@ -16,3 +16,5 @@ bash Tools/RunRoomSmoke.sh 16
 bash Tools/RunRoomSmoke.sh 2 devices
 bash Tools/RunRoomSmoke.sh 2 match
 bash Tools/RunRoomSmoke.sh 16 match
+bash Tools/RunRoomSmoke.sh 2 credits
+bash Tools/RunRoomSmoke.sh 16 credits

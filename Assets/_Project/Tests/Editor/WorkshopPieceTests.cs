@@ -22,7 +22,7 @@ namespace WhoPutThatThere.Tests
                 Assert.That(tile.SurfaceHeight(tile.X, tile.Z), Is.EqualTo(2));
                 Assert.That(tile.SurfaceHeight(tile.X + end.X, tile.Z + end.Z), Is.EqualTo(3));
                 Assert.That(tile.Width, Is.EqualTo(i % 2 == 0 ? 4 : length));
-                tile.Height++;
+                tile.Height = CourseLayout.MaxHeight - tile.Rise + 1;
                 Assert.That(map.CanPut(tile, out _), Is.False);
             }
         }
@@ -33,7 +33,7 @@ namespace WhoPutThatThere.Tests
             var course = CourseLayout.Festival();
             Assert.That(course.Validate(out var error), Is.True, error);
             foreach (TileKind kind in Enum.GetValues(typeof(TileKind)))
-                if (kind > TileKind.Finish) Assert.That(course.Tiles.Exists(t => t.Kind == kind), Is.True);
+                if (kind > TileKind.Finish && kind <= TileKind.Balloon) Assert.That(course.Tiles.Exists(t => t.Kind == kind), Is.True);
             var bytes = CourseCodec.Encode(course);
             Assert.That(bytes[4], Is.EqualTo(2));
             Assert.That(CourseCodec.Decode(bytes).Tiles, Is.EqualTo(course.Tiles));

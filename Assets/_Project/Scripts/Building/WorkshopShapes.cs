@@ -14,7 +14,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Ramp)
             {
                 Block(Top, 0, 0, 0, w, d, .24f, .13f);
-                for (int i = -1; i <= 1; ++i) Chevron(0, i * 2.35f, .92f);
+                for (int i = -1; i <= 1; ++i) Chevron(0, i * d * .3f, w == 2 ? .65f : .92f);
                 for (int side = -1; side <= 1; side += 2)
                     Stripe(Mark, side * (w / 2 - .26f), 0, .14f, d - .65f);
             }
@@ -45,17 +45,46 @@ namespace WhoPutThatThere
             for (int side = -1; side <= 1; side += 2)
             {
                 Block(Ink, side * edge, -2.07f, 0, .26f, tile.Depth - .15f, .26f, .07f);
-                for (int j = 0; j < 8; ++j)
+                int count = Mathf.Max(2, Mathf.RoundToInt(tile.Length / 1.5f));
+                float step = (tile.Length - .4f) / count;
+                float angle = Mathf.Atan2(1.25f, step) * Mathf.Rad2Deg;
+                for (int j = 0; j < count; ++j)
                 {
-                    float z = j * 1.45f - 5.075f;
+                    float z = (j + .5f - count * .5f) * step;
                     int start = points.Count;
-                    Block(Mark, 0, .1f, 0, .18f, 1.95f, .2f, .04f);
+                    Block(Mark, 0, .1f, 0, .18f, Mathf.Sqrt(step * step + 1.25f * 1.25f), .2f, .04f);
                     TransformFrom(start, new Vector3(side * edge, -1.5f, z),
-                        Quaternion.Euler(j % 2 == 0 ? 40 : -40, 0, 0));
+                        Quaternion.Euler(j % 2 == 0 ? angle : -angle, 0, 0));
                 }
-                Stripe(Rim, side * 1.44f, 0, .1f, 11.25f);
-                Chevron(0, side * 3.4f, .86f);
+                Stripe(Rim, side * (edge - .38f), 0, .1f, tile.Length - .75f);
+                if (tile.Length >= 6) Chevron(0, side * tile.Length * .28f, tile.Width == 2 ? .65f : .86f);
             }
+        }
+
+        // 두 끝은 같은 규격의 연결 기둥으로 마감한다. 막힌 벽과 뛰어넘을 수 있는 난간의 색을 구분한다.
+        private void Barrier(CourseTile tile)
+        {
+            float h = tile.BarrierHeight, length = tile.Length;
+            int sections = tile.Length / 2;
+            Block(Ink, 0, .18f, 0, .34f, length, .18f, .04f);
+            if (tile.Kind == TileKind.Wall)
+            {
+                for (int i = 0; i < sections; i++)
+                {
+                    float z = -length * .5f + 1 + i * 2;
+                    Block(i % 2 == 0 ? Top : Rim, 0, h - .14f, z, .32f, 1.99f, h - .3f, .08f);
+                    Block(Mark, 0, h - .5f, z, .35f, 1.28f, .12f, .03f);
+                }
+            }
+            else Block(Rim, 0, h * .54f, 0, .16f, length, .13f, .04f);
+            for (int i = 0; i <= sections; ++i)
+            {
+                float z = (length - .4f) * (i / (float)sections - .5f);
+                Block(Ink, 0, h - .14f, z, .37f, .28f, h - .14f, .05f);
+                Block(Mark, 0, h - .24f, z, .39f, .32f, .13f, .04f);
+                Block(Rim, 0, .26f, z, tile.LocalWidth, .4f, .26f, .06f);
+            }
+            Block(Top, 0, h, 0, tile.LocalWidth, length, .19f, .07f);
         }
 
         private void Piston()
@@ -73,6 +102,30 @@ namespace WhoPutThatThere
 
         private void Decoration(TileKind kind)
         {
+            if (kind == TileKind.Checkpoint)
+            {
+                // 통과 가능한 민트 게이트와 체크 표식. 실제 복귀점은 상판 중앙이다.
+                Block(Rim, 0, .034f, 0, 4, 2, .04f, .16f);
+                Block(Top, 0, .047f, 0, 3.66f, 1.68f, .016f, .19f);
+                Block(Mark, 0, 3.36f, 0, 3.84f, .24f, .17f, .08f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    float x = 1.82f * side;
+                    Block(Ink, x, .44f, 0, .36f, .76f, .42f, .08f);
+                    Block(Rim, x, 3.43f, 0, .24f, .24f, 3, .055f);
+                    Block(Top, x, 3.55f, 0, .36f, .36f, .4f, .08f);
+                    for (int stripe = 0; stripe < 4; ++stripe)
+                        Block(Mark, x, .72f + stripe * .48f, 0, .27f, .27f, .18f, .05f);
+                }
+                for (int i = 0; i < 2; ++i)
+                {
+                    int first = points.Count;
+                    Block(Mark, 0, 0, 0, i == 0 ? .75f : 1.35f, .26f, .035f, .05f);
+                    TransformFrom(first, new Vector3(i == 0 ? -.54f : .16f, .075f, i == 0 ? -.16f : .025f),
+                        Quaternion.Euler(0, i == 0 ? 45 : -45, 0));
+                }
+                return;
+            }
             Block(Ink, 0, .09f, 0, .84f, .84f, .19f, .2f);
             Block(Mark, 0, .19f, 0, .69f, .69f, .1f, .17f);
             switch (kind)

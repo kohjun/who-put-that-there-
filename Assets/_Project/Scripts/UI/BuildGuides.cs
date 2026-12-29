@@ -91,18 +91,31 @@ namespace WhoPutThatThere
                 // 진행 방향만 나타낸다. 실제 도착점은 공중 조작과 장애물에 따라 달라진다.
                 Arrow(ScreenPoint(at), ScreenPoint(at + forward * (spec.Depth * .5f + 1.25f)), color);
             }
-            else if (kind == DeviceKind.RotatingHammer)
+            else if (kind == DeviceKind.Cannon || kind == DeviceKind.Fan || kind == DeviceKind.Conveyor)
             {
-                // 망치 머리 중심이 따르는 궤도와 회전 부호를 표시한다.
+                float distance = kind == DeviceKind.Conveyor ? spec.Depth * .5f : spec.Travel;
+                if (kind == DeviceKind.Fan)
+                    Outline(at + forward * (.5f * distance), right * (spec.Width * .5f),
+                        forward * (distance * .5f), color);
+                Arrow(ScreenPoint(at), ScreenPoint(at + forward * distance), color);
+            }
+            else if (kind == DeviceKind.Pendulum)
+            {
+                var travel = forward * (spec.ArmLength * Mathf.Sin(60 * Mathf.Deg2Rad));
+                Arrow(ScreenPoint(at - travel), ScreenPoint(at + travel), color, true);
+            }
+            else if (kind == DeviceKind.RotatingHammer || kind == DeviceKind.Turntable || kind == DeviceKind.Mine)
+            {
+                // 회전 방향 또는 지뢰의 폭발 반경을 표시한다.
                 var turn = Quaternion.Euler(0, Mathf.Sign(spec.AngularSpeed) * 15, 0);
-                var arm = forward * spec.ArmLength;
+                var arm = forward * (kind == DeviceKind.Turntable ? spec.Width * .5f : spec.ArmLength);
                 Vector2 from = ScreenPoint(at + arm);
                 for (int i = 0; i < 24; ++i)
                 {
                     arm = turn * arm;
                     Vector2 to = ScreenPoint(at + arm);
                     Line(from, to, color, 2);
-                    if (i == 5 || i == 17) Head(to, (to - from).normalized, color, 6);
+                    if (kind != DeviceKind.Mine && (i == 5 || i == 17)) Head(to, (to - from).normalized, color, 6);
                     from = to;
                 }
             }

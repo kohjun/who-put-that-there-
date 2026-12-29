@@ -10,9 +10,9 @@ namespace WhoPutThatThere
         private sealed class Row
         {
             public RoomPlayer Player;
-            public int Score, Points, Finish, Device;
+            public int Score, Points, Finish, Device, Hits;
             public bool Eliminated, TimedOut;
-            public string Total, Change, State, Cause;
+            public string Total, Change, HitChange, State, Cause;
         }
 
         private static readonly Color Coral = new Color32(255, 145, 124, 255);
@@ -27,6 +27,9 @@ namespace WhoPutThatThere
         private int eventCount;
         private int[] order;
         private bool tied;
+        private int saved = -1, falls;
+        private string restart;
+        private float restartUntil;
         private int raceId = -1, round = -1, seconds = -1;
         private RoomState state;
         private string clock, next, progress, points, title, winner, roundText, personal;
@@ -45,14 +48,28 @@ namespace WhoPutThatThere
             bool reset = raceId != room.RaceId || round != room.Round ||
                 rows[room.LocalSlot]?.Player != room.Players[room.LocalSlot];
             bool changed = reset || state != room.State || order != room.Standings;
-            if (reset) eventCount = 0;
+            if (reset)
+            {
+                eventCount = falls = 0;
+                saved = -1;
+                restartUntil = 0;
+            }
+            var runner = room.Players[room.LocalSlot];
+            if (!room.EliminationRace && (saved != runner.CheckpointIndex || falls != runner.Falls))
+            {
+                saved = runner.CheckpointIndex;
+                restart = falls == runner.Falls ? Copy.Checkpoint :
+                    saved < 0 ? Copy.ReturnStart : Copy.ReturnPoint;
+                falls = runner.Falls;
+                restartUntil = Time.unscaledTime + 2f;
+            }
             int remaining = Mathf.Max(0, Mathf.CeilToInt((float)room.Remaining));
             if (changed || seconds != remaining)
             {
                 seconds = remaining;
                 clock = room.State == RoomState.Countdown ? Mathf.Max(1, seconds).ToString() : Copy.Remaining(seconds);
                 if (room.State == RoomState.RoundResult)
-                    next = room.Round == RoomSession.MaxRounds ? Copy.FinalIn(seconds) : Copy.Next(seconds);
+                    next = room.Round == room.Options.Rounds ? Copy.FinalIn(seconds) : Copy.Next(seconds);
             }
             raceId = room.RaceId;
             round = room.Round;
@@ -69,7 +86,7 @@ namespace WhoPutThatThere
                     continue;
                 }
                 if (!player.Done) active++;
-                if (!reset && previous != null && previous.Player == player && previous.Score == player.Score &&
+                if (!reset && previous != null && previous.Player == player && previous.Score == player.Score && previous.Hits == player.HitPoints &&
                     previous.Points == player.RoundScore && previous.Finish == player.FinishPlace &&
                     previous.Device == player.EliminatedBy && previous.Eliminated == player.Eliminated &&
                     previous.TimedOut == player.TimedOut) continue;
@@ -89,10 +106,11 @@ namespace WhoPutThatThere
                 }
                 rows[i] = new Row
                 {
-                    Player = player, Score = player.Score, Points = player.RoundScore,
+                    Player = player, Score = player.Score, Hits = player.HitPoints, Points = player.RoundScore,
                     Finish = player.FinishPlace, Device = player.EliminatedBy, Eliminated = player.Eliminated,
                     TimedOut = player.TimedOut,
                     Total = player.Score.ToString(), Change = player.RoundScore.ToString("+0;-0;0"),
+                    HitChange = player.HitPoints.ToString("+0;-0;0"),
                     State = player.TimedOut ? Copy.TimedOut : player.Eliminated ? Copy.Eliminated :
                         player.FinishPlace > 0 ? Copy.Finish(player.FinishPlace) : Copy.Racing
                 };
@@ -100,8 +118,8 @@ namespace WhoPutThatThere
             if (!changed) return;
             order = room.Standings;
             progress = Copy.Progress(active, room.FinishCount);
-            points = Copy.Score(room.Players[room.LocalSlot].Score);
-            roundText = Copy.Round(round);
+            points = Copy.Score(runner.Score, runner.HitPoints);
+            roundText = Copy.Round(round, room.Options.Rounds);
             title = state == RoomState.FinalResult ? Copy.Final :
                 state == RoomState.RoundResult ? Copy.Result(round) : Copy.Tab;
             winner = order.Length == 0 ? Copy.None : Copy.Winner(rows[order[0]].Player.Name);
@@ -122,11 +140,12 @@ namespace WhoPutThatThere
             // 참가자의 Inspector 설정과 관계없이 방장이 전송한 정산값을 그대로 사용한다.
             var score = room.Players[room.LocalSlot].Breakdown;
             breakdown[0] = score.Base.ToString("+0;-0;0");
-            breakdown[1] = score.Trap.ToString("+0;-0;0");
-            breakdown[2] = score.Leader.ToString("+0;-0;0");
-            breakdown[3] = score.Solo.ToString("+0;-0;0");
-            breakdown[4] = score.Self.ToString("+0;-0;0");
-            breakdown[5] = score.Total.ToString("+0;-0;0");
+            breakdown[1] = score.Hit.ToString("+0;-0;0");
+            breakdown[2] = score.Trap.ToString("+0;-0;0");
+            breakdown[3] = score.Leader.ToString("+0;-0;0");
+            breakdown[4] = score.Solo.ToString("+0;-0;0");
+            breakdown[5] = score.Self.ToString("+0;-0;0");
+            breakdown[6] = score.Total.ToString("+0;-0;0");
         }
 
         internal void DrawRace(float w, float h)
@@ -161,6 +180,16 @@ namespace WhoPutThatThere
                 DrawLog(w);
                 if (!local.Player.Done)
                 {
+                    if (room.BoostActive)
+                    {
+                        Panel(w / 2 - 230, 154, 460, 36, Gold, 15);
+                        ui.Text(w / 2 - 230, 154, 460, 36, Copy.Boost, 17, Ink);
+                    }
+                    if (Time.unscaledTime < restartUntil)
+                    {
+                        Panel(w / 2 - 159, h - 125, 318, 40, Mint, 16);
+                        ui.Text(w / 2 - 159, h - 125, 318, 40, restart, 18, Ink);
+                    }
                     int place = RaceOrder.Position(room, room.LocalSlot);
                     if (place > 0 && place <= ranks.Length)
                     {
@@ -245,7 +274,7 @@ namespace WhoPutThatThere
             ui.Text(x + 169, y + 49, 209, 27, Copy.Player, 15, Muted, true);
             ui.Text(x + 397, y + 49, 112, 27, final ? Copy.LastStatus : Copy.Status, 15, Muted);
             ui.Text(x + 509, y + 49, 324, 27, final ? Copy.LastDevice : Copy.Device, 15, Muted);
-            ui.Text(x + 833, y + 49, 125, 27, final ? Copy.LastPoints : Copy.Points, 15, Muted);
+            ui.Text(x + 833, y + 49, 125, 27, final ? Copy.LastPoints : settled ? Copy.Points : Copy.Hits, 15, Muted);
             ui.Text(x + 958, y + 49, 131, 27, Copy.Total, 15, Muted);
 
             // 16번째 행도 내역 띠 위에 끝난다. 정렬과 동점 순서는 방장의 명단을 따른다.
@@ -266,7 +295,7 @@ namespace WhoPutThatThere
                 ui.Text(x + 397, top, 112, rowHeight, state == RoomState.Countdown ? Copy.Ready : row.State,
                     size - 1, !self && row.Eliminated ? Coral : text);
                 ui.Text(x + 509, top, 324, rowHeight, row.Cause, size - 2, self ? Ink : Muted);
-                ui.Text(x + 833, top, 125, rowHeight, settled ? row.Change : Copy.None, size,
+                ui.Text(x + 833, top, 125, rowHeight, settled ? row.Change : row.HitChange, size,
                     self ? Ink : row.Points < 0 ? Coral : Mint);
                 ui.Text(x + 958, top, 131, rowHeight, row.Total, size + 1, self ? Ink : Gold);
             }
@@ -303,11 +332,11 @@ namespace WhoPutThatThere
             ui.Text(x, y, 166, 52, final ? Copy.LastBreakdown : Copy.MyBreakdown, 17, Paper);
             for (int i = 0; i < breakdown.Length; i++)
             {
-                float left = x + 166 + i * 151;
+                float left = x + 166 + i * 129;
                 var amount = breakdown[i];
                 Color tint = amount[0] == '-' ? Coral : i == breakdown.Length - 1 ? Gold : Mint;
-                ui.Text(left, y + 2, 151, 21, Copy.BreakdownLabels[i], 14, Muted);
-                ui.Text(left, y + 21, 151, 29, amount, 18, tint);
+                ui.Text(left, y + 2, 129, 21, Copy.BreakdownLabels[i], 14, Muted);
+                ui.Text(left, y + 21, 129, 29, amount, 18, tint);
             }
         }
     }

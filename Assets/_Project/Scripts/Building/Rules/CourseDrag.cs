@@ -55,8 +55,8 @@ namespace WhoPutThatThere
                 for (int i = 0; i < layout.Tiles.Count; i++)
                 {
                     var tile = layout.Tiles[i];
-                    if (tile.IsGate || (GroundOnly && tile.IsDecoration) || (Additive && selected.HasTile(i))) continue;
-                    var center = new Vector3(tile.X, tile.Height + tile.Rise * .5f, tile.Z);
+                    if (tile.IsGate || (GroundOnly && tile.IsProp) || (Additive && selected.HasTile(i))) continue;
+                    var center = new Vector3(tile.X, tile.Height + (tile.Rise + tile.BarrierHeight) * .5f, tile.Z);
                     if (Contains(project(center))) Preview.ToggleTile(layout, i);
                 }
             }

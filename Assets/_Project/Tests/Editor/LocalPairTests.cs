@@ -90,7 +90,7 @@ namespace WhoPutThatThere.Tests
             client.ToggleReady();
             Until(() => host.CanStart);
             host.StartMatch();
-            Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == 3);
+            Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == DeviceSpec.Count);
             Assert.That(client.IsMatch, Is.True);
             Assert.That(client.RaceId, Is.EqualTo(2));
         }

@@ -30,7 +30,7 @@ namespace WhoPutThatThere.Tests
             Assert.That(library.Save(0, CourseLayout.Template(), false, out _), Is.False);
             Assert.That(library.Read(0, out var saved, out reason), Is.True, reason);
             Assert.That(saved.Name, Is.EqualTo(original.Name));
-            Assert.That(saved.Devices.Count, Is.EqualTo(6));
+            Assert.That(saved.Devices.Count, Is.EqualTo(DeviceSpec.Count));
             Assert.That(library.Save(0, CourseLayout.Template(), true, out reason), Is.True, reason);
             Assert.That(library.Read(0, out saved, out reason), Is.True, reason);
             Assert.That(saved.IsCustom, Is.True);

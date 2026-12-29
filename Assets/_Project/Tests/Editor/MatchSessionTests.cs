@@ -17,6 +17,7 @@ namespace WhoPutThatThere.Tests
         {
             host = NewRoom();
             host.Host("방장", 0, 0);
+            Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
             Assert.That(host.State, Is.EqualTo(RoomState.Lobby), host.Message);
             guest = Join();
         }
@@ -30,9 +31,9 @@ namespace WhoPutThatThere.Tests
 
         private RoomSession NewRoom()
         {
-            var room = new RoomSession(0);
+            var room = new RoomSession(5958);
             var field = new BuildField();
-            field.AddDeck(-10, 10, 10, 30, 0);
+            field.AddDeck(-20, 14, 9, 99, 0);
             var specs = new DeviceSpec[DeviceSpec.Count];
             for (int i = 0; i < specs.Length; ++i) specs[i] = DeviceSpec.Default((DeviceKind)i);
             room.ConfigureBuild(field, specs);
@@ -401,15 +402,14 @@ namespace WhoPutThatThere.Tests
                     int slot = room.LocalSlot;
                     int cell = (round - 1) * 16 + slot;
                     var hand = room.Players[slot].Cards;
-                    var kind = Array.Find(hand, d => d == DeviceKind.JumpPad ||
-                        d == DeviceKind.IceFloor || d == DeviceKind.RotatingHammer);
+                    var kind = Array.Find(hand, d => d != DeviceKind.MovingPlatform &&
+                        d != DeviceKind.FakeFloor && d != DeviceKind.TeleportPortal);
                     // 지상 장치가 모두 빠진 조합에는 가짜 바닥이 반드시 들어 있다.
                     if (kind == default)
                     {
-                        int x = bridge < 10 ? -11 : 11;
-                        room.Place(DeviceKind.FakeFloor, x, 11 + 2 * (bridge++ % 10), 0, 0, 0);
+                        room.Place(DeviceKind.FakeFloor, -21, 11 + 2 * bridge++, 0, 0, 0);
                     }
-                    else room.Place(kind, -9 + 2 * (cell % 10), 11 + 2 * (cell / 10), 0, 0, 0);
+                    else room.Place(kind, -18 + 4 * (cell % 8), 14 + 4 * (cell / 8), 0, 0, 0);
                 }
                 RaceAfterCountdown();
                 Assert.That(host.Devices.Count, Is.EqualTo(16 * round));

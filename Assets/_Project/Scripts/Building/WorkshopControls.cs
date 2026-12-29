@@ -15,21 +15,63 @@ namespace WhoPutThatThere
         internal enum Palette { Devices, Ground, Structures, Decorations }
         internal Palette Tab { get; private set; }
         internal bool TerrainTab => Tab != Palette.Devices;
-        internal int ToolCount => Tab == Palette.Structures || Tab == Palette.Decorations ? 4 : 6;
+        internal int ToolCount => Tab == Palette.Decorations ? 5 : TerrainTab ? 6 : DeviceSpec.Count;
+        internal const int PageSize = 6;
+        private int devicePage;
+        internal int FirstTool => TerrainTab ? 0 : devicePage * PageSize;
+        internal bool SnapEnabled { get; private set; } = true;
+        internal void ToggleSnap() => SnapEnabled = !SnapEnabled;
+        internal void SwitchDevices()
+        {
+            Deselect();
+            devicePage = (devicePage + 1) % ((DeviceSpec.Count + PageSize - 1) / PageSize);
+        }
+
         internal TileKind TileAt(int slot) => Tab switch
         {
-            Palette.Structures => (TileKind)((int)TileKind.Ramp + slot),
-            Palette.Decorations => (TileKind)((int)TileKind.Flag + slot),
+            Palette.Structures => slot < 4 ? (TileKind)((int)TileKind.Ramp + slot) : slot == 4 ? TileKind.Wall : TileKind.Railing,
+            Palette.Decorations => slot == 4 ? TileKind.Checkpoint : (TileKind)((int)TileKind.Flag + slot),
             _ => (TileKind)slot
         };
         internal int Tool { get; private set; } = -1;
         internal bool Erasing { get; private set; }
         internal int Height { get; private set; }
         private int rotation;
+        private CourseTile brush;
+        internal bool GetSizeTarget(out CourseTile tile)
+        {
+            tile = default;
+            if (Selecting)
+            {
+                if (Transforming || SelectionHeld || Group.Count != 1 || Group.TileCount != 1 ||
+                    (uint)Group.FirstTile >= Room.Layout.Tiles.Count) return false;
+                tile = Room.Layout.Tiles[Group.FirstTile];
+            }
+            else if (Tool >= 0 && TerrainTab) tile = brush;
+            else return false;
+            return tile.CanResize;
+        }
+
+        internal void Resize(int dx, int dz)
+        {
+            if (!GetSizeTarget(out var tile)) return;
+            var resized = tile.Sized(tile.Breadth + dx, tile.Length + dz);
+            if (!resized.ValidSize || tile.Equals(resized)) return;
+            hud.ClearNotice();
+            HideCursor();
+            if (!Selecting) brush = resized;
+            else
+            {
+                var next = Room.Layout.Clone();
+                next.Tiles[Group.FirstTile] = resized;
+                if (!Edits.Change(next, out string reason)) hud.ShowNotice(reason);
+            }
+        }
+
         private CourseTile? lastTile;
         private CourseLayout lastLayout;
         private int lastDeviceCount;
-        private bool valid;
+        private bool valid, lastSnap;
         private string hint;
         internal string Hint { get; private set; }
         internal int EraseDevice { get; private set; } = -1;
@@ -79,13 +121,24 @@ namespace WhoPutThatThere
             Deselect();
             Tool = index;
             rotation = 0;
-            if (!TerrainTab) build.Select(index);
-            else if (TileAt(index) == TileKind.Start) build.Focus(8);
-            else if (TileAt(index) == TileKind.Finish) build.Focus(103);
+            if (!TerrainTab)
+            {
+                devicePage = index / PageSize;
+                build.Select(index);
+                return;
+            }
+            brush = new CourseTile { Kind = TileAt(index) };
+            if (brush.IsGate)
+            {
+                foreach (var tile in Room.Layout.Tiles)
+                    if (tile.Kind == brush.Kind) { Height = tile.Height; break; }
+                build.Focus(brush.Kind == TileKind.Start ? 8 : 103);
+            }
         }
 
+        internal int MinimumHeight => TerrainTab && Tool >= 0 && brush.IsGate ? 0 : CourseLayout.MinHeight;
         internal void AdjustHeight(int delta) =>
-            Height = Mathf.Clamp(Height + delta, CourseLayout.MinHeight, CourseLayout.MaxHeight);
+            Height = Mathf.Clamp(Height + delta, MinimumHeight, CourseLayout.MaxHeight);
 
         internal void Erase()
         {
@@ -115,6 +168,9 @@ namespace WhoPutThatThere
                 return false;
             }
             SetTab(next.IsCustom ? Palette.Ground : Palette.Devices);
+            Height = 0;
+            foreach (var tile in next.Tiles)
+                if (tile.Kind == TileKind.Start) { Height = tile.Height; break; }
             build.Focus(28);
             return true;
         }
@@ -156,6 +212,15 @@ namespace WhoPutThatThere
                 return true;
             }
             if (Input.GetKeyDown(KeyCode.V)) { SelectTool(); return true; }
+            if (Room.Layout.IsCustom && Input.GetKeyDown(KeyCode.G)) { ToggleSnap(); return true; }
+            if (!TerrainTab && Input.GetKeyDown(KeyCode.Tab)) { SwitchDevices(); return true; }
+            if (GetSizeTarget(out var tile))
+            {
+                if (Input.GetKeyDown(KeyCode.UpArrow)) { Resize(0, 2); return true; }
+                if (Input.GetKeyDown(KeyCode.DownArrow) && tile.Length > tile.MinLength) { Resize(0, -2); return true; }
+                if (!tile.IsBarrier && Input.GetKeyDown(KeyCode.RightArrow)) { Resize(2, 0); return true; }
+                if (!tile.IsBarrier && Input.GetKeyDown(KeyCode.LeftArrow) && tile.Breadth > 2) { Resize(-2, 0); return true; }
+            }
             if (Selecting && Group.Count > 0)
             {
                 if (Input.GetKeyDown(KeyCode.M)) { BeginTransform(false); return true; }
@@ -166,8 +231,8 @@ namespace WhoPutThatThere
                 if (Input.GetKeyDown(KeyCode.PageDown)) { ShiftHeight(-1); return true; }
             }
             if (Input.GetKeyDown(KeyCode.Delete) || Input.GetKeyDown(KeyCode.X)) { Erase(); return true; }
-            for (int i = 0; i < ToolCount; ++i)
-                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { Choose(i); return true; }
+            for (int i = 0; i < PageSize && i + FirstTool < ToolCount; ++i)
+                if (Input.GetKeyDown(KeyCode.Alpha1 + i)) { Choose(i + FirstTool); return true; }
             return false;
         }
 
@@ -191,12 +256,12 @@ namespace WhoPutThatThere
             return true;
         }
 
-        private void PickTile(Ray ray, bool confirm)
+        internal void PickTile(Ray ray, bool confirm)
         {
-            var shape = new CourseTile { Kind = TileAt(Tool) };
-            int bottom = shape.IsGate ? 0 : Height;
-            // 평평한 상판 위에서는 장식을 해당 높이에 붙이고, 빈 공간에서는 선택한 높이를 유지한다.
-            if (shape.IsDecoration)
+            if (!TerrainTab || Tool < 0 || ray.direction.y >= 0) return;
+            int bottom = Height;
+            // 장식과 벽·난간은 평평한 상판에 붙인다. 공중 장식은 현재 선택한 높이를 유지한다.
+            if (brush.IsProp)
             {
                 int i = terrain.Pick(ray, true);
                 if (i >= 0 && i < Room.Layout.Tiles.Count)
@@ -205,16 +270,21 @@ namespace WhoPutThatThere
                     if (!floor.IsIncline && !floor.IsGate) bottom = floor.Height;
                 }
             }
-            float height = bottom + shape.Rise * .5f;
+            float height = bottom + brush.Rise * .5f;
             var at = ray.GetPoint((height - ray.origin.y) / ray.direction.y);
-            var tile = CourseTile.At(shape.Kind, Mathf.RoundToInt(at.x), Mathf.RoundToInt(at.z), bottom, rotation);
+            var raw = CourseTile.At(brush.Kind, Mathf.RoundToInt(at.x), Mathf.RoundToInt(at.z), bottom, rotation)
+                .Sized(brush.Breadth, brush.Length);
+            var tile = raw;
+            bool snapped = SnapEnabled && CourseConnection.TrySnap(Room.Layout, raw, out tile, -1,
+                ray.direction.x / ray.direction.y, ray.direction.z / ray.direction.y);
             // 광장 위치도 실제로 보이는 영역에서만 이동한다.
             bool onGate = !tile.IsGate || (Mathf.Abs(at.z - tile.Z) <= CourseLayout.GateSize * .5f && Mathf.Abs(at.x - tile.X) <= 1);
-            if (lastLayout != Room.Layout || !lastTile.HasValue || !lastTile.Value.Equals(tile) ||
+            if (lastLayout != Room.Layout || lastSnap != snapped || !lastTile.HasValue || !lastTile.Value.Equals(tile) ||
                 lastDeviceCount != Room.Devices.Count)
             {
                 lastLayout = Room.Layout;
                 lastTile = tile;
+                lastSnap = snapped;
                 lastDeviceCount = Room.Devices.Count;
                 valid = lastLayout.CanPut(tile, out hint);
                 if (valid && lastDeviceCount > 0)
@@ -222,7 +292,7 @@ namespace WhoPutThatThere
                     var candidate = lastLayout.Clone();
                     valid = candidate.Put(tile, out hint) && Room.CanUseLayout(candidate, out hint);
                 }
-                if (valid) hint = WorkshopText.Position(tile);
+                if (valid) hint = (snapped ? WorkshopText.Connected : string.Empty) + WorkshopText.Position(tile);
             }
             Hint = onGate ? hint : WorkshopText.MoveGate;
             terrain.Preview(tile, valid && onGate);

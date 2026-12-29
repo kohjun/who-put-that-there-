@@ -57,6 +57,36 @@ namespace WhoPutThatThere
                 at.Z - z - (rotation == 2 ? travel : 0), at.Z + z + (rotation == 0 ? travel : 0));
         }
 
+        // 본체는 한 상판이 받치면 된다. 사선과 진자의 궤도는 빈 공간 및 다른
+        // 장치와 조합할 수 있지만 벽을 뚫거나 출발·결승 보호 구역에 닿지 않아야 한다.
+        private static Rect Reach(PlacedDevice device, DeviceSpec spec, Rect body)
+        {
+            var at = device.Position;
+            int turn = device.Rotation;
+            if (device.Kind == DeviceKind.Fan || device.Kind == DeviceKind.Cannon)
+            {
+                var end = at + DeviceEffects.Forward(turn) * spec.Travel;
+                float radius = device.Kind == DeviceKind.Cannon ? CannonLogic.Radius : 0;
+                return new Rect(Math.Min(body.Left, end.X - radius), Math.Max(body.Right, end.X + radius),
+                    Math.Min(body.Back, end.Z - radius), Math.Max(body.Front, end.Z + radius));
+            }
+            if (device.Kind == DeviceKind.Pendulum || device.Kind == DeviceKind.Mine)
+            {
+                float along = device.Kind == DeviceKind.Mine ? spec.ArmLength :
+                    spec.ArmLength * .866026f + PendulumLogic.Radius;
+                float across = device.Kind == DeviceKind.Mine ? along : PendulumLogic.Radius;
+                float x = turn % 2 == 0 ? across : along;
+                float z = turn % 2 == 0 ? along : across;
+                return new Rect(Math.Min(body.Left, at.X - x), Math.Max(body.Right, at.X + x),
+                    Math.Min(body.Back, at.Z - z), Math.Max(body.Front, at.Z + z));
+            }
+            return body;
+        }
+
+        private static Rect ExitRoom(Vector3 at, Rect area) =>
+            new Rect(Math.Min(area.Left, at.X - ExitRadius), Math.Max(area.Right, at.X + ExitRadius),
+                Math.Min(area.Back, at.Z - ExitRadius), Math.Max(area.Front, at.Z + ExitRadius));
+
         private static bool Snapped(float value) => Math.Abs(value) < 200 && value / Grid == Math.Round(value / Grid);
 
         // 기둥 높이 차이를 입출구 간격이나 망치 회피 거리로 계산하지 않는다.
@@ -102,13 +132,13 @@ namespace WhoPutThatThere
             if (request.Kind == DeviceKind.RotatingHammer &&
                 (point.Z - spec.ArmLength < NearZ || point.Z + spec.ArmLength > FarZ)) return false;
 
-            var support = exit ? new Rect(Math.Min(area.Left, point.X - ExitRadius),
-                Math.Max(area.Right, point.X + ExitRadius), Math.Min(area.Back, point.Z - ExitRadius),
-                Math.Max(area.Front, point.Z + ExitRadius)) : area;
+            var support = exit ? ExitRoom(point, area) : area;
+            var reach = Reach(request, spec, support);
+            if (reach.Back < NearZ || reach.Front > FarZ) return false;
             foreach (var blocked in excluded)
-                if (blocked.Overlaps(support))
+                if (blocked.Overlaps(reach))
                 {
-                    reason = "장치나 이동 경로가 경사로, 계단 또는 장식과 겹칩니다.";
+                    reason = "장치나 작동 범위가 경사로, 계단, 장식, 벽, 난간 또는 체크포인트와 겹칩니다.";
                     return false;
                 }
             if (bridge)
@@ -139,7 +169,14 @@ namespace WhoPutThatThere
                     return false;
                 }
 
-                // 포털 출구가 망치의 회전 범위 안에 갇히지 않도록 양쪽 설치 순서에서 검사한다.
+                // 포털 출구가 타격 범위 안에 갇히지 않도록 양쪽 설치 순서에서 검사한다.
+                if ((exit && Danger(placed.Kind) && Reach(placed, other, occupied).Overlaps(support)) ||
+                    (Danger(request.Kind) && placed.Kind == DeviceKind.TeleportPortal &&
+                     reach.Overlaps(ExitRoom(placed.Exit, Footprint(placed.Exit, placed.Rotation, other, false)))))
+                {
+                    reason = "포털 출구가 대포, 진자 또는 지뢰의 작동 범위에 있습니다.";
+                    return false;
+                }
                 if ((exit && placed.Kind == DeviceKind.RotatingHammer &&
                      TooClose(point, placed.Position, other.ArmLength + 1f)) ||
                     (request.Kind == DeviceKind.RotatingHammer && placed.Kind == DeviceKind.TeleportPortal &&
@@ -152,6 +189,9 @@ namespace WhoPutThatThere
             reason = string.Empty;
             return true;
         }
+
+        private static bool Danger(DeviceKind kind) => kind == DeviceKind.Cannon ||
+            kind == DeviceKind.Pendulum || kind == DeviceKind.Mine;
 
         private bool DeckHeight(Rect area, out float height)
         {

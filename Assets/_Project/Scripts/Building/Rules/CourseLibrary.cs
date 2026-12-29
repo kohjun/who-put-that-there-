@@ -62,14 +62,15 @@ namespace WhoPutThatThere
             }
         }
 
-        // 원본의 첫 세 점프 구간과 분기점에서 여섯 가지 작동 방식을 바로 시험할 수 있다.
+        // 기존 여섯 장치는 그대로 두고 오른쪽 경로와 합류 지점 이후에 새 장치를 배치한다.
         public static CourseLayout Showcase()
         {
             var course = new CourseLayout { Name = "장치 실험실" };
-            void Add(DeviceKind kind, int x, int z, int exitX = 0, int exitZ = 0) =>
+            void Add(DeviceKind kind, int x, int z, int exitX = 0, int exitZ = 0, int rotation = 0) =>
                 course.Devices.Add(new PlacedDevice
                 {
-                    Kind = kind, Owner = -1, Position = new Vector3(x, 0, z), Exit = new Vector3(exitX, 0, exitZ)
+                    Kind = kind, Owner = -1, Rotation = rotation,
+                    Position = new Vector3(x, 0, z), Exit = new Vector3(exitX, 0, exitZ)
                 });
             Add(DeviceKind.JumpPad, -1, 11);
             Add(DeviceKind.RotatingHammer, 1, 20);
@@ -77,6 +78,12 @@ namespace WhoPutThatThere
             Add(DeviceKind.TeleportPortal, -11, 33, -11, 64);
             Add(DeviceKind.MovingPlatform, 4, 38);
             Add(DeviceKind.FakeFloor, 4, 44);
+            Add(DeviceKind.Fan, 11, 40);
+            Add(DeviceKind.Conveyor, 11, 50);
+            Add(DeviceKind.Cannon, -6, 71);
+            Add(DeviceKind.Mine, 3, 74);
+            Add(DeviceKind.Turntable, 0, 84);
+            Add(DeviceKind.Pendulum, 0, 91, rotation: 1);
             return course;
         }
     }

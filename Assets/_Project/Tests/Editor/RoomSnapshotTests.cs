@@ -37,7 +37,7 @@ namespace WhoPutThatThere.Tests
         [SetUp]
         public void SetUp()
         {
-            host = new RoomSession(0);
+            host = new RoomSession(5958);
             guest = new RoomSession();
             tap = new Tap();
             var field = new BuildField();
@@ -101,8 +101,8 @@ namespace WhoPutThatThere.Tests
             host.SetResult(0, default, false, false, false);
             host.Publish(4);
             Assert.That(tap.LastBytes, Is.LessThan(populated));
-            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 22바이트.
-            Assert.That(tap.LastBytes, Is.EqualTo(58));
+            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 25바이트(타격 점수와 체크포인트 포함).
+            Assert.That(tap.LastBytes, Is.EqualTo(64));
             Until(() => guest.SnapshotTick == 4);
             Assert.That(guest.Players[0].Pose, Is.EqualTo(default(RunnerPose)));
         }
@@ -111,6 +111,7 @@ namespace WhoPutThatThere.Tests
         [TestCase("extra")]
         [TestCase("mask")]
         [TestCase("nan")]
+        [TestCase("checkpoint")]
         public void MalformedSnapshotDoesNotReusePriorBytes(string corruption)
         {
             StartRace();
@@ -124,7 +125,11 @@ namespace WhoPutThatThere.Tests
                     case "short": Array.Resize(ref bytes, bytes.Length - 1); break;
                     case "extra": Array.Resize(ref bytes, bytes.Length + 1); break;
                     case "mask": bytes[13] = 0x80; break; // 장치 1개인데 8번 비트가 켜져 있다.
-                    case "nan": bytes[22] = 0xc0; bytes[23] = 0x7f; break; // 첫 위치 X
+                    case "checkpoint": bytes[22] = 1; break; // 체크포인트가 없는 맵
+                    case "nan": // 기본 상태의 마지막 필드인 두 번째 주자의 Yaw
+                        bytes[bytes.Length - 2] = 0xc0;
+                        bytes[bytes.Length - 1] = 0x7f;
+                        break;
                 }
                 return bytes;
             };
@@ -164,10 +169,43 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices, Is.Empty);
         }
 
+        [TestCase(9, 0)]     // 라운드
+        [TestCase(13, 255)]  // 크레딧
+        [TestCase(14, 128)]  // 모르는 옵션 비트
+        public void CorruptOptionsDoNotOverrideLocalDefaults(int offset, int data)
+        {
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby);
+            tap.ChangeNext = bytes =>
+            {
+                bytes[offset] = (byte)data;
+                return bytes;
+            };
+            Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
+            Until(() => guest.State == RoomState.Menu);
+            Assert.That(guest.Message, Does.Contain("호환"));
+            Assert.That(guest.Options, Is.EqualTo(MatchOptions.Default));
+        }
+
+        [Test]
+        public void TruncatedDefinitionFrameCannotInitializeTheRoom()
+        {
+            tap.ChangeNext = bytes =>
+            {
+                Array.Resize(ref bytes, bytes.Length - 1);
+                return bytes;
+            };
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Menu);
+            Assert.That(guest.Message, Does.Contain("호환"));
+            Assert.That(guest.Spec(DeviceKind.Pendulum), Is.EqualTo(DeviceSpec.Default(DeviceKind.Pendulum)));
+        }
+
         [TestCase(2, 6)]
         [TestCase(1, 8)]
         [TestCase(3, 8)]
         [TestCase(0, 9)]
+        [TestCase(0, 11)]
         public void PreviousProtocolCannotJoin(int low, int high)
         {
             using var old = LoopbackTransport.Connect(host.Port);

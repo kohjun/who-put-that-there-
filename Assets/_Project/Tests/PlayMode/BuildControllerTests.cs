@@ -20,7 +20,7 @@ namespace WhoPutThatThere.Tests
         public void Start()
         {
             // 실제 카드 배부와 응답까지 왕복하되 마우스 대신 월드 좌표로 커서를 지정한다.
-            host = new RoomSession(0);
+            host = new RoomSession(5958);
             client = new RoomSession();
             var field = new BuildField();
             field.AddDeck(-10, 10, 10, 30, .5f);
@@ -138,6 +138,40 @@ namespace WhoPutThatThere.Tests
             Assert.That(build.AimAt(new Vector3(6, 0, 26), true), Is.True);
             Until(() => host.Devices.Count == 2);
             Assert.That(host.Devices[1].Owner, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void CreditShopReturnsAfterApprovalAndRejectsUnaffordableSelection()
+        {
+            build.enabled = false;
+            host.ReturnToLobby();
+            Until(() => client.State == RoomState.Lobby);
+            client.ToggleReady();
+            Until(() => host.CanStart);
+            host.StartMatch();
+            Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == DeviceSpec.Count);
+            build.enabled = true;
+            build.Configure(client, lens, null);
+            Assert.That(build.Choosing && build.CanEdit, Is.True);
+            build.Select((int)DeviceKind.TeleportPortal);
+            Assert.That(build.AimAt(Entry, true), Is.True);
+            Assert.That(client.Players[1].Credits, Is.EqualTo(8));
+            Assert.That(build.AimAt(Exit, true), Is.True);
+            Assert.That(build.Choosing, Is.True);
+            Assert.That(build.CanEdit || build.PickingExit, Is.False);
+            Until(() => !client.BuildPending);
+            Assert.That(build.CanEdit && build.Choosing, Is.True);
+            Assert.That(client.Players[1].Credits, Is.EqualTo(3));
+            build.Select((int)DeviceKind.Cannon);
+            Assert.That(build.Choosing, Is.True);
+            build.Select((int)DeviceKind.Turntable);
+            Assert.That(build.AimAt(new Vector3(6, 0, 18), true), Is.True);
+            Until(() => client.Players[1].Built);
+            Assert.That(build.Choosing && !build.CanEdit, Is.True);
+            Assert.That(host.Devices.Count, Is.EqualTo(2));
+            Assert.That(host.Players[1].Credits, Is.Zero);
+            host.SkipBuild();
+            Until(() => client.State == RoomState.Countdown);
         }
 
         [Test]

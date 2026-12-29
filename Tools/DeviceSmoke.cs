@@ -15,9 +15,16 @@ namespace WhoPutThatThere.Tools
             specs[(int)DeviceKind.FakeFloor].Delay = .5f;
             specs[(int)DeviceKind.JumpPad].Lift = 17;
             specs[(int)DeviceKind.IceFloor].Steering = .2f;
+            specs[(int)DeviceKind.Fan].Speed = 9;
+            specs[(int)DeviceKind.Conveyor].Speed = 6;
+            specs[(int)DeviceKind.Cannon].Speed = 15;
+            specs[(int)DeviceKind.Cannon].Cooldown = .8f;
+            specs[(int)DeviceKind.Mine].Delay = .1f;
+            specs[(int)DeviceKind.Turntable].AngularSpeed = -120;
+            specs[(int)DeviceKind.Pendulum].AngularSpeed = -90;
         }
 
-        // 두 창 모두 실제로 받은 패에서만 고른다. 두 슬롯이 각각 6종을 설치할 때까지 같은 방을 재사용한다.
+        // 두 창 모두 실제로 받은 패에서만 고른다. 두 슬롯이 각각 모든 종류을 설치할 때까지 같은 방을 재사용한다.
         private static void DevicePractice(LocalPair pair)
         {
             var seen = new int[2];
@@ -85,7 +92,7 @@ namespace WhoPutThatThere.Tools
                 Wait(() => Player(1).Ready, "마지막 준비 확인");
             }
             Console.WriteLine($"PID {Process.GetCurrentProcess().Id}  슬롯 {Room.LocalSlot}  연습 {session}회  " +
-                $"양쪽 각 6종  본인·상대 판정 {session * 4}건  스냅샷 {session * 2}건  통과");
+                $"양쪽 각 {DeviceSpec.Count}종  본인·상대 판정 {session * 4}건  스냅샷 {session * 2}건  통과");
         }
 
         // 위치는 시험용이다. 판정, 장치 설정, 소유권, 발동 틱과 최종 자세는 게임과 같은 경로로 전달한다.
@@ -94,11 +101,31 @@ namespace WhoPutThatThere.Tools
             var device = Room.Devices[index];
             var spec = Room.Spec(device.Kind);
             var initial = new RunnerPose { Grounded = true, Position = sim.Motion(index, tick).Position };
+            int direction = device.Rotation == 1 ? 1 : -1;
+            switch (device.Kind)
+            {
+                case DeviceKind.Fan: initial.Position.X += direction * 2; break;
+                case DeviceKind.Turntable: initial.Position.Z += 1; break;
+                case DeviceKind.Cannon:
+                    Check(CannonLogic.Shot(spec, tick, out float distance, out _), "포탄 비행");
+                    initial.Position.X += direction * distance;
+                    break;
+                case DeviceKind.Pendulum:
+                    double angle = PendulumLogic.Swing(spec, tick) * Math.PI / 180;
+                    initial.Position.X += direction * spec.ArmLength * (float)Math.Sin(angle);
+                    break;
+                case DeviceKind.Mine when Room.IsHost:
+                    var trigger = initial;
+                    Check(!sim.Resolve(tick - 3, 0, initial, ref trigger, out _), "지뢰 예고");
+                    break;
+            }
+            var velocity = sim.EnvironmentVelocity(initial, out _, out _);
             if (Room.IsHost)
             {
                 for (int i = 0; i < 2; ++i)
                 {
                     var pose = initial;
+                    pose.Position += velocity / RoomSession.TickRate;
                     sim.Resolve(tick, i, initial, ref pose, out bool warped);
                     Check(warped == (device.Kind == DeviceKind.TeleportPortal), "순간이동 여부");
                     Room.SetResult(i, pose, false, false, false, tick);
@@ -118,7 +145,6 @@ namespace WhoPutThatThere.Tools
                 var pose = player.Pose;
                 Check(player.LastDevice == index && player.LastDeviceTick == tick, "최근 접촉 장치와 시점");
                 var motion = sim.Motion(index, tick);
-                int direction = device.Rotation == 1 ? 1 : -1;
                 switch (device.Kind)
                 {
                     case DeviceKind.MovingPlatform:
@@ -151,6 +177,30 @@ namespace WhoPutThatThere.Tools
                         pose.Position += Vector3.UnitZ * 2;
                         sim.Grip(pose, out steering, out braking);
                         Check(steering == 1 && braking == 1, "얼음 이탈");
+                        break;
+                    case DeviceKind.Fan:
+                    case DeviceKind.Conveyor:
+                        float speed = device.Kind == DeviceKind.Fan ? 9 : 6;
+                        Check(spec.Speed == speed && velocity == Vector3.UnitX * (speed * direction) &&
+                              pose.Position == initial.Position + velocity / RoomSession.TickRate, "바람·벨트 이송");
+                        break;
+                    case DeviceKind.Turntable:
+                        Check(spec.AngularSpeed == -120 && motion.Yaw == (device.Rotation * 90 - tick * 4 + 360) % 360 &&
+                              velocity.X < 0 && Vector3.Distance(pose.Position,
+                                  initial.Position + velocity / RoomSession.TickRate) < .0001f, "원판 회전과 이송");
+                        break;
+                    case DeviceKind.Cannon:
+                        Check(spec.Speed == 15 && spec.Cooldown == .8f && pose.Planar.X == direction * spec.Force &&
+                              pose.Vertical == spec.Lift && pose.Stun == spec.Stun, "포탄 타격");
+                        break;
+                    case DeviceKind.Mine:
+                        Check(spec.Delay == .1f && Room.TriggerTicks[index] == tick - 3 && motion.Shaking &&
+                              !motion.Solid && pose.Vertical == spec.Lift && pose.Planar.X == direction * spec.Force &&
+                              sim.Motion(index, tick + 120).Solid, "지뢰 폭발과 재장전");
+                        break;
+                    case DeviceKind.Pendulum:
+                        Check(spec.AngularSpeed == -90 && Math.Abs(pose.Planar.X) == spec.Force &&
+                              pose.Vertical == spec.Lift && pose.Stun == spec.Stun, "진자 타격");
                         break;
                 }
             }

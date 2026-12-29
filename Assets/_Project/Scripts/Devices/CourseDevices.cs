@@ -47,8 +47,8 @@ namespace WhoPutThatThere
             for (int i = 0; i < count; i++)
             {
                 var kind = room.Devices[i].Kind;
-                if (kind != DeviceKind.MovingPlatform && kind != DeviceKind.RotatingHammer &&
-                    kind != DeviceKind.FakeFloor) continue;
+                if (kind == DeviceKind.TeleportPortal || kind == DeviceKind.JumpPad || kind == DeviceKind.IceFloor)
+                    continue;
                 var motion = Simulation.Motion(i, tick);
                 views[i].Show(PlayerMotor.ToUnity(motion.Position), motion.Yaw, motion.Solid, motion.Shaking, true, tick);
             }
@@ -56,11 +56,11 @@ namespace WhoPutThatThere
             if (hasSurface) Physics.SyncTransforms();
         }
 
-        public void Move(PlayerMotor motor, PlayerCommand input)
+        public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false)
         {
-            Simulation.Grip(motor.CapturePose(), out var steering, out var braking);
+            var wind = Simulation.EnvironmentVelocity(motor.CapturePose(), out var steering, out var braking);
             motor.SetGrip(steering, braking);
-            motor.Simulate(input, NetworkRace.Step);
+            motor.Simulate(input, NetworkRace.Step, externalVelocity: PlayerMotor.ToUnity(wind), boosted: boosted);
         }
 
         public void Dispose()

@@ -24,7 +24,7 @@ namespace WhoPutThatThere.Tools
     // 서로 다른 프로세스가 TCP로만 게임 상태를 교환한다. 파일은 포트 번호를 전달할 때만 쓴다.
     internal static partial class RoomSmoke
     {
-        private static readonly RoomSession Room = new RoomSession(78);
+        private static RoomSession Room;
         private static int count;
         private static bool match, fullRosterSeen;
 
@@ -165,7 +165,7 @@ namespace WhoPutThatThere.Tools
         // 한 번의 Poll 안에서 복귀와 다른 참가자의 준비, 정산과 다음 카드가 연달아 올 수 있다.
         private static void ObserveLocalRoster()
         {
-            if (Room.State == RoomState.Lobby && Room.RaceId == 1 && !lobbySeen)
+            if (Room.State == RoomState.Lobby && Room.RaceId == 2 && !lobbySeen)
             {
                 Check(Room.SnapshotTick == 0 && Room.ReadyCount == 1 && Player(0).Ready, "연습 후 준비 초기화");
                 lobbySeen = true;
@@ -197,15 +197,19 @@ namespace WhoPutThatThere.Tools
             var hand = Player(slot).Cards;
             Check(hand[0] != hand[1] && hand[1] != hand[2] && hand[0] != hand[2], "서로 다른 카드 세 장");
             if (!Room.IsHost) Check(Player(0).Cards.Length == 0, "방장의 카드 비공개");
-            var kind = Array.Find(hand, k => k == DeviceKind.JumpPad || k == DeviceKind.RotatingHammer ||
-                k == DeviceKind.IceFloor);
-            if (kind == default) kind = DeviceKind.FakeFloor;
+            // 전체 16인×5라운드에 한 칸에 들어가는 카드가 있고, 1라운드 첫 두 자리에는 망치가 있는 시드다.
+            var kind = Array.IndexOf(hand, DeviceKind.RotatingHammer) >= 0 ? DeviceKind.RotatingHammer :
+                Array.Find(hand, k => k == DeviceKind.JumpPad || k == DeviceKind.IceFloor ||
+                    k == DeviceKind.FakeFloor || k == DeviceKind.Mine || k == DeviceKind.Cannon ||
+                    k == DeviceKind.Pendulum);
             // 귀속 검사는 반경 3.5m 안에 다른 망치가 없도록 8명씩 두 줄에 배치한다.
             int x = match ? -16 + slot % 8 * 4 : -18 + slot * 2;
             int z = match ? 12 + ((round - 1) * 2 + slot / 8) * 8 : 16 + (round - 1) * 12;
             if (kind == DeviceKind.FakeFloor) z += 3;
-            Check(Room.CanPlace(kind, x, z, 0, 0, 0, out var preview, out _), "선택한 카드 배치 가능");
-            Room.Place(kind, x, z, 0, 0, 0);
+            // 마지막 줄의 대포는 앞 경사로를 관통하지 않도록 빈 쪽으로 돌린다.
+            int turn = kind == DeviceKind.Cannon && z >= 80 ? 2 : 0;
+            Check(Room.CanPlace(kind, x, z, turn, 0, 0, out var preview, out var reason), $"선택한 카드 {kind} ({x}, {z}) 배치 가능 {reason}");
+            Room.Place(kind, x, z, turn, 0, 0);
             // 한 Poll에서 카운트다운과 출발을 연이어 수신할 수 있다.
             Wait(() => Room.State == RoomState.Countdown || Room.State == RoomState.Racing, "설치");
             int preset = match ? RoomSession.MaxPresetDevices : 0;
@@ -290,9 +294,12 @@ namespace WhoPutThatThere.Tools
                 count = int.Parse(args[0]);
                 int id = int.Parse(args[1]);
                 bool devices = args.Length > 3 && args[3] == "devices";
+                bool credits = args.Length > 3 && args[3] == "credits";
+                Room = new RoomSession(devices ? 78 : 1146);
                 match = args.Length > 3 && args[3] == "match";
                 var field = new BuildField();
-                if (devices) field.AddDeck(-12, 12, 20, 32, .7f);
+                if (credits) field.AddDeck(-20, 14, 9, 101, 0);
+                else if (devices) field.AddDeck(-12, 12, 20, 32, .7f);
                 else if (!match) for (int i = 0; i < 5; ++i) field.AddDeck(-20, 14, 15 + i * 12, 17 + i * 12, 0);
                 var specs = new DeviceSpec[DeviceSpec.Count];
                 for (int i = 0; i < specs.Length; i++) specs[i] = DeviceSpec.Default((DeviceKind)i);
@@ -300,7 +307,7 @@ namespace WhoPutThatThere.Tools
                 Room.ConfigureBuild(field, specs);
                 LocalPair pair = null;
                 if (match) OpenMockRoom(id, args[2]);
-                else if (count == 2)
+                else if (count == 2 && !credits)
                 {
                     int port = 0;
                     if (id != 0)
@@ -312,7 +319,13 @@ namespace WhoPutThatThere.Tools
                 if (id == 0)
                 {
                     Check(Room.Port != 0, "방 생성");
+                    if (!match && !credits && !devices) Check(Room.SetOptions(MatchOptions.Classic), "클래식 설정");
                     File.WriteAllText(args[2], Room.Port.ToString());
+                }
+                if (credits)
+                {
+                    RunCreditMatch();
+                    return 0;
                 }
                 if (match)
                 {
@@ -355,7 +368,7 @@ namespace WhoPutThatThere.Tools
                 else Console.Error.WriteLine(error);
                 return 1;
             }
-            finally { Room.Dispose(); }
+            finally { Room?.Dispose(); }
         }
     }
 }

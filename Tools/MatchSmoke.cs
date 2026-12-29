@@ -53,6 +53,7 @@ namespace WhoPutThatThere.Tools
             if (!host) link.Received += (_, _) => ObserveMatch();
             else
             {
+                Check(Room.SetOptions(MatchOptions.Classic), "클래식 설정");
                 Check(Room.SelectCourse(CreateTestCourse(), out _), "사용자 코스 선택");
                 Room.StartMatch();
                 Check(Room.State == RoomState.Lobby && !Room.CanStart && Room.ReadyCount == 1, "혼자 대전 시작 차단");
@@ -61,7 +62,7 @@ namespace WhoPutThatThere.Tools
 
         private static void ObserveMatch()
         {
-            if (Room.State == RoomState.Countdown) countdown = Room.RaceId - 1; // 첫 변경 번호는 코스 선택에 사용한다.
+            if (Room.State == RoomState.Countdown) countdown = Room.RaceId - 2; // 첫 두 번호는 옵션과 코스 선택에 사용한다.
             if (Room.State == RoomState.RoundResult && settled < Room.Round)
             {
                 Check(Room.Round == settled + 1 && Room.Count == count, "누락 없는 라운드 정산");
@@ -88,7 +89,7 @@ namespace WhoPutThatThere.Tools
         {
             Wait(() => Room.State == RoomState.Lobby && Room.Count == count, "전원 입장");
             Check(Room.Layout?.Name == "시험 조립 라인" && Room.Layout.Tiles.Count == 90 &&
-                  Room.Layout.Devices.Count == RoomSession.MaxPresetDevices && Room.RaceId == 1, "방장 코스 자동 수신");
+                  Room.Layout.Devices.Count == RoomSession.MaxPresetDevices && Room.RaceId == 2, "방장 코스 자동 수신");
             var expected = CreateTestCourse().Tiles;
             for (int i = 0; i < expected.Count; i++)
                 Check(Room.Layout.Tiles[i].Equals(expected[i]), $"코스 조각 {i} 위치·회전·높이");
@@ -130,7 +131,7 @@ namespace WhoPutThatThere.Tools
                 ObserveMatch();
                 Room.Rematch();
             }
-            Wait(() => finalSeen && Room.State == RoomState.Building && Room.RaceId == 7 &&
+            Wait(() => finalSeen && Room.State == RoomState.Building && Room.RaceId == 8 &&
                 Player(slot).Cards.Length == 3, "재대전 카드");
             Check(Room.Round == 1 && Room.Devices.Count == RoomSession.MaxPresetDevices, "재대전 장치 초기화");
             for (int i = 0; i < Room.Devices.Count; ++i)
@@ -200,7 +201,7 @@ namespace WhoPutThatThere.Tools
                     if (Room.IsHost)
                     {
                         Room.Poll(8);
-                        Check(Room.State == RoomState.Racing && Room.Remaining == RoomSession.RaceDuration - time,
+                        Check(Room.State == RoomState.Racing && Room.Remaining == Room.Options.RaceSeconds - time,
                             $"가상 레이스 시계 {time}초 · 남은 시간 {Room.Remaining:F3}초");
                         Room.Publish(at);
                     }
@@ -278,9 +279,13 @@ namespace WhoPutThatThere.Tools
                 int leader = round == 2 && i == 1 ? 30 : 0;
                 int solo = place == 1 && (round == 3 || round == 4 || (count == 2 && round != 1)) ? 50 : 0;
                 int self = round == 3 && i == 1 ? -10 : 0;
-                int points = finish + trap + leader + solo + self;
+                // 타격은 추락 귀속이 만료되거나 레이스가 시간 초과되어도 유효하다.
+                int hit = (round == 2 || round == 5) && i == 1 ? 5 :
+                    round == 3 && i == 0 ? Math.Min(30, (count - 2) * 5) :
+                    round == 4 && i == 0 ? Math.Min(30, (count - 1) * 5) : 0;
+                int points = finish + trap + leader + solo + self + hit;
                 if (accumulate) totals[i] += points;
-                Check(details.Base == finish && details.Trap == trap && details.Leader == leader &&
+                Check(details.Base == finish && details.Hit == hit && details.Trap == trap && details.Leader == leader &&
                       details.Solo == solo && details.Self == self && p.RoundScore == points &&
                       p.Score == totals[i], $"슬롯 {i} 항목별 점수와 누계");
             }

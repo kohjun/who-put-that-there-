@@ -21,6 +21,7 @@ namespace WhoPutThatThere
         private int turns, rise;
         private CourseLayout previewSource;
         private (int x, int z, int turn, int height) lastOffset;
+        private bool lastConnected;
         private static bool ShiftHeld => Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
 
         internal void SelectTool()
@@ -196,19 +197,41 @@ namespace WhoPutThatThere
                 QueryTriggerInteraction.Ignore)) hit = deck.point;
             int dx = Mathf.RoundToInt((hit.x - pivot.X) / grid) * (grid == 1f ? 2 : 1);
             int dz = Mathf.RoundToInt((hit.z - pivot.Z) / grid) * (grid == 1f ? 2 : 1);
-            var key = (dx, dz, turns, rise);
-            if (previewSource != source || lastOffset != key)
+            int dy = rise;
+            bool connected = false;
+            if (SnapEnabled && Group.TileCount == 1)
+            {
+                int index = Group.FirstTile;
+                var tile = source.Tiles[index];
+                var raw = tile;
+                raw.X += dx / 2;
+                raw.Z += dz / 2;
+                raw.Rotation = (tile.Rotation + turns) % 4;
+                raw.Height += dy;
+                connected = CourseConnection.TrySnap(source, raw, out var aligned, Copying ? -1 : index,
+                    rise == 0 ? ray.direction.x / ray.direction.y : 0, rise == 0 ? ray.direction.z / ray.direction.y : 0);
+                if (connected)
+                {
+                    dx = (aligned.X - tile.X) * 2;
+                    dz = (aligned.Z - tile.Z) * 2;
+                    if (rise == 0) dy = aligned.Height - tile.Height;
+                }
+            }
+            var key = (dx, dz, turns, dy);
+            if (previewSource != source || lastOffset != key || lastConnected != connected)
             {
                 previewSource = source;
                 lastOffset = key;
-                PreviewValid = Group.TryTransform(source, Copying, dx, dz, turns, rise, out var candidate, out var reason);
+                lastConnected = connected;
+                PreviewValid = Group.TryTransform(source, Copying, dx, dz, turns, dy, out var candidate, out var reason);
                 Preview = candidate;
                 if (PreviewValid)
                 {
                     PreviewValid = Room.TryPreviewLayout(candidate, out var resolved, out reason);
                     if (PreviewValid) Preview = resolved;
                 }
-                Hint = PreviewValid ? WorkshopText.Transform(Copying, dx, dz, turns, rise) : reason;
+                Hint = PreviewValid ? (connected ? WorkshopText.Connected : string.Empty) +
+                    WorkshopText.Transform(Copying, dx, dz, turns, dy) : reason;
             }
             if (!confirm || !PreviewValid) return;
             if (!Copying && key == (0, 0, 0, 0)) { StopTransform(); return; }

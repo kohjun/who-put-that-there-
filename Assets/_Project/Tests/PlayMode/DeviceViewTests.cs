@@ -37,6 +37,12 @@ namespace WhoPutThatThere.Tests
         [TestCase(DeviceKind.FakeFloor)]
         [TestCase(DeviceKind.JumpPad)]
         [TestCase(DeviceKind.IceFloor)]
+        [TestCase(DeviceKind.Fan)]
+        [TestCase(DeviceKind.Conveyor)]
+        [TestCase(DeviceKind.Cannon)]
+        [TestCase(DeviceKind.Mine)]
+        [TestCase(DeviceKind.Turntable)]
+        [TestCase(DeviceKind.Pendulum)]
         public void GeneratedDeviceAndPreviewHaveSeparateMaterialsAndCollision(DeviceKind kind)
         {
             var definition = DeviceDefinition.Load(kind);
@@ -76,6 +82,37 @@ namespace WhoPutThatThere.Tests
             Assert.That(red.a, Is.InRange(.01f, .99f));
             Assert.That(placed.GetComponentInChildren<Renderer>().sharedMaterial, Is.SameAs(original));
             Assert.That(original, Is.Not.SameAs(allowed));
+        }
+
+        [Test]
+        public void CannonPendulumAndMineDisplayTheSameTickAsTheSimulation()
+        {
+            var cannon = DeviceSpec.Default(DeviceKind.Cannon);
+            var gun = Spawn(DeviceKind.Cannon, cannon);
+            gun.Show(Origin, 90, false, false, true, 7);
+            var ball = gun.transform.Find("FoamBall");
+            Assert.That(CannonLogic.Shot(cannon, 7, out float distance, out _), Is.True);
+            Assert.That(ball.position.x, Is.EqualTo(Origin.x + distance).Within(.001f));
+            gun.Show(Origin, 90, false, false, true, 28);
+            Assert.That(ball.gameObject.activeSelf, Is.False);
+
+            var swing = DeviceSpec.Default(DeviceKind.Pendulum);
+            swing.ArmLength = 4;
+            var pendulum = Spawn(DeviceKind.Pendulum, swing);
+            pendulum.Show(Origin, 90, false, false, true, 12);
+            var bob = pendulum.transform.Find("Pivot/Bob");
+            float angle = PendulumLogic.Swing(swing, 12) * Mathf.Deg2Rad;
+            Assert.That(bob.position.x, Is.EqualTo(Origin.x + Mathf.Sin(angle) * 4).Within(.001f));
+            Assert.That(bob.position.y, Is.EqualTo(Origin.y + PendulumLogic.Height +
+                (1 - Mathf.Cos(angle)) * 4).Within(.001f));
+
+            var mine = Spawn(DeviceKind.Mine, DeviceSpec.Default(DeviceKind.Mine));
+            mine.Show(Origin, 0, false, true, true, 7);
+            Assert.That(mine.transform.Find("Pop").gameObject.activeSelf, Is.True);
+            Assert.That(mine.transform.Find("Body/PressurePlate").gameObject.activeSelf, Is.False);
+            mine.Show(Origin, 0, true, false, true, 127);
+            Assert.That(mine.transform.Find("Pop").gameObject.activeSelf, Is.False);
+            Assert.That(mine.transform.Find("Body/PressurePlate").gameObject.activeSelf, Is.True);
         }
 
         [Test]

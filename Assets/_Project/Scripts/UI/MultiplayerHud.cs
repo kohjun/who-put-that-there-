@@ -28,6 +28,9 @@ namespace WhoPutThatThere
         private MatchHud match;
         private int colorIndex;
         private CourseShelf coursePicker;
+        private MatchOptionsHud options;
+        private string matchSummary, matchStart;
+        private MatchOptions displayed;
         private string courseWarning;
         private GUIStyle label, field;
         private readonly GUIContent measure = new GUIContent();
@@ -94,14 +97,22 @@ namespace WhoPutThatThere
                 Panel(0, 0, w, h, Shade, 0);
                 bool lobby = room.State == RoomState.Lobby;
                 bool connecting = room.State == RoomState.Connecting || game.Busy;
-                if (!lobby || !room.IsHost) coursePicker = null;
+                if (!lobby || !room.IsHost)
+                {
+                    coursePicker = null;
+                    options = null;
+                }
                 float width = lobby ? 1056 : 784;
-                float height = lobby ? 648 : connecting ? 276 : 552;
+                float height = lobby ? 680 : connecting ? 276 : 552;
                 GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
                 try
                 {
                     Panel(0, 0, width, height, Ink, 32);
                     if (coursePicker != null) DrawCoursePicker(room);
+                    else if (lobby && options != null)
+                    {
+                        if (options.Draw(room)) options = null;
+                    }
                     else if (lobby) DrawLobby(room);
                     else if (connecting) DrawConnecting();
                     else DrawMenu();
@@ -282,10 +293,20 @@ namespace WhoPutThatThere
             Text(526, 110, 325, 48, room.Layout == null ? "기본 코스" :
                 $"사전 장치 {room.Layout.Devices.Count}개    ·    자동 공유", 16, Paper);
             bool choose = room.IsHost && Button(862, 114, 149, 38, "맵 선택", Mint);
+            if (matchSummary == null || !room.Options.Equals(displayed))
+            {
+                displayed = room.Options;
+                matchSummary = MatchText.Summary(displayed);
+                matchStart = MatchText.Start(displayed.Rounds);
+            }
+            Panel(36, 164, 984, 48, Well, 13);
+            Text(55, 164, 75, 48, "대전", 16, Muted, true);
+            Text(129, 164, 728, 48, matchSummary, 17, Paper, true);
+            bool configure = room.IsHost && Button(862, 168, 149, 38, MatchText.Settings, Gold);
             for (int i = 0; i < room.Players.Length; i++)
             {
                 var player = room.Players[i];
-                float x = 36 + i % 2 * 500, y = 168 + i / 2 * 45;
+                float x = 36 + i % 2 * 500, y = 222 + i / 2 * 43;
                 bool self = i == room.LocalSlot;
                 Panel(x, y, 484, 42, self ? Paper : Well, 12);
                 Text(x + 6, y, 36, 42, Seat(i), 15, self ? Ink : Muted);
@@ -310,14 +331,14 @@ namespace WhoPutThatThere
             string note = copyNotice ? copied ? MatchText.SendInvite : MatchText.CopyFailed :
                 !string.IsNullOrEmpty(game.Message) ? game.Message :
                 room.IsHost ? room.Count < 2 ? Copy.HostHint : Copy.HostClosing : Copy.GuestHint;
-            Text(36, 537, 383, 35, hint, 18, Paper, true);
-            Text(36, 575, 383, 32, note, 16, copyNotice && copied ? Mint : Gold, true);
+            Text(36, 572, 383, 35, hint, 18, Paper, true);
+            Text(36, 610, 383, 32, note, 16, copyNotice && copied ? Mint : Gold, true);
 
             bool quick = room.IsHost && !room.IsOnline &&
-                Button(428, 541, 183, 64, Copy.QuickPractice, Well, room.CanStart);
-            bool practice = room.IsHost && Button(624, 541, 173, 64, MatchText.Practice, Well, room.CanStart);
-            string action = room.IsHost ? MatchText.Start : ready ? Copy.ToggleOff : Copy.ToggleOn;
-            bool activate = Button(810, 541, 210, 64, action, room.IsHost ? Gold : Mint,
+                Button(428, 579, 183, 64, Copy.QuickPractice, Well, room.CanStart);
+            bool practice = room.IsHost && Button(624, 579, 173, 64, MatchText.Practice, Well, room.CanStart);
+            string action = room.IsHost ? matchStart : ready ? Copy.ToggleOff : Copy.ToggleOn;
+            bool activate = Button(810, 579, 210, 64, action, room.IsHost ? Gold : Mint,
                 room.IsHost ? room.CanStart : me != null);
             if (copy)
             {
@@ -326,6 +347,7 @@ namespace WhoPutThatThere
             }
             else if (leave) game.Leave();
             else if (solo) game.BackToSolo();
+            else if (configure) options = new MatchOptionsHud(this, room.Options);
             else if (choose)
             {
                 coursePicker = new CourseShelf(game.Library);
@@ -344,21 +366,25 @@ namespace WhoPutThatThere
             bool sky = Button(62, 151, 300, 60, WorkshopText.Sky, Mint);
             bool lab = Button(378, 151, 300, 60, WorkshopText.Lab, Gold);
             bool template = Button(694, 151, 300, 60, WorkshopText.Template, Mint);
-            Text(62, 234, 932, 44, "내가 저장한 맵", 18, Mint, true);
+            bool climb = Button(62, 221, 300, 50, CourseRoutes.ClimbName, Mint);
+            bool descent = Button(378, 221, 300, 50, CourseRoutes.DescentName, Mint);
+            bool straight = Button(694, 221, 300, 50, CourseRoutes.StraightName, Mint);
+            Text(62, 281, 932, 44, "내가 저장한 맵", 18, Mint, true);
             int slot = -1;
             for (int i = 0; i < CourseLibrary.Slots; ++i)
             {
-                if (Button(62 + (i % 2) * 476, 282 + i / 2 * 66, 456, 49, coursePicker.Labels[i],
+                if (Button(62 + (i % 2) * 476, 330 + i / 2 * 63, 456, 49, coursePicker.Labels[i],
                     Well, coursePicker.Available[i])) slot = i;
             }
-            Text(40, 478, 976, 38, courseWarning, 16, Gold);
-            if (Button(346, 542, 364, 57, "대기실로 돌아가기", Well))
+            Text(40, 519, 976, 38, courseWarning, 16, Gold);
+            if (Button(346, 577, 364, 57, "대기실로 돌아가기", Well))
             {
                 coursePicker = null;
                 return;
             }
-            if (slot < 0 && !sky && !lab && !template) return;
-            CourseLayout selected = lab ? CourseLibrary.Showcase() : template ? CourseLayout.Template() : null;
+            if (slot < 0 && !sky && !lab && !template && !climb && !descent && !straight) return;
+            CourseLayout selected = lab ? CourseLibrary.Showcase() : template ? CourseLayout.Template() :
+                climb ? CourseRoutes.Climb() : descent ? CourseRoutes.Descent() : straight ? CourseRoutes.Straight() : null;
             if (slot >= 0 && !game.Library.Read(slot, out selected, out courseWarning)) return;
             if (room.SelectCourse(selected, out courseWarning)) coursePicker = null;
         }

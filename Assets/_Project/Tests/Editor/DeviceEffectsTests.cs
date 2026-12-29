@@ -244,7 +244,110 @@ namespace WhoPutThatThere.Tests
             Assert.That(IceFloorLogic.Rate(10, false, 1, 1), Is.EqualTo(10));
         }
 
+        [Test]
+        public void AirborneRunnerIsPushedByTheFanButNotByTheBelt()
+        {
+            var fan = Device(DeviceKind.Fan, 1);
+            var belt = Device(DeviceKind.Conveyor, 1);
+            var runner = Standing(1.5f);
+            Assert.That(fan.FieldVelocity(runner), Is.EqualTo(Vector3.UnitX * 7));
+            Assert.That(belt.FieldVelocity(runner), Is.EqualTo(Vector3.UnitX * 5));
+            runner.Grounded = false;
+            runner.Position.Y = 1.2f;
+            Assert.That(fan.FieldVelocity(runner), Is.EqualTo(Vector3.UnitX * 7));
+            Assert.That(belt.FieldVelocity(runner), Is.EqualTo(Vector3.Zero));
+            runner.Position.Y = 2;
+            Assert.That(fan.FieldVelocity(runner), Is.EqualTo(Vector3.Zero));
+            Assert.That(fan.FieldVelocity(Standing(-.2f)), Is.EqualTo(Vector3.Zero));
+            Assert.That(fan.FieldVelocity(Standing(5.1f)), Is.EqualTo(Vector3.Zero));
+            Assert.That(fan.FieldVelocity(Standing(2, 1.1f)), Is.EqualTo(Vector3.Zero));
+        }
+
+        [TestCase(180f)]
+        [TestCase(-180f)]
+        public void TurntableKeepsItsPassengerOnTheSameRadius(float speed)
+        {
+            var spec = DeviceSpec.Default(DeviceKind.Turntable);
+            spec.AngularSpeed = speed;
+            var disc = Device(DeviceKind.Turntable, spec: spec);
+            Assert.That(disc.FieldVelocity(Standing(1.5f, 1.5f)), Is.EqualTo(Vector3.Zero));
+            var runner = Standing(z: 1.5f);
+            for (int tick = 0; tick < RoomSession.TickRate / 2; ++tick)
+                runner.Position += disc.FieldVelocity(runner) / RoomSession.TickRate;
+            Assert.That(runner.Position.X, Is.EqualTo(1.5f * Math.Sign(speed)).Within(.0001f));
+            Assert.That(runner.Position.Z, Is.EqualTo(0f).Within(.0001f));
+            runner.Grounded = false;
+            Assert.That(disc.FieldVelocity(runner), Is.EqualTo(Vector3.Zero));
+        }
+
+        [Test]
+        public void CannonSweepsFastShotOnlyOncePerSlotAndReloads()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.Cannon);
+            spec.Speed = 60;
+            var cannon = Device(DeviceKind.Cannon, 3, spec: spec);
+            int until = 0;
+            var runner = Standing(-1.9f);
+            Assert.That(cannon.Apply(1, 0, ref runner, ref until, false), Is.False);
+            // 포탄 반경과 캡슐 반경의 합보다 양 끝까지의 거리가 크다.
+            Assert.That(cannon.Apply(1, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.X, Is.EqualTo(-spec.Force));
+            Assert.That(runner.Vertical, Is.EqualTo(spec.Lift));
+            runner = Standing(-3);
+            Assert.That(cannon.Apply(2, 0, ref runner, ref until, true), Is.False);
+            Assert.That(cannon.Apply(2, 1, ref runner, ref until, true), Is.True);
+            Assert.That(CannonLogic.Shot(spec, 10, out _, out int next), Is.False);
+            runner = Standing(-9);
+            Assert.That(cannon.Apply(10, 2, ref runner, ref until, true), Is.False);
+            runner = Standing(-1.9f);
+            Assert.That(cannon.Apply(next + 1, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void MineWarnsBeforeACommonBlastAndRearmsOnce()
+        {
+            var mine = Device(DeviceKind.Mine, 1);
+            int until = 0;
+            var owner = Standing();
+            var near = Standing(-2);
+            var far = Standing(2.61f);
+            Assert.That(mine.Apply(1, 1, ref owner, ref until, false), Is.False);
+            Assert.That(mine.TriggerTick, Is.EqualTo(-1));
+            Assert.That(mine.Apply(1, 1, ref owner, ref until, true), Is.False);
+            Assert.That(mine.TriggerTick, Is.EqualTo(1));
+            Assert.That(mine.At(6).Shaking && mine.At(6).Solid, Is.True);
+            Assert.That(mine.Apply(7, 0, ref near, ref until, true), Is.True);
+            Assert.That(mine.Apply(7, 1, ref owner, ref until, true), Is.True);
+            Assert.That(mine.Apply(7, 2, ref far, ref until, true), Is.False);
+            Assert.That(owner.Planar.X, Is.EqualTo(8));
+            Assert.That(near.Planar.X, Is.EqualTo(-8));
+            Assert.That(mine.At(7).Shaking && !mine.At(7).Solid, Is.True);
+            Assert.That(mine.At(126).Solid, Is.False);
+            Assert.That(mine.At(127).Solid, Is.True);
+            owner = Standing();
+            Assert.That(mine.Apply(127, 1, ref owner, ref until, true), Is.False);
+            Assert.That(mine.TriggerTick, Is.EqualTo(127));
+        }
+
+        [Test]
+        public void PendulumReversesItsKnockbackOnReturnAndHonorsCooldown()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.Pendulum);
+            spec.AngularSpeed = 180;
+            var pendulum = Device(DeviceKind.Pendulum, 1, spec: spec);
+            var runner = Standing();
+            int until = 0;
+            Assert.That(pendulum.Apply(1, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.X, Is.EqualTo(spec.Force));
+            runner = Standing();
+            Assert.That(pendulum.Apply(2, 0, ref runner, ref until, true), Is.False);
+            Assert.That(pendulum.Apply(15, 1, ref runner, ref until, true), Is.False);
+            Assert.That(pendulum.Apply(30, 0, ref runner, ref until, true), Is.True);
+            Assert.That(runner.Planar.X, Is.EqualTo(-spec.Force));
+        }
+
         [TestCase(DeviceKind.RotatingHammer)]
+        [TestCase(DeviceKind.Pendulum)]
         [TestCase(DeviceKind.TeleportPortal)]
         [TestCase(DeviceKind.FakeFloor)]
         [TestCase(DeviceKind.JumpPad)]

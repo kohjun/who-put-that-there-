@@ -29,6 +29,10 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float coyoteTime = 0.12f;
         [SerializeField, Min(0f)] private float jumpBuffer = 0.14f;
 
+        // 방장이 보내는 활성 구간에서만 적용한다. 기본 수치를 바꾸지 않아 재경기·연습에 남지 않는다.
+        internal const int BoostSpeedPercent = 20;
+        internal const int BoostHeightPercent = 35;
+
         [Header("발판에서 이탈할 때")]
         [SerializeField, Range(0f, 1f)] private float platformMomentum = 1f;
         [SerializeField, Min(0f)] private float maxPlatformLaunchSpeed = 15f;
@@ -213,7 +217,8 @@ namespace WhoPutThatThere
         }
 
         // 로컬 프레임 또는 네트워크 틱 중 한 곳에서만 호출한다.
-        public void Simulate(PlayerCommand command, float deltaTime)
+        public void Simulate(PlayerCommand command, float deltaTime, Vector3 externalVelocity = default,
+            bool boosted = false)
         {
             if (!controller || !controller.enabled || deltaTime <= 0f)
                 return;
@@ -227,7 +232,7 @@ namespace WhoPutThatThere
             Vector3 normal = ResolveGround();
             for (int i = 0; i < count; ++i)
             {
-                Vector3 groundTravel = Step(command, dt, i == 0, normal);
+                Vector3 groundTravel = Step(command, dt, i == 0, normal, externalVelocity, boosted);
                 normal = ResolveGround(groundTravel);
             }
             Velocity = (transform.position - start) / deltaTime;
@@ -248,7 +253,8 @@ namespace WhoPutThatThere
             }
         }
 
-        private Vector3 Step(PlayerCommand command, float dt, bool first, Vector3 normal)
+        private Vector3 Step(PlayerCommand command, float dt, bool first, Vector3 normal,
+            Vector3 externalVelocity, bool boosted)
         {
             bool pressJump = first && command.JumpPressed && !IsStunned;
             if (pressJump)
@@ -271,10 +277,11 @@ namespace WhoPutThatThere
                 }
                 else
                 {
-                    Steer(command, dt);
+                    Steer(command, dt, boosted);
                     if ((pressJump || bufferLeft > 0f) && (IsGrounded || coyoteLeft > 0f))
                     {
-                        verticalSpeed = Mathf.Sqrt(2f * gravity * jumpHeight);
+                        float height = boosted ? jumpHeight * (1f + BoostHeightPercent * .01f) : jumpHeight;
+                        verticalSpeed = Mathf.Sqrt(2f * gravity * height);
                         IsGrounded = false;
                         coyoteLeft = bufferLeft = 0f;
                     }
@@ -300,7 +307,8 @@ namespace WhoPutThatThere
             }
 
             Vector3 before = transform.position;
-            Vector3 requested = motion * dt;
+            // 바람과 표면 이송도 캡슐의 충돌 판정을 거친다. 매 틱 조향 속도에 누적하지 않는다.
+            Vector3 requested = (motion + externalVelocity) * dt;
             CollisionFlags flags = controller.Move(requested);
             Vector3 travel = transform.position - before;
             if ((flags & CollisionFlags.Above) != 0 && verticalSpeed > 0f)
@@ -338,12 +346,14 @@ namespace WhoPutThatThere
             return IceFloorLogic.Rate(rate, moving, steeringGrip, brakingGrip);
         }
 
-        private void Steer(PlayerCommand command, float dt)
+        private void Steer(PlayerCommand command, float dt, bool boosted)
         {
             bool moving = command.Direction.sqrMagnitude > 0f;
             float rate = moving ? airAcceleration : airBraking;
             if (IsGrounded) rate = GroundRate(moving ? acceleration : braking, moving);
-            Vector3 target = command.Direction * (command.Sprint ? sprintSpeed : walkSpeed);
+            float speed = command.Sprint ? sprintSpeed : walkSpeed;
+            if (boosted) speed *= 1f + BoostSpeedPercent * .01f;
+            Vector3 target = command.Direction * speed;
             planarVelocity = Vector3.MoveTowards(planarVelocity, target, rate * dt);
             if (moving)
                 transform.rotation = Quaternion.RotateTowards(transform.rotation,

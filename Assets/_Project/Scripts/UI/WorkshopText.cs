@@ -19,13 +19,14 @@ namespace WhoPutThatThere
         internal const string TransformKeys = "좌클릭   확정     우클릭 / Esc   취소     R   회전     PageUp / PageDown   높이     WASD   이동     휠   확대";
         internal static string Transform(bool copy, int dx, int dz, int turn, int dy) =>
             $"{(copy ? "복사" : "이동")}    X {dx * .5f} m    Z {dz * .5f} m    회전 {turn * 90}°    높이 변화 {dy} m";
+        internal const string Connected = "연결   ·   ";
         internal const string MoveGate = "광장 위에서 원하는 가로 위치를 클릭하세요.";
         internal const string Remove = "   ·   클릭하여 삭제";
         internal const string Place = "좌클릭   놓기     우클릭   취소     R   회전     X   지우개     Ctrl+Z   실행 취소";
         internal const string Camera = "WASD   이동      Q / E   시점 회전      휠   확대";
         internal const string TerrainHelp = "왼쪽에서 조각을 고르세요. 빈 맵은 ‘새 맵’을 누르세요.";
-        internal const string StructureHelp = "경사로와 계단은 화살표 쪽이 2m 높아요. R로 방향을 돌리세요.";
-        internal const string DecorHelp = "장식은 바닥 위나 빈 공간에 놓을 수 있어요. 캐릭터가 통과합니다.";
+        internal const string StructureHelp = "경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.";
+        internal const string DecorHelp = "체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.";
         internal const string DeviceHelp = "왼쪽에서 장치를 고르세요. ‘F5 주행’으로 직접 달려 보세요.";
         internal const string Empty = "빈 맵";
         internal const string Template = "구름 조립 라인";
@@ -37,13 +38,15 @@ namespace WhoPutThatThere
             $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} m    ·    좌클릭으로 확정";
         internal static readonly string[] DeviceHints =
         {
-            "빈틈을 왕복", "상판 위에서 회전", "입구와 출구 연결", "빈틈에 놓으면 붕괴", "앞으로 솟구치기", "관성으로 미끄러지기"
+            "빈틈을 왕복", "상판 위에서 회전", "입구와 출구 연결", "빈틈에 놓으면 붕괴", "앞으로 솟구치기", "관성으로 미끄러지기",
+            "바람으로 밀어내기", "앞으로 강제 이동", "주기적으로 발사", "밟으면 폭발", "탑승자와 함께 회전", "좌우로 왕복 타격"
         };
         internal static readonly string[] TileHints =
         {
             "10 × 10 m", "6 × 8 m", "2 × 10 m", "4 × 4 m", "출발 광장 옮기기", "결승 광장 옮기기",
             "4 × 8 m  ·  2m 상승", "4 × 6 m  ·  2m 상승", "4 × 12 m  ·  긴 다리", "2 × 2 m  ·  고정",
-            "경로 표시", "R로 방향 전환", "회전 날개", "하늘 장식"
+            "경로 표시", "R로 방향 전환", "회전 날개", "하늘 장식",
+            "높이 2.8 m", "높이 1.1 m", "4 × 2 m  ·  복귀점"
         };
         internal static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
     }

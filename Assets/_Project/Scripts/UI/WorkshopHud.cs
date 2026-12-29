@@ -61,7 +61,9 @@ namespace WhoPutThatThere
 
             // 1280 × 720 기준의 편집 화면. 좌측 도구함과 상하단 버튼을 월드 클릭에서 제외한다.
             Box(16, 16, 216, h - 32, Ink, 22);
-            Text(22, 19, 204, 35, layout.IsCustom ? Copy.Editor : Copy.Lab, 21, Gold);
+            Text(22, 19, layout.IsCustom ? 102 : 204, 35, layout.IsCustom ? Copy.Editor : Copy.Lab, 19, Gold);
+            if (layout.IsCustom && Chip(128, 21, 94, 29, lab.SnapEnabled ? "연결 켬  G" : "연결 끔  G",
+                lab.SnapEnabled ? Mint : Well, !lab.SelectionHeld, 15)) lab.ToggleSnap();
             bool devices = Chip(26, 55, 94, 31, "장치", lab.Tab == Palette.Devices ? Mint : Well);
             bool tiles = Chip(128, 55, 94, 31, "지형", lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom);
             bool structures = Chip(26, 90, 94, 31, "구조물", lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom);
@@ -70,15 +72,21 @@ namespace WhoPutThatThere
             if (lab.Selecting) DrawSelectionPanel(lab);
             else
             {
-                for (int i = 0; i < lab.ToolCount; ++i)
+                int last = Mathf.Min(lab.ToolCount, lab.FirstTool + WorkshopControls.PageSize);
+                for (int i = lab.FirstTool; i < last; ++i)
                     if (DrawTool(lab, i)) selected = i;
-                if (lab.ToolCount == 4)
+                if (lab.Tab == Palette.Devices)
+                {
+                    string page = lab.FirstTool == 0 ? "1 / 2    다음 장치  Tab" : "2 / 2    이전 장치  Tab";
+                    if (Chip(26, 422, 196, 39, page, Well)) lab.SwitchDevices();
+                }
+                else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
+                else
                 {
                     bool decor = lab.Tab == Palette.Decorations;
-                    Box(26, 366, 196, 94, Well, 13);
-                    Text(26, 370, 196, 27, decor ? "충돌 없는 장식" : "경사로와 계단", 16, Gold);
-                    Text(26, 397, 196, 27, decor ? "상판 높이에 자동으로 맞춤" : "화살표 쪽으로 2m 상승", 14, Paper);
-                    Text(26, 423, 196, 27, decor ? "빈 공간은 높이 조절 가능" : "R로 오르막 방향 변경", 14, Paper);
+                    Box(26, 385, 196, 76, Well, 13);
+                    Text(26, 392, 196, 29, decor ? "체크포인트는 평지 위에" : "연결 G   ·   1m 이내", 15, Gold);
+                    Text(26, 425, 196, 29, decor ? "바닥을 밟으면 복귀점" : "방향키로 조각 크기 변경", 14, Paper);
                 }
             }
             bool select = Chip(26, 474, 94, 45, "선택  V", lab.Selecting ? Gold : Well);
@@ -89,7 +97,7 @@ namespace WhoPutThatThere
                 Text(26, 584, 196, 42, "Ctrl+Z   /   Ctrl+Y", 15, Muted);
             else if (lab.TerrainTab)
             {
-                bool lower = Chip(26, 584, 42, 42, "−", Well, lab.Height > CourseLayout.MinHeight, 22);
+                bool lower = Chip(26, 584, 42, 42, "−", Well, lab.Height > lab.MinimumHeight, 22);
                 Text(70, 584, 108, 42, $"높이 {lab.Height} m", 16, Mint);
                 bool raise = Chip(180, 584, 42, 42, "+", Well, lab.Height < CourseLayout.MaxHeight, 22);
                 if (lower || raise) lab.AdjustHeight(lower ? -1 : 1);
@@ -145,39 +153,57 @@ namespace WhoPutThatThere
             else if (leave) RequestExit();
         }
 
+        private void DrawDimensions(WorkshopControls lab, CourseTile tile)
+        {
+            // 조각의 화살표 축이 세로다. R로 회전해도 조정한 길이와 폭을 유지한다.
+            if (!tile.IsBarrier)
+            {
+                if (Chip(26, 384, 38, 36, "−", Well, tile.Breadth > 2, 22)) lab.Resize(-2, 0);
+                Text(64, 384, 120, 36, $"가로 {tile.Breadth} m", 16, Gold);
+                if (Chip(184, 384, 38, 36, "+", Well, tile.Breadth < CourseTile.MaxSpan, 22)) lab.Resize(2, 0);
+            }
+            else Text(26, 384, 196, 36, $"고정 높이 {tile.BarrierHeight:0.0} m", 15, Muted);
+            if (Chip(26, 425, 38, 36, "−", Well, tile.Length > tile.MinLength, 22)) lab.Resize(0, -2);
+            Text(64, 425, 120, 36, $"길이 {tile.Length} m", 16, Gold);
+            if (Chip(184, 425, 38, 36, "+", Well, tile.Length < CourseTile.MaxSpan, 22)) lab.Resize(0, 2);
+        }
+
         private bool DrawTool(WorkshopControls lab, int i)
         {
-            float y = 126 + i * 58;
-            Rect area = new Rect(26, y, 196, 52);
+            int key = i - lab.FirstTool;
+            float step = lab.TerrainTab ? 42 : 49;
+            float y = 126 + key * step;
+            Rect area = new Rect(26, y, 196, step - 3);
             bool chosen = lab.Tool == i;
             bool hover = area.Contains(Event.current.mousePosition);
             var tint = chosen ? Gold : hover ? Mint : Well;
-            Box(area.x, area.y, area.width, area.height, tint, 13);
-            Box(31, y + 2, 50, 48, Ink, 10);
+            Box(area.x, area.y, area.width, area.height, tint, 11);
+            float center = area.center.y;
+            Box(30, center - 17, 42, 34, Ink, 8);
             var tile = new CourseTile { Kind = lab.TileAt(i) };
             if (Event.current.type == EventType.Repaint)
             {
                 if (lab.Tab == Palette.Structures || lab.Tab == Palette.Decorations)
-                    DrawPieceIcon(tile.Kind, new Vector2(56, y + 26));
+                    DrawPieceIcon(tile.Kind, new Vector2(51, center));
                 else if (lab.TerrainTab)
                 {
-                    float width = Mathf.Min(38, tile.Width * 3.6f), length = Mathf.Min(38, tile.Depth * 3.6f);
-                    Box(56 - width / 2, y + 32 - length / 2, width, length, Muted, 3);
-                    Box(56 - width / 2, y + 28 - length / 2, width, length, tile.IsGate ? Gold : Mint, 3);
-                    if (tile.IsGate) Text(31, y + 4, 50, 48, i == 4 ? "S" : "F", 19, Ink);
+                    float width = Mathf.Min(32, tile.Width * 3f), length = Mathf.Min(27, tile.Depth * 3f);
+                    Box(51 - width / 2, center + 2 - length / 2, width, length, Muted, 3);
+                    Box(51 - width / 2, center - 1 - length / 2, width, length, tile.IsGate ? Gold : Mint, 3);
+                    if (tile.IsGate) Text(30, center - 17, 42, 34, i == 4 ? "S" : "F", 17, Ink);
                 }
                 else
                 {
                     var matrix = GUI.matrix;
-                    GUI.matrix *= Matrix4x4.TRS(new Vector3(56, y + 26, 0), Quaternion.identity, Vector3.one * .39f);
+                    GUI.matrix *= Matrix4x4.TRS(new Vector3(51, center, 0), Quaternion.identity, Vector3.one * .34f);
                     DrawIcon(0, 0, (DeviceKind)i);
                     GUI.matrix = matrix;
                 }
             }
-            Text(83, y + 2, 138, 24, Copy.Keys[i] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
+            Text(74, center - 19, 146, 21, Copy.Keys[key] + "  " + (lab.TerrainTab ? tile.Label : BuildText.Names[i]),
                 15, chosen || hover ? Ink : Paper);
-            Text(83, y + 26, 138, 23, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
-                13, chosen || hover ? Ink : Muted);
+            Text(74, center, 146, 19, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
+                12, chosen || hover ? Ink : Muted);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
 
@@ -204,6 +230,19 @@ namespace WhoPutThatThere
                 Box(x - 7, y - 10, 14, 21, Paper, 3);
                 Box(x - 13, y - 15, 26, 8, Gold, 3);
                 Box(x - 13, y + 8, 26, 8, Mint, 3);
+            }
+            else if (kind == TileKind.Wall || kind == TileKind.Railing || kind == TileKind.Checkpoint)
+            {
+                if (kind == TileKind.Wall) Box(x - 14, y - 10, 28, 21, Mint, 3);
+                Color color = kind == TileKind.Checkpoint ? Mint : Gold;
+                Box(x - 17, y - 12, 34, 4, color, 2);
+                for (int side = -1; side <= 1; side += 2) Box(x + side * 14 - 2, y - 12, 4, 25, Paper, 1);
+                if (kind == TileKind.Checkpoint)
+                {
+                    Line(center + new Vector2(-7, 3), center + new Vector2(-2, 8), Mint, 3);
+                    Line(center + new Vector2(-2, 8), center + new Vector2(7, -3), Mint, 3);
+                }
+                else Box(x - 13, y, 26, 3, color, 1);
             }
             else if (kind == TileKind.Flag)
             {
@@ -280,12 +319,14 @@ namespace WhoPutThatThere
             if (dialog == Dialog.New)
             {
                 Text(x, y + 90, 796, 48, "기존 편집은 되돌릴 수 있습니다. 저장한 파일은 유지됩니다.", 18, Paper);
-                if (Chip(x + 47, y + 148, 702, 72, Copy.Festival + "    ·    구조물과 장식 예제", Gold, true, 22))
-                    Replace(lab, CourseLayout.Festival());
-                if (Chip(x + 47, y + 232, 342, 72, Copy.Empty, Mint, true, 22)) Replace(lab, CourseLayout.Empty());
-                if (Chip(x + 407, y + 232, 342, 72, Copy.Template, Mint, true, 22)) Replace(lab, CourseLayout.Template());
-                if (Chip(x + 47, y + 316, 342, 72, Copy.Sky, Well, true, 22)) Replace(lab, new CourseLayout());
-                if (Chip(x + 407, y + 316, 342, 72, Copy.Lab, Well, true, 22)) Replace(lab, CourseLibrary.Showcase());
+                if (Chip(x + 47, y + 143, 226, 76, CourseRoutes.ClimbName, Gold)) Replace(lab, CourseRoutes.Climb());
+                if (Chip(x + 285, y + 143, 226, 76, CourseRoutes.DescentName, Gold)) Replace(lab, CourseRoutes.Descent());
+                if (Chip(x + 523, y + 143, 226, 76, CourseRoutes.StraightName, Gold)) Replace(lab, CourseRoutes.Straight());
+                if (Chip(x + 47, y + 233, 226, 76, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
+                if (Chip(x + 285, y + 233, 226, 76, Copy.Template, Mint)) Replace(lab, CourseLayout.Template());
+                if (Chip(x + 523, y + 233, 226, 76, Copy.Festival, Mint)) Replace(lab, CourseLayout.Festival());
+                if (Chip(x + 47, y + 323, 342, 76, Copy.Sky, Well)) Replace(lab, new CourseLayout());
+                if (Chip(x + 407, y + 323, 342, 76, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
                 return;
             }
             if (saving)

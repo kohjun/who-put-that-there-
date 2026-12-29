@@ -17,6 +17,7 @@ namespace WhoPutThatThere
             public readonly BoxCollider Floor;
             private MeshRenderer rotor;
             private Bounds pickBounds;
+            private bool isBarrier;
 
             public Piece(Transform parent, bool solid)
             {
@@ -48,12 +49,13 @@ namespace WhoPutThatThere
                     {
                         Floor.enabled = !tile.IsDecoration;
                         // 윗면 중심과 두 끝을 메시와 일치시킨다. 계단도 발끝이 걸리지 않는 연속 경사를 쓴다.
-                        var shape = new CourseTile { Kind = tile.Kind };
-                        float run = shape.Depth;
+                        isBarrier = tile.IsBarrier;
+                        float run = tile.Length;
                         float angle = -Mathf.Atan2(tile.Rise, run) * Mathf.Rad2Deg;
                         Floor.transform.SetLocalPositionAndRotation(Vector3.up * (tile.Rise * .5f), Quaternion.Euler(angle, 0, 0));
-                        Floor.size = new Vector3(shape.Width, .68f, Mathf.Sqrt(run * run + tile.Rise * tile.Rise));
-                        Floor.center = Vector3.down * .34f;
+                        float thickness = isBarrier ? tile.BarrierHeight : .68f;
+                        Floor.size = new Vector3(tile.LocalWidth, thickness, Mathf.Sqrt(run * run + tile.Rise * tile.Rise));
+                        Floor.center = Vector3.up * (thickness * (isBarrier ? .5f : -.5f));
                         Renderer.sharedMaterials = palette;
                     }
                     if (blades)
@@ -86,7 +88,7 @@ namespace WhoPutThatThere
             {
                 if (Floor.enabled)
                 {
-                    if (!Floor.Raycast(ray, out var hit, distance)) return false;
+                    if (groundOnly && isBarrier || !Floor.Raycast(ray, out var hit, distance)) return false;
                     distance = hit.distance;
                     return true;
                 }
@@ -103,7 +105,7 @@ namespace WhoPutThatThere
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
-        private readonly Dictionary<TileKind, Mesh> meshes = new Dictionary<TileKind, Mesh>();
+        private readonly Dictionary<(TileKind, byte), Mesh> meshes = new Dictionary<(TileKind, byte), Mesh>();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
         private Transform root, originalSpawn, spawn;
@@ -147,10 +149,10 @@ namespace WhoPutThatThere
             {
                 var tile = layout.Tiles[i];
                 if (i == pieces.Count) pieces.Add(new Piece(root, true));
-                pieces[i].Show(tile, MeshFor(tile.Kind), RotorFor(tile.Kind), colors[tile.Kind]);
+                pieces[i].Show(tile, MeshFor(tile), RotorFor(tile.Kind), colors[tile.Kind]);
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(pieces[i]);
-                if (tile.Kind == TileKind.Start) spawn.localPosition = new Vector3(tile.X, .12f, tile.Z);
-                if (tile.Kind == TileKind.Finish) goal.transform.localPosition = new Vector3(tile.X, 0, tile.Z);
+                if (tile.Kind == TileKind.Start) spawn.localPosition = new Vector3(tile.X, tile.Height + .12f, tile.Z);
+                if (tile.Kind == TileKind.Finish) goal.transform.localPosition = new Vector3(tile.X, tile.Height, tile.Z);
             }
             for (int i = layout.Tiles.Count; i < activeCount; i++) pieces[i].Root.gameObject.SetActive(false);
             activeCount = layout.Tiles.Count;
@@ -189,7 +191,7 @@ namespace WhoPutThatThere
             if (valid == previewValid && tile.Equals(previewTile) && preview.Root.gameObject.activeSelf) return;
             previewValid = valid;
             previewTile = tile;
-            preview.Show(tile, MeshFor(tile.Kind), RotorFor(tile.Kind), valid ? allowed : blocked);
+            preview.Show(tile, MeshFor(tile), RotorFor(tile.Kind), valid ? allowed : blocked);
         }
 
         public void HidePreview()
@@ -250,6 +252,9 @@ namespace WhoPutThatThere
             colors[TileKind.Sign] = new[] { gold, ink, ink, white };
             colors[TileKind.Pinwheel] = new[] { mint, red, ink, gold };
             colors[TileKind.Balloon] = new[] { violet, orange, ink, cream };
+            colors[TileKind.Wall] = new[] { sky, blue, ink, white };
+            colors[TileKind.Railing] = new[] { gold, orange, ink, white };
+            colors[TileKind.Checkpoint] = new[] { mint, teal, ink, white };
 
             var sample = DeviceDefinition.Load(DeviceKind.IceFloor);
             var good = sample && sample.Prefab ? sample.Prefab.PreviewMaterial(true) : mint;
@@ -258,10 +263,15 @@ namespace WhoPutThatThere
             blocked = new[] { bad, bad, bad, bad };
         }
 
-        private Mesh MeshFor(TileKind kind)
+        private Mesh MeshFor(CourseTile tile)
         {
-            if (!meshes.TryGetValue(kind, out var mesh))
-                meshes[kind] = mesh = new CourseTileMesh().Make(kind);
+            // 로컬 모양이 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
+            var key = (tile.Kind, tile.SizeCode);
+            if (!meshes.TryGetValue(key, out var mesh))
+            {
+                tile.Rotation = tile.X = tile.Z = tile.Height = 0;
+                meshes[key] = mesh = new CourseTileMesh().Make(tile);
+            }
             return mesh;
         }
 

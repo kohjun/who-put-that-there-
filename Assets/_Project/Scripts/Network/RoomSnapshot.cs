@@ -19,6 +19,7 @@ namespace WhoPutThatThere
         private void WriteSnapshot()
         {
             // 장치 8개당 1바이트. 발동한 장치만 틱을 덧붙인다.
+            // 560개 전부 발동하고 16명 각각의 선택 필드를 모두 쓴 상한도 13 + 70 + 2240 + 16 × 94 = 3827바이트다.
             for (int start = 0; start < devices.Count; start += 8)
             {
                 int count = Math.Min(8, devices.Count - start);
@@ -72,6 +73,8 @@ namespace WhoPutThatThere
 
             writer.Write((ushort)fields);
             writer.Write(player.Acknowledged);
+            writer.Write((ushort)player.HitPoints);
+            writer.Write((byte)(player.CheckpointIndex + 1));
             if ((fields & Fields.Respawns) != 0) writer.Write(player.Respawns);
             if ((fields & Fields.Falls) != 0) writer.Write(player.Falls);
             if ((fields & Fields.Finished) != 0) writer.Write((byte)player.FinishPlace);
@@ -79,7 +82,7 @@ namespace WhoPutThatThere
             if ((fields & Fields.Warps) != 0) writer.Write(player.Warps);
             if ((fields & Fields.LastDevice) != 0)
             {
-                writer.Write((byte)player.LastDevice);
+                writer.Write((ushort)player.LastDevice);
                 writer.Write(player.LastDeviceTick);
             }
 
@@ -99,6 +102,11 @@ namespace WhoPutThatThere
         {
             var fields = (Fields)reader.ReadUInt16();
             player.Acknowledged = ReadCount(reader);
+            player.HitPoints = reader.ReadUInt16();
+            int checkpoint = reader.ReadByte() - 1;
+            if (checkpoint >= 0 && (Layout == null || checkpoint >= Layout.Tiles.Count ||
+                Layout.Tiles[checkpoint].Kind != TileKind.Checkpoint)) throw new InvalidDataException();
+            player.CheckpointIndex = checkpoint;
             player.Respawns = (fields & Fields.Respawns) != 0 ? ReadCount(reader) : 0;
             player.Falls = (fields & Fields.Falls) != 0 ? ReadCount(reader) : 0;
             player.FinishPlace = (fields & Fields.Finished) != 0 ? reader.ReadByte() : 0;
@@ -106,7 +114,7 @@ namespace WhoPutThatThere
             player.EliminatedBy = player.Eliminated ? RoomProtocol.ReadCause(reader) : -1;
             player.Warps = (fields & Fields.Warps) != 0 ? ReadCount(reader) : 0;
             bool touched = (fields & Fields.LastDevice) != 0;
-            player.LastDevice = touched ? reader.ReadByte() : -1;
+            player.LastDevice = touched ? reader.ReadUInt16() : -1;
             player.LastDeviceTick = touched ? ReadCount(reader) : 0;
             if (player.FinishPlace > Capacity || player.EliminatedBy < -1 ||
                 player.EliminatedBy >= devices.Count || player.LastDevice >= devices.Count)

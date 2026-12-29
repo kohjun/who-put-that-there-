@@ -33,6 +33,7 @@ namespace WhoPutThatThere
             mouse.y < (Time.unscaledTime < denialUntil ? 165 : 113) * Scale :
             mouse.y < (Time.unscaledTime < denialUntil ? 120 : 80) * Scale ||
             mouse.y > Screen.height - 96 * Scale ||
+            (build.Room.CreditBuild && mouse.x > Screen.width - 330 * Scale && mouse.y > Screen.height - 145 * Scale) ||
             (mouse.x < 330 * Scale && mouse.y > Screen.height - 165 * Scale);
 
         internal void ShowNotice(string message)
@@ -68,7 +69,7 @@ namespace WhoPutThatThere
                 int selection = -1;
                 bool editing = build.CanEdit;
                 if (editing && build.Choosing)
-                    selection = DrawCards();
+                    selection = build.Room.CreditBuild ? DrawShop() : DrawCards();
                 else if (Event.current.type == EventType.Repaint)
                 {
                     if (editing) DrawZone();
@@ -105,10 +106,26 @@ namespace WhoPutThatThere
             Box(w - 321, 20, 108, 64, seconds <= 5 ? Red : Gold, 21);
             Text(w - 321, 20, 108, 64, timer, 27, Ink);
             if (!editing) return false;
+            if (room.CreditBuild)
+            {
+                if (build.Choosing)
+                {
+                    Box(w / 2 - 250, 20, 500, 69, Ink, 20);
+                    Text(w / 2 - 250, 20, 500, 69, Balance(), 24, Gold);
+                }
+                else
+                {
+                    var list = new Rect(w - 321, 97, 297, 43);
+                    bool over = list.Contains(Event.current.mousePosition);
+                    Box(list.x, list.y, list.width, list.height, over ? Paper : Ink, 15);
+                    Text(list.x, list.y, list.width, list.height, "장치 목록  ·  Tab", 17, over ? Ink : Mint);
+                    if (GUI.Button(list, GUIContent.none, GUIStyle.none) && Application.isFocused) build.ClearPreview();
+                }
+            }
             var skip = new Rect(w - 201, 20, 177, 64);
             bool hover = skip.Contains(Event.current.mousePosition);
             Box(skip.x, skip.y, skip.width, skip.height, hover ? Paper : Ink, 21);
-            Text(skip.x, skip.y, skip.width, skip.height, BuildText.Skip, 18, hover ? Ink : Paper);
+            Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, hover ? Ink : Paper);
             return GUI.Button(skip, GUIContent.none, GUIStyle.none);
         }
 
@@ -178,6 +195,43 @@ namespace WhoPutThatThere
                         Line(new Vector2(x, y + j), new Vector2(x + 20, y + j + 16), Mint, 9);
                     }
                     break;
+                case DeviceKind.Fan:
+                    for (int i = 0; i < 4; ++i)
+                    {
+                        float angle = i * Mathf.PI * .5f + .4f;
+                        Vector2 blade = new Vector2(Mathf.Cos(angle), Mathf.Sin(angle));
+                        Line(new Vector2(x,y) + blade * 7, new Vector2(x,y) + blade * 27, Mint, 17);
+                    }
+                    Box(x - 9, y - 9, 18, 18, Gold, 9);
+                    break;
+                case DeviceKind.Conveyor:
+                    Box(x - 46, y + 2, 92, 24, Gold, 12);
+                    for (int j = -30; j <= 30; j += 20)
+                        Box(x + j - 7, y + 7, 14, 14, Ink, 7);
+                    Arrow(new Vector2(x - 36, y - 13), new Vector2(x + 36, y - 13), Mint);
+                    break;
+                case DeviceKind.Cannon:
+                    Line(new Vector2(x - 29, y + 7), new Vector2(x + 8, y - 10), Red, 30);
+                    Box(x - 32, y + 1, 32, 32, Gold, 16);
+                    Box(x + 24, y - 34, 22, 22, Paper, 11);
+                    break;
+                case DeviceKind.Mine:
+                    Box(x - 40, y, 80, 25, Red, 12);
+                    Box(x - 16, y - 10, 32, 10, Paper, 4);
+                    for (int j = -1; j <= 1; ++j)
+                        Line(new Vector2(x + j * 17, y - 18), new Vector2(x + j * 27, y - 30), Gold, 5);
+                    break;
+                case DeviceKind.Turntable:
+                    Box(x - 34, y - 34, 68, 68, Mint, 34);
+                    Box(x - 21, y - 21, 42, 42, Ink, 21);
+                    Box(x - 9, y - 9, 18, 18, Gold, 9);
+                    Head(new Vector2(x + 25, y - 7), Vector2.up, Ink, 12);
+                    break;
+                case DeviceKind.Pendulum:
+                    Box(x - 43, y - 34, 86, 10, Gold, 5);
+                    Line(new Vector2(x, y - 29), new Vector2(x + 22, y + 13), Paper, 6);
+                    Box(x + 3, y - 5, 38, 38, Red, 19);
+                    break;
                 case DeviceKind.IceFloor:
                     Box(x - 44, y - 26, 88, 52, Mint, 12);
                     for (int j = -18; j <= 18; j += 18)
@@ -192,19 +246,20 @@ namespace WhoPutThatThere
             if (!editing)
             {
                 string notice = build.Room.BuildPending ? BuildText.Pending :
-                    build.Local.Cards?.Length == 3 ? BuildText.Wait : BuildText.Dealing;
+                    build.Local.Built ? BuildText.Wait : BuildText.Dealing;
                 Text(w / 2 - 294, 20, 588, 69, notice, 20, Mint);
                 return;
             }
             string title = build.Kind == DeviceKind.TeleportPortal
                 ? build.PickingExit ? BuildText.Exit : BuildText.Entry
                 : BuildText.Names[(int)build.Kind];
+            if (build.Room.CreditBuild) title = PurchaseLabel(title);
             string status = !build.HasTarget ? BuildText.Aim : !build.Valid ? build.Reason :
                 build.Kind == DeviceKind.TeleportPortal && !build.PickingExit ? BuildText.ConfirmEntry : BuildText.Valid;
             Text(w / 2 - 294, 23, 588, 32, title, 20, Paper);
             Text(w / 2 - 294, 55, 588, 27, status, 16, !build.HasTarget || build.Valid ? Mint : Red);
             Box(w / 2 - 543, h - 69, 1086, 49, Ink, 22);
-            Text(w / 2 - 543, h - 69, 1086, 49, BuildText.Controls, 17, Paper);
+            Text(w / 2 - 543, h - 69, 1086, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 17, Paper);
             if (Time.unscaledTime >= denialUntil) return;
             Box(w / 2 - 252, h - 116, 504, 38, Red, 18);
             Text(w / 2 - 252, h - 116, 504, 38, denial, 16, Ink);

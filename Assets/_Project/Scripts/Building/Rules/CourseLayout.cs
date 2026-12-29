@@ -8,7 +8,7 @@ namespace WhoPutThatThere
     {
         Plaza, Deck, Bridge, Step, Start, Finish,
         Ramp, Stairs, Truss, Piston,
-        Flag, Sign, Pinwheel, Balloon
+        Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint
     }
 
     // 각 조각의 원점은 상판 중앙이다. 좌표와 높이는 1 m, 회전은 90도 단위로 저장한다.
@@ -19,17 +19,41 @@ namespace WhoPutThatThere
 
         public bool IsGate => Kind == TileKind.Start || Kind == TileKind.Finish;
         public bool IsIncline => Kind == TileKind.Ramp || Kind == TileKind.Stairs;
-        public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon;
+        public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon || Kind == TileKind.Checkpoint;
         public int Rise => IsIncline ? 2 : 0;
-        public int Width => Rotation % 2 == 0 ? Size.x : Size.z;
-        public int Depth => Rotation % 2 == 0 ? Size.z : Size.x;
+        public bool IsBarrier => Kind == TileKind.Wall || Kind == TileKind.Railing;
+        public bool IsProp => IsDecoration || IsBarrier;
+        public float BarrierHeight => Kind == TileKind.Wall ? 2.8f : Kind == TileKind.Railing ? 1.1f : 0;
+        public bool CanResize => Kind <= TileKind.Step || IsIncline || Kind == TileKind.Truss || IsBarrier;
+        public const int MaxSpan = 16;
+        public int MinLength => IsIncline ? 6 : 2;
+        // 회전 전 치수다. 변경하지 않은 조각은 종전 규격을 따르고 벽·난간은 길이만 바꾼다.
+        private int width, length;
+        public int Breadth => width == 0 ? Size.x : width;
+        public int Length => length == 0 ? Size.z : length;
+        public float LocalWidth => IsBarrier ? .4f : Breadth;
+        public float Width => Rotation % 2 == 0 ? LocalWidth : Length;
+        public float Depth => Rotation % 2 == 0 ? Length : LocalWidth;
+        internal bool Resized => width != 0 || length != 0;
+        internal byte SizeCode => (byte)(width / 2 | (length / 2 << 4));
+
+        public CourseTile Sized(int breadth, int depth)
+        {
+            var tile = this;
+            tile.width = breadth == Size.x ? 0 : breadth;
+            tile.length = depth == Size.z ? 0 : depth;
+            return tile;
+        }
+
+        internal bool ValidSize => !Resized || CanResize && (IsBarrier ? width == 0 : Breadth >= 2) &&
+            Breadth <= MaxSpan && Length >= MinLength && Length <= MaxSpan && ((Breadth | Length) & 1) == 0;
         public string Label => Size.name;
 
         // 커서가 같은 칸에 머물 때 재검사와 구조체 박싱을 피한다.
         public bool Equals(CourseTile other) => Kind == other.Kind && X == other.X && Z == other.Z &&
-            Height == other.Height && Rotation == other.Rotation;
+            Height == other.Height && Rotation == other.Rotation && width == other.width && length == other.length;
         public override bool Equals(object obj) => obj is CourseTile other && Equals(other);
-        public override int GetHashCode() => HashCode.Combine(Kind, X, Z, Height, Rotation);
+        public override int GetHashCode() => HashCode.Combine(Kind, X, Z, Height, Rotation, width, length);
 
         private (int x, int z, string name) Size => Kind switch
         {
@@ -47,6 +71,9 @@ namespace WhoPutThatThere
             TileKind.Sign => (2, 2, "방향 표지판"),
             TileKind.Pinwheel => (2, 2, "바람개비"),
             TileKind.Balloon => (2, 2, "열기구"),
+            TileKind.Wall => (0, 6, "벽"),
+            TileKind.Railing => (0, 6, "난간"),
+            TileKind.Checkpoint => (4, 2, "체크포인트"),
             _ => (0, 0, string.Empty)
         };
 
@@ -58,17 +85,19 @@ namespace WhoPutThatThere
             {
                 tile.X = Math.Max(CourseLayout.MinGateX, Math.Min(CourseLayout.MaxGateX, x));
                 tile.Z = kind == TileKind.Start ? CourseLayout.StartZ : CourseLayout.FinishZ;
-                tile.Height = tile.Rotation = 0;
+                tile.Rotation = 0;
             }
             return tile;
         }
 
         internal bool InBounds()
         {
+            if (!ValidSize) return false;
             if (IsGate)
                 return X >= CourseLayout.MinGateX && X <= CourseLayout.MaxGateX &&
-                       Z == (Kind == TileKind.Start ? CourseLayout.StartZ : CourseLayout.FinishZ) && Height == 0 && Rotation == 0;
-            return Kind <= TileKind.Balloon && (uint)Rotation < 4 &&
+                       Z == (Kind == TileKind.Start ? CourseLayout.StartZ : CourseLayout.FinishZ) &&
+                       Height >= 0 && Height <= CourseLayout.MaxHeight && Rotation == 0;
+            return Kind <= TileKind.Checkpoint && (uint)Rotation < 4 &&
                    Height >= CourseLayout.MinHeight && Height <= CourseLayout.MaxHeight - Rise &&
                    X >= BuildField.Left + Width / 2 && X <= BuildField.Right - Width / 2 &&
                    Z >= BuildField.NearZ + Depth / 2 && Z <= BuildField.FarZ - Depth / 2;
@@ -82,18 +111,25 @@ namespace WhoPutThatThere
         {
             if (!IsIncline) return Height;
             float along = Rotation switch { 0 => z - Z, 1 => x - X, 2 => Z - z, _ => X - x };
-            return Height + Rise * Math.Clamp(.5f + along / Size.z, 0f, 1f);
+            return Height + Rise * Math.Clamp(.5f + along / Length, 0f, 1f);
         }
 
-        internal bool CanCarry(CourseTile prop) => !IsIncline && !IsGate && !IsDecoration &&
-            Math.Abs(prop.X - X) * 2 + prop.Width <= Width && Math.Abs(prop.Z - Z) * 2 + prop.Depth <= Depth;
+        // 난간과 벽의 중심선은 바닥 가장자리에 딱 붙여 놓을 수 있다.
+        internal bool CanCarry(CourseTile prop) => !IsIncline && !IsGate && !IsProp &&
+            Math.Abs(prop.X - X) * 2 + (int)prop.Width <= Width &&
+            Math.Abs(prop.Z - Z) * 2 + (int)prop.Depth <= Depth;
+
+        internal bool Joins(CourseTile other) => IsBarrier && other.IsBarrier &&
+            Rotation % 2 != other.Rotation % 2 && Height == other.Height &&
+            (Math.Abs(X - other.X) * 2 == (int)(Width + other.Width) ||
+             Math.Abs(Z - other.Z) * 2 == (int)(Depth + other.Depth));
     }
 
     // 지형과 장치는 함께 저장하되 지지면 높이와 장치 간격은 현재 방의 설정으로 다시 판정한다.
     public sealed class CourseLayout
     {
         public const int MaxTiles = 160, MaxNameLength = 20;
-        public const int MinHeight = -2, MaxHeight = 3, GateSize = 16;
+        public const int MinHeight = -2, MaxHeight = 20, GateSize = 16;
         public const int MinGateX = (int)BuildField.Left + GateSize / 2, MaxGateX = (int)BuildField.Right - GateSize / 2;
         public const int StartZ = (int)BuildField.NearZ - GateSize / 2, FinishZ = (int)BuildField.FarZ + GateSize / 2;
 
@@ -187,6 +223,13 @@ namespace WhoPutThatThere
             reason = "코스의 조각 개수를 확인하세요.";
             if (IsCustom ? Tiles.Count < 2 || Tiles.Count > MaxTiles : Tiles.Count != 0) return false;
             bool start = false, finish = false;
+            // 벽의 지지면은 목록 뒤에 있을 수 있다. 전체 범위를 먼저 검사한 뒤 쌍별 검사를 진행한다.
+            foreach (var part in Tiles)
+            {
+                if (part.InBounds()) continue;
+                reason = "조각의 크기, 높이 또는 맵 경계를 확인하세요.";
+                return false;
+            }
             for (int i = 0; i < Tiles.Count; ++i)
             {
                 CourseTile tile = Tiles[i];
@@ -207,15 +250,30 @@ namespace WhoPutThatThere
         private bool CheckTile(CourseTile tile, int count, out string reason)
         {
             reason = tile.IsIncline && tile.Height > MaxHeight - tile.Rise
-                ? "경사로와 계단은 낮은 끝의 높이를 1m 이하로 설정하세요."
+                ? "경사로와 계단은 낮은 끝의 높이를 18m 이하로 설정하세요."
                 : "조각의 크기, 높이 또는 맵 경계를 확인하세요.";
             if (!tile.InBounds()) return false;
+            if (tile.IsBarrier || tile.Kind == TileKind.Checkpoint)
+            {
+                reason = "벽, 난간, 체크포인트는 한 상판에 높이와 길이를 맞춰 놓으세요.";
+                bool supported = false;
+                foreach (var floor in Tiles)
+                    if (floor.Height == tile.Height && floor.CanCarry(tile)) { supported = true; break; }
+                if (!supported) return false;
+            }
             for (int i = 0; i < count; ++i)
             {
                 var other = Tiles[i];
                 if (!tile.Overlaps(other)) continue;
+                if (tile.IsBarrier || other.IsBarrier)
+                {
+                    var adjacent = tile.IsBarrier ? other : tile;
+                    if (!adjacent.IsProp && !adjacent.IsIncline && !adjacent.IsGate) continue;
+                    if (tile.Joins(other)) continue;
+                    reason = "벽이나 난간이 다른 구조물 또는 장식과 겹칩니다.";
+                }
                 // 순서와 무관하게 장식 한 개의 밑면이 평평한 상판 안에 들어갈 때만 겹침을 허용한다.
-                if (tile.IsDecoration != other.IsDecoration)
+                else if (tile.IsDecoration != other.IsDecoration)
                 {
                     var floor = tile.IsDecoration ? other : tile;
                     var prop = tile.IsDecoration ? tile : other;
@@ -235,7 +293,7 @@ namespace WhoPutThatThere
             if (!IsCustom) return false;
             if (tile.IsGate)
             {
-                reason = "출발과 결승은 각 광장 구역에서 좌우로만 이동할 수 있습니다.";
+                reason = "출발과 결승은 광장 구역 안에서 높이 0~20m로 설정하세요.";
                 if (!tile.InBounds()) return false;
                 reason = string.Empty;
                 return true;
@@ -290,7 +348,7 @@ namespace WhoPutThatThere
             {
                 float left = tile.X - tile.Width / 2, right = tile.X + tile.Width / 2;
                 float back = tile.Z - tile.Depth / 2, front = tile.Z + tile.Depth / 2;
-                if (tile.IsDecoration || tile.IsIncline) field.Exclude(left, right, back, front);
+                if (tile.IsProp || tile.IsIncline) field.Exclude(left, right, back, front);
                 else field.AddDeck(left, right, back, front, tile.Height);
             }
             return field;

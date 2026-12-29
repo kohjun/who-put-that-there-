@@ -53,6 +53,41 @@ namespace WhoPutThatThere.Tests
             Assert.That(motor.transform.position.y, Is.EqualTo(start).Within(0.1f));
         }
 
+        [TestCase(false, 5.8f)]
+        [TestCase(true, 8.6f)]
+        public void FinalBoostChangesOnlyActiveRunSpeedAndJumpHeight(bool sprint, float speed)
+        {
+            Advance(5);
+            var command = new PlayerCommand(Vector3.forward, sprint, false, false);
+            for (int i = 0; i < 30; ++i) motor.Simulate(command, Dt, boosted: true);
+            Assert.That(motor.Velocity.z, Is.EqualTo(speed * 1.2f).Within(.03f));
+            float start = motor.transform.position.y;
+            motor.Simulate(Jump, Dt, boosted: true);
+            Advance(25);
+            Assert.That(motor.transform.position.y - start, Is.EqualTo(1.75f * 1.35f).Within(.12f));
+            Advance(45);
+            for (int i = 0; i < 30; ++i) motor.Simulate(command, Dt);
+            Assert.That(motor.Velocity.z, Is.EqualTo(speed).Within(.03f));
+            motor.Simulate(Jump, Dt);
+            Advance(21);
+            Assert.That(motor.transform.position.y - start, Is.EqualTo(1.75f).Within(.12f));
+        }
+
+        [Test]
+        public void ExternalMotionStopsAtWallAndDoesNotAccumulateOnExit()
+        {
+            Advance(5);
+            var wall = Child("Rail", Origin + new Vector3(2, 1, 0)).AddComponent<BoxCollider>();
+            wall.size = new Vector3(.2f, 2, 5);
+            Physics.SyncTransforms();
+            for (int i = 0; i < 30; ++i) motor.Simulate(default, Dt, Vector3.right * 8f);
+            Assert.That(motor.transform.position.x - Origin.x, Is.InRange(1.4f, 1.7f));
+            wall.enabled = false;
+            Advance(5);
+            Assert.That(motor.Velocity.x, Is.EqualTo(0).Within(.02f));
+            Assert.That(motor.transform.position.x - Origin.x, Is.InRange(1.4f, 1.7f));
+        }
+
         [Test]
         public void CoyoteTimeAllowsJumpJustAfterSupportDisappears()
         {

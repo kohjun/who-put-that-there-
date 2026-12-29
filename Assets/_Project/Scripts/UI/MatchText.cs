@@ -19,7 +19,40 @@ namespace WhoPutThatThere
         internal const string CopyFailed = "복사할 수 없어요. 표시된 코드를 직접 알려 주세요.";
         internal const string SendInvite = "친구에게 참가 코드를 보내 주세요.";
         internal const string Practice = "연습 레이스";
-        internal const string Start = "5라운드 대전";
+        internal const string Settings = "대전 설정";
+        internal const string Standard = "기본값";
+        internal const string Classic = "클래식 5라운드";
+        internal const string Credits = "크레딧 자유 설치";
+        internal const string Cards = "무작위 카드 3장";
+        internal const string Placement = "설치 방식";
+        internal const string FallRule = "추락 시";
+        internal const string Elimination = "탈락 후 관전";
+        internal const string Respawn = "체크포인트에서 재도전";
+        internal const string LastMinute = "마지막 1분 강화";
+        internal const string Enabled = "켜기";
+        internal const string Disabled = "끄기";
+        internal const string Rounds = "라운드 수";
+        internal const string RaceTime = "레이스 제한 시간";
+        internal const string BuildTime = "설치 시간";
+        internal const string Budget = "매 라운드 1인 크레딧";
+        internal const string ShopRule = "매 라운드 새로 받은 크레딧으로 여러 장치를 놓을 수 있어요. 남은 크레딧은 사라집니다.";
+        internal const string CardRule = "매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.";
+        internal const string RespawnHint = "떨어지면 마지막 체크포인트 또는 출발점에서 다시 달려요. 시간 안에 완주하세요!";
+        internal const string EliminationHint = "한 번 떨어지면 이번 라운드는 끝나요. 살아남은 친구를 관전할 수 있어요.";
+        internal static readonly string Boost = $"마지막 1분   ·   이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";
+        internal const string NoBoost = "마지막 1분에도 이동 속도와 점프 높이가 그대로예요.";
+        internal const string OptionsHint = "설정이 바뀌면 참가자들이 다시 준비해야 해요.";
+        internal const string Cancel = "취소";
+        internal const string Apply = "적용";
+        internal const string Checkpoint = "체크포인트 저장";
+        internal const string ReturnStart = "출발점에서 재도전";
+        internal const string ReturnPoint = "체크포인트에서 재도전";
+        internal static string Start(int rounds) => $"{rounds}라운드 대전";
+        internal static string Summary(MatchOptions options) =>
+            $"{options.Rounds}라운드    ·    레이스 {Remaining(options.RaceSeconds)}    ·    설치 {options.BuildSeconds}초    ·    " +
+            (options.UseCredits ? $"1인 {options.Credits}크레딧" : "카드 3장") +
+            (options.Elimination ? "    ·    추락 탈락" : "    ·    재도전") +
+            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔");
         internal const string Ready = "출발 준비";
         internal const string Racing = "달리는 중";
         internal const string Eliminated = "탈락";
@@ -45,6 +78,7 @@ namespace WhoPutThatThere
         internal const string Player = "플레이어";
         internal const string Status = "레이스";
         internal const string Device = "탈락 원인";
+        internal const string Hits = "타격 점수";
         internal const string Points = "이번 점수";
         internal const string LastStatus = "마지막 레이스";
         internal const string LastDevice = "마지막 라운드 탈락 원인";
@@ -52,7 +86,7 @@ namespace WhoPutThatThere
         internal const string MyBreakdown = "내 점수 내역";
         internal const string LastBreakdown = "내 마지막 라운드";
         internal const string NotSettled = "이번 라운드 점수는 레이스가 끝나면 반영돼요.";
-        internal static readonly string[] BreakdownLabels = { "기본", "함정", "선두", "단독", "자기 장치", "합계" };
+        internal static readonly string[] BreakdownLabels = { "기본", "타격", "탈락 유도", "선두", "단독", "자기 장치", "합계" };
         internal const string TimeEnded = "제한 시간 종료";
         internal const string Total = "누적 점수";
         internal const string Lobby = "대기실 복귀";
@@ -62,14 +96,14 @@ namespace WhoPutThatThere
         internal const string None = "–";
 
         internal static string OnlineInfo(string code) => $"참가 코드    {code}";
-        internal static string Round(int round) => $"라운드   {round} / {RoomSession.MaxRounds}";
+        internal static string Round(int round, int count) => $"라운드   {round} / {count}";
         internal static string Result(int round) => $"{round}라운드 결과";
         internal static string Winner(string name) => $"우승   {name}";
         internal static string Next(int seconds) => $"{seconds}초 후 다음 라운드의 장치를 고릅니다.";
         internal static string FinalIn(int seconds) => $"{seconds}초 후 최종 순위를 발표합니다.";
         internal static string Remaining(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
         internal static string Progress(int active, int finished) => $"레이스 중  {active}명     ·     완주  {finished}명";
-        internal static string Score(int score) => $"누적  {score}점";
+        internal static string Score(int score, int hits) => $"누적  {score}점    ·    타격  +{hits}";
         internal static string RankLabel(int position) => $"{position}위";
         internal static string PersonalRank(int position, int score) => $"나    {position}위    ·    {score}점";
         internal static string Finish(int position) => $"{position}위 완주";

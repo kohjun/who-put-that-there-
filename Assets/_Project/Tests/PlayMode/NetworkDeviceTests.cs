@@ -79,9 +79,55 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
-        public void BothOwnersReceiveLaunchAndStrikeOnFirstTick()
+        public void MineWarningThenBlastReachesBothRunnersAndTheGuest()
         {
             Deal(0);
+            host.Place(DeviceKind.Mine, 0, 30, 0, 0, 0);
+            guest.Place(DeviceKind.Conveyor, -6, 30, 1, 0, 0);
+            StartRace();
+            StandOn(0, 0);
+            StandOn(1, 0);
+            authority.Simulate(default, false);
+            Until(() => guest.SnapshotTick == 1);
+            var replicaEffects = new DeviceSimulation(guest);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(1));
+            Assert.That(replicaEffects.Motion(0, 1).Shaking, Is.True);
+            for (int tick = 2; tick <= 7; ++tick) authority.Simulate(default, false);
+            Until(() => guest.SnapshotTick == 7);
+            Assert.That(replicaEffects.Motion(0, 7).Solid, Is.False);
+            for (int slot = 0; slot < 2; ++slot)
+            {
+                Assert.That(guest.Players[slot].Pose.Vertical, Is.EqualTo(11).Within(.001f));
+                Assert.That(guest.Players[slot].LastDevice, Is.Zero);
+                Assert.That(guest.Players[slot].Pose, Is.EqualTo(host.Players[slot].Pose));
+            }
+        }
+
+        [Test]
+        public void FanAndBeltCarryBothOwnersInTheSamePhysicsStep()
+        {
+            Deal(14);
+            host.Place(DeviceKind.Conveyor, 0, 30, 1, 0, 0);
+            guest.Place(DeviceKind.Fan, 0, 27, 0, 0, 0);
+            StartRace();
+            StandOn(0, 0);
+            StandOn(1, 0);
+            authority.Simulate(default, false);
+            authority.Simulate(default, false);
+            Until(() => guest.SnapshotTick == 2);
+            for (int slot = 0; slot < 2; ++slot)
+            {
+                var travel = guest.Players[slot].Pose.Position - host.Devices[0].Position;
+                Assert.That(travel.X, Is.EqualTo(10 * NetworkRace.Step).Within(.03f));
+                Assert.That(travel.Z, Is.EqualTo(14 * NetworkRace.Step).Within(.03f));
+                Assert.That(guest.Players[slot].Pose, Is.EqualTo(host.Players[slot].Pose));
+            }
+        }
+
+        [Test]
+        public void BothOwnersReceiveLaunchAndStrikeOnFirstTick()
+        {
+            Deal(5958);
             host.Place(DeviceKind.RotatingHammer, -5, 30, 0, 0, 0);
             guest.Place(DeviceKind.JumpPad, -5, 32, 0, 0, 0);
             StartRace(true);
@@ -104,7 +150,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void IcePreservesMomentumAndTheOtherOwnerFallsThroughTheGap()
         {
-            Deal(0);
+            Deal(5958);
             host.Place(DeviceKind.IceFloor, 11, 52, 0, 0, 0);
             guest.Place(DeviceKind.FakeFloor, 0, 52, 0, 0, 0);
             StartRace();
@@ -126,7 +172,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void WarpSnapsOnceWhileTheOtherOwnerRidesTheMovingDeck()
         {
-            Deal(5);
+            Deal(18);
             host.Place(DeviceKind.TeleportPortal, 3, 30, 0, -11, 63);
             guest.Place(DeviceKind.MovingPlatform, -1.5f, 37, 1, 0, 0);
             StartRace();
@@ -150,7 +196,7 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void FirstJumpAfterPlatformReversalReachesGuestWithoutExtraCarry()
         {
-            Deal(5);
+            Deal(18);
             host.Place(DeviceKind.TeleportPortal, 3, 30, 0, -11, 63);
             guest.Place(DeviceKind.MovingPlatform, -1.5f, 37, 1, 0, 0);
             StartRace();

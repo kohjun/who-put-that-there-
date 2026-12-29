@@ -6,8 +6,8 @@ namespace WhoPutThatThere
     // 호스트가 확정한 라운드별 내역이다. 총점과 항목의 계산 경로를 하나로 유지한다.
     public struct ScoreBreakdown
     {
-        public int Base, Trap, Leader, Solo, Self;
-        public int Total => Base + Trap + Leader + Solo + Self;
+        public int Base, Hit, Trap, Leader, Solo, Self;
+        public int Total => Base + Hit + Trap + Leader + Solo + Self;
     }
 
     [Serializable]
@@ -18,6 +18,8 @@ namespace WhoPutThatThere
         public int Third = 60;
         public int OtherFinish = 40;
         public int Failed = 0;
+        public int Hit = 5;
+        public int HitCap = 30;
         public int Trap = 20;
         public int TrapCap = 60;
         public int LeaderBonus = 30;
@@ -29,18 +31,19 @@ namespace WhoPutThatThere
         public readonly struct Entry
         {
             public readonly bool Present;
-            public readonly int Score, FinishPlace, EliminatedBy;
+            public readonly int Score, FinishPlace, EliminatedBy, HitPoints;
 
-            public Entry(int score, int finishPlace = 0, int eliminatedBy = -1)
+            public Entry(int score, int finishPlace = 0, int eliminatedBy = -1, int hitPoints = 0)
             {
                 Present = true;
                 Score = score;
                 FinishPlace = finishPlace;
                 EliminatedBy = eliminatedBy;
+                HitPoints = hitPoints;
             }
 
             internal Entry(RoomPlayer player) : this(player.Score, player.FinishPlace,
-                player.Eliminated ? player.EliminatedBy : -1) { }
+                player.Eliminated ? player.EliminatedBy : -1, player.HitPoints) { }
         }
 
         /// <summary>호스트가 라운드 종료 시 한 번 호출한다.</summary>
@@ -91,6 +94,7 @@ namespace WhoPutThatThere
             {
                 var entry = entries[i];
                 if (!entry.Present) continue;
+                points[i].Hit = Math.Clamp(entry.HitPoints, 0, Math.Clamp(HitCap, 0, ushort.MaxValue));
                 if (entry.FinishPlace > 0)
                 {
                     points[i].Base = entry.FinishPlace switch

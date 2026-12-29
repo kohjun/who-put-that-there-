@@ -10,6 +10,7 @@ namespace WhoPutThatThere
         private readonly List<int> devices = new List<int>();
 
         public int TileCount => tiles.Count;
+        internal int FirstTile => TileCount == 0 ? -1 : tiles[0];
         public int DeviceCount => devices.Count;
         public int Count => TileCount + DeviceCount;
         public bool HasTile(int i) => tiles.Contains(i);

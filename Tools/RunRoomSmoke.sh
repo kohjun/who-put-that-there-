@@ -10,8 +10,8 @@ else
     count="${1:-16}"
     [[ "$count" =~ ^([2-9]|1[0-6])$ ]] || { echo "2~16 사이의 프로세스 수를 지정하세요."; exit 2; }
     mode="${2:-room}"
-    if [[ "$mode" != room && "$mode" != match && ( "$mode" != devices || "$count" != 2 ) ]]; then
-        echo "기본 검사는 2~16, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
+    if [[ "$mode" != room && "$mode" != match && "$mode" != credits && ( "$mode" != devices || "$count" != 2 ) ]]; then
+        echo "기본 검사는 2~16, 크레딧 대전은 2~16 credits, 장치 검사는 2 devices, 모의 온라인 대전은 2~16 match를 지정하세요."
         exit 2
     fi
     if [[ "$mode" == match ]]; then
@@ -32,7 +32,7 @@ else
     done
     src=Assets/_Project/Scripts
     "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/RoomSmoke.exe" \
-        Tools/RoomSmoke.cs Tools/DeviceSmoke.cs Tools/MatchSmoke.cs "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
+        Tools/RoomSmoke.cs Tools/DeviceSmoke.cs Tools/MatchSmoke.cs Tools/CreditSmoke.cs "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
         "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,Platform/RoomInvite}.cs
     launch=("$mono/bin/mono" "$work/RoomSmoke.exe")
 fi

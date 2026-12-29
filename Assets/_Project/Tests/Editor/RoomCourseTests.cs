@@ -147,6 +147,7 @@ namespace WhoPutThatThere.Tests
             using var client = new RoomSession();
             using var late = new RoomSession();
             host.Host("방장", 0, 0);
+            Assert.That(host.SetOptions(MatchOptions.Classic), Is.True);
             client.Join("손님", 1, host.Port);
             Until(() => client.State == RoomState.Lobby, host, client);
             Assert.That(client.SelectCourse(WithPad(), out _), Is.False);

@@ -114,7 +114,7 @@ namespace WhoPutThatThere.Tests
             group.ToggleTile(map, 3);
             Assert.That(group.TryTransform(map, false, 0, -24, 0, 0, out var overlap, out _), Is.False);
             Assert.That(overlap.Tiles[3].Z, Is.EqualTo(32));
-            Assert.That(group.TryTransform(map, false, 0, 0, 0, 4, out _, out _), Is.False);
+            Assert.That(group.TryTransform(map, false, 0, 0, 0, CourseLayout.MaxHeight + 1, out _, out _), Is.False);
             Assert.That(group.TryTransform(map, true, 100, 0, 0, 0, out _, out _), Is.False);
             Assert.That(group.TryDelete(map, out var unsupported, out _), Is.True);
             Assert.That(room.CanUseLayout(unsupported, out _), Is.False);

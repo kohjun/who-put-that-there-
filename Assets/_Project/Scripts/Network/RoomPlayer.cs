@@ -31,6 +31,9 @@ namespace WhoPutThatThere
         public bool Ready { get; internal set; }
         public DeviceKind[] Cards { get; internal set; } = Array.Empty<DeviceKind>();
         public bool Built { get; internal set; }
+        public int Credits { get; internal set; }
+        public int CheckpointIndex { get; internal set; } = -1;
+        public int HitPoints { get; internal set; }
         public int Score { get; internal set; }
         public ScoreBreakdown Breakdown { get; internal set; }
         public int RoundScore => Breakdown.Total;
@@ -95,6 +98,8 @@ namespace WhoPutThatThere
             FinishPlace = Falls = Respawns = Acknowledged = missed = received = 0;
             LastDevice = -1;
             EliminatedBy = -1;
+            CheckpointIndex = -1;
+            HitPoints = 0;
             Breakdown = default;
             Eliminated = TimedOut = false;
             LastDeviceTick = Warps = 0;

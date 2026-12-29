@@ -16,7 +16,7 @@ namespace WhoPutThatThere.Tests
         [SetUp]
         public void SetUp()
         {
-            // 시드 0의 첫 참가자에게 포털과 가짜 바닥이 함께 배정된다.
+            // 시드 5958의 첫 참가자에게 포털과 가짜 바닥이 함께 배정된다.
             host = Create(true);
             host.Host("방장", 0, 0);
             Assert.That(host.State, Is.EqualTo(RoomState.Lobby), host.Message);
@@ -31,7 +31,7 @@ namespace WhoPutThatThere.Tests
 
         private RoomSession Create(bool isHost = false)
         {
-            var room = isHost ? new RoomSession(0) : new RoomSession();
+            var room = isHost ? new RoomSession(5958) : new RoomSession();
             sessions.Add(room);
             var field = new BuildField();
             field.AddDeck(-10f, 10f, 10f, 30f, 0f);
@@ -74,7 +74,8 @@ namespace WhoPutThatThere.Tests
             Until(() => host.CanStart);
             if (match) host.StartMatch();
             else host.StartRace();
-            Until(() => sessions.TrueForAll(s => s.State == RoomState.Building && Hand(s).Length == 3));
+            Until(() => sessions.TrueForAll(s => s.State == RoomState.Building &&
+                Hand(s).Length == (match ? DeviceSpec.Count : 3)));
         }
 
         private static DeviceKind[] Hand(RoomSession room) => room.Players[room.LocalSlot].Cards;
@@ -172,7 +173,7 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.Devices.Count, Is.EqualTo(1));
             var device = host.Devices[0];
             Assert.That(device.Owner, Is.EqualTo(client.LocalSlot));
-            Assert.That(device.Round, Is.EqualTo(host.RaceId));
+            Assert.That(device.Round, Is.EqualTo(host.Round));
             Assert.That(device.Kind, Is.EqualTo(owned));
             Assert.That(device.Rotation, Is.EqualTo(3));
             Assert.That(client.Devices[0], Is.EqualTo(device));
@@ -373,8 +374,11 @@ namespace WhoPutThatThere.Tests
         public void AllSixKindsShareOneRaceAndTheHammerOwnerAlsoTakesTheHit()
         {
             for (int i = 1; i < 6; i++) Join();
+            var options = MatchOptions.Default;
+            options.Elimination = true;
+            Assert.That(host.SetOptions(options), Is.True);
             StartBuild(true);
-            // 시드 0의 여섯 패에서 한 장씩 선택한다. 설치 요청이 도착하는 순서는 가정하지 않는다.
+            // 각자 기존 여섯 장치 중 하나를 설치한다. 설치 요청이 도착하는 순서는 가정하지 않는다.
             var kinds = new[] { DeviceKind.JumpPad, DeviceKind.TeleportPortal, DeviceKind.IceFloor,
                 DeviceKind.RotatingHammer, DeviceKind.FakeFloor, DeviceKind.MovingPlatform };
             float[] xs = { 0, -6, 6, 0, 11, -11 };
@@ -385,6 +389,8 @@ namespace WhoPutThatThere.Tests
                 Assert.That(Hand(session), Does.Contain(kinds[slot]));
                 session.Place(kinds[slot], xs[slot], zs[slot], 0, 6, 25);
             }
+            Until(() => sessions.TrueForAll(s => !s.BuildPending && s.Devices.Count == 6));
+            foreach (var session in sessions) session.SkipBuild();
             Until(() => sessions.TrueForAll(s => s.State == RoomState.Countdown));
             host.Poll(RoomSession.CountdownDuration);
             Until(() => sessions.TrueForAll(s => s.State == RoomState.Racing));
@@ -430,7 +436,8 @@ namespace WhoPutThatThere.Tests
             {
                 Assert.That(session.Players[0].EliminatedBy, Is.EqualTo(index[3]));
                 Assert.That(session.Players[3].EliminatedBy, Is.EqualTo(index[3]));
-                Assert.That(session.Players[3].RoundScore, Is.EqualTo(20 - 10));
+                Assert.That(session.Players[3].Breakdown.Hit, Is.EqualTo(5));
+                Assert.That(session.Players[3].RoundScore, Is.EqualTo(20 + 5 - 10));
             }
         }
 
@@ -442,8 +449,8 @@ namespace WhoPutThatThere.Tests
             foreach (var session in sessions)
             {
                 int slot = session.LocalSlot;
-                var kind = Array.Find(Hand(session), card => card == DeviceKind.RotatingHammer ||
-                    card == DeviceKind.JumpPad || card == DeviceKind.IceFloor);
+                var kind = Array.Find(Hand(session), card => card != DeviceKind.MovingPlatform &&
+                    card != DeviceKind.FakeFloor && card != DeviceKind.TeleportPortal);
                 // 남은 세 장의 조합은 이동 발판, 가짜 바닥, 포털뿐이다. 가짜 바닥은 상판 옆에 놓는다.
                 if (kind == default)
                     session.Place(DeviceKind.FakeFloor, slot < 8 ? -11 : 11, 11 + slot % 8 * 2.5f, 0, 0, 0);

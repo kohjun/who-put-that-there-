@@ -25,13 +25,15 @@ namespace WhoPutThatThere
                 lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
             Text(26, 132, 196, 30, title, 17, Gold);
             Text(26, 161, 196, 30, groupCount, 16, Paper);
-            bool move = Chip(26, 207, 94, 43, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
-            bool copy = Chip(128, 207, 94, 43, "복사  C", moving && lab.Copying ? Gold : Mint, active);
-            bool rotate = Chip(26, 259, 196, 43, "오른쪽으로 90°   R", Well, active);
-            bool lower = Chip(26, 311, 94, 43, "높이 −1", Well, active && group.TileCount > 0);
-            bool raise = Chip(128, 311, 94, 43, "높이 +1", Well, active && group.TileCount > 0);
-            bool delete = Chip(26, 363, 196, 43, "선택 삭제   Del", Red, active && !moving);
-            bool cancel = Chip(26, 415, 196, 43, moving ? "위치 선택 취소" : "선택 해제", Well, active);
+            bool move = Chip(26, 203, 94, 39, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
+            bool copy = Chip(128, 203, 94, 39, "복사  C", moving && lab.Copying ? Gold : Mint, active);
+            bool rotate = Chip(26, 248, 196, 39, "오른쪽으로 90°   R", Well, active);
+            bool lower = Chip(26, 293, 94, 39, "높이 −1", Well, active && group.TileCount > 0);
+            bool raise = Chip(128, 293, 94, 39, "높이 +1", Well, active && group.TileCount > 0);
+            bool delete = Chip(26, 338, 94, 39, "삭제  Del", Red, active && !moving);
+            bool cancel = Chip(128, 338, 94, 39, moving ? "변경 취소" : "선택 해제", Well, active);
+            if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
+            else if (!moving) Text(26, 397, 196, 36, "조각 한 개를 골라 크기 변경", 14, Muted);
             if (move || copy) lab.BeginTransform(copy);
             else if (rotate) lab.RotateSelection();
             else if (lower || raise) lab.ShiftHeight(lower ? -1 : 1);
@@ -88,11 +90,10 @@ namespace WhoPutThatThere
         private void TraceTile(CourseTile tile, Color tint, bool preview)
         {
             // 회전 후에도 로컬 +Z 가장자리가 높은 쪽이다.
-            var center = new Vector3(tile.X, tile.Height + tile.Rise * .5f, tile.Z);
-            var shape = new CourseTile { Kind = tile.Kind };
+            var center = new Vector3(tile.X, tile.Height + tile.Rise * .5f + tile.BarrierHeight, tile.Z);
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(tile.Rotation));
-            var right = Vector3.Cross(Vector3.up, forward) * (shape.Width * .5f);
-            var along = (forward * shape.Depth + Vector3.up * tile.Rise) * .5f;
+            var right = Vector3.Cross(Vector3.up, forward) * (tile.LocalWidth * .5f);
+            var along = (forward * tile.Length + Vector3.up * tile.Rise) * .5f;
             TraceBox(center, right, along, tint, preview);
             Arrow(ScreenPoint(center), ScreenPoint(center + along.normalized * Mathf.Min(1.4f, along.magnitude)), tint);
         }

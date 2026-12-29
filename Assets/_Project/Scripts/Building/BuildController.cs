@@ -26,7 +26,7 @@ namespace WhoPutThatThere
         internal bool Valid { get; private set; }
         internal string Reason { get; private set; }
         internal int Rotation { get; private set; }
-        internal bool CanEdit => Active && Local.Cards?.Length == (Room.IsLab ? DeviceSpec.Count : 3) && !Local.Built &&
+        internal bool CanEdit => Active && Local.Cards?.Length == (Room.IsLab || Room.CreditBuild ? DeviceSpec.Count : 3) && !Local.Built &&
             !Room.BuildPending && Room.BuildRemaining > 0;
 
         private BuildHud hud;
@@ -101,9 +101,22 @@ namespace WhoPutThatThere
                 Cancel();
                 return;
             }
+            if (Room.CreditBuild && Input.GetKeyDown(KeyCode.Tab))
+            {
+                ClearPreview();
+                return;
+            }
             int key = Input.GetKeyDown(KeyCode.Alpha1) ? 0 : Input.GetKeyDown(KeyCode.Alpha2) ? 1 :
                 Input.GetKeyDown(KeyCode.Alpha3) ? 2 : -1;
             if (Lab != null) key = -1;
+            else if (Room.CreditBuild)
+            {
+                for (int i = 3; i < 9; ++i)
+                    if (Input.GetKeyDown(KeyCode.Alpha1 + i)) key = i;
+                if (Input.GetKeyDown(KeyCode.Alpha0)) key = 9;
+                if (Input.GetKeyDown(KeyCode.Minus)) key = 10;
+                if (Input.GetKeyDown(KeyCode.Equals)) key = 11;
+            }
             if (key >= 0) Select(key);
             if (Choosing) return;
             bool rotating = Input.GetKeyDown(KeyCode.R);
@@ -141,7 +154,7 @@ namespace WhoPutThatThere
             pivot.z = Mathf.Clamp(pivot.z, BuildField.NearZ, BuildField.FarZ);
             var rotation = Quaternion.Euler(pitch, yaw, 0);
             Lens.orthographicSize = zoom;
-            Lens.transform.SetPositionAndRotation(pivot + rotation * Vector3.back * (25 + zoom), rotation);
+            Lens.transform.SetPositionAndRotation(pivot + rotation * Vector3.back * (35 + zoom), rotation);
         }
 
         private static Vector3 GroundPoint(Ray ray)
@@ -153,6 +166,11 @@ namespace WhoPutThatThere
         public void Select(int index)
         {
             if (!CanEdit || selection == index || (uint)index >= Local.Cards.Length) return;
+            if (Room.CreditBuild && RoomSession.DeviceCost(Local.Cards[index]) > Local.Credits)
+            {
+                hud.ShowNotice(BuildText.TooExpensive);
+                return;
+            }
             ClearPreview();
             hud.ClearNotice();
             selection = index;
@@ -303,7 +321,8 @@ namespace WhoPutThatThere
                 }
                 HasTarget = false;
             }
-            if (!Active || Local.Built) ClearPreview();
+            // 승인 대기 중에는 이전 포털 입구와 잔상이 다음 구매에 이어지지 않게 한다.
+            if (!Active || Local.Built || Room.CreditBuild) ClearPreview();
             return true;
         }
 

@@ -178,6 +178,7 @@ namespace WhoPutThatThere.Tests
         public IEnumerator FiveRoundsSwitchCamerasAndResetOnRematch()
         {
             host.Host("방장", 0, 0);
+            Assert.That(host.Room.SetOptions(MatchOptions.Classic), Is.True);
             client.Join("친구", 1, host.Room.Port);
             yield return Until(() => client.State == RoomState.Lobby);
             client.ToggleReady();
@@ -231,7 +232,7 @@ namespace WhoPutThatThere.Tests
         }
 
         [UnityTest]
-        public IEnumerator DeviceLabBuildsAllSixAndRestoresTheOriginalRace()
+        public IEnumerator DeviceLabBuildsAllKindsAndRestoresTheOriginalRace()
         {
             var spawn = trial.Course.Spawn;
             var goal = trial.Course.Goal;
@@ -243,7 +244,7 @@ namespace WhoPutThatThere.Tests
             var controller = host.GetComponent<BuildController>();
             controller.Select((int)DeviceKind.JumpPad);
             Assert.That(controller.AimAt(new Vector3(3, 0, 13), true), Is.True);
-            Assert.That(host.Room.Devices.Count, Is.EqualTo(7));
+            Assert.That(host.Room.Devices.Count, Is.EqualTo(DeviceSpec.Count + 1));
             Assert.That(host.Room.RemoveLabDevice(0), Is.True);
             yield return null;
             Assert.That(host.Room.SetLabLayout(CourseLayout.Template(), out var reason), Is.True, reason);
@@ -363,7 +364,7 @@ namespace WhoPutThatThere.Tests
             client.ToggleReady();
             yield return Until(() => host.Room.CanStart);
             host.StartMatch();
-            yield return Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == 3);
+            yield return Until(() => client.State == RoomState.Building && client.Players[1].Cards.Length == DeviceSpec.Count);
             Assert.That(client.Devices.Count, Is.EqualTo(1));
             Assert.That(client.Devices[0].Owner, Is.EqualTo(-1));
             Assert.That(client.Devices[0].Position, Is.EqualTo(host.Room.Devices[0].Position));
@@ -371,6 +372,58 @@ namespace WhoPutThatThere.Tests
             client.SkipBuild();
             yield return Until(() => client.State == RoomState.Countdown && host.Runner(1));
             Assert.That(trial.Course.Goal.transform.position.z, Is.EqualTo(111).Within(.01f));
+        }
+
+        [UnityTest]
+        public IEnumerator WorkshopPagesResizeSnapAndRejectUnsupportedShrinks()
+        {
+            host.OpenLab(true);
+            yield return null;
+            var build = host.GetComponent<BuildController>();
+            var lab = build.Lab;
+            Assert.That(lab.Replace(CourseLayout.Empty(), false), Is.True);
+            yield return null;
+            Ray At(float x, float z) => new Ray(new Vector3(x, 30, z), Vector3.down);
+            lab.SetTab(WorkshopControls.Palette.Devices);
+            lab.SwitchDevices();
+            lab.Choose(lab.FirstTool + 5);
+            Assert.That(build.Kind, Is.EqualTo(DeviceKind.Pendulum));
+
+            lab.SetTab(WorkshopControls.Palette.Ground);
+            lab.Choose(1);
+            lab.Resize(2, 0);
+            lab.PickTile(At(1, 13), true);
+            Assert.That(host.Room.Layout.Tiles[2], Is.EqualTo(CourseTile.At(TileKind.Deck, 0, 12).Sized(8, 8)));
+            yield return null;
+            lab.SetTab(WorkshopControls.Palette.Structures);
+            lab.Choose(5);
+            lab.PickTile(At(3, 12), true);
+            Assert.That(host.Room.Layout.Tiles[3], Is.EqualTo(CourseTile.At(TileKind.Railing, 4, 12)));
+            yield return null;
+            lab.SetTab(WorkshopControls.Palette.Decorations);
+            lab.Choose(4);
+            lab.PickTile(At(0, 12), true);
+            Assert.That(host.Room.Layout.Tiles[4].Kind, Is.EqualTo(TileKind.Checkpoint));
+            yield return null;
+            lab.SelectTool();
+            lab.AimSelection(At(0, 12), true, false, true);
+            Assert.That(lab.Group.HasTile(2), Is.True);
+            lab.Resize(-2, 0);
+            Assert.That(host.Room.Layout.Tiles[2].Width, Is.EqualTo(8), "난간이 공중에 남으면 변경을 거부합니다.");
+            lab.Resize(0, 2);
+            // 출발 광장과 겹치는 확장도 거부한다. 폭 확장은 문제없이 복원할 수 있다.
+            Assert.That(host.Room.Layout.Tiles[2].Depth, Is.EqualTo(8));
+            lab.Resize(2, 0);
+            Assert.That(host.Room.Layout.Tiles[2].Width, Is.EqualTo(10));
+            lab.Undo();
+            Assert.That(host.Room.Layout.Tiles[2].Width, Is.EqualTo(8));
+            lab.Redo();
+            Assert.That(host.Room.Layout.Tiles[2].Width, Is.EqualTo(10));
+            lab.SetTab(WorkshopControls.Palette.Ground);
+            lab.Choose(3);
+            lab.ToggleSnap();
+            lab.PickTile(At(1, 19), true);
+            Assert.That(host.Room.Layout.Tiles[5], Is.EqualTo(CourseTile.At(TileKind.Step, 1, 19)));
         }
 
         [UnityTearDown]

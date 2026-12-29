@@ -6,8 +6,11 @@ namespace WhoPutThatThere
     public sealed partial class RoomSession
     {
         public const int MaxRounds = 5;
-        public const int MaxDevices = MaxPresetDevices + Capacity * MaxRounds;
-        public const double CountdownDuration = 3, RaceDuration = 90, ResultsDuration = 7;
+        // 최대 560개. 전원 5라운드 내내 최저가 장치만 사더라도 설치 한도를 따로 둘 필요가 없다.
+        public const int MaxDevices = MaxPresetDevices + Capacity * MaxRounds *
+            (MatchOptions.MaxCredits / MatchOptions.MinCredits);
+        public const int RaceDuration = 600;
+        public const double CountdownDuration = 3, ResultsDuration = 7;
 
         public int Round { get; private set; }
         public bool IsMatch { get; private set; }
@@ -19,6 +22,7 @@ namespace WhoPutThatThere
         {
             SnapshotTick = FinishCount = publishedFinishes = 0;
             departures = null;
+            Array.Clear(hitTargets, 0, hitTargets.Length);
         }
 
         // 관전 카메라는 각 창에서 선택하지만 관전 가능 여부는 호스트의 완주·탈락 기록에 따른다.
@@ -76,7 +80,7 @@ namespace WhoPutThatThere
             BeginBuild();
         }
 
-        // 호스트의 시계를 한 번만 읽어 전이한다. 장치 선택을 포함한 설치 시간은 30초다.
+        // 호스트의 시계를 한 번만 읽어 전이한다. 장치 선택을 포함한 설치 시간과 레이스 시간은 방의 옵션을 따른다.
         private void AdvanceMatch()
         {
             if (!IsHost) return;
@@ -84,7 +88,7 @@ namespace WhoPutThatThere
             else if (State == RoomState.Countdown && Remaining <= 0)
             {
                 State = RoomState.Racing;
-                deadline = now + RaceDuration;
+                deadline = now + Options.RaceSeconds;
                 SendRoster();
             }
             else if (State == RoomState.Racing && IsMatch)
@@ -104,7 +108,7 @@ namespace WhoPutThatThere
             }
             else if (State == RoomState.RoundResult && Remaining <= 0)
             {
-                if (Round < MaxRounds) BeginRound(true, Round + 1);
+                if (Round < Options.Rounds) BeginRound(true, Round + 1);
                 else
                 {
                     State = RoomState.FinalResult;
@@ -127,6 +131,7 @@ namespace WhoPutThatThere
             if (!Settled(State)) return;
             writer.Write(player.TimedOut);
             var breakdown = player.Breakdown;
+            writer.Write((ushort)breakdown.Hit);
             writer.Write(breakdown.Base);
             writer.Write(breakdown.Trap);
             writer.Write(breakdown.Leader);
@@ -149,9 +154,10 @@ namespace WhoPutThatThere
 
             player.Breakdown = !Settled(state) ? default : new ScoreBreakdown
             {
-                Base = reader.ReadInt32(), Trap = reader.ReadInt32(), Leader = reader.ReadInt32(),
+                Hit = reader.ReadUInt16(), Base = reader.ReadInt32(), Trap = reader.ReadInt32(), Leader = reader.ReadInt32(),
                 Solo = reader.ReadInt32(), Self = reader.ReadInt32()
             };
+            if (Settled(state)) player.HitPoints = player.Breakdown.Hit;
         }
     }
 }

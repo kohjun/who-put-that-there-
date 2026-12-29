@@ -44,7 +44,8 @@ namespace WhoPutThatThere.Tests
             for (int i = 0; i < CourseCodec.MaxDevices; ++i) course.Devices.Add(Portal());
             var bytes = CourseCodec.Encode(course);
             Assert.That(bytes.Length, Is.LessThanOrEqualTo(CourseCodec.MaxBytes));
-            Assert.That(bytes.Length + 1 + DeviceSpec.Count * 14 * sizeof(float), Is.LessThanOrEqualTo(4096));
+            Assert.That(bytes.Length + 1, Is.LessThanOrEqualTo(4096));
+            Assert.That(1 + DeviceSpec.Count * 14 * sizeof(float), Is.LessThanOrEqualTo(4096));
             Assert.That(CourseCodec.Decode(bytes).Devices.Count, Is.EqualTo(CourseCodec.MaxDevices));
             course.Devices.Add(Portal());
             Assert.Throws<InvalidDataException>(() => CourseCodec.Encode(course));

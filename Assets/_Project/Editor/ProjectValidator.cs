@@ -16,7 +16,9 @@ namespace WhoPutThatThere.EditorTools
             CheckSettings();
             var rules = ProjectSetup.Required<MatchSettings>(ProjectSetup.MatchPath).Scores;
             Require(rules != null && rules.CreditSeconds >= 0 && rules.CreditSeconds <= RoomSession.RaceDuration &&
-                rules.TrapCap >= 0, "점수 설정의 귀속 시간과 함정 상한을 확인하세요.");
+                rules.TrapCap >= 0 && rules.Hit >= 0 && rules.Hit <= ushort.MaxValue &&
+                rules.HitCap >= 0 && rules.HitCap <= ushort.MaxValue,
+                "점수 설정의 귀속 시간과 함정 상한, 타격 점수 및 상한(0~65535)을 확인하세요.");
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
                 var kind = (DeviceKind)i;
@@ -93,9 +95,37 @@ namespace WhoPutThatThere.EditorTools
                     Part("direction");
                     Renderers("ring", true);
                     break;
+                case DeviceKind.Fan:
+                    Require(view is FanView, issue + nameof(FanView));
+                    Part("blades");
+                    break;
+                case DeviceKind.Conveyor:
+                    Require(view is ConveyorView, issue + nameof(ConveyorView));
+                    Part("chevrons");
+                    Require(serialized.FindProperty("modelLength").floatValue > 0, issue + "modelLength");
+                    break;
+                case DeviceKind.Cannon:
+                    Require(view is CannonView, issue + nameof(CannonView));
+                    Part("projectile");
+                    break;
+                case DeviceKind.Mine:
+                    Require(view is MineView, issue + nameof(MineView));
+                    Part("button");
+                    Part("burst");
+                    break;
+                case DeviceKind.Pendulum:
+                    Require(view is PendulumView, issue + nameof(PendulumView));
+                    Part("pivot");
+                    Part("weight");
+                    Part("cable");
+                    Part("post");
+                    break;
                 case DeviceKind.JumpPad:
                 case DeviceKind.IceFloor:
-                    Require(!(view is PlatformView || view is HammerView || view is PortalView), issue + nameof(DeviceView));
+                case DeviceKind.Turntable:
+                    Require(!(view is PlatformView || view is HammerView || view is PortalView || view is FanView ||
+                              view is ConveyorView || view is CannonView || view is MineView || view is PendulumView),
+                        issue + nameof(DeviceView));
                     break;
             }
         }

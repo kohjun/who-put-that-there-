@@ -254,6 +254,55 @@ namespace WhoPutThatThere.Tests
             Reject(portal);
         }
 
+        [TestCase(DeviceKind.Cannon)]
+        [TestCase(DeviceKind.Fan)]
+        [TestCase(DeviceKind.Mine)]
+        [TestCase(DeviceKind.Pendulum)]
+        public void NewHazardsCannotHitAcrossProtectedEdges(DeviceKind kind)
+        {
+            field.AddDeck(-8, 8, 8, 103, 0);
+            Reject(At(kind, 0, 9, 2));
+            Reject(At(kind, 0, 102, 0));
+            Accept(At(kind, 0, 40, 1));
+        }
+
+        [TestCase(DeviceKind.Cannon)]
+        [TestCase(DeviceKind.Mine)]
+        [TestCase(DeviceKind.Pendulum)]
+        public void HazardAndPortalExitAreSeparatedInEitherOrder(DeviceKind kind)
+        {
+            field.AddDeck(-8, 8, 8, 103, 0);
+            var hazard = At(kind, 0, 20);
+            var portal = At(DeviceKind.TeleportPortal, 0, 10);
+            portal.Exit = new Vector3(0, 0, 22.5f);
+            Reject(Accept(hazard), Accept(portal));
+            Reject(portal, hazard);
+        }
+
+        [Test]
+        public void LabIncludesAnApprovedExampleOfEveryDevice()
+        {
+            field.AddDeck(-6, 6, 8.5f, 15, 0);
+            field.AddDeck(-5, 5, 16.5f, 22.5f, 0);
+            field.AddDeck(-15, 15, 24, 36, 0);
+            field.AddDeck(-14, -8, 60, 68, 0);
+            field.AddDeck(-1.8f, 1.8f, 38, 43.5f, .35f);
+            field.AddDeck(8, 14, 36, 44, 0);
+            field.AddDeck(9.8f, 12.2f, 44, 60, 0);
+            field.AddDeck(-15, 15, 68, 80, 0);
+            field.AddDeck(-9, 9, 80, 94, 0);
+            CheckShowcase();
+        }
+
+        private void CheckShowcase()
+        {
+            var lab = CourseLibrary.Showcase();
+            var existing = new System.Collections.Generic.List<PlacedDevice>();
+            foreach (var device in lab.Devices) existing.Add(Accept(device, existing.ToArray()));
+            CollectionAssert.AreEquivalent(System.Enum.GetValues(typeof(DeviceKind)),
+                existing.ConvertAll(d => d.Kind));
+        }
+
         private void CheckSkyFactoryLayout()
         {
             var moving = Accept(At(DeviceKind.MovingPlatform, -1.5f, 37, 1));
@@ -294,6 +343,7 @@ namespace WhoPutThatThere.Tests
                 UnityEngine.Physics.SyncTransforms();
                 field = SkyBuildField.Read(map.GetComponent<RaceCourse>());
                 CheckSkyFactoryLayout();
+                CheckShowcase();
             }
             finally
             {
