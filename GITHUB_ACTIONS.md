@@ -9,6 +9,17 @@
 3. 독립 검사에서 기본 설치 코인 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
+### 실제 Relay 접속 검사
+
+일반 테스트와 PR은 Unity Gaming Services에 접속하지 않는다. 실제 인터넷 방을 시험할 때만 아래 옵션을 켠다. 연결한 프로젝트의 익명 인증과 Relay 트래픽 사용량이 발생한다.
+
+1. GitHub 저장소의 **Actions → Unity Windows → Run workflow → main**에서 **Unity 테스트 통과 후 Windows x64 빌드**를 해제한다.
+2. **실제 UGS 익명 인증 2명과 Relay 대전 검사**를 체크한다. 두 번의 별도 2인 대전을 실행한다. **공개 Unity Cloud Project ID**에는 소유자가 연결한 프로젝트의 UUID를 입력한다. 저장소의 **Settings → Secrets and variables → Actions → Variables**에 `UNITY_PROJECT_ID`가 있으면 입력란을 비워도 된다. API 키나 계정 토큰은 넣지 않는다.
+3. **Run workflow**를 누른다. CLI에서 저장소 변수를 사용한다면 `gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=true`를 실행한다. 요청한 프로젝트가 없거나 연결된 기존 ID와 다르면 실패한다.
+4. `cloud.py configure`는 이번 작업의 일회성 에디터 프로젝트에 ID를 적용한다. `LiveRelayTests.cs`는 이 실행에서만 PlayMode에 들어간다. 익명 인증 두 개, 방 만들기, 코드 참가, 준비, 설치·입력·상태 전송, 3라운드 정산, 재경기와 퇴장을 검사한다. 참가 코드는 메모리에서만 전달한다.
+5. **Relay 대전의 실제 실행 확인**에서 XML 내 `TwoProfilesCompleteRelayMatch`와 `DriveRelayWithDelayAndLoss` 통과 여부를 확인한다. **통과한 TCP 주행과 Relay 입력 확인 시간**에는 성공한 검사에서 읽은 주행 및 응답 시간이 표시된다. 첫 검사는 시험용 자세와 결승 판정으로 명령 왕복을 확인한다. 두 번째 검사는 양쪽 송신에 100ms 지연, 20ms 변동과 1% 손실을 설정하고 직선 조립장에서 실제 캐릭터 두 명이 입력으로 달린다. `TcpCourseMatchTests`는 외부 서비스 없이 네 코스의 모터와 충돌체를 확인한다. 서로 다른 PC에서 직접 조작한 결과와 구분한다.
+6. 연결 단계에서 실패하면 **실패한 Unity 컴파일 및 테스트 진단**에서 실패 단계를 확인한다. 인증은 Unity Cloud의 프로젝트 및 Authentication, 방 개설·코드 참가는 Relay 설정과 사용량, DTLS 바인딩은 러너의 외부 UDP 통신을 확인한다. 일반 검사에서 서비스를 사용하지 않으려면 두 체크를 모두 해제한다.
+
 ## 게임 빌드가 허용된 경우
 
 전체 실행에서는 Unity 컴파일, EditMode와 PlayMode 검사, Windows x64 빌드를 순서대로 통과한 ZIP을 받는다. 워크플로 이름은 **Unity Windows**다. GitHub가 제공하는 Ubuntu VM에서 Unity 6000.0.75f1과 Windows Build Support (Mono)가 들어 있는 GameCI 이미지를 사용한다. 집 PC는 빌드 중 켜 둘 필요가 없다.

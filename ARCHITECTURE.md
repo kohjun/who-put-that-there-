@@ -46,6 +46,8 @@
 
 ## 코스 제작
 
+`LayerFilter`는 전체, 기준 높이 이하, 현재 한 층(기준 높이보다 1m 낮은 경계 제외)의 표시·클릭·드래그·연결 조건을 통일한다. 포털 입구와 출구는 각자 높이에서 보인다. `CourseLayers`는 레이아웃 교체와 장치 수 변화 시 층별 범위와 개수를 갱신한다. `CourseTerrain`은 같은 순번의 동일 조각을 유지하고 `CourseDevices.RefreshWorkshop`은 장치 종류와 포털 색상이 같으면 뷰를 재사용한다. 필터는 편집 시에만 쓰며 저장과 설치 검증은 전체 맵을 대상으로 한다. 기존 형식 4를 유지한다.
+
 1. `PauseMenu`에서 `LocalMultiplayer.OpenLab`으로 들어간다. `RoomSession.StartLab`은 연결을 열지 않고 한 명을 생성한다. 장치 25종과 시간 제한 없는 Building 상태에서 `SetLabPlaying`으로 Racing에 들어간다. 주행과 재시작 시 RaceId를 바꿔 기존 장치 효과를 정리하고 같은 `NetworkRace`와 `DeviceSimulation`으로 시험한다.
 2. `BuildController`와 `BuildFlight`가 설치 카메라의 두 투영 방식, 비행 속도 보간, 숨긴 층과 장치 조준을 관리한다. 설치 종료 시 원래 카메라와 클리핑 거리를 복원한다. `WorkshopControls`가 입력을, `WorkshopHud`가 도구함과 파일 창을 맡는다. `CourseWorkshop`은 직전 코스 사본으로 최대 40회의 실행 취소와 다시 실행을 지원한다. 저장 시점을 기억하고 되돌린 뒤 새로 편집하면 이전 분기의 복원 목록을 비운다. `CourseLibrary`는 파일명을 슬롯 번호로만 결정하고 임시 파일 기록이 끝나면 교체한다.
 3. `CourseLayout`은 종류, 중심 좌표, 높이, 회전, 치수, 색상 번호, 장치와 이름을 가진다. `CourseTerrain`과 `CourseTileMesh`가 실제 상판 메시와 충돌체를 만들고 이전 `RaceCourse`의 출발·결승 참조를 교체한다. 원래 코스에 돌아갈 때 숨겼던 객체와 참조를 복구한다. 실제 지형은 `BuildField`를 생성한 것과 같은 치수를 쓴다. 장치 높이와 겹침 여부는 새 지형에서 다시 계산한다.
@@ -129,9 +131,9 @@ SoloTrial이 F2를 감지하면 같은 오브젝트에 LocalMultiplayer와 Multi
 
 `RoomSession.RecordHit`은 장치별 16비트 마스크로 상대의 첫 유효 타격을 기록한다. 재도전에는 유지하고 새 라운드에서 비운다. `HitPoints`는 현재 라운드의 잠정 점수이며 `ScoreRules.Settle`이 완주·탈락 보너스와 더해 한 번만 누적한다. `MatchSettings.Scores.Hit`과 `HitCap`이 지급액과 상한이다. 타격 자체는 탈락 판정과 독립적이다.
 
-호스트는 피해자별로 직전 득점자와 틱을 보관한다. `Combos`가 켜지면 90틱 안에 같은 설치자가 다른 장치로 얻은 점수에 `ScoreRules.Combo`를 더하고 `HitCap`으로 제한한다. 낙하·용암 복귀는 연쇄를 끊고 60틱간 `ProtectedUntil`로 추가 공격을 차단한다. 호스트와 예측 모터는 복귀 보호 중 마찰·바람·흡입을 건너뛰며 포털과 두 종류의 발사대는 사용할 수 있다.
+호스트는 피해자별로 직전 득점자와 틱을 보관한다. `Combos`가 켜지면 설정한 시간(기본 90틱) 안에 같은 설치자가 다른 장치로 얻은 점수에 `ScoreRules.Combo`를 더하고 `HitCap`으로 제한한다. 낙하·용암 복귀는 연쇄를 끊고 기본 60틱간 `ProtectedUntil`로 추가 공격을 차단한다. 호스트와 예측 모터는 복귀 보호 중 마찰·바람·흡입을 건너뛰며 포털과 두 종류의 발사대는 사용할 수 있다.
 
-`ShortFinish`는 첫 완주에서만 기존 마감과 현재 시각 + 90초 중 빠른 쪽을 쓴다. 결과가 발생한 틱에 호스트가 남은 시간을 포함한 스냅샷을 보낸다. 마지막 1분 동안 호스트와 예측 모터는 방 시계의 `BoostActive`를 읽는다. `PlayerMotor`의 목표 속도와 점프 높이에만 배율을 적용하므로 프리팹, 발판의 발사력과 넉백은 바뀌지 않는다.
+`ShortFinish`는 첫 완주에서만 기존 마감과 현재 시각에 `MatchOptions.FinishLimit(Layout)`을 더한 시각 중 빠른 쪽을 쓴다. 자동 모드는 시작·결승의 가로 거리와 높이 차에서 90~180초를 추정한다. `FinishSeconds`, `RecoverySeconds`, `ComboSeconds`는 명단에서 각각 1바이트로 전달하고 수신 시 허용 범위와 간격을 검증한다. 결과가 발생한 틱에 호스트가 남은 시간을 포함한 스냅샷을 보낸다. 마지막 1분 동안 호스트와 예측 모터는 방 시계의 `BoostActive`를 읽는다. `PlayerMotor`의 목표 속도와 점프 높이에만 배율을 적용하므로 프리팹, 발판의 발사력과 넉백은 바뀌지 않는다.
 
 완주·탈락자의 입력은 무시하고 LocalMultiplayer가 남은 로봇의 표시 위치로 관전 카메라를 옮긴다. 전원 판정 완료 또는 시간 초과 시 ScoreRules.Settle이 라운드 시작 전 점수를 기준으로 계산한다. RoomSession.SpectatorTarget은 달리는 슬롯만 순환한다. 대상이 바뀌거나 순간이동하면 카메라를 새 위치에 맞춘다. 호스트가 누적 점수 내림차순과 슬롯 오름차순으로 순위를 정하고 Standings와 각 슬롯의 점수, 탈락 근거를 전송한다. RoundResult와 FinalResult 명단에만 TimedOut과 ScoreBreakdown 여섯 항목을 추가한다. RoundScore는 항목 합계다. MatchHud가 결과를 보여준다. Rematch는 같은 연결로 새 게임을 열고 ReturnToLobby는 준비 상태까지 초기화한다.
 
@@ -140,11 +142,17 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ### 인터넷 전송
 
 - `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
-- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 새 조각을 해석하지 못하는 클라이언트의 접속을 방지하기 위해 프로토콜 0x57501100만 받는다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 새 조각을 해석하지 못하는 클라이언트의 접속을 방지하기 위해 프로토콜 0x57501200만 받는다.
 - RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
 - Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
 - LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
 - 대기실과 세션 상태는 호스트가 관리한다. 별도 Lobby 서비스, 외부 매칭 서버, 호스트 이전, Steamworks 의존성은 없다. 접속 취소 또는 연습 복귀 시 늦게 도착한 연결을 폐기한다. 프로토콜은 클라이언트가 위치·점수·판정을 지정하지 못하게 한다.
+
+### 대전 기록과 연결 관찰
+
+- `RoomReport`는 방장만 생성한다. 설치 시작 시 지급액, 승인 시 비용, 출발 시 인원, 순위 확정·복귀 시 시각과 횟수, `RecordHit`에서 중복 검사와 상한 적용 후 타격 수와 실지급 점수를 기록한다. 추격 시간으로 마감이 달라져도 첫·마지막 완주 시각은 호스트 경과 시간으로 유지한다. `ReportHud`가 최종 화면에서만 표를 만든다. 재경기·대기실 복귀·퇴장으로 초기화한다.
+- `RoomTiming`은 참가자 입력 순번을 최근 120개까지 기록하고 새 확인 순번당 한 번씩 평균을 낸다. 스냅샷 수신 간격과 예측 재실행 전후 최대 거리도 대전별 라운드 단위로 갱신한다. 추가 패킷은 보내지 않는다.
+- 수동 Relay CI에서만 `LiveRelayTests.cs`를 테스트 어셈블리에 넣는다. 방장은 실제 게임 인증 경로를 사용하고 참가자는 별도 `IUnityServices`와 익명 프로필로 인증한다. 같은 에디터 안에서 서로 다른 전송 드라이버가 실제 Relay를 거친다. 일반 전송 검사는 승인과 정산을 확인한다. 지연 주행 검사는 접속 전 양쪽 송신에 지연·변동·손실을 설정하고 실제 두 캐릭터를 30Hz로 진행하며 종료 시 설정을 되돌린다. `TcpCourseMatchTests`에서는 네 코스의 동작을 독립적으로 재현한다.
 
 ## Phase 7 · 로컬 연출과 메뉴
 
@@ -155,7 +163,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 
 ## Phase 8 · 패킷과 플랫폼
 
-- `RoomSnapshot`은 프로토콜 `0x57501100`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- `RoomSnapshot`은 프로토콜 `0x57501200`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
 - 주자마다 타격 점수 2바이트, 체크포인트 순번+1(없으면 0) 1바이트, 복귀 보호 종료 틱 2바이트, 매달림 타이머 유무와 공중 도약 사용 여부 1바이트를 기록한다. 타이머가 0이 아닐 때만 실수 4바이트를 더 보낸다. 주자 1명당 28~101바이트다. 장치 560개가 전부 발동하고 모든 주자 필드를 넣은 보수적 크기는 13 + 70 + 560 × 4 + 16 × 101 = 3,939바이트다. 방 버전이 다른 상대는 최초 연결에서 거절한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. 향후 Steam 초대도 이 메서드에 넘길 수 있다. Steamworks SDK와 앱 ID 의존성은 없다.
 - `Tools/RoomSmoke.cs`, `DeviceSmoke.cs`, `MatchSmoke.cs`, `CreditSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
