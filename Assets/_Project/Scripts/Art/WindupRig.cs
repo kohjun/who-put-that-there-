@@ -97,14 +97,16 @@ namespace WhoPutThatThere
             {
                 if (!part.TryGetComponent<MeshFilter>(out var filter) || !filter.sharedMesh ||
                     !(filter.sharedMesh.name is "Sphere" or "Cylinder" or "Cube") ||
-                    !part.sharedMaterial || !part.sharedMaterial.name.StartsWith("Toy_", System.StringComparison.Ordinal))
+                    !part.sharedMaterial) return null;
+                var name = part.sharedMaterial.name;
+                if (!string.IsNullOrEmpty(name) && !name.StartsWith("Toy_", System.StringComparison.Ordinal))
                     return null;
             }
             var data = Resources.Load<WindupSkin>(WindupSkin.Resource);
             if (!data || !data.Ready) return null;
             var previous = Joint(body, "LegacyModel", Vector3.zero);
             previous.gameObject.SetActive(false);
-            while (body.childCount > 1) body.GetChild(0).SetParent(previous, false);
+            for (int i = body.childCount - 2; i >= 0; i--) body.GetChild(i).SetParent(previous, false);
             return Install(visual, motor, data);
         }
 

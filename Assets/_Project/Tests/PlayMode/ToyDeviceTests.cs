@@ -81,6 +81,17 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(DeviceKind.Mine, "Cross")]
+        [TestCase(DeviceKind.ElectricFloor, "Spark")]
+        public void CrossingMarksHaveTwoDistinctHeights(DeviceKind kind, string shape)
+        {
+            var view = Spawn(kind);
+            var heights = new HashSet<float>();
+            foreach (var part in view.GetComponentsInChildren<MeshFilter>(true))
+                if (part.name == shape) heights.Add(part.transform.localPosition.y);
+            Assert.That(heights.Count, Is.EqualTo(2));
+        }
+
         [TestCase(DeviceKind.MovingPlatform)]
         [TestCase(DeviceKind.MovingWall)]
         public void PlacementMarkChangesShapeAndIncludesTravel(DeviceKind kind)

@@ -43,6 +43,7 @@ namespace WhoPutThatThere
                 switch (filter.sharedMesh.name)
                 {
                     case "Cube":
+                        LiftMark(kind, filter.transform);
                         if (!roundedBox)
                         {
                             var mould = new ToyMould();
@@ -124,6 +125,14 @@ namespace WhoPutThatThere
                 case DeviceKind.BlackHole: return body.Find("Spiral");
                 default: return body;
             }
+        }
+
+        // X와 번개의 교차부에서 같은 높이의 두 면이 번갈아 그려지는 것을 막는다.
+        private static void LiftMark(DeviceKind kind, Transform part)
+        {
+            bool cross = kind == DeviceKind.Mine && part.name == "Cross" && part.localRotation.y > 0;
+            bool spark = kind == DeviceKind.ElectricFloor && part.name == "Spark" && part.localPosition.z == 0;
+            if (cross || spark) part.localPosition += Vector3.up * .006f;
         }
 
         private static Material Palette(Material seed)

@@ -70,9 +70,10 @@ namespace WhoPutThatThere.Tests
                 model.SetOutfit(i);
                 Assert.That(eyes.sharedMesh, Is.SameAs(rig.Skin.eyes[RoomOutfit.Eyes(i)]));
                 Assert.That(hat.gameObject.activeSelf, Is.EqualTo(RoomOutfit.Head(i) != 0));
-                Assert.That(hat.sharedMesh, Is.SameAs(rig.Skin.hats[RoomOutfit.Head(i)]));
+                // 직렬화된 빈 메시 슬롯은 Unity의 null 비교를 사용한다.
+                Assert.That(hat.sharedMesh == rig.Skin.hats[RoomOutfit.Head(i)], Is.True, "머리 장식 " + i);
                 Assert.That(badge.gameObject.activeSelf, Is.EqualTo(RoomOutfit.Suit(i) != 0));
-                Assert.That(badge.sharedMesh, Is.SameAs(rig.Skin.patches[RoomOutfit.Suit(i)]));
+                Assert.That(badge.sharedMesh == rig.Skin.patches[RoomOutfit.Suit(i)], Is.True, "작업복 " + i);
             }
             model.SetOutfit(255);
             Assert.That(model.Outfit, Is.EqualTo(35));
@@ -111,6 +112,65 @@ namespace WhoPutThatThere.Tests
             model.Animate(Step);
             Assert.That(Quaternion.Angle(wrist.localRotation, Quaternion.identity), Is.LessThan(.05f));
             Assert.That(Quaternion.Angle(knee.localRotation, Quaternion.identity), Is.LessThan(.05f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StockModelCanUpgradeInMemoryWithoutReplacingCustomParts(bool custom)
+        {
+            // 재현용 최소 계층. 기존 프리팹과 생성된 머티리얼은 수정하지 않는다.
+            var sample = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            sample.transform.SetParent(runner.transform, false);
+            sample.SetActive(false);
+            var sphere = sample.GetComponent<MeshFilter>().sharedMesh;
+            var paint = AssetDatabase.LoadAssetAtPath<Material>("Assets/_Project/Materials/Toy_23345A.mat");
+            Assert.That(paint, Is.Not.Null);
+            var body = new GameObject("WindupRunner");
+            body.SetActive(false);
+            body.transform.SetParent(runner.transform, false);
+            var legacy = body.AddComponent<RunnerVisual>();
+            Transform Add(Transform parent, string name, bool part = false)
+            {
+                var t = new GameObject(name).transform;
+                t.SetParent(parent, false);
+                if (part)
+                {
+                    t.gameObject.AddComponent<MeshFilter>().sharedMesh = sphere;
+                    t.gameObject.AddComponent<MeshRenderer>().sharedMaterial = paint;
+                }
+                return t;
+            }
+            var head = Add(body.transform, "Head");
+            var visor = Add(head, "Visor", true);
+            visor.localScale = new Vector3(.758f, .457f, .275f);
+            Add(head, "Crest", true);
+            var hat = Add(head, "HardHat", true);
+            if (custom) hat.GetComponent<MeshFilter>().sharedMesh = rig.Skin.mark;
+            Add(body.transform, "Indicator", true);
+            Add(body.transform, "Overalls", true);
+            var limbs = new Transform[4];
+            for (int i = 0; i < 4; i++)
+            {
+                limbs[i] = Add(body.transform, rig.Skin.joints[i + 3]);
+                Add(limbs[i], i < 2 ? "Mitten" : "Sole", true);
+            }
+            for (int i = 9; i < 34; i++) Add(body.transform, "Panel", true);
+            legacy.Configure(runner, head, Add(head, "Eyes"), Add(body.transform, "WindupKey"),
+                limbs[0], limbs[1], limbs[2], limbs[3], new Renderer[] { hat.GetComponent<Renderer>() });
+            body.SetActive(true);
+            if (custom)
+            {
+                Assert.That(body.GetComponent<WindupRig>(), Is.Null);
+                Assert.That(hat.gameObject.activeInHierarchy, Is.True);
+                Assert.That(hat.GetComponent<MeshFilter>().sharedMesh, Is.SameAs(rig.Skin.mark));
+            }
+            else
+            {
+                Assert.That(body.GetComponent<WindupRig>().Valid(), Is.True);
+                Assert.That(head.gameObject.activeInHierarchy, Is.False);
+                Assert.That(body.transform.Find("Head/SignalBeacon"), Is.Not.Null);
+                Assert.That(body.transform.Find("LegacyModel/Head"), Is.SameAs(head));
+            }
         }
 
         [Test]

@@ -25,9 +25,13 @@ namespace WhoPutThatThere
         internal static RunnerSignal Attach(Transform body, Transform head)
         {
             // 교체 모델, 사용자가 이름을 바꾼 부품은 그대로 둔다.
-            if (!head || body.name != "WindupRunner") return null;
+            if (!head) return null;
             var socket = head.Find("SignalBeacon");
             var stars = body.Find("StunSparks");
+            // 모델만 복제하는 꾸미기 화면은 이름에 (Clone)이 붙는다.
+            // 새 파츠를 만들지 않고 이 리그에 이미 있는 신호와 기절 별만 다시 연결한다.
+            if (body.name != "WindupRunner" &&
+                (!socket || !stars || !body.TryGetComponent<WindupRig>(out _))) return null;
             if (!socket && !stars)
             {
                 var visor = head.Find("Visor");
