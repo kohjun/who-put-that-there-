@@ -14,12 +14,13 @@ namespace WhoPutThatThere
         public int AverageMs => Samples == 0 ? 0 : (int)Math.Round(total * 1000 / Samples);
         public int MaxGapMs { get; private set; }
         public int MaxCorrectionCm { get; private set; }
+        public int MaxVisualStepCm { get; private set; }
 
         internal void Reset()
         {
             lastSnapshot = -1;
             total = 0;
-            Samples = lastAck = latest = MaxGapMs = MaxCorrectionCm = 0;
+            Samples = lastAck = latest = MaxGapMs = MaxCorrectionCm = MaxVisualStepCm = 0;
         }
 
         internal void Input(int sequence, double now)
@@ -40,7 +41,10 @@ namespace WhoPutThatThere
             Samples++;
         }
 
-        internal void Correction(float metres) =>
+        internal void Correction(float metres, float visualStep)
+        {
             MaxCorrectionCm = Math.Max(MaxCorrectionCm, (int)Math.Round(metres * 100));
+            MaxVisualStepCm = Math.Max(MaxVisualStepCm, (int)Math.Round(visualStep * 100));
+        }
     }
 }

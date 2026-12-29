@@ -15,6 +15,7 @@ namespace WhoPutThatThere
         private readonly RaceCourse course;
         private readonly CourseDevices devices;
         private int predictedTick;
+        private RunnerCorrection correction;
         private readonly PlayerMotor[] runners = new PlayerMotor[RoomSession.Capacity];
         private readonly Transform[] presentation = new Transform[RoomSession.Capacity];
         private readonly int[] respawns = new int[RoomSession.Capacity];
@@ -75,6 +76,12 @@ namespace WhoPutThatThere
                 }
             }
             Object.Destroy(staging);
+            // 복제 완료 후 설치한다. 나중 순번 원격 캐릭터로 로컬 표시 기준점이 복사되지 않는다.
+            if (!room.IsHost && room.IsMatch)
+            {
+                correction = new RunnerCorrection(localRunner);
+                presentation[local] = correction.Root;
+            }
         }
 
         public PlayerMotor Runner(int slot) => runners[slot];
@@ -135,9 +142,17 @@ namespace WhoPutThatThere
                     }
                     if (member.Done) predictions.Clear();
                     foreach (var pending in predictions) Predict(pending);
+                    if (correction != null)
+                    {
+                        if (newRelocations > 0 || member.Done || room.Timing.Samples == 0) correction.Snap();
+                        else
+                        {
+                            float distance = Vector3.Distance(predicted, motor.transform.position);
+                            float visible = correction.Reconcile(predicted);
+                            room.Timing.Correction(distance, visible);
+                        }
+                    }
                     if (newRelocations > 0) LocalRespawned?.Invoke();
-                    else if (room.IsMatch && !member.Done && room.Timing.Samples > 0)
-                        room.Timing.Correction(Vector3.Distance(predicted, motor.transform.position));
                 }
                 else
                 {
@@ -166,6 +181,7 @@ namespace WhoPutThatThere
                 return;
             }
             if (lastSnapshot == 0) return;
+            correction?.Advance(delta);
             blendAge += delta;
             float t = Mathf.Clamp01(blendAge / BlendTime);
             for (int i = 0; i < runners.Length; i++)
@@ -298,6 +314,9 @@ namespace WhoPutThatThere
 
         public void Dispose()
         {
+            correction?.Dispose();
+            correction = null;
+            presentation[local] = null;
             devices.Dispose();
             if (runners[local])
             {

@@ -16,6 +16,14 @@ namespace WhoPutThatThere
         [SerializeField] private Transform rightLeg;
         [SerializeField] private Renderer[] suitPanels;
 
+        [Header("참가자 위치 보정")]
+        [Tooltip("호스트 판정과 캐릭터 표시 사이의 최대 거리(m). 0이면 즉시 맞춘다.")]
+        [SerializeField, Range(0f, 1f)] private float correctionLimit = .85f;
+        [Tooltip("남은 위치 차이를 약 37%로 줄이는 시간(초)")]
+        [SerializeField, Range(.01f, .1f)] private float correctionTime = .05f;
+        internal float CorrectionLimit => correctionLimit;
+        internal float CorrectionTime => correctionTime;
+
         [Header("동작 연출")]
         [SerializeField, Min(.1f)] private float strideLength = 2.65f;
         [SerializeField, Min(1f)] private float poseResponse = 19f;

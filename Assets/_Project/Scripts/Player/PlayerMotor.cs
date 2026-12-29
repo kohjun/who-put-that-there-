@@ -68,6 +68,7 @@ namespace WhoPutThatThere
         [SerializeField, Min(0f)] private float recoveryGroundBraking = 28f;
 
         public Vector3 Velocity { get; private set; }
+        internal int GroundMask => groundLayers;
         public Vector3 Center => transform.TransformPoint(controller.center);
         public bool IsGrounded { get; private set; }
         public bool IsDiving => diveLeft > 0f;

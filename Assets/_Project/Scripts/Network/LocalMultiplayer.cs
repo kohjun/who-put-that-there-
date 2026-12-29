@@ -282,6 +282,7 @@ namespace WhoPutThatThere
                 race = new NetworkRace(Room, solo.Course, solo.Runner, construction);
                 construction = null; // 이후에는 레이스가 장치를 관리한다.
                 race.LocalRespawned += Snap;
+                if (!Room.IsHost && Room.IsMatch) view.Configure(Runner(Room.LocalSlot));
                 Snap();
                 controls.MovementEnabled = false;
                 controls.enabled = true;

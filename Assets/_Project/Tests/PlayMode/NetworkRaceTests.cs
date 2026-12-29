@@ -239,6 +239,80 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LocalModelCatchesUpWithoutMovingTheCapsuleOrCrossingWalls()
+        {
+            var motor = clientWorld.Runner(1);
+            var visual = motor.GetComponentInChildren<RunnerVisual>();
+            var parent = visual.transform.parent;
+            int sibling = visual.transform.GetSiblingIndex();
+            var at = motor.transform.position;
+            using (var follow = new RunnerCorrection(motor))
+            {
+                float visible = follow.Reconcile(at + Vector3.forward * .6f);
+                Assert.That(visible, Is.LessThan(.001f));
+                Assert.That(motor.transform.position, Is.EqualTo(at), "표시 보정은 캡슐에 영향을 주지 않는다.");
+                motor.transform.rotation = Quaternion.Euler(0, 90, 0);
+                follow.Advance(.05f);
+                var gap = follow.Root.position - at;
+                Assert.That(gap.x, Is.EqualTo(0).Within(.001f));
+                Assert.That(gap.z, Is.EqualTo(.6f / Mathf.Exp(1)).Within(.001f));
+                follow.Advance(.3f);
+                Assert.That(follow.Root.localPosition, Is.EqualTo(Vector3.zero));
+                Assert.That(follow.Reconcile(at + Vector3.right * 2.87f), Is.EqualTo(2.02f).Within(.001f));
+                follow.Snap();
+                Assert.That(follow.Root.position, Is.EqualTo(at));
+                var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                wall.transform.SetParent(stage.transform, true);
+                wall.transform.position = motor.Center + Vector3.right * .65f;
+                wall.transform.localScale = new Vector3(.1f, 3, 3);
+                Physics.SyncTransforms();
+                Assert.That(follow.Reconcile(at + Vector3.right * .8f), Is.EqualTo(.8f).Within(.001f));
+                Assert.That(follow.Root.position, Is.EqualTo(at), "벽 너머로 모델을 보내면 안 된다.");
+            }
+            Assert.That(visual.transform.parent, Is.SameAs(parent));
+            Assert.That(visual.transform.GetSiblingIndex(), Is.EqualTo(sibling));
+        }
+
+        [Test]
+        public void MatchSnapshotSmoothsOnlyLocalDisplayAndClearsOffsetOnRespawnAndWarp()
+        {
+            host.ReturnToLobby();
+            PollUntil(() => client.State == RoomState.Lobby);
+            StartRound(true);
+            var motor = clientWorld.Runner(1);
+            clientWorld.Dispose();
+            clientWorld = new NetworkRace(client, course, motor);
+            host.Poll(RoomSession.CountdownDuration);
+            PollUntil(() => client.State == RoomState.Racing);
+            var display = clientWorld.DisplayRoot(1);
+            Assert.That(display, Is.Not.SameAs(motor.transform));
+            var at = motor.transform.position;
+            clientWorld.Simulate(default, false);
+            PollUntil(() => host.Players[1].Consume().Sequence == 1);
+            void Send(int tick, float offset, bool fall = false)
+            {
+                var pose = motor.CapturePose();
+                pose.Position = PlayerMotor.ToNumerics(at + Vector3.right * offset);
+                host.SetResult(1, pose, fall, false, false, tick);
+                host.Publish(tick);
+                PollUntil(() => client.SnapshotTick == tick);
+                clientWorld.Synchronize();
+            }
+            Send(2, .5f);
+            Assert.That(Vector3.Distance(display.position, at), Is.LessThan(.1f));
+            Assert.That(motor.transform.position.x, Is.EqualTo(at.x + .5f).Within(.001f));
+            Assert.That(client.Timing.MaxCorrectionCm, Is.GreaterThanOrEqualTo(50));
+            Assert.That(client.Timing.MaxVisualStepCm, Is.Zero);
+            Send(4, 0, true);
+            Assert.That(display.position, Is.EqualTo(at));
+            Send(6, .5f);
+            host.Players[1].Warps++;
+            Send(8, 2);
+            Assert.That(display.position, Is.EqualTo(motor.transform.position));
+            Assert.That(client.Timing.MaxCorrectionCm, Is.LessThan(60));
+        }
+
+        [Test]
         public void LeavingWithInactiveModelStillReleasesRemoteRunners()
         {
             var local = clientWorld.Runner(1);

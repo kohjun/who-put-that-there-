@@ -48,7 +48,7 @@ def play_samples(path):
         r"30Hz 입력 주행 방장 [0-9.,]+초, 참가자 [0-9.,]+초, 복귀 [0-9]+회|"
         r"Relay [|] [1-3]라운드 [|] 입력 확인 평균 [0-9]+ms [|] 최대 수신 간격 [0-9]+ms|"
         r"Relay 주행 [|] [1-3]라운드 [|] 완주 [0-9.,]+초 [0-9.,]+초 [|] 복귀 [0-9]+회 [|] "
-        r"확인 [0-9]+건 평균 [0-9]+ms [|] 최대 수신 간격 [0-9]+ms [|] 최대 보정 [0-9]+cm)"
+        r"확인 [0-9]+건 평균 [0-9]+ms [|] 최대 수신 간격 [0-9]+ms [|] 최대 보정 [0-9]+cm [|] 즉시 표시 [0-9]+cm)"
     )
     for output in ET.parse(path).findall(".//test-case[@result='Passed']/output"):
         yield from pattern.findall(output.text or "")

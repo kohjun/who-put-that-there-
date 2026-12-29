@@ -165,16 +165,17 @@ namespace WhoPutThatThere.Tests
             timing.Input(122, 2.0);
             timing.Snapshot(2, 2.1);
             timing.Snapshot(122, 2.2);
-            timing.Correction(.31f);
-            timing.Correction(.02f);
+            timing.Correction(.31f, .02f);
+            timing.Correction(.02f, 0);
             Assert.That(timing.Samples, Is.EqualTo(2));
             Assert.That(timing.AverageMs, Is.EqualTo(160));
             Assert.That(timing.MaxGapMs, Is.EqualTo(800));
             Assert.That(timing.MaxCorrectionCm, Is.EqualTo(31));
+            Assert.That(timing.MaxVisualStepCm, Is.EqualTo(2));
             timing.Reset();
             timing.Snapshot(122, 3);
             Assert.That(timing.Samples, Is.Zero);
-            Assert.That(timing.MaxGapMs + timing.MaxCorrectionCm + timing.AverageMs, Is.Zero);
+            Assert.That(timing.MaxGapMs + timing.MaxCorrectionCm + timing.MaxVisualStepCm + timing.AverageMs, Is.Zero);
         }
 
         [Test]
