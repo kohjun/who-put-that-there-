@@ -83,3 +83,9 @@
 - 종류별 상한은 설치 코인 대전에서 설치자·상대·종류별로 계산한다. 복귀와 새 라운드의 차이, 총 상한과 반복 제한 통계, 카드 방식도 시험한다.
 - 장치 판정 범위를 바꾸면 DeviceGrid의 이동 경로·높이·반경, 셀 경계, 긴 이동 시 전체 검색과 판정 순서를 확인한다. 순수 연산 측정은 `bash Tools/RunLogicTests.sh --measure-devices`로 재현한다.
 - Steam은 선택 기능이다. 에디터·기본 UGS·로컬에 SDK를 요구하지 않는다. Steam 파트너 인증 정보와 개발용 앱 파일은 커밋하지 않는다. `python3 -B -m unittest Tools.CI.test_steam`은 모의 파일만 사용한다. 업로드·공개·결제는 소유자 승인 없이 실행하지 않는다.
+
+## 0.21.0~0.23.0 로봇과 장치 연출
+
+- `Tools/Art/Direction/WindupStudy.blend`에서 `Tools/Art/ExportWindup.py`를 거쳐 `Models/Windup.bytes`를 생성한다. 변경 시 `python3 -B -m unittest Tools.CI.test_windup`과 Unity의 Setup, Validate, WindupRigTests를 실행한다. 관절 순서, 피벗과 부품 바인딩, 두 LOD의 작업복 색을 같이 확인한다.
+- 꾸미기는 `RoomOutfit`의 36가지 조합을 입장 요청과 명단에서만 교환한다. 미리보기는 실시간 모터와 분리한다. 구버전 거부, 참가·재경기·취소와 16명 명단 크기를 시험한다.
+- 새 장치는 `ToyDeviceDesign`과 `DeviceStrokes`까지 함께 갱신한다. 이미 배치한 장치와 미리보기, 연출의 가시 범위와 호스트 판정을 구분한다. 화면 연출에 득점과 충돌 판정을 의존시키지 않는다. 자동 생성 모델 외의 변경과 커스텀 모델 보호 설정을 존중한다.

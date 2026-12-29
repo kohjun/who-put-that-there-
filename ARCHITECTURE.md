@@ -13,6 +13,14 @@
 
 `CharacterBuilder`가 캡슐 아래의 별도 시각 모델을 만들고 `SkyFactoryBuilder`가 구역별 발판과 배경을 만든다. `RaceCourse`가 출발 Transform, 결승 BoxCollider, 추락 높이를 보관한다. 생성한 SkyFactory 씬은 프리팹 두 개, 로컬 입력, 메인 카메라와 AudioListener, 방향광, SoloTrial과 HUD를 연결한다. 빌드 목록에 씬을 등록하고 `ProjectValidator`가 필수 연결, URP, 폰트와 입력 모드를 검사한다. 재실행 시 기존 파일을 그대로 사용한다. 새 URP 렌더러에 패키지의 PostProcessData와 기본 리소스를 연결한다. 기존 파이프라인은 기본 렌더러 인덱스와 참조를 검사한다. Setup은 씬을 만들기 전에 플레이어와 맵 프리팹을 확인한다. 씬의 SoloTrial과 TrialHud는 같은 오브젝트에 있어야 한다. 장치 표식은 자신의 프리팹 안에 있어야 하며 발판 충돌체는 확정된 복제본이 생성한다.
 
+## 태엽 로봇과 장치 표시
+
+- **모델 변환을 맡은** `Tools/Art/ExportWindup.py`는 Blender 원본의 주황 로봇을 중립 자세로 펴고 좌표·법선·삼각형 순서를 Unity로 변환한다. `Models/Windup.bytes`에 WPT1 헤더, 15개 관절과 15개 메시를 저장한다. `WindupBaker.Ensure`가 Setup 때 바인드 포즈와 메시, 12색 팔레트와 재질을 `ScriptableObjects/Resources/Windup023.asset` 하나에 저장한다. 원본 해시나 참조가 다르면 기존 파일을 덮어쓰지 않고 오류를 알린다.
+- **관절 동작을 담당하는** `WindupRig`의 몸통·머리·태엽과 좌우 어깨·팔꿈치·손목·엉덩이·무릎·발목은 같은 관절 계층을 공유한다. 각 기계 부품이 휘지 않도록 정점마다 한 관절에 가중치 1을 준다. 본체와 작업복은 화면 높이 비율 11.5%를 기준으로 9,718 / 3,826 삼각형을 사용한다. 바이저·표정·배지·안테나 및 선택 장식은 별도다. `RunnerVisual`이 보폭과 충격을 계산하고 `ImpactRig`에서 받은 물리 회전에 손발의 회복 동작을 더한다. 발바닥 기준점은 접지 보정에만 쓰며 콜라이더를 추가하지 않는다.
+- **꾸미기 화면** `OutfitMenu`에서 임시 선택을 유지하고 `OutfitPreview`가 모터 없는 복제본과 전용 렌더 텍스처를 소유한다. 저장한 `WhoPutThatThere.Outfit`을 `SoloTrial`이 읽는다. `RoomOutfit`은 머리 + 4 × (눈 + 3 × 무늬)를 0~35 범위 1바이트로 검증한다. `Hello`와 명단에서만 전송한다. 호스트의 중복 색상 조정과 독립적이며 `NetworkRace`는 두 LOD의 작업복 색과 장식을 따로 적용한다. 자세 스냅샷 크기는 유지한다.
+- **장치 외형**은 `DeviceView.Spawn`이 생성한 복제본에 `ToyDeviceShell`이 둥근 금형과 `ToyDeviceDesign`의 종별 장식을 붙인다. 같은 종류끼리 메시를 공유한다. 예고·붕괴·회전은 기존 축을 따르며 설치 외곽선은 `ToyPlacementGuide`에서 교체한다.
+- **시각 효과**는 `RacePresentation → DeviceSignals → DeviceStrokes → SignalMesh` 순으로 그린다. 반복 궤적은 표시 틱, 접촉은 호스트가 확정한 장치와 틱, 지뢰·용암·가짜 바닥은 장치 발동 기록을 쓴다. 주자별 접촉 두 건을 보관하며 재수신을 무시한다. 보호와 접촉부터 그리고 카메라 주변 28m 내 장치 최대 48개의 반복 연출을 추가한다. URP 투명 메시의 한도는 사각형 2,048개다. 이 한도는 충돌 판정 수에 영향을 주지 않는다.
+
 ## 혼자 연습의 한 프레임
 
 1. `LocalPlayerInput`이 키보드와 마우스를 읽어 `RaceCamera.Look`의 수평각 기준으로 월드 방향을 계산한다. 점프와 다이빙은 누른 순간만 `PlayerCommand`에 담는다.
@@ -155,7 +163,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ### 인터넷 전송
 
 - `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
-- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 새 조각을 해석하지 못하는 클라이언트의 접속을 방지하기 위해 프로토콜 0x57501200만 받는다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 새 조각을 해석하지 못하는 클라이언트의 접속을 방지하기 위해 프로토콜 0x57501300만 받는다.
 - RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
 - Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
 - LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
@@ -176,11 +184,11 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 - `RunnerMotion`은 점프·추가 도약·회복 전환을 한 번만 적용하고, `RunnerVisual`이 몸통·무릎·태엽과 안테나의 잔진동을 조절한다. `ImpactRig`는 연속 피격 때 직전 관절 각속도의 32%를 잇는다. 게임 판정용 속도는 바꾸지 않는다.
 - `CharacterBuilder`와 `RunnerVisual.Awake`가 같은 `RunnerSignal.Attach`를 쓴다. 기본 로봇의 기존 구형 메시와 재질을 공유한다. 장식이 있는 복제본에는 기존 부품을 다시 연결한다. 구형 프리팹은 실행 인스턴스에서만 조립하며 필요한 부품이 없는 교체 모델에는 붙이지 않는다.
 - `WindupBadge`는 타이틀의 비정지 시간으로 움직인다. `TrialHud`는 결승 판정까지 진행률을 99%로 제한하고 `RecoveryStatus`는 서버의 경기 번호와 참가자별 스냅샷에서 복귀 위치·높이·보호 시간을 구한다. 두 UI 모두 점수, 권한과 패킷 형식을 바꾸지 않는다.
-- `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 96개 슬롯과 동적 메시를 재사용한다. `RaceAudio`는 `EffectSamples`로 32kHz 모노 클립 12개를 만들어 둔다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
+- `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 이동 48칸과 완주 색종이 80칸, 동적 메시를 재사용한다. `RaceAudio`는 `EffectSamples`로 32kHz 모노 클립 12개를 만들어 둔다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
 
 ## Phase 8 · 패킷과 플랫폼
 
-- `RoomSnapshot`은 프로토콜 `0x57501200`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- `RoomSnapshot`은 프로토콜 `0x57501300`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
 - 주자마다 타격 점수 2바이트, 체크포인트 순번+1(없으면 0) 1바이트, 복귀 보호 종료 틱 2바이트, 매달림 타이머 유무와 공중 도약 사용 여부 1바이트를 기록한다. 타이머가 0이 아닐 때만 실수 4바이트를 더 보낸다. 주자 1명당 28~101바이트다. 장치 560개가 전부 발동하고 모든 주자 필드를 넣은 보수적 크기는 13 + 70 + 560 × 4 + 16 × 101 = 3,939바이트다. 방 버전이 다른 상대는 최초 연결에서 거절한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. Steam 초대도 같은 메서드로 전달한다.
 - `Tools/RoomSmoke.cs`, `DeviceSmoke.cs`, `MatchSmoke.cs`, `CreditSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
