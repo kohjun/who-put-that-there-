@@ -166,10 +166,11 @@ jobs:
           python3 - <<'PY'
           import xml.etree.ElementTree as ET
           root = ET.parse('TestResults/Unity/playmode-results.xml')
-          if len(root.findall(".//test-case[@name='TwoProfilesCompleteRelayMatch'][@result='Passed']")) != 1:
-              raise SystemExit("실제 Relay 대전 통과 기록이 없습니다.")
+          for test in ("TwoProfilesCompleteRelayMatch", "DriveRelayWithDelayAndLoss"):
+              if len(root.findall(f".//test-case[@name='{test}'][@result='Passed']")) != 1:
+                  raise SystemExit(f"실제 Relay 대전 통과 기록이 없습니다. {test}")
           PY
-          echo "::notice::UGS 익명 인증 2명, Relay DTLS 방 개설·참가, 3라운드 동기화와 재경기 통과"
+          echo "::notice::UGS 익명 인증 2명, Relay DTLS 방 개설·참가, 3라운드 동기화·지연 물리 주행·재경기 통과"
       - name: Unity 결과 XML 보관
         if: "!cancelled() && steps.tests.outcome != 'skipped'"
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
