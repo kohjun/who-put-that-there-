@@ -140,6 +140,8 @@ namespace WhoPutThatThere.Tests
                 Assert.That(light, Is.Not.Null);
                 light.Tick(false);
                 Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
+                Assert.That(sun.intensity, Is.LessThan(1f));
+                Assert.That(RenderSettings.ambientSkyColor.maxColorComponent, Is.LessThan(.8f));
                 var original = RenderSettings.skybox.GetVector("_Zenith");
                 light.Tick(false, CourseTheme.Midnight);
                 Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(1f));

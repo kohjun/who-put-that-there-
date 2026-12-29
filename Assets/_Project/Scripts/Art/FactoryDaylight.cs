@@ -69,12 +69,15 @@ namespace WhoPutThatThere
             sky.SetVector("_Horizon", Read(horizon));
             sky.SetFloat("_Night", theme == CourseTheme.Midnight ? 1 : 0);
             sun.color = Read(sunTint);
-            sun.intensity = theme == CourseTheme.Midnight ? .95f : 1.22f;
+            // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
+            bool night = theme == CourseTheme.Midnight;
+            sun.intensity = night ? .78f : .70f;
             sun.shadowStrength = .76f;
             RenderSettings.ambientGroundColor = Read(reflected);
             bool factory = theme == CourseTheme.Sky;
-            RenderSettings.ambientSkyColor = factory ? new Color32(185, 220, 255, 255) :
+            Color ambient = factory ? new Color32(185, 220, 255, 255) :
                 Color.Lerp(Read(mid), Color.white, .38f);
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, night ? .85f : .61f);
             RenderSettings.ambientEquatorColor = factory ? new Color32(149, 188, 232, 255) :
                 Color.Lerp(Read(horizon), Read(top), .43f);
             RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) : Read(horizon);

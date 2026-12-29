@@ -214,7 +214,7 @@ namespace WhoPutThatThere.Tests
             {
                 float t = Mathf.SmoothStep(0, 1, f / 47f);
                 sky.Tick(f * Step, true);
-                View(new Vector3(-4 + 5 * t, 9 - 3 * t, 21 + 1.5f * t),
+                View(new Vector3(-5 + 2 * t, 9 - 3 * t, 21 + 1.5f * t),
                     new Vector3(0, .3f, 30), 55);
                 if (f < 36)
                 {
@@ -280,11 +280,12 @@ namespace WhoPutThatThere.Tests
                 Vector3 center = Vector3.Lerp(new Vector3(0, 1, 30),
                     runner.transform.position + Vector3.up, .63f);
                 float t = i / 55f;
-                View(center + new Vector3(4.3f - t * 2.4f, 2.1f, 5.1f), center, 41);
+                View(center + new Vector3(1.1f - t * 2.1f, 2.55f, 5.3f), center, 41);
                 signals.Tick(room, lens.transform, Step);
                 yield return null;
                 int age = hit < 0 ? -1 : i - hit;
-                string name = age == 0 ? "02_Contact" : age == 4 ? "02_Impact" : null;
+                string name = age == 0 ? "02_Contact" : age == 4 ? "02_Impact" :
+                    age == 10 ? "02_Knockback" : null;
                 Record("Impact", name, age.ToString(CultureInfo.InvariantCulture));
             }
             Assert.That(hit, Is.GreaterThanOrEqualTo(0), "회전 망치 피격 없음");
