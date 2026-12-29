@@ -8,9 +8,9 @@ namespace WhoPutThatThere
     {
         private readonly GameObject stage;
         private readonly RunnerVisual template;
-        private readonly RunnerVisual[] cast = new RunnerVisual[RoomSession.Capacity];
-        private readonly int[] paint = new int[RoomSession.Capacity];
-        private readonly int[] outfits = new int[RoomSession.Capacity];
+        private readonly RunnerVisual[] cast = new RunnerVisual[4];
+        private readonly int[] paint = new int[4];
+        private readonly int[] outfits = new int[4];
         private readonly Camera camera;
         private readonly RenderTexture image;
 
@@ -75,10 +75,10 @@ namespace WhoPutThatThere
                     outfits[n] = player.Outfit;
                 }
                 float x = (n + .5f - count * .5f) * span / count;
-                float height = result && rank == 0 ? .18f : 0;
-                float size = result ? Mathf.Min(1.05f, camera.orthographicSize * .76f)
-                    : Mathf.Min(.99f, camera.orthographicSize * .81f);
-                bot.transform.parent.SetLocalPositionAndRotation(new Vector3(x, -size + height, 5),
+                // 머리 장식과 승리 점프의 여백을 남기고 양옆 두 자리를 살짝 내린다.
+                float height = result && rank != 0 ? -.14f : 0;
+                float size = Mathf.Min(.99f, camera.orthographicSize * (result ? .69f : .75f));
+                bot.transform.parent.SetLocalPositionAndRotation(new Vector3(x, -1.12f * size + height, 5),
                     Quaternion.Euler(0, 180 + x * 5, 0));
                 bot.transform.parent.localScale = Vector3.one * size;
                 var gesture = room.Gesture(slot, out float age);

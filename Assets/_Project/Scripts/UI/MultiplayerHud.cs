@@ -50,7 +50,7 @@ namespace WhoPutThatThere
         private OutfitMenu outfit;
         private CourseShelf coursePicker;
         private MatchOptionsHud options;
-        private string matchSummary, matchModifiers, matchStart;
+        private string matchSummary, matchModifiers, matchStart, courseDetails;
         private MatchOptions displayed;
         private CourseLayout displayedCourse;
         private string courseWarning;
@@ -87,7 +87,6 @@ namespace WhoPutThatThere
             if (english != UiLanguage.English)
             {
                 english = UiLanguage.English;
-                match = new MatchHud(this, game);
                 lastPort = lastRaceCount = lastPlace = -1;
                 matchSummary = null;
             }
@@ -263,8 +262,8 @@ namespace WhoPutThatThere
             var steam = game.Steam;
             bool hasOffer = steam != null && (steam.Offered || steam.Busy);
             bool readInvite = hasOffer && Button(40, 343, 704, 40,
-                steam.Busy ? "Steam 초대 확인 중…" : "Steam 초대 확인   ·   참가 코드 가져오기", Mint, !steam.Busy);
-            if (!hasOffer) Text(40, 347, 704, 36, steam?.Notice ?? (!configured ? "로컬 빌드입니다. 인터넷 방에는 UGS 버전 ZIP이 필요합니다." :
+                steam.Busy ? UiLanguage.T("Steam 초대 확인 중…", "Checking Steam invite…") : UiLanguage.T("Steam 초대 확인   ·   참가 코드 가져오기", "Read Steam invite code"), Mint, !steam.Busy);
+            if (!hasOffer) Text(40, 347, 704, 36, steam?.Notice ?? (!configured ? UiLanguage.T("로컬 빌드입니다. 인터넷 방에는 UGS 버전 ZIP이 필요합니다.", "Online rooms need a ZIP with UGS configured.") :
                 online ? MatchText.Help : Copy.Help), 16, configured ? Muted : Gold);
             bool pasteNotice = online && Time.unscaledTime < pasteUntil;
             string warning = pasteNotice ? pasted ? MatchText.Pasted : MatchText.InvalidClipboard :
@@ -358,8 +357,6 @@ namespace WhoPutThatThere
             Panel(36, 110, 984, 48, Well, 13);
             Text(55, 110, 75, 48, UiLanguage.T("코스","Course"), 16, Muted, true);
             Text(129, 110, 396, 48, room.Layout?.Name ?? WorkshopText.Sky, 19, Gold, true);
-            Text(526, 110, 325, 48, room.Layout == null ? UiLanguage.T("기본 코스", "Standard course") : UiLanguage.English ? $"{room.Layout.Devices.Count} devices  ·  Auto share" :
-                $"사전 장치 {room.Layout.Devices.Count}개    ·    자동 공유", 16, Paper);
             bool choose = room.IsHost && Button(862, 114, 149, 38, UiLanguage.T("맵 선택","Pick map"), Mint);
             if (matchSummary == null || !room.Options.Equals(displayed) || displayedCourse != room.Layout)
             {
@@ -368,7 +365,11 @@ namespace WhoPutThatThere
                 matchSummary = MatchText.Summary(displayed);
                 matchModifiers = MatchText.Modifiers(displayed, displayedCourse);
                 matchStart = MatchText.Start(displayed.Rounds);
+                courseDetails = displayedCourse == null ? UiLanguage.T("기본 코스", "Standard course")
+                    : UiLanguage.English ? $"{displayedCourse.Devices.Count} preset devices    ·    Auto share"
+                    : $"사전 장치 {displayedCourse.Devices.Count}개    ·    자동 공유";
             }
+            Text(526, 110, 325, 48, courseDetails, 16, Paper);
             Panel(36, 164, 984, 48, Well, 13);
             Text(55, 164, 75, 48, UiLanguage.T("대전","Match"), 16, Muted, true);
             Text(129, 164, 728, 24, matchSummary, 16, Paper, true);
@@ -425,7 +426,7 @@ namespace WhoPutThatThere
             Text(36, 610, 383, 32, note, 16, copyNotice && copied ? Mint : Gold, true);
 
             bool invite = room.IsHost && room.IsOnline && steam != null &&
-                Button(428, 579, 183, 64, steam.Busy ? "초대 준비 중…" : "Steam 초대", Mint,
+                Button(428, 579, 183, 64, steam.Busy ? UiLanguage.T("초대 준비 중…", "Preparing invite…") : UiLanguage.T("Steam 초대", "Steam invite"), Mint,
                     !steam.Busy && room.Count < RoomSession.Capacity);
             bool quick = room.IsHost && !room.IsOnline &&
                 Button(428, 579, 183, 64, Copy.QuickPractice, Well, room.CanStart);

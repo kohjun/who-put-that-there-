@@ -205,7 +205,7 @@ namespace WhoPutThatThere
                 Text(508, 24, 489, 47, Copy.Choose, 22, Paper, true);
                 practice = Mode(81, Copy.Solo, Copy.SoloHint, Gold);
                 rooms = Mode(172, Copy.Multi, solo.Steam?.Offered == true ?
-                    "Steam 초대가 도착했어요. 여기에서 확인하세요." : Copy.MultiHint, Mint);
+                    UiLanguage.T("Steam 초대가 도착했어요. 여기에서 확인하세요.", "Check your Steam invitation here.") : Copy.MultiHint, Mint);
                 lab = Mode(263, WorkshopText.Lab, Copy.LabHint, Well);
                 editor = Mode(354, WorkshopText.Editor, Copy.EditorHint, Well);
             }
@@ -224,7 +224,7 @@ namespace WhoPutThatThere
                 }
                 Text(0, 30, 680, 53, multiplayer ? Copy.Menu : Copy.Paused, 34, Paper);
                 Text(0, 84, 680, 31, pauseStatus, 20, Mint);
-                Text(0, 117, 680, 31, multiplayer ? Copy.Online : TrialText.Title, 17, multiplayer ? Gold : Muted);
+                Text(0, 117, 680, 31, multiplayer ? Copy.Online : UiLanguage.T(TrialText.Title, Copy.Title), 17, multiplayer ? Gold : Muted);
                 resume = Button(48, 165, 584, Copy.Resume, Gold);
                 practice = Button(48, 249, 284, !multiplayer ? Copy.Retry : Copy.Solo, Mint);
                 rooms = Button(348, 249, 284, Copy.Multi, Mint);
@@ -279,7 +279,7 @@ namespace WhoPutThatThere
         private void DrawConfirm()
         {
             bool quit = page == Page.Quit;
-            string warning = title ? TrialText.Title : !multiplayer ? Copy.SoloWarning :
+            string warning = title ? UiLanguage.T(TrialText.Title, Copy.Title) : !multiplayer ? Copy.SoloWarning :
                 multiplayer.Room.IsHost ? Copy.HostWarning : Copy.GuestWarning;
             if (quit && Application.isEditor) warning = Copy.EditorStop;
             Text(0, 47, 680, 61, quit ? Copy.QuitPrompt : Copy.LeavePrompt, 32, Paper);

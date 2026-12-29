@@ -38,6 +38,8 @@ namespace WhoPutThatThere
         private float rewardUntil;
         private int lastHits;
         private string reward;
+        private bool english;
+        private readonly RoomPlayer[] leaders = new RoomPlayer[3];
         private int raceId = -1, round = -1, seconds = -1;
         private RoomState state;
         private string clock, next, progress, points, title, winner, roundText, personal;
@@ -47,18 +49,28 @@ namespace WhoPutThatThere
             this.ui = ui;
             this.game = game;
             room = game.Room;
+            RefreshLabels();
+        }
+
+        private void RefreshLabels()
+        {
+            english = UiLanguage.English;
             for (int i = 0; i < ranks.Length; ++i) ranks[i] = Copy.RankLabel(i + 1);
+            protectionSeconds = retries = -1;
         }
 
         // 매 프레임 바뀌지 않는 문자열과 순위 배열은 상태 변경 때만 갱신한다.
         private void Refresh()
         {
-            bool reset = raceId != room.RaceId || round != room.Round ||
+            bool languageChanged = english != UiLanguage.English;
+            if (languageChanged) RefreshLabels();
+            bool reset = languageChanged || raceId != room.RaceId || round != room.Round ||
                 rows[room.LocalSlot]?.Player != room.Players[room.LocalSlot];
             bool changed = reset || state != room.State || order != room.Standings;
             if (reset)
             {
-                eventCount = lastHits = 0;
+                eventCount = 0;
+                lastHits = languageChanged ? room.Players[room.LocalSlot].HitPoints : 0;
                 rewardUntil = 0;
                 chaseSeconds = room.Options.FinishLimit(room.Layout);
                 countdownHint = room.EliminationRace ? Copy.EliminationHint :
@@ -196,6 +208,7 @@ namespace WhoPutThatThere
             {
                 DrawClock(w * .5f);
                 DrawLog(w);
+                if (room.Count > 1 && h >= 600) DrawLeaders();
                 if (Time.unscaledTime < rewardUntil)
                 {
                     float rise = 1 - Mathf.Clamp01((rewardUntil - Time.unscaledTime) * 2);
@@ -230,6 +243,31 @@ namespace WhoPutThatThere
             }
             Panel(w / 2 - 306, h - 72, 612, 48, Ink, 20);
             ui.Text(w / 2 - 306, h - 72, 612, 48, room.IsHost ? Copy.HostKeys : Copy.Keys, 17, Paper);
+        }
+
+        // 완주자는 호스트가 확정한 순위로, 주행 중인 사람은 코스 진행 축 기준으로 표시한다.
+        private void DrawLeaders()
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            System.Array.Clear(leaders, 0, leaders.Length);
+            for (int i = 0; i < room.Players.Length; ++i)
+            {
+                int position = RaceOrder.Position(room, i);
+                if (position >= 1 && position <= 3) leaders[position - 1] = room.Players[i];
+            }
+            int visible = 0;
+            for (int i = 0; i < leaders.Length; ++i)
+            {
+                var leader = leaders[i];
+                if (leader == null) continue;
+                float y = 316 + 36 * visible++;
+                bool self = room.Players[room.LocalSlot] == leader;
+                Panel(24, y, 228, 32, self ? Mint : Ink, 14);
+                Panel(27, y + 3, 44, 26, i == 0 ? Gold : Paper, 12);
+                ui.Text(27, y + 3, 44, 26, ranks[i], 15, Ink);
+                Panel(80, y + 9, 14, 14, RunnerColors.Get(leader.Color), 7);
+                ui.Text(101, y, 141, 32, leader.Name, 15, self ? Ink : Paper, true);
+            }
         }
 
         private void DrawClock(float mid)

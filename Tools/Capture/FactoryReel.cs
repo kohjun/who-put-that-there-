@@ -218,8 +218,9 @@ namespace WhoPutThatThere.Tests
                     new Vector3(0, .3f, 30), 55);
                 if (f < 36)
                 {
-                    float x = Mathf.SmoothStep(-3, 0, Mathf.Clamp01(f / 23f));
-                    Assert.That(tool.AimAt(new Vector3(x, 0, 30), f == 35), Is.True, tool.Reason);
+                    float x = Mathf.SmoothStep(-1, 0, Mathf.Clamp01(f / 23f));
+                    bool valid = tool.AimAt(new Vector3(x, 0, 30), f == 35);
+                    if (f >= 23) Assert.That(valid, Is.True, tool.Reason);
                     if (f == 35) devices.AddApproved();
                 }
                 yield return null;

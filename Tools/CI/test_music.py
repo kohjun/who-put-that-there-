@@ -41,3 +41,27 @@ class ClockworkScore(unittest.TestCase):
                 for setting in ('loadType: 1', 'forceToMono: 0', 'preloadAudioData: 1'):
                     self.assertIn(setting, meta)
         self.assertEqual(timing['Run'], timing['Overtime'])
+
+    def test_every_official_course_has_its_own_half_length_stereo_loop(self):
+        folder = MUSIC.parent / 'Tours'
+        code = (ASSETS / 'Scripts/Building/Rules/OfficialCourses.cs').read_text(encoding='utf-8')
+        names = re.search(r'enum CourseTheme[^{}]*\{([^}]+)\}', code).group(1)
+        themes = [theme.strip() for theme in names.split(',') if theme.strip() != 'Sky']
+        with (ROOT / 'Tools/Audio/Tours.tsv').open(encoding='utf-8') as f:
+            rows = list(csv.DictReader(f, delimiter='\t'))
+        self.assertCountEqual(themes, [p.stem for p in folder.glob('*.ogg')])
+        self.assertCountEqual(themes, [r['theme'] for r in rows])
+        self.assertEqual(len(themes), len({r['ogg_sha256'] for r in rows}))
+        for row in rows:
+            with self.subTest(theme=row['theme']):
+                path = folder / (row['theme'] + '.ogg')
+                raw = path.read_bytes()
+                self.assertEqual(sha256(raw).hexdigest(), row['ogg_sha256'])
+                self.assertEqual(struct.unpack_from('<BI', raw, 27 + raw[26] + 11), (2, 48000))
+                frames = struct.unpack_from('<Q', raw, raw.rindex(b'OggS\x00') + 6)[0]
+                self.assertEqual(frames, 2560000)
+                self.assertLess(float(row['boost_dBTP']), -1)
+                self.assertLess(abs(float(row['LUFS-I']) + 19), 1)
+                meta = path.with_suffix('.ogg.meta').read_text()
+                for setting in ('loadType: 1', 'forceToMono: 0', 'preloadAudioData: 1'):
+                    self.assertIn(setting, meta)

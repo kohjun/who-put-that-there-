@@ -39,16 +39,23 @@ namespace WhoPutThatThere
         public static string HostClosing => UiLanguage.T("방장이 나가면 방이 닫혀요.", "Leaving as host closes the room.");
         public static string Race => UiLanguage.T("SKY FACTORY    /    연습 레이스", "SKY FACTORY    /    Practice race");
         public static string Controls => UiLanguage.T("T   출발점       Esc   메뉴       F2   방 나가기", "T   Reset      Esc   Menu      F2   Leave");
-        public static string HostControls => UiLanguage.T(Controls + "       F3   대기실 복귀", "T   Reset      Esc   Menu      F2   Leave      F3   Lobby");
+        public static string HostControls => UiLanguage.T("T   출발점       Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "T   Reset      Esc   Menu      F2   Leave      F3   Lobby");
         public static string FinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기", "Esc   Menu      F2   Leave");
-        public static string HostFinishedControls => UiLanguage.T(FinishedControls + "       F3   대기실 복귀", "Esc   Menu      F2   Leave      F3   Lobby");
+        public static string HostFinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "Esc   Menu      F2   Leave      F3   Lobby");
         public static string Resume => UiLanguage.T("클릭으로 조작 재개   ·   레이스는 계속됩니다", "Click to resume. The race is still live.");
 
-        public static string RoomInfo(int port) => $"127.0.0.1    /    포트  {port}";
-        public static string RoomInfo(int port, int count) => $"{RoomInfo(port)}      ·      {count} / {RoomSession.Capacity}명";
-        public static string Readiness(int ready, int count) => $"준비    {ready} / {count}명";
-        public static string Occupancy(int count) => $"참가    {count} / {RoomSession.Capacity}명";
-        public static string RunnerInfo(int falls, int count) => $"참가  {count}명    ·    추락  {falls}회";
-        public static string Finish(int place) => $"{place}위로 완주!";
+        public static string RoomInfo(int port) =>
+            UiLanguage.English ? $"127.0.0.1    /    Port  {port}" : $"127.0.0.1    /    포트  {port}";
+        public static string RoomInfo(int port, int count) =>
+            UiLanguage.English ? $"{RoomInfo(port)}      ·      {count} / {RoomSession.Capacity} players" :
+                $"{RoomInfo(port)}      ·      {count} / {RoomSession.Capacity}명";
+        public static string Readiness(int ready, int count) =>
+            UiLanguage.English ? $"Ready    {ready} / {count}" : $"준비    {ready} / {count}명";
+        public static string Occupancy(int count) =>
+            UiLanguage.English ? $"Players    {count} / {RoomSession.Capacity}" : $"참가    {count} / {RoomSession.Capacity}명";
+        public static string RunnerInfo(int falls, int count) =>
+            UiLanguage.English ? $"Players  {count}    ·    Falls  {falls}" : $"참가  {count}명    ·    추락  {falls}회";
+        public static string Finish(int place) =>
+            UiLanguage.English ? $"You finished #{place}!" : $"{place}위로 완주!";
     }
 }

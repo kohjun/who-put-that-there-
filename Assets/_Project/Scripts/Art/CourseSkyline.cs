@@ -94,7 +94,9 @@ namespace WhoPutThatThere
                 int pair = i / 2;
                 bool end = pair >= 4;
                 float t = pair * .28f + (side == 1 ? .16f : .04f);
-                float x = end ? Mathf.Lerp(x0 - 9, x1 + 9, pair == 4 ? .15f : .85f)
+                // 종점의 두 철교는 26m에 배율까지 적용하므로 좁은 맵에서도 서로 닿지 않게 한다.
+                float radius = Mathf.Max((x1 - x0 + 18) * .35f, theme == CourseTheme.Express ? 17 : 11);
+                float x = end ? (x0 + x1) * .5f + (pair == 4 ? -radius : radius)
                     : side > 0 ? x1 + 18 : x0 - 18;
                 float z = end ? side > 0 ? z1 + 23 : z0 - 23 : Mathf.Lerp(z0, z1, t);
                 float h = theme == CourseTheme.Scrap ? Mathf.Lerp(high, low, end ? side > 0 ? 1 : 0 : t)

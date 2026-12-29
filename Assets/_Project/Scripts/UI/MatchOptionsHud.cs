@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     {
         private MatchOptions draft;
         private string shopHint, priorityHint;
+        private bool hintsInEnglish;
         private readonly MultiplayerHud ui;
         internal MatchOptionsHud(MultiplayerHud owner, MatchOptions current)
         {
@@ -63,8 +64,13 @@ namespace WhoPutThatThere
             }
             Panel(48, 488, 958, 89, Well, 18);
             // 방장 설정 창에서만 해당 프로젝트의 점수 설정을 읽는다.
-            shopHint ??= Copy.ShopRule + Copy.HitLimits(room.Scores);
-            priorityHint ??= Copy.FinishPriorityHint + Copy.HitLimits(room.Scores);
+            if (shopHint == null || hintsInEnglish != UiLanguage.English)
+            {
+                hintsInEnglish = UiLanguage.English;
+                string limits = Copy.HitLimits(room.Scores);
+                shopHint = Copy.ShopRule + limits;
+                priorityHint = Copy.FinishPriorityHint + limits;
+            }
             ui.Text(60, 488, 934, 29, draft.Equals(MatchOptions.FinishPriority) ? priorityHint :
                 draft.UseCredits ? shopHint : Copy.CardRule, 16, Paper);
             ui.Text(60, 517, 934, 29, draft.Elimination ? Copy.EliminationHint : Copy.RespawnHint, 16, Paper);

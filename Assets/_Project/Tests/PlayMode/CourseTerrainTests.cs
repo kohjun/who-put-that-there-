@@ -286,6 +286,71 @@ namespace WhoPutThatThere.Tests
             Assert.That(terrain.Pick(Down(154, -200)), Is.EqualTo(3));
         }
 
+        [TestCase(CourseTheme.Candy)]
+        [TestCase(CourseTheme.Clockwork)]
+        [TestCase(CourseTheme.Bubble)]
+        [TestCase(CourseTheme.Midnight)]
+        [TestCase(CourseTheme.Express)]
+        [TestCase(CourseTheme.Scrap)]
+        public void OfficialTerrainHasARouteFromSpawnToFinish(CourseTheme theme)
+        {
+            var map = OfficialCourses.Create(theme);
+            terrain.Apply(CourseCodec.Decode(CourseCodec.Encode(map)));
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            runner.Respawn(course.Spawn.position, course.Spawn.rotation);
+            Physics.SyncTransforms();
+
+            // 기본 지형의 연결성만 검사한다. 중립 장치를 시뮬레이션하지 않고 비눗방울 만의 발사대 자리에서도 직접 점프한다.
+            void RunTo(int x, int z, float jumpAt = float.PositiveInfinity)
+            {
+                var target = stage.transform.TransformPoint(x, 0, z);
+                for (int tick = 0; tick < 2500; ++tick)
+                {
+                    var p = runner.transform.position;
+                    if (p.y < course.FallY) Assert.Fail(theme + " 추락 " + p);
+                    var delta = target - p;
+                    delta.y = 0;
+                    if (delta.sqrMagnitude < .65f) return;
+                    bool jump = p.z >= jumpAt;
+                    if (jump) jumpAt = float.PositiveInfinity;
+                    runner.Simulate(new PlayerCommand(delta.normalized, true, jump, false), Dt);
+                }
+                Assert.Fail(theme + " 도달 실패 " + target + " 현재 " + runner.transform.position);
+            }
+
+            if (theme == CourseTheme.Clockwork)
+            {
+                foreach (var tile in map.Tiles)
+                    if (tile.Kind == TileKind.Plaza) RunTo(tile.X, tile.Z);
+            }
+            else if (theme == CourseTheme.Scrap)
+            {
+                for (int row = 0; row < 6; ++row)
+                {
+                    int x = row % 2 * 8;
+                    RunTo(x, row * 36 + 26);
+                    RunTo(8 - x, row * 36 + 33);
+                }
+            }
+            else if (theme == CourseTheme.Bubble)
+            {
+                for (int section = 0; section < 4; ++section)
+                {
+                    int x = section % 2 == 0 ? 5 : -5, z = section * 34;
+                    RunTo(x, z + 7);
+                    RunTo(x, z + 35, z + 16);
+                }
+            }
+            else if (theme != CourseTheme.Express)
+            {
+                RunTo(-4, 6);
+                RunTo(-4, 137);
+            }
+            var goal = map.Tiles[1];
+            RunTo(goal.X, goal.Z);
+            Assert.That(course.ContainsGoal(runner.Center), Is.True, runner.transform.position.ToString());
+        }
+
         [Test]
         public void TowerRunnerClimbsToTwoHundredMetersWithoutTeleporting()
         {

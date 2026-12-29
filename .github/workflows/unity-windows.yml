@@ -57,6 +57,10 @@ jobs:
           HAS_LICENSE: ${{ secrets.UNITY_LICENSE != '' }}
           HAS_SERIAL: ${{ secrets.UNITY_SERIAL != '' }}
         run: |
+          if [[ "${{ inputs.capture }}" == true && "${{ inputs.build_windows }}" == true ]]; then
+            echo "::error::장면 촬영을 선택했다면 Windows 빌드 선택을 해제하세요."
+            exit 1
+          fi
           if [[ "$GITHUB_REF" != refs/heads/main ]]; then
             echo "::error::수동 Unity 실행은 main 브랜치를 선택하세요."
             exit 1
@@ -204,6 +208,8 @@ jobs:
           cd TestResults/Capture
           test -s film/0282.jpg
           ffmpeg -v error -framerate 24 -i film/%04d.jpg -frames:v 283 -c:v libx264 -pix_fmt yuv420p -crf 15 -preset fast -movflags +faststart FactoryReel.mp4
+          cd ../..
+          /usr/bin/python3 Tools/Capture/Mix.py TestResults/Capture
       - name: 플레이 사진과 영상 원본 보관
         id: reel
         if: "!cancelled() && steps.encode.outcome == 'success'"
@@ -214,6 +220,7 @@ jobs:
             TestResults/Capture/*.jpg
             TestResults/Capture/raw/*.jpg
             TestResults/Capture/FactoryReel.mp4
+            TestResults/Capture/WhoPutThatThere027.mp4
           if-no-files-found: error
           retention-days: 14
 
@@ -273,17 +280,17 @@ jobs:
           git init -b "gallery/$GITHUB_RUN_ID" art
           cd art
           mkdir raw
-          for f in "$src/"*.jpg "$src/raw/"*.jpg "$src/FactoryReel.mp4"; do
+          for f in "$src/"*.jpg "$src/raw/"*.jpg "$src/FactoryReel.mp4" "$src/WhoPutThatThere027.mp4"; do
             [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 20000000 ]]
             name="${f#"$src"/}"
-            if [[ "$name" == FactoryReel.mp4 ]]; then
+            if [[ "$name" == FactoryReel.mp4 || "$name" == WhoPutThatThere027.mp4 ]]; then
               [[ "$(file -b --mime-type "$f")" == video/mp4 ]]
             else
               [[ "$name" =~ ^(raw/)?[0-9][0-9]_[a-zA-Z]+\.jpg$ && "$(file -b --mime-type "$f")" == image/jpeg ]]
             fi
             cp "$f" "./$name"
           done
-          git add -- '*.jpg' FactoryReel.mp4
+          git add -- '*.jpg' FactoryReel.mp4 WhoPutThatThere027.mp4
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Unity PlayMode $GITHUB_RUN_ID [skip ci]"
           gh auth setup-git
           git push "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/gallery/$GITHUB_RUN_ID"

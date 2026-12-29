@@ -1,20 +1,18 @@
 using UnityEngine;
+using static WhoPutThatThere.MultiplayerHud;
 
 namespace WhoPutThatThere
 {
     // 선택 화면과 설치 화면은 BuildController의 입력 소유권을 공유한다.
     internal sealed partial class BuildHud
     {
-        private static readonly Color Ink = new Color32(28, 42, 79, 247);
-        private static readonly Color Shade = new Color32(12, 24, 51, 152);
-        private static readonly Color Gold = new Color32(255, 207, 65, 255);
-        private static readonly Color Mint = new Color32(115, 255, 217, 255);
-        private static readonly Color Paper = new Color32(255, 253, 239, 255);
         private static readonly Color Red = new Color32(255, 123, 119, 255);
 
         private readonly BuildController build;
         private readonly Font font;
         private GUIStyle label;
+        private bool english;
+        private readonly GUIContent measureCard = new GUIContent();
         private int lastTime = -1, lastCount = -1, lastDone = -1;
         private string timer, progress, denial, lastMessage;
         private float scale, w, h, denialUntil;
@@ -48,6 +46,12 @@ namespace WhoPutThatThere
 
         internal void Draw()
         {
+            if (english != UiLanguage.English)
+            {
+                english = UiLanguage.English;
+                lastTime = lastCount = credits = -1;
+                System.Array.Clear(priceTags, 0, priceTags.Length);
+            }
             scale = Scale;
             if (scale <= 0) return;
             w = Screen.width / scale;
@@ -120,7 +124,7 @@ namespace WhoPutThatThere
                     var list = new Rect(w - 321, 97, 297, 43);
                     bool over = list.Contains(Event.current.mousePosition);
                     Box(list.x, list.y, list.width, list.height, over ? Paper : Ink, 15);
-                    Text(list.x, list.y, list.width, list.height, "장치 목록  ·  Tab", 17, over ? Ink : Mint);
+                    Text(list.x, list.y, list.width, list.height, UiLanguage.T("장치 목록  ·  Tab", "Devices  ·  Tab"), 17, over ? Ink : Mint);
                     if (GUI.Button(list, GUIContent.none, GUIStyle.none) && Application.isFocused) build.ClearPreview();
                 }
             }
@@ -230,6 +234,12 @@ namespace WhoPutThatThere
             if (Event.current.type != EventType.Repaint) return;
             label.normal.textColor = tint;
             label.fontSize = size;
+            if (value != null && value.Length * size > width)
+            {
+                measureCard.text = value;
+                float measured = label.CalcSize(measureCard).x;
+                if (measured > width) label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (width - 2) / measured));
+            }
             GUI.Label(new Rect(x, y, width, height), value, label);
         }
     }

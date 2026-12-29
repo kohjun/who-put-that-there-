@@ -40,12 +40,17 @@ namespace WhoPutThatThere
         internal static string Budget => UiLanguage.T("매 라운드 1인 설치 코인", "Coins per player");
         internal static string ShopRule => UiLanguage.T("설치 코인은 매 라운드 새로 받아요. 남은 코인은 사라져요.", "Unspent coins expire at the end of each round.");
         internal static string HitLimits(ScoreRules rules) =>
-            (rules.HitKindCap > 0 ? $"   ·   같은 상대·같은 종류 최대 {rules.HitKindCap}점" : string.Empty) +
-            $"   ·   타격 합계 최대 {rules.HitCap}점";
+            UiLanguage.English
+                ? (rules.HitKindCap > 0 ? $"   ·   {rules.HitKindCap} pts per trap type and rival" : string.Empty) +
+                    $"   ·   {rules.HitCap} hit pts max"
+                : (rules.HitKindCap > 0 ? $"   ·   같은 상대·같은 종류 최대 {rules.HitKindCap}점" : string.Empty) +
+                    $"   ·   타격 합계 최대 {rules.HitCap}점";
         internal static string CardRule => UiLanguage.T("매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.", "Pick one device from three random cards.");
         internal static string RespawnHint => UiLanguage.T("떨어지면 마지막 체크포인트 또는 출발점에서 다시 달려요. 시간 안에 완주하세요!", "Fall and retry from your last checkpoint or start.");
         internal static string EliminationHint => UiLanguage.T("한 번 떨어지면 이번 라운드는 끝나요. 살아남은 친구를 관전할 수 있어요.", "One fall ends your run. Watch your friends race.");
-        internal static readonly string Boost = $"마지막 1분   ·   이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";
+        internal static string Boost => UiLanguage.English ? BoostEn : BoostKo;
+        private static readonly string BoostEn = $"Final minute   ·   Speed +{PlayerMotor.BoostSpeedPercent}%    Jump height +{PlayerMotor.BoostHeightPercent}%";
+        private static readonly string BoostKo = $"마지막 1분   ·   이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";
         internal static string NoBoost => UiLanguage.T("마지막 1분에도 이동 속도와 점프 높이가 그대로예요.", "Normal speed and jump height throughout.");
         internal static string OptionsHint => UiLanguage.T("설정이 바뀌면 참가자들이 다시 준비해야 해요.", "Players must ready up again after changes.");
         internal static string Cancel => UiLanguage.T("취소", "Cancel");
@@ -56,30 +61,53 @@ namespace WhoPutThatThere
         internal static string DropOut => UiLanguage.T("추락 시 탈락", "Eliminated on fall");
         internal static string StartPoint => UiLanguage.T("복귀   ·   출발점", "Retry · Start");
         internal static string SavedPoint => UiLanguage.T("복귀   ·   체크포인트", "Retry · Checkpoint");
-        internal static string RespawnCount(int count, int? height) => height.HasValue ?
-            $"높이 {height}m   ·   재도전 {count}회" : $"재도전  {count}회";
-        internal static string HitReward(int gain) => $"함정 적중   +{gain}";
+        internal static string RespawnCount(int count, int? height) =>
+            UiLanguage.English
+                ? (height.HasValue ? $"{height} m   ·   Retries {count}" : $"Retries  {count}")
+                : (height.HasValue ? $"높이 {height}m   ·   재도전 {count}회" : $"재도전  {count}회");
+        internal static string HitReward(int gain) =>
+            UiLanguage.English ? $"Trap hit   +{gain}" : $"함정 적중   +{gain}";
         internal static string Checkpoint => UiLanguage.T("체크포인트 저장", "Checkpoint saved");
         internal static string ReturnStart => UiLanguage.T("출발점에서 재도전", "Back to start");
         internal static string ReturnPoint => UiLanguage.T("체크포인트에서 재도전", "Back to checkpoint");
         internal static string LastChase => UiLanguage.T("첫 완주! 마지막 추격", "Catch up!");
-        internal static string Protection(int seconds) => $"복귀 보호 중  ·  {seconds}초";
+        internal static string Protection(int seconds) =>
+            UiLanguage.English ? $"Protected  ·  {seconds}s" : $"복귀 보호 중  ·  {seconds}초";
         internal static string Pursuit(MatchOptions options, CourseLayout course)
         {
-            if (!options.ShortFinish) return "첫 완주 후 시간 유지";
+            if (!options.ShortFinish) return UiLanguage.T("첫 완주 후 시간 유지", "Keep time after first finish");
+            if (UiLanguage.English)
+                return options.FinishSeconds == 0 ? $"After first finish  ·  Auto, max {options.FinishLimit(course)}s" :
+                    $"After first finish  ·  Max {options.FinishSeconds}s";
             return options.FinishSeconds == 0 ? $"첫 완주 후 자동  ·  최대 {options.FinishLimit(course)}초" :
                 $"첫 완주 후 최대 {options.FinishSeconds}초";
         }
-        internal static string Recovery(MatchOptions options) => options.Elimination ? "복귀 보호 없음" :
-            options.RecoverySeconds == 0 ? "복귀 보호 끔" : $"복귀 보호 {options.RecoverySeconds}초";
-        internal static string Combo(MatchOptions options) => options.Combos ?
-            $"콤보 보너스 {options.ComboSeconds}초 이내" : "콤보 보너스 끔";
-        internal static string Start(int rounds) => $"{rounds}라운드 대전";
-        internal static string Summary(MatchOptions options) =>
-            $"{options.Rounds}라운드    ·    레이스 {Remaining(options.RaceSeconds)}    ·    설치 {options.BuildSeconds}초    ·    " +
-            (options.UseCredits ? $"1인 {options.Credits}코인" : "카드 3장") +
-            (options.Elimination ? "    ·    추락 탈락" : "    ·    재도전") +
-            (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔");
+        internal static string Recovery(MatchOptions options)
+        {
+            if (options.Elimination) return UiLanguage.T("복귀 보호 없음", "No respawn shield");
+            if (options.RecoverySeconds == 0) return UiLanguage.T("복귀 보호 끔", "Respawn shield off");
+            return UiLanguage.English ? $"Respawn shield {options.RecoverySeconds}s" : $"복귀 보호 {options.RecoverySeconds}초";
+        }
+        internal static string Combo(MatchOptions options)
+        {
+            if (!options.Combos) return UiLanguage.T("콤보 보너스 끔", "Combo bonus off");
+            return UiLanguage.English ? $"Combo window {options.ComboSeconds}s" : $"콤보 보너스 {options.ComboSeconds}초 이내";
+        }
+        private static string RoundCount(int rounds) => rounds == 1 ? "1 round" : $"{rounds} rounds";
+        internal static string Start(int rounds) =>
+            UiLanguage.English ? $"Play {RoundCount(rounds)}" : $"{rounds}라운드 대전";
+        internal static string Summary(MatchOptions options)
+        {
+            if (UiLanguage.English)
+                return $"{RoundCount(options.Rounds)}   ·   Race {Remaining(options.RaceSeconds)}   ·   Build {options.BuildSeconds}s   ·   " +
+                    (options.UseCredits ? $"{options.Credits} coins each" : "3 cards") +
+                    (options.Elimination ? "   ·   Elimination" : "   ·   Respawn") +
+                    (options.FinalBoost ? "   ·   Late boost" : "   ·   No boost");
+            return $"{options.Rounds}라운드    ·    레이스 {Remaining(options.RaceSeconds)}    ·    설치 {options.BuildSeconds}초    ·    " +
+                (options.UseCredits ? $"1인 {options.Credits}코인" : "카드 3장") +
+                (options.Elimination ? "    ·    추락 탈락" : "    ·    재도전") +
+                (options.FinalBoost ? "    ·    막판 강화" : "    ·    강화 끔");
+        }
         internal static string Modifiers(MatchOptions options, CourseLayout course) =>
             $"{Pursuit(options, course)}    ·    {Recovery(options)}    ·    {Combo(options)}";
         internal static string Ready => UiLanguage.T("출발 준비", "Get ready");
@@ -96,7 +124,7 @@ namespace WhoPutThatThere
         internal static string PracticeOver => UiLanguage.T("전원 완주! 방장이 대기실로 돌아갈 수 있어요.", "All finished! Waiting for host.");
         internal static string PracticeOverHost => UiLanguage.T("전원 완주! F3으로 대기실에 돌아가세요.", "All finished! Press F3 for the lobby.");
         internal static string Keys => UiLanguage.T("Tab   순위표      Esc   메뉴      F2   방 나가기", "Tab   Standings      Esc   Menu      F2   Leave");
-        internal static string HostKeys => UiLanguage.T(Keys + "      F3   대기실 복귀", "Tab   Standings      Esc   Menu      F2   Leave      F3   Lobby");
+        internal static string HostKeys => UiLanguage.T("Tab   순위표      Esc   메뉴      F2   방 나가기      F3   대기실 복귀", "Tab   Standings      Esc   Menu      F2   Leave      F3   Lobby");
         internal static string Tab => UiLanguage.T("누적 순위", "Standings");
         internal static string Close => UiLanguage.T("Tab을 놓으면 순위표가 닫힙니다.", "Release Tab to close.");
         internal static string Final => UiLanguage.T("최종 순위", "Final standings");
@@ -135,18 +163,29 @@ namespace WhoPutThatThere
         internal static string ResetHint => UiLanguage.T("다시하면 점수와 장치를 초기화해요.", "Resets scores and placed devices.");
         internal const string None = "–";
 
-        internal static string OnlineInfo(string code) => $"참가 코드    {code}";
-        internal static string Round(int round, int count) => $"라운드   {round} / {count}";
-        internal static string Result(int round) => $"{round}라운드 결과";
-        internal static string Winner(string name) => $"우승   {name}";
-        internal static string Next(int seconds) => $"{seconds}초 후 다음 라운드의 장치를 고릅니다.";
-        internal static string FinalIn(int seconds) => $"{seconds}초 후 최종 순위를 발표합니다.";
+        internal static string OnlineInfo(string code) =>
+            UiLanguage.English ? $"Join code    {code}" : $"참가 코드    {code}";
+        internal static string Round(int round, int count) =>
+            UiLanguage.English ? $"Round   {round} / {count}" : $"라운드   {round} / {count}";
+        internal static string Result(int round) =>
+            UiLanguage.English ? $"Round {round} results" : $"{round}라운드 결과";
+        internal static string Winner(string name) =>
+            UiLanguage.English ? $"Winner   {name}" : $"우승   {name}";
+        internal static string Next(int seconds) =>
+            UiLanguage.English ? $"Next build phase in {seconds}s" : $"{seconds}초 후 다음 라운드의 장치를 고릅니다.";
+        internal static string FinalIn(int seconds) =>
+            UiLanguage.English ? $"Final standings in {seconds}s" : $"{seconds}초 후 최종 순위를 발표합니다.";
         internal static string Remaining(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
-        internal static string Progress(int active, int finished) => $"레이스 중  {active}명     ·     완주  {finished}명";
-        internal static string Score(int score, int hits) => $"누적  {score}점    ·    타격  +{hits}";
-        internal static string RankLabel(int position) => $"{position}위";
-        internal static string PersonalRank(int position, int score) => $"나    {position}위    ·    {score}점";
-        internal static string Finish(int position) => $"{position}위 완주";
+        internal static string Progress(int active, int finished) =>
+            UiLanguage.English ? $"Racing  {active}     ·     Finished  {finished}" : $"레이스 중  {active}명     ·     완주  {finished}명";
+        internal static string Score(int score, int hits) =>
+            UiLanguage.English ? $"Total  {score}    ·    Hits  +{hits}" : $"누적  {score}점    ·    타격  +{hits}";
+        internal static string RankLabel(int position) =>
+            UiLanguage.English ? $"#{position}" : $"{position}위";
+        internal static string PersonalRank(int position, int score) =>
+            UiLanguage.English ? $"You    #{position}    ·    {score} pts" : $"나    {position}위    ·    {score}점";
+        internal static string Finish(int position) =>
+            UiLanguage.English ? $"Finish #{position}" : $"{position}위 완주";
         internal static string Cause(string owner, string device) => $"{owner}  /  {device}";
     }
 }

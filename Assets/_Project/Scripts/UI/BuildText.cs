@@ -130,8 +130,8 @@ namespace WhoPutThatThere
             "어느 쪽에서 다가오든\n들어온 쪽으로 튕겨요.",
             "왕복하는 벽에 닿으면\n벽의 진행 방향으로 밀려요."
         };
-        internal static string Timer(int seconds) => $"{seconds}초";
+        internal static string Timer(int seconds) => UiLanguage.English ? $"{seconds}s" : $"{seconds}초";
         internal static string Progress(int done, int count, int round) =>
-            $"{round}라운드   ·   {done} / {count}명 완료";
+            UiLanguage.English ? $"Round {round}   ·   {done} / {count} ready" : $"{round}라운드   ·   {done} / {count}명 완료";
     }
 }
