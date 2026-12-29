@@ -42,7 +42,7 @@ namespace WhoPutThatThere
 
         // 인터넷 방을 명시적으로 선택한 경우에만 UGS를 초기화한다.
         internal static async Task<RelayRoomTransport> OpenAsync(bool host, string code, CancellationToken token,
-            Action<string> report = null)
+            Action<string> report = null, string isolatedProfile = null)
         {
             token.ThrowIfCancellationRequested();
             if (!host && !RoomInvite.TryRead(code, out code))
@@ -55,24 +55,29 @@ namespace WhoPutThatThere
             try
             {
                 report?.Invoke("Unity Gaming Services를 시작하고 있어요.");
-                await Initialize();
+                // 같은 에디터에서 두 참가자를 검증할 때도 기본 로그인 상태나 토큰은 바꾸지 않는다.
+                var separate = isolatedProfile == null ? null : UnityServices.CreateServices();
+                if (separate == null) await Initialize();
+                else await separate.InitializeAsync(new InitializationOptions().SetProfile(isolatedProfile));
                 token.ThrowIfCancellationRequested();
 
                 report?.Invoke("익명 플레이어 인증을 확인하고 있어요.");
                 failure = "플레이어 인증에 실패했습니다. 인터넷과 Unity Authentication 설정을 확인하세요.";
-                await SignIn();
+                if (separate == null) await SignIn();
+                else await separate.GetAuthenticationService().SignInAnonymouslyAsync();
                 token.ThrowIfCancellationRequested();
 
+                var relayService = separate == null ? RelayService.Instance : separate.GetRelayService();
                 RelayServerData server;
                 if (host)
                 {
                     report?.Invoke("Relay 서버를 선택하고 방을 만들고 있어요.");
                     failure = "온라인 방을 만들지 못했습니다. Relay 설정과 인터넷을 확인하세요.";
-                    var allocation = await RelayService.Instance.CreateAllocationAsync(RoomSession.Capacity - 1);
+                    var allocation = await relayService.CreateAllocationAsync(RoomSession.Capacity - 1);
                     token.ThrowIfCancellationRequested();
                     report?.Invoke("참가 코드를 발급받고 있어요.");
                     failure = "참가 코드를 발급받지 못했습니다. 다시 방을 만들어 주세요.";
-                    code = await RelayService.Instance.GetJoinCodeAsync(allocation.AllocationId);
+                    code = await relayService.GetJoinCodeAsync(allocation.AllocationId);
                     token.ThrowIfCancellationRequested();
                     if (!RoomInvite.TryRead(code, out code)) throw new InvalidOperationException();
                     server = AllocationUtils.ToRelayServerData(allocation, "dtls");
@@ -81,7 +86,7 @@ namespace WhoPutThatThere
                 {
                     report?.Invoke("참가 코드로 친구의 방을 찾고 있어요.");
                     failure = "온라인 방에 참가하지 못했습니다. 참가 코드와 남은 자리를 확인하세요.";
-                    var allocation = await RelayService.Instance.JoinAllocationAsync(code);
+                    var allocation = await relayService.JoinAllocationAsync(code);
                     token.ThrowIfCancellationRequested();
                     server = AllocationUtils.ToRelayServerData(allocation, "dtls");
                 }

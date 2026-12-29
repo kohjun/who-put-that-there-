@@ -1,0 +1,102 @@
+#if UNITY_EDITOR
+using System;
+using System.Collections;
+using System.Diagnostics;
+using NUnit.Framework;
+using UnityEngine.TestTools;
+
+namespace WhoPutThatThere.Tests
+{
+    // 수동으로 요청한 일회성 CI 에디터에만 추가한다. XML, 로그에 초대 코드나 계정 정보를 쓰지 않는다.
+    public sealed class LiveRelayTests
+    {
+        private static RoomSession Room()
+        {
+            var room = new RoomSession();
+            var map = new BuildField();
+            map.AddDeck(-20, 14, 9, 99, 0);
+            var specs = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < specs.Length; ++i) specs[i] = DeviceSpec.Default((DeviceKind)i);
+            room.ConfigureBuild(map, specs);
+            return room;
+        }
+
+        [UnityTest, Timeout(180000)]
+        public IEnumerator TwoProfilesCompleteRelayMatch()
+        {
+            using var host = Room();
+            using var guest = Room();
+            var timer = Stopwatch.StartNew();
+            double last = 0;
+            IEnumerator Until(string label, Func<bool> done, double seconds = 15)
+            {
+                double end = timer.Elapsed.TotalSeconds + seconds;
+                while (!done())
+                {
+                    double now = timer.Elapsed.TotalSeconds;
+                    if (now > end)
+                        Assert.Fail($"{label} 시간 초과, 방장 {host.State}, 참가자 {guest.State}");
+                    host.Poll(now - last);
+                    guest.Poll(now - last);
+                    last = now;
+                    yield return null;
+                }
+            }
+
+            var create = host.ConnectOnlineAsync(true, "Host", 0, async (token, progress) =>
+            {
+                var link = await RelayRoomTransport.OpenAsync(true, null, token, progress);
+                return (link, link.JoinCode);
+            });
+            yield return Until("방 개설", () => create.IsCompleted, 50);
+            Assert.That(host.IsOnline && host.IsHost, Is.True, "방 개설 " + host.Message);
+            var join = guest.ConnectOnlineAsync(false, "Guest", 1, async (token, progress) =>
+            {
+                var link = await RelayRoomTransport.OpenAsync(false, host.JoinCode, token, progress, "wptt-ci-guest");
+                return (link, link.JoinCode);
+            });
+            yield return Until("참가자 인증", () => join.IsCompleted, 50);
+            Assert.That(guest.IsOnline, Is.True, "참가 " + guest.Message);
+            yield return Until("대기실", () => host.Count == 2 && guest.State == RoomState.Lobby);
+            guest.ToggleReady();
+            yield return Until("준비", () => host.CanStart);
+            host.StartMatch();
+            for (int round = 1; round <= 3; ++round)
+            {
+                yield return Until("설치", () => guest.Round == round && guest.State == RoomState.Building);
+                guest.Place(DeviceKind.JumpPad, 0, 10 + 10 * round, 0, 0, 0);
+                yield return Until("설치 동기화", () => guest.Devices.Count == round && !guest.BuildPending);
+                Assert.That(host.Devices[round - 1].Owner, Is.EqualTo(guest.LocalSlot));
+                host.SkipBuild();
+                guest.SkipBuild();
+                yield return Until("카운트다운", () => guest.State == RoomState.Countdown);
+                yield return Until("출발", () => guest.State == RoomState.Racing);
+                // 실제 Relay로 입력과 권위 스냅샷을 왕복한다. 캐릭터 주행은 별도 물리 테스트가 담당한다.
+                var remote = host.Players[guest.LocalSlot];
+                for (int seq = 1; seq <= 8; ++seq)
+                {
+                    guest.Submit(new MoveInput(seq, 0, 1, MoveButtons.Jump));
+                    yield return Until("점프 수신", () => remote.Consume().Buttons == MoveButtons.Jump);
+                    var pose = new RunnerPose { Position = new System.Numerics.Vector3(1, 2, seq) };
+                    host.SetResult(guest.LocalSlot, pose, false, false, false, seq * 2);
+                    host.Publish(seq * 2);
+                    yield return Until("자세 응답", () => guest.Players[guest.LocalSlot].Acknowledged == seq);
+                    Assert.That(guest.Players[guest.LocalSlot].Pose.Position.Z, Is.EqualTo(seq));
+                }
+                host.SetResult(1, remote.Pose, false, false, true);
+                host.SetResult(0, default, false, false, true);
+                host.Publish(18);
+                yield return Until("정산", () => guest.State == RoomState.RoundResult);
+                Assert.That(guest.Players[1].Score, Is.EqualTo(host.Players[1].Score).And.Positive);
+            }
+            yield return Until("결과", () => guest.State == RoomState.FinalResult);
+            host.Rematch();
+            yield return Until("재경기", () => guest.State == RoomState.Building && guest.Round == 1);
+            Assert.That(guest.Devices, Is.Empty);
+            Assert.That(guest.Players[1].Score, Is.Zero);
+            guest.Leave();
+            yield return Until("퇴장", () => host.Count == 1 && host.State == RoomState.Lobby);
+        }
+    }
+}
+#endif
