@@ -67,7 +67,7 @@ namespace WhoPutThatThere
             else Impact = Vector3.Zero;
 
             dt = Math.Clamp(dt, 0, .1f);
-            // 충격 초기에는 방향을 따라 쓰러지고 기절에서 풀릴 때는 더 천천히 일어난다.
+            // 충격의 로컬 방향과 세기를 기록한다. 기절에서 풀릴 때는 더 천천히 감쇠한다.
             // 같은 네트워크 포즈를 여러 번 표시해도 새 충격을 중복으로 넣지 않는다.
             var target = Stunned ? impactAxis * (Grounded ? 1f : .72f) : Vector3.Zero;
             float response = Stunned ? 14f : 9f;

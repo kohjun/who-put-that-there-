@@ -4,6 +4,7 @@ namespace WhoPutThatThere.Tools
     internal static class CiChecks
     {
         public static int Main(string[] args) =>
-            args.Length == 0 ? LogicTestRunner.Main() : RoomSmoke.Main(args);
+            args.Length == 0 ? LogicTestRunner.Main() :
+            args.Length == 1 && args[0] == "workshop" ? WorkshopSmoke.Run() : RoomSmoke.Main(args);
     }
 }

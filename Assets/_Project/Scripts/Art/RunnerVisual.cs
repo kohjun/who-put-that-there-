@@ -210,14 +210,13 @@ namespace WhoPutThatThere
                 squash += motion.HardLanding * .065f;
             }
 
-            // 몸통은 충격 방향으로 넘어지고 기존 관절 물리의 가중치는 회복에 맞춰 줄인다.
+            // 발과 캡슐이 먼저 밀린다. 상체는 관성으로 뒤에 남다가 기절이 풀릴 때 원래 자세로 돌아온다.
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
             float down = Mathf.Clamp01(axis.Length() * impactResponse);
-            // 로컬 위쪽 축은 +X 회전 시 앞(+Z)으로, -Z 회전 시 오른쪽(+X)으로 기운다.
-            // 맞는 순간에는 머리가 관성으로 살짝 뒤따르도록 아래 관절 반동을 더한다.
-            pitch += axis.Z * tilt;
-            roll -= axis.X * tilt;
+            // 오일러 X축을 줄이면 뒤로, Z축을 늘리면 왼쪽으로 기울어 관절 반동과 같은 방향이 된다.
+            pitch -= axis.Z * tilt;
+            roll += axis.X * tilt;
             pitch += recoil.Step(dt, 205, 34);
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);
