@@ -85,6 +85,21 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ConveyorMarksKeepSpacingAndSpeedAfterLoadingAndResizingPrefab()
+        {
+            var spec = DeviceSpec.Default(DeviceKind.Conveyor);
+            spec.Depth = 3.5f;
+            var belt = Spawn(DeviceKind.Conveyor, spec);
+            var marks = belt.transform.Find("Body/BeltMarks");
+            Assert.That(marks.childCount, Is.EqualTo(4));
+            var first = marks.GetChild(0);
+            float x = first.position.x;
+            Assert.That(marks.GetChild(1).position.x - x, Is.EqualTo(spec.Depth / 4).Within(.001f));
+            belt.Show(Origin, 90, true, false, true, 1);
+            Assert.That(first.position.x - x, Is.EqualTo(spec.Speed * Tick).Within(.001f));
+        }
+
+        [Test]
         public void CannonPendulumAndMineDisplayTheSameTickAsTheSimulation()
         {
             var cannon = DeviceSpec.Default(DeviceKind.Cannon);

@@ -16,6 +16,7 @@ namespace WhoPutThatThere
         private bool? previousValidity;
 
         protected Transform Model => model;
+        protected float OriginalDepth => originalSize.y;
 
         public void Configure(Transform body, DeviceSpec original, Material allowed, Material blocked, Renderer[] signs)
         {

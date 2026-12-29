@@ -36,7 +36,7 @@ namespace WhoPutThatThere.EditorTools
                 var arrow = Group(arrows, "Chevron", Vector3.forward * (i - 1.5f) * spec.Depth / 4);
                 Chevron(arrow, 0, 1.12f, i == 0 ? White : Gold);
             }
-            view.ConfigureBelt(arrows, spec.Depth);
+            view.ConfigureBelt(arrows);
             return arrows;
         }
 

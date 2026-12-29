@@ -6,13 +6,8 @@ namespace WhoPutThatThere
     {
         [SerializeField] private Transform chevrons;
         private DeviceSpec settings;
-        private float modelLength;
 
-        public void ConfigureBelt(Transform arrows, float length)
-        {
-            chevrons = arrows;
-            modelLength = length;
-        }
+        public void ConfigureBelt(Transform arrows) => chevrons = arrows;
 
         protected override void Prepare(DeviceSpec spec, int owner, bool exit, bool preview) => settings = spec;
 
@@ -23,7 +18,7 @@ namespace WhoPutThatThere
             {
                 var arrow = chevrons.GetChild(i);
                 float z = Mathf.Repeat(phase + (i + .5f) / chevrons.childCount, 1) - .5f;
-                arrow.localPosition = Vector3.forward * (z * modelLength);
+                arrow.localPosition = Vector3.forward * (z * OriginalDepth);
                 arrow.localScale = Vector3.one * Mathf.Clamp01((.5f - Mathf.Abs(z)) * 10);
             }
         }

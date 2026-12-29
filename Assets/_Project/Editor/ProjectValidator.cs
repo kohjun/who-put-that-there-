@@ -76,7 +76,8 @@ namespace WhoPutThatThere.EditorTools
                 var material = serialized.FindProperty(field)?.objectReferenceValue as Material;
                 Require(material && material.shader, issue + field);
             }
-            Vector2 size = serialized.FindProperty("originalSize").vector2Value;
+            // 컨베이어의 표시 길이도 이 직렬화된 기준 크기를 사용한다.
+            Vector2 size = serialized.FindProperty("originalSize")?.vector2Value ?? Vector2.zero;
             Require(size.x > 0 && size.y > 0, issue + "기준 크기");
             switch (kind)
             {
@@ -102,7 +103,6 @@ namespace WhoPutThatThere.EditorTools
                 case DeviceKind.Conveyor:
                     Require(view is ConveyorView, issue + nameof(ConveyorView));
                     Part("chevrons");
-                    Require(serialized.FindProperty("modelLength").floatValue > 0, issue + "modelLength");
                     break;
                 case DeviceKind.Cannon:
                     Require(view is CannonView, issue + nameof(CannonView));
