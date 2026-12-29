@@ -2,7 +2,7 @@
 
 ## 설치 코인 대전과 새 코스 시험하기
 
-0.19.0은 소스와 Unity 에디터에서 시험한다. 기존 ZIP은 0.10.0으로 남아 있다. 아래에서 두 창을 별도 플레이어로 여는 방법과 배포 절차는 게임 빌드가 허용된 후에 사용한다.
+0.20.0은 소스와 Unity 에디터에서 시험한다. 기존 ZIP은 0.10.0으로 남아 있다. 아래에서 두 창을 별도 플레이어로 여는 방법과 배포 절차는 게임 빌드가 허용된 후에 사용한다.
 
 1. Unity Hub에서 프로젝트 루트를 **Unity 6000.0.75f1**로 열고 패키지 복원을 기다린다. **Tools → Who Put That There? → Setup Project**를 누른 다음 **Validate Project**를 실행한다. 새 장치 프리팹과 정의가 생성된다.
 2. **▶ Play → Game → Esc → 맵 만들기 → 새 맵**에서 **구름 오르막**, **별빛 내리막**, **직선 조립장** 중 하나를 고른다. **F5 주행**에서 중앙으로 달리다가 민트색 게이트 바닥을 밟고 옆으로 떨어져 복귀 위치를 확인한다. 가운데 틈 직전에는 **Space**로 점프한다. **T**는 출발점부터 연습을 다시 시작한다.
@@ -22,6 +22,14 @@
 | 첫 완주 후 시간 | 자동 90~180초 / 직접 지정 30~180초(30초 간격) / 원래 시간 유지. 남은 시간이 더 짧으면 늘리지 않음 |
 | 복귀 보호 | 재도전 모드에서 끄기 또는 1~5초, 기본 2초 |
 | 콤보 보너스 | 같은 상대에게 다른 장치로 연속 적중 시 추가 5점. 끄기 또는 1~5초, 기본 3초 |
+
+### 0.20.0 점수와 장치 판정 확인
+
+- Unity의 **Project → Assets → _Project → ScriptableObjects → Resources → MatchSettings**에서 **Inspector → Scores → Hit Kind Cap**을 확인한다. 기본 15이고 0이면 종류별 제한을 끈다. **Hit Cap**은 전체 타격 상한 30이다. 호스트의 설정이 적용된다.
+- 설치 코인 대전에서 상대가 내 얼음 바닥 여러 개를 밟은 경우와 다른 종류도 밟은 경우를 비교한다. **최종 결과 → 경기 분석**의 **반복 제한**은 종류별 제한 때문에 점수가 일부라도 줄어든 횟수다. 복사한 표의 `limited_hits` 열에 표시된다.
+- 혼자 확인하려면 **Esc → 장치 실험실**에서 회전 톱날을 놓고 **F5**를 누른다. 톱날 위로 점프한 경우와 날이 닿는 높이에서 가로질러 다이빙한 경우를 비교한다.
+- Linux에서 Unity의 Mono로 `bash Tools/RunLogicTests.sh --measure-devices`를 실행하면 장치 8·160·560개를 배치한 16슬롯 판정 시간과 할당량을 확인할 수 있다. [측정 조건과 결과](KNOWN_ISSUES.md)를 참고한다.
+- 일반 플레이에 Steam 설정은 필요 없다. 실제 App ID와 별도 시험용 프로젝트가 준비되면 [Steam 출시 안내](STEAM_RELEASE.md)에 따라 **Tools → Who Put That There? → Check Steam Setup**을 실행한다. 이 메뉴는 게임을 빌드하거나 Steam에 접속하지 않는다.
 
 ### 0.19.0에서 확인할 조작
 
@@ -55,7 +63,7 @@
 
 ## 하늘 축제길에서 새 기능 시험하기
 
-0.19.0 개발본은 게임 빌드를 보류하고 있다. 이전 Windows ZIP은 이전 버전 그대로다. 새 기능은 Unity Editor의 Play에서 확인할 수 있다. **Run Local Pair** 등 참가자 창을 만드는 메뉴와 **VerifyWindows.cmd**는 플레이어 빌드가 포함되므로 지금은 사용하지 않는다. [GitHub에서 테스트만 실행](GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)할 수 있다.
+0.20.0 개발본은 게임 빌드를 보류하고 있다. 이전 Windows ZIP은 이전 버전 그대로다. 새 기능은 Unity Editor의 Play에서 확인할 수 있다. **Run Local Pair** 등 참가자 창을 만드는 메뉴와 **VerifyWindows.cmd**는 플레이어 빌드가 포함되므로 지금은 사용하지 않는다. [GitHub에서 테스트만 실행](GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)할 수 있다.
 
 1. [처음 열기](#처음-열기)를 따라 Unity 6000.0.75f1로 프로젝트를 열고 **Tools → Who Put That There? → Setup Project**를 누른다. **▶ Play → Game** 탭을 클릭하고 **Esc → 맵 만들기 → 새 맵 → 하늘 축제길**을 선택한다.
 2. **F5 주행**에서 W로 가운데 길을 따라간다. 첫 경사로와 다리, 계단을 지나 반대 조합도 확인한다. 마지막 노란 징검돌 끝에서 **Space**로 점프한다. **T**로 다시 시작해 오른쪽 피스톤 기둥 길을 시험한다.
@@ -201,7 +209,7 @@ PowerShell 실행 정책이 스크립트를 차단하면 에디터 메뉴로 같
 - **SkyFactory → Race Course → Fall Y**는 추락 높이이며 기본값은 -9다. **SoloTrial → Trial Hud → Hud Scale**로 UI 크기를 조절한다. Play 중 Inspector에서 바꾼 값은 종료하면 사라진다.
 
 - **Project → Assets → _Project → ScriptableObjects → Resources → Devices**에서 각 장치 에셋의 Spec을 조절한다. Width/Depth는 가로·세로, Travel/Speed는 왕복 거리와 속도, Arm Length/Angular Speed는 회전 반경과 초당 각도다. 각속도를 음수로 두면 역회전한다. Force/Lift는 수평·수직 속도, Stun/Cooldown은 기절·재발동 시간, Delay/Restore는 붕괴 지연·복구 시간, Steering/Braking은 얼음의 방향 전환·제동 배율이다.
-- 같은 Resources의 **MatchSettings → Scores**에서 순위별 점수, 실패 점수, **Hit**(타격 5점), **Combo**(연속 타격 추가 5점), **Hit Cap**(라운드 상한 30점), 함정 보너스와 상한, 선두·유일 완주 보너스, 자폭 감점, Credit Seconds를 바꾼다. 방장 값을 사용한다.
+- 같은 Resources의 **MatchSettings → Scores**에서 순위별 점수, 실패 점수, **Hit**(타격 5점), **Combo**(연속 타격 추가 5점), **Hit Cap**(라운드 상한 30점), **Hit Kind Cap**(설치 코인 대전에서 같은 상대·같은 종류당 15점), 함정 보너스와 상한, 선두·유일 완주 보너스, 자폭 감점, Credit Seconds를 바꾼다. 방장 값을 사용한다.
 
 ## 패키지·폰트·외부 서비스
 

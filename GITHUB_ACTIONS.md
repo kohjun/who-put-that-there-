@@ -9,6 +9,10 @@
 3. 독립 검사에서 기본 설치 코인 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
+### Steam 검사 범위
+
+일반 워크플로는 기본 UGS·로컬 경로와 Steam 초대 처리의 모의 테스트를 실행한다. Steam 계정, Steamworks.NET과 App ID는 필요 없다. Windows 출력을 선택해도 로컬 전용 Steam 초대 설정이나 디포 업로드를 자동 적용하지 않는다. [Steam 출시 준비](STEAM_RELEASE.md)에 별도 설정과 사전 검사를 정리했다. Steam 인증 정보는 GitHub에 등록하지 않는다.
+
 ### 실제 Relay 접속 검사
 
 일반 테스트와 PR은 Unity Gaming Services에 접속하지 않는다. 실제 인터넷 방을 시험할 때만 아래 옵션을 켠다. 연결한 프로젝트의 익명 인증과 Relay 트래픽 사용량이 발생한다.

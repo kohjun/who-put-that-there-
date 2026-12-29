@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="2140" height="1660" viewBox="0 0 2140 1660" stroke-linejoin="round" stroke-linecap="round">
+  <title>Who Put That There? · 태엽 로봇과 하늘 공장</title>
+  <defs>
+    <!-- 손으로 그린 전용 영문 로고. 설치된 폰트에 의존하지 않는다. -->
+    <path id="w" d="M0 0 9 64 30 27 52 64 62 0"/>
+    <path id="h" d="M0 0V64M0 31H48M48 0V64"/>
+    <path id="o" d="M24 0C-10 0-10 64 24 64S58 0 24 0"/>
+    <path id="p" d="M0 64V0H21C56 0 56 40 21 40H0"/>
+    <path id="u" d="M0 0V40C0 72 48 72 48 40V0"/>
+    <path id="t" d="M0 0H50M25 0V64"/>
+    <path id="a" d="M0 64 21 0H32L53 64M9 44H44"/>
+    <path id="e" d="M40 0H0V64H40M0 31H32"/>
+    <path id="r" d="M0 64V0H21C55 0 55 35 21 35H0M20 35 45 64"/>
+    <path id="q" d="M0 13Q5-2 26-2C58-2 55 28 26 30L25 35M25 65v.3"/>
+    <g id="top">
+      <use xlink:href="#w" transform="rotate(-6 30 32)"/>
+      <use xlink:href="#h" x="94"/><use xlink:href="#o" x="172"/>
+      <use xlink:href="#p" x="270"/><use xlink:href="#u" x="343"/>
+      <use xlink:href="#t" transform="translate(422) rotate(6 25 32)"/>
+    </g>
+    <g id="middle" transform="translate(36 103) scale(1.37 1.26)">
+      <use xlink:href="#t"/><use xlink:href="#h" x="74"/><use xlink:href="#a" x="148"/><use xlink:href="#t" x="224"/>
+    </g>
+    <g id="bottom" transform="translate(-4 229) scale(1.095 1.22)">
+      <use xlink:href="#t"/><use xlink:href="#h" x="76"/><use xlink:href="#e" x="154"/>
+      <use xlink:href="#r" x="224"/><use xlink:href="#e" x="303"/>
+      <use xlink:href="#q" transform="translate(383) rotate(8 24 29)"/>
+    </g>
+    <g id="all"><use xlink:href="#top"/><use xlink:href="#middle"/><use xlink:href="#bottom"/></g>
+    <linearGradient id="honey" x2=".1" y2="1"><stop stop-color="#fff677"/><stop offset=".62" stop-color="#ffcb24"/><stop offset="1" stop-color="#ff8c18"/></linearGradient>
+    <linearGradient id="cream" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".67" stop-color="#fff9e5"/><stop offset="1" stop-color="#b5def7"/></linearGradient>
+    <linearGradient id="suit" x2=".24" y2="1"><stop stop-color="#ffbc43"/><stop offset=".45" stop-color="#ff6041"/><stop offset="1" stop-color="#db244a"/></linearGradient>
+    <linearGradient id="mint" x2=".1" y2="1"><stop stop-color="#cdffe7"/><stop offset=".58" stop-color="#1ee6ce"/><stop offset="1" stop-color="#019dc0"/></linearGradient>
+    <linearGradient id="visor" x2=".2" y2="1"><stop stop-color="#325692"/><stop offset=".46" stop-color="#142147"/><stop offset="1" stop-color="#102041"/></linearGradient>
+    <linearGradient id="sky" x1=".1" y1="0" x2=".45" y2=".85"><stop stop-color="#127be6"/><stop offset=".5" stop-color="#18c4fa"/><stop offset="1" stop-color="#9ef7ef"/></linearGradient>
+    <linearGradient id="violet" x2=".3" y2="1"><stop stop-color="#e293ff"/><stop offset=".54" stop-color="#995cfc"/><stop offset="1" stop-color="#5437c2"/></linearGradient>
+    <g id="title" transform="rotate(-6 240 160) skewX(-5)" fill="none">
+      <use xlink:href="#all" stroke="#2143a4" stroke-width="50" y="13"/>
+      <use xlink:href="#all" stroke="#0d2152" stroke-width="50" y="5"/>
+      <use xlink:href="#all" stroke="#0d2152" stroke-width="45"/>
+      <use xlink:href="#top" stroke="#8dbffe" stroke-width="23" y="5"/>
+      <use xlink:href="#middle" stroke="#ec5a22" stroke-width="23" y="6"/>
+      <use xlink:href="#bottom" stroke="#87aff8" stroke-width="23" y="6"/>
+      <use xlink:href="#top" stroke="url(#cream)" stroke-width="23"/>
+      <use xlink:href="#middle" stroke="url(#honey)" stroke-width="23"/>
+      <use xlink:href="#bottom" stroke="url(#cream)" stroke-width="23"/>
+    </g>
+    <path id="spark" d="M0-29Q3-3 23 0Q2 2 0 29Q-3 3-23 0Q-3-3 0-29" fill="#fffcd7"/>
+    <path id="cloud" d="M-114 0q-1-36 36-34C-68-111 33-111 40-49Q98-64 102-9Q134-14 144 9Q13 32-108 16Z" fill="#fff"/>
+    <g id="boot" stroke="#13234b" stroke-width="9">
+      <rect x="-17" y="-15" width="34" height="56" rx="13" fill="url(#visor)"/>
+      <rect x="-37" y="22" width="74" height="66" rx="28" fill="url(#cream)"/>
+      <rect x="-41" y="35" width="82" height="60" rx="26" fill="url(#honey)"/>
+      <path d="M-16 56H16M-12 72H12" stroke-width="7" fill="none"/>
+    </g>
+    <g id="glove" stroke="#13234b" stroke-width="9">
+      <rect x="-17" y="-14" width="34" height="56" rx="12" fill="url(#visor)"/>
+      <path d="M-32 56Q-41 90-12 107C23 124 59 83 41 61Q35 55 26 60C15 15-24 18-32 56Z" fill="url(#honey)"/>
+      <rect x="-31" y="16" width="62" height="27" rx="13" fill="url(#cream)"/>
+      <path d="M-16 65Q-20 78-10 84" fill="none" stroke="#fffba9" stroke-width="9"/>
+    </g>
+    <!-- 태엽·헬멧·표시등은 게임의 기본 로봇과 같은 모양을 쓴다. -->
+    <g id="bot" stroke="#12234c" stroke-width="9">
+      <g transform="translate(79 120) rotate(29)">
+        <path d="M-33 0H48" stroke-width="26"/><path d="M-34 0H48" stroke="#ffc32c" stroke-width="10"/>
+        <path d="M42 0c-42-50 43-64 4 0c44 54-50 65-4 0Z" fill="none" stroke-width="28"/>
+        <path d="M42 0c-42-50 43-64 4 0c44 54-50 65-4 0Z" fill="none" stroke="#ffc32c" stroke-width="13"/>
+      </g>
+      <use xlink:href="#boot" transform="translate(38 149) rotate(-42) scale(.83)"/>
+      <use xlink:href="#glove" transform="translate(-56 110) rotate(120)"/>
+      <rect x="-75" y="48" width="148" height="132" rx="58" fill="currentColor"/>
+      <path d="M-74 115Q-9 139 72 106L71 127Q48 185-16 169Q-63 169-74 115" fill="#041150" opacity=".25" stroke="none"/>
+      <path d="M-52 99L-48 143Q-14 154 21 138L24 94Z" fill="#192d5b"/>
+      <circle cx="-14" cy="126" r="13" fill="#74ffe7" stroke-width="6"/>
+      <use xlink:href="#boot" transform="translate(-39 146) rotate(36) scale(1.18)"/>
+      <use xlink:href="#glove" transform="translate(63 111) rotate(-135) scale(1.1)"/>
+      <rect x="-127" y="-85" width="247" height="176" rx="80" fill="url(#cream)"/>
+      <rect x="-123" y="-60" width="199" height="134" rx="57" fill="url(#visor)"/>
+      <path d="M-105-13Q-91-52-38-45" stroke="#688cc4" stroke-width="9" fill="none"/>
+      <circle cx="103" cy="9" r="30" fill="url(#honey)"/>
+      <circle cx="103" cy="9" r="9" fill="#ff7751" stroke-width="5"/>
+      <g stroke="#78ffdf" stroke-width="17" fill="none"><path d="M-63 2V26M9 2V26"/></g>
+      <path d="M-94 35h16M24 35h16" stroke="#ff7677" stroke-width="10"/>
+      <ellipse cx="-26" cy="42" rx="8" ry="13" fill="#79ffed" stroke="none"/>
+      <path d="M-127-52C-128-193 117-176 118-51L111-34Q0-48-127-42Z" fill="currentColor"/>
+      <path d="M-104-85Q-81-127-21-128" fill="none" stroke="#fff6cf" stroke-width="13"/>
+      <path d="M-32-51Q-25-131 22-146Q43-149 56-136Q19-111 13-52Z" fill="url(#honey)" stroke-width="7"/>
+      <path d="M-136-59Q-8-71 114-53Q131-48 117-30Q-8-44-142-32Q-166-45-136-59Z" fill="currentColor"/>
+      <path d="M-137-47L-66-51" stroke="#ffefd4" stroke-width="7"/>
+      <g transform="translate(80 -115) rotate(19)">
+        <path d="M0-5V-45" stroke-width="14"/>
+        <rect x="-21" y="-15" width="42" height="26" rx="12" fill="url(#honey)"/>
+        <circle cy="-56" r="24" fill="url(#mint)"/>
+        <circle cx="-7" cy="-65" r="6" fill="#fcfff3" stroke="none"/>
+      </g>
+    </g>
+    <g id="hammer" stroke="#182149" stroke-width="9">
+      <rect x="-18" y="30" width="36" height="210" rx="16" fill="url(#honey)"/>
+      <rect x="-137" y="-64" width="274" height="128" rx="21" fill="url(#suit)"/>
+      <rect x="-147" y="-75" width="58" height="150" rx="18" fill="url(#violet)"/>
+      <rect x="89" y="-75" width="58" height="150" rx="18" fill="url(#violet)"/>
+      <path d="M-62-38H36M-126-46V-5M109-49V-9" stroke="#fff7c9" stroke-width="11"/>
+      <circle cy="13" r="28" fill="url(#honey)"/>
+      <path d="M-10 15H10" stroke-width="8"/>
+    </g>
+    <g id="burst" fill="#fffed8">
+      <path d="M0 0-98-61-54-6-116 18-39 35-70 106 22 48 63 96 58 37 133 28 76-3 106-69 34-30 1-111Z"/>
+      <path d="M-27 10-60-25 0-17-5-61 27-20 69-39 55 5 94 20 21 30-40 70-27 31-64 18Z" fill="#ffd130"/>
+    </g>
+    <g id="back">
+      <rect width="1232" height="706" fill="url(#sky)"/>
+      <path d="M737 400-50 25V-100L737 400 296-110H468L737 400 667-85H763L737 400 933-88H1051L737 400 1301 70V179L737 400 1300 351V411L737 400 1272 565V694L737 400 960 755H780L737 400 425 763H245L737 400-16 611V482Z" fill="white" opacity=".12"/>
+      <g opacity=".32">
+        <use xlink:href="#cloud" transform="translate(75 155) scale(1.7)"/>
+        <use xlink:href="#cloud" transform="translate(933 232) scale(2)"/>
+        <use xlink:href="#cloud" transform="translate(485 482) scale(2)"/>
+      </g>
+      <g fill="#77a6ef" opacity=".64">
+        <path d="M-44 688V480H51V435H61V378H80V435H90V535H160V451H241V491H327V703ZM968 708V454H1061V532H1115V393H1157V308H1198V433H1274V714Z"/>
+        <rect x="1137" y="345" width="78" height="42" rx="12"/>
+        <path d="M1023 464V403H1039V465M991 455V363H1010V455"/>
+      </g>
+      <g opacity=".79">
+        <use xlink:href="#cloud" transform="translate(1217 650) scale(2.1)"/>
+        <use xlink:href="#cloud" transform="translate(969 710) scale(1.9)"/>
+        <use xlink:href="#cloud" transform="translate(133 712) scale(2)"/>
+        <use xlink:href="#cloud" transform="translate(463 771) scale(2)"/>
+      </g>
+      <path d="M33 196L293 147M154 60L414 11M1021 405L1265 315M1055 431L1296 334M478 668L634 612" fill="none" stroke="#fff" stroke-width="9" opacity=".6"/>
+      <path d="M653 83l23-27M1096 64l26 12M52 344l21-12M430 612l20 23" fill="none" stroke="#ff5475" stroke-width="14"/>
+      <path d="M1115 412l22-13M157 455l-10-28M644 203l-14 31M1170 253l22 13" fill="none" stroke="#ffe748" stroke-width="15"/>
+      <use xlink:href="#spark" x="587" y="105"/><use xlink:href="#spark" x="1143" y="155"/>
+      <use xlink:href="#spark" x="380" y="331"/><use xlink:href="#spark" x="76" y="506"/>
+    </g>
+    <g id="flight">
+      <use xlink:href="#bot" color="#05dbc7" transform="translate(1087 508) rotate(19) scale(.443)"/>
+      <path d="M395 697Q410 491 670 404Q441 533 451 697M429 464Q467 418 583 399Q499 424 429 464" fill="white"/>
+      <use xlink:href="#burst" transform="translate(770 381) rotate(-22) scale(1.57)"/>
+      <use xlink:href="#hammer" transform="translate(635 475) rotate(58) scale(1.02)"/>
+      <use xlink:href="#bot" color="#ff5435" transform="translate(901 260) rotate(24) scale(1.18)"/>
+      <use xlink:href="#spark" x="761" y="580"/>
+      <path d="M683 173l-38-24M710 135l-20-49M674 220l-53 2" stroke="#172750" stroke-width="15"/>
+      <path d="M683 173l-38-24M710 135l-20-49M674 220l-53 2" stroke="#ffef46" stroke-width="8"/>
+    </g>
+    <clipPath id="m"><rect width="1232" height="706"/></clipPath>
+    <clipPath id="s"><rect width="462" height="174"/></clipPath>
+    <clipPath id="v"><rect width="748" height="896"/></clipPath>
+    <clipPath id="b"><rect width="920" height="430"/></clipPath>
+  </defs>
+  <g id="Main" clip-path="url(#m)">
+    <use xlink:href="#back"/>
+    <use xlink:href="#flight" transform="translate(26 8)"/>
+    <use xlink:href="#title" transform="translate(103 146) scale(.99)"/>
+  </g>
+  <g id="Vertical" transform="translate(1300)" clip-path="url(#v)">
+    <use xlink:href="#back" transform="translate(-336) scale(1.34 1.27)"/>
+    <use xlink:href="#flight" transform="translate(-349 307) scale(.912)"/>
+    <use xlink:href="#title" transform="translate(157 76) scale(.91)"/>
+  </g>
+  <g id="Header" transform="translate(0 780)" clip-path="url(#b)">
+    <use xlink:href="#back" transform="scale(.747 .61)"/>
+    <use xlink:href="#flight" transform="translate(78 -1) scale(.655)"/>
+    <use xlink:href="#title" transform="translate(74 85) scale(.81)"/>
+  </g>
+  <g id="Small" transform="translate(0 1320)" clip-path="url(#s)">
+    <use xlink:href="#back" transform="scale(.376 .247)"/>
+    <use xlink:href="#flight" transform="translate(92 -4) scale(.284)"/>
+    <use xlink:href="#title" transform="translate(39 26) scale(.418 .369)"/>
+  </g>
+</svg>
