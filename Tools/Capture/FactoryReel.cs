@@ -51,17 +51,24 @@ namespace WhoPutThatThere.Tests
                     target = new RenderTexture(width, height, 24, RenderTextureFormat.ARGB32);
                     image = new Texture2D(width, height, TextureFormat.RGB24, false);
                 }
+                var timer = System.Diagnostics.Stopwatch.StartNew();
                 var previousTarget = camera.targetTexture;
                 var active = RenderTexture.active;
                 try
                 {
                     camera.targetTexture = target;
                     camera.Render();
+                    long draw = timer.ElapsedMilliseconds;
                     RenderTexture.active = target;
                     image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                     // JPEG와 GetPixel은 CPU 픽셀을 읽는다. ReadPixels 결과를 매 프레임 GPU에 다시 올리지 않는다.
+                    long read = timer.ElapsedMilliseconds;
                     var bytes = image.EncodeToJPG(97);
                     File.WriteAllBytes(Folder + "/raw/" + file + ".jpg", bytes);
+                    long done = timer.ElapsedMilliseconds;
+                    // 보정한 시점과 느린 장면을 같은 카메라에서 구분한다. 경로나 참가자 정보는 로그에 싣지 않는다.
+                    if ((file == "film/0709" || done >= 3000) && file.StartsWith("film/", StringComparison.Ordinal))
+                        Debug.Log($"WPTT JPG {file.Substring(5)} | draw {draw} read {read-draw} save {done-read} ms");
                     if (width > 1000)
                     {
                         // 검은 화면이나 빈 하늘을 정상적인 사진으로 보고하지 않는다.

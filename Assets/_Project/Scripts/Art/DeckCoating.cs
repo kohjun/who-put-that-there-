@@ -57,7 +57,7 @@ namespace WhoPutThatThere
             {
                 // 세로면을 비스듬히 내려다볼 때 소프트웨어 렌더러의 타원 필터 범위가 급격히 커질 수 있다.
                 // 두 밉 레벨의 보간과 재질 요철은 유지하고 샘플 수를 일정하게 둔다.
-                name = name, filterMode = FilterMode.Trilinear, anisoLevel = 1, wrapMode = TextureWrapMode.Repeat
+                name = name, filterMode = FilterMode.Trilinear, anisoLevel = 0, wrapMode = TextureWrapMode.Repeat
             };
             texture.SetPixels32(pixels);
             texture.Apply(true, true);

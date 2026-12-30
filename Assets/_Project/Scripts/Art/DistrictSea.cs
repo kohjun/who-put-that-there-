@@ -150,7 +150,7 @@ namespace WhoPutThatThere
         private static Texture2D Curl()
         {
             var field = new Texture2D(Resolution, Resolution, TextureFormat.RGBA32, true, true)
-                { name = "DistrictFlow", wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
+                { name = "DistrictFlow", anisoLevel = 0, wrapMode = TextureWrapMode.Repeat, filterMode = FilterMode.Trilinear };
             field.SetPixels32(Samples());
             field.Apply(true, true);
             return field;

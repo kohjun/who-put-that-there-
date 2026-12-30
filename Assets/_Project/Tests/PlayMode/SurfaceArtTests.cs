@@ -82,7 +82,7 @@ namespace WhoPutThatThere.Tests
                     Assert.That(relief, Is.Not.Null);
                     foreach (var sheet in new[] { texture, relief })
                     {
-                        Assert.That(sheet.anisoLevel, Is.LessThanOrEqualTo(1));
+                        Assert.That(sheet.anisoLevel, Is.Zero);
                         Assert.That(sheet.filterMode, Is.EqualTo(FilterMode.Trilinear));
                     }
                     Assert.That(coat.IsKeywordEnabled("_NORMALMAP"), Is.EqualTo(!VisualBudget.Economy));

@@ -44,7 +44,8 @@ def verify_tests(mode, path):
 def play_samples(path):
     # 테스트 계정의 코드와 SDK 응답을 내보내지 않도록 고정된 지표 형식만 허용한다.
     pattern = re.compile(
-        r"WPTT (?:Render [|] (?:SW|GPU) [0-2] (?:Full|Eco) [|] 720p 20 P50 [0-9.]+ms P95 [0-9.]+ms|"
+        r"WPTT (?:JPG [0-9]{4} [|] draw [0-9]+ read [0-9]+ save [0-9]+ ms|"
+        r"Render [|] (?:SW|GPU) [0-2] (?:Full|Eco) [|] 720p 20 P50 [0-9.]+ms P95 [0-9.]+ms|"
         r"Relay 열차 [|] 3명 28m [|] 확인 [0-9]+/[0-9]+건 [|] 평균 [0-9]+/[0-9]+ms|"
         r"TCP [|] (?:구름 오르막|별빛 내리막|직선 조립장|태엽 나선탑) [1-3]라운드 [|] "
         r"30Hz 입력 주행 방장 [0-9.,]+초, 참가자 [0-9.,]+초, 복귀 [0-9]+회|"
