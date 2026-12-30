@@ -12,10 +12,16 @@ namespace WhoPutThatThere
         internal readonly CourseWorkshop Edits;
         private RoomSession Room => game.Room;
         internal CourseLibrary Library => game.Library;
-        internal enum Palette { Devices, Ground, Structures, Decorations }
+        internal enum Palette { Devices, Ground, Structures, Decorations, Kinetic }
         internal Palette Tab { get; private set; }
         internal bool TerrainTab => Tab != Palette.Devices;
-        internal int ToolCount => Tab == Palette.Decorations ? 5 : TerrainTab ? 6 : DeviceSpec.Count;
+        internal int ToolCount => Tab switch
+        {
+            Palette.Devices => DeviceSpec.Count,
+            Palette.Decorations => 5,
+            Palette.Kinetic => 3,
+            _ => 6
+        };
         internal const int PageSize = 6;
         private int devicePage;
         internal int FirstTool => TerrainTab ? 0 : devicePage * PageSize;
@@ -29,6 +35,7 @@ namespace WhoPutThatThere
 
         internal TileKind TileAt(int slot) => Tab switch
         {
+            Palette.Kinetic => (TileKind)((int)TileKind.Rotor + slot),
             Palette.Structures => slot < 4 ? (TileKind)((int)TileKind.Ramp + slot) : slot == 4 ? TileKind.Wall : TileKind.Railing,
             Palette.Decorations => slot == 4 ? TileKind.Checkpoint : (TileKind)((int)TileKind.Flag + slot),
             _ => (TileKind)slot
@@ -57,6 +64,12 @@ namespace WhoPutThatThere
             build.FocusLayer(Height, CurrentLevel);
         }
         private int rotation;
+        internal int BrushRotation => rotation;
+        internal void RotateBrush()
+        {
+            rotation = (rotation + 1) % 4;
+            build.GetComponent<RaceAudio>()?.Rotate();
+        }
         internal int Tint { get; private set; }
 
         internal void CycleTint()
@@ -318,8 +331,7 @@ namespace WhoPutThatThere
             if (!Erasing && !TerrainTab) return false;
             if (Input.GetKeyDown(KeyCode.R))
             {
-                rotation = (rotation + 1) % 4;
-                build.GetComponent<RaceAudio>()?.Rotate();
+                RotateBrush();
                 canClick = false;
             }
             if (!inWorld || (!Erasing && Tool < 0)) { HideCursor(); return true; }
@@ -346,7 +358,7 @@ namespace WhoPutThatThere
                 }
             }
             float height = bottom + brush.Rise * .5f;
-            if (height >= ray.origin.y) { HideCursor(); Hint = "배치 높이보다 위에서 내려다보세요."; return; }
+            if (height >= ray.origin.y) { HideCursor(); Hint = UiLanguage.T("배치 높이보다 위에서 내려다보세요.", "Look down from above the target height."); return; }
             var at = ray.GetPoint((height - ray.origin.y) / ray.direction.y);
             var raw = CourseTile.At(brush.Kind, Mathf.RoundToInt(at.x), Mathf.RoundToInt(at.z), bottom, rotation, Tint)
                 .Sized(brush.Breadth, brush.Length);
@@ -371,7 +383,7 @@ namespace WhoPutThatThere
                 }
                 if (valid) hint = (snapped ? WorkshopText.Connected : string.Empty) + WorkshopText.Position(tile);
             }
-            Hint = onGate ? hint : WorkshopText.MoveGate;
+            Hint = !onGate ? WorkshopText.MoveGate : valid ? hint : WorkshopText.PlacementError(hint);
             terrain.Preview(tile, valid && onGate);
             if (!confirm || !valid || !onGate) return;
             var changed = Room.Layout.Clone();
@@ -399,7 +411,7 @@ namespace WhoPutThatThere
                     return;
                 }
                 EraseTile = index;
-                Hint = Room.Layout.Tiles[index].Label + WorkshopText.Remove;
+                Hint = WorkshopText.TileLabel(Room.Layout.Tiles[index]) + WorkshopText.Remove;
                 if (!confirm) return;
                 var changed = Room.Layout.Clone();
                 if (changed.RemoveAt(index) && !Edits.Change(changed, out string reason)) hud.ShowNotice(reason);

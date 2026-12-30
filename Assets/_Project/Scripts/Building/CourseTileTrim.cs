@@ -70,7 +70,20 @@ namespace WhoPutThatThere
                 Facade(theme, forward * sign, d, w);
                 Facade(theme, right * sign, w, d);
             }
-            if (!stairs && !tile.IsGate) DeckPrint(theme, w, d);
+            if (!stairs && !tile.IsGate) DeckPrint(theme, tile.Kind, w, d);
+            if (tile.Kind == TileKind.Step && w >= 3 && d >= 3)
+            {
+                // 어느 쪽에서 접근해도 착지 가능한 모서리를 읽을 수 있는 네 개의 꺾쇠.
+                for (int s = -1; s <= 1; s += 2)
+                for (int t = -1; t <= 1; t += 2)
+                {
+                    var p = up * .043f + right * (s * (w * .5f - .45f)) + forward * (t * (d * .5f - .45f));
+                    Face(Ink, p, right * .39f, back * .39f);
+                    var q = p + right * (s * .22f) + forward * (t * .22f) + up * .005f;
+                    Face(Mark, q - right * (s * .21f), right * .296f, back * .086f);
+                    Face(Mark, q - forward * (t * .296f), right * .086f, back * .21f);
+                }
+            }
 
             // 경사면 판정과 같은 식으로 모든 단면을 기울여 규격을 바꿔도 이음새가 맞는다.
             if (tile.IsIncline)
@@ -98,6 +111,17 @@ namespace WhoPutThatThere
             {
                 var at = forward * (d * .5f - 1.6f);
                 Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
+                // 넓은 광장의 실제 출구 쪽만 강조한다. 점선이 좁아지며 출구 중앙으로 향한다.
+                for (int sign = -1; sign <= 1; sign += 2)
+                {
+                    var p = at + right * (sign * (w * .5f - .62f));
+                    for (int i = 0; i < 3; ++i)
+                    {
+                        var light = p - right * (sign * i * .38f) + forward * (1.15f - i * .2f);
+                        Face(Ink, light + up * .044f, right * .19f, back * .21f);
+                        Face(i == 0 ? Rim : Mark, light + up * .049f, right * .13f, back * .16f);
+                    }
+                }
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var edge = right * (side * 1.14f) + back * .54f;
@@ -262,10 +286,10 @@ namespace WhoPutThatThere
             }
         }
 
-        private void DeckPrint(CourseTheme theme, float w, float d)
+        private void DeckPrint(CourseTheme theme, TileKind kind, float w, float d)
         {
             var center = up * .018f;
-            float r = Mathf.Min(w, d) * .315f;
+            float r = Mathf.Min(w, d) * (kind == TileKind.Step ? .23f : kind == TileKind.Plaza ? .16f : .26f);
             switch (theme)
             {
                 case CourseTheme.Candy:

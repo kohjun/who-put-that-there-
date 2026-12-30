@@ -4,11 +4,12 @@ using Object = UnityEngine.Object;
 
 namespace WhoPutThatThere
 {
-    // 실루엣 하나와 움직이는 부품 하나만 테마별로 만들고 도로 양쪽에 반복 배치한다.
+    // 근거리 여섯 역과 원경의 깊이를 분리한다. 모든 배경 물체는 같은 재질을 쓴다.
     // 코스가 바뀔 때만 경계를 갱신한다. 편집 모드의 드래그·미리보기에는 개입하지 않는다.
     internal sealed class CourseSkyline : System.IDisposable
     {
-        private const int Count = 12;
+        private const int Count = 6;
+        private readonly DistrictPanorama panorama;
         private readonly Transform[] stations = new Transform[Count];
         private readonly Transform[] movers = new Transform[Count];
         private readonly Vector3[] homes = new Vector3[Count];
@@ -26,9 +27,10 @@ namespace WhoPutThatThere
         internal CourseSkyline(Transform world, Shader shader, CourseTheme style)
         {
             theme = style;
-            Root = Node(world, "CourseSkyline");
+            Root = Node(world, style == CourseTheme.Sky ? "SkyFoundry" : "CourseSkyline");
             var colors = style switch
             {
+                CourseTheme.Sky => new uint[] { 0x233251, 0x315F95, 0x48AFD8, 0x79F0DB, 0xFFCF43, 0x9DD8F6, 0xFFF9EA, 0xFC6430 },
                 CourseTheme.Candy => new uint[] { 0x733658, 0xCE3964, 0xFF7793, 0xFFEDC5, 0x8FE3D6, 0xEDAF62, 0xFCFCF0, 0xFF962E },
                 CourseTheme.Clockwork => new uint[] { 0x1F2847, 0x355386, 0x99522B, 0xE49F51, 0xFFDB65, 0x5DCAC0, 0xFFF1C9, 0xEC7548 },
                 CourseTheme.Bubble => new uint[] { 0x223E78, 0x1D7CB4, 0x16BEB2, 0x7EF4D2, 0x91E5FF, 0xC9B4FC, 0xFFFEF3, 0xFF825E },
@@ -43,16 +45,22 @@ namespace WhoPutThatThere
             material = new Material(shader) { name = "DistrictEnamel", enableInstancing = true };
             material.SetTexture("_BaseMap", palette);
             material.SetFloat("_Smoothness", .32f);
-            var fixedPart = new ToyMould();
-            var mobilePart = new ToyMould();
-            DistrictModels.Fill(style, fixedPart, mobilePart);
-            body = fixedPart.Finish("District");
-            detail = mobilePart.Finish("Mobile");
-            for (int i = 0; i < Count; ++i)
+            if (style != CourseTheme.Sky)
             {
-                stations[i] = Part(Root, body);
-                movers[i] = Part(stations[i], detail);
+                var fixedPart = new ToyMould();
+                var mobilePart = new ToyMould();
+                DistrictModels.Fill(style, fixedPart, mobilePart);
+                body = fixedPart.Finish("District");
+                detail = mobilePart.Finish("Mobile");
+                for (int i = 0; i < Count; ++i)
+                {
+                    stations[i] = Part(Root, body);
+                    movers[i] = Part(stations[i], detail);
+                }
             }
+            panorama = new DistrictPanorama(Root, style, Part);
+            if (style == CourseTheme.Sky)
+                panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133));
         }
 
         private static Transform Node(Transform parent, string name)
@@ -88,25 +96,23 @@ namespace WhoPutThatThere
                 low = Mathf.Min(low, t.Height);
                 high = Mathf.Max(high, t.Height + t.Rise);
             }
-            bool tower = theme == CourseTheme.Clockwork;
+            panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1));
             for (int i = 0; i < Count; i++)
             {
                 int side = i % 2 == 0 ? 1 : -1;
-                int pair = i / 2;
-                bool end = pair >= 4;
-                float t = pair * .28f + (side == 1 ? .16f : .04f);
-                // 종점의 두 철교는 26m에 배율까지 적용하므로 좁은 맵에서도 서로 닿지 않게 한다.
-                float radius = Mathf.Max((x1 - x0 + 18) * .35f, theme == CourseTheme.Express ? 17 : 11);
-                float x = end ? (x0 + x1) * .5f + (pair == 4 ? -radius : radius)
-                    : side > 0 ? x1 + 18 : x0 - 18;
-                float z = end ? side > 0 ? z1 + 23 : z0 - 23 : Mathf.Lerp(z0, z1, t);
-                float h = theme == CourseTheme.Scrap ? Mathf.Lerp(high, low, end ? side > 0 ? 1 : 0 : t)
-                    : tower ? Mathf.Lerp(low, high, (i % 3) * .5f) : low;
+                bool end = i >= 4;
+                float t = i * .23f + (side == 1 ? .08f : .13f);
+                float x = end ? Mathf.Lerp(x0, x1, side == 1 ? .22f : .82f)
+                    : side > 0 ? x1 + 23 - i : x0 - 17 - i * 2;
+                float z = end ? side > 0 ? z1 + 24 : z0 - 22 : Mathf.Lerp(z0, z1, t);
+                float progress = end ? side > 0 ? 1 : 0 : t;
+                if (theme == CourseTheme.Scrap) progress = 1 - progress;
+                float h = Mathf.Lerp(low, high, progress);
                 var station = stations[i];
-                station.localPosition = new Vector3(x, h - 4 + i % 3 * 2, z);
+                station.localPosition = new Vector3(x, h - 5 + i * 7 % 11, z);
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
-                station.localRotation = Quaternion.Euler(0, yaw, 0);
-                station.localScale = Vector3.one * (.84f + i * 7 % 5 * .09f);
+                station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
+                station.localScale = Vector3.one * (.78f + i * 3 % 5 * .13f);
                 homes[i] = station.localPosition;
             }
             positioned = layout;
@@ -115,9 +121,17 @@ namespace WhoPutThatThere
         internal void Tick(CourseLayout layout, float time, bool visible)
         {
             if (!Root) return;
+            visible &= theme == CourseTheme.Sky || layout != null && layout.Tiles.Count > 0;
             if (Root.gameObject.activeSelf != visible) Root.gameObject.SetActive(visible);
-            if (!visible) return;
-            if (positioned != layout) Arrange(layout);
+            if (!visible)
+            {
+                positioned = null;
+                return;
+            }
+            // 첫 프레임부터 코스 외곽의 비행 궤도를 쓰도록 배치를 먼저 확정한다.
+            if (theme != CourseTheme.Sky && positioned != layout) Arrange(layout);
+            panorama.Tick(time);
+            if (theme == CourseTheme.Sky) return;
             if (theme == CourseTheme.Clockwork)
             {
                 // 편집한 조각이 같은 목록 안에서 바뀌어도 중심에 설치된 길은 가리지 않는다.
@@ -160,6 +174,7 @@ namespace WhoPutThatThere
                 Object.Destroy(Root.gameObject);
             }
             heart?.Dispose();
+            panorama.Dispose();
             Object.Destroy(body);
             Object.Destroy(detail);
             Object.Destroy(material);

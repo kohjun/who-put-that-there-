@@ -1,0 +1,90 @@
+using UnityEngine;
+using Object = UnityEngine.Object;
+
+namespace WhoPutThatThere
+{
+    // 12렌더러 안에 상·중·하층을 배치한다. 비행선 경로는 항상 경계 밖에 둔다.
+    internal sealed class DistrictPanorama : System.IDisposable
+    {
+        private readonly Mesh city, basin, landmark, courier;
+        private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
+            monuments = new Transform[3], airships = new Transform[3];
+        private readonly Vector3[] lanes = new Vector3[3];
+
+        internal DistrictPanorama(Transform root, CourseTheme theme, System.Func<Transform, Mesh, Transform> part)
+        {
+            city = PanoramaModels.City(theme);
+            basin = PanoramaModels.Basin(theme);
+            landmark = PanoramaModels.Monument(theme);
+            courier = PanoramaModels.Courier();
+            void Add(Transform[] group, Mesh mesh)
+            {
+                for (int i = 0; i < group.Length; ++i) group[i] = part(root, mesh);
+            }
+            Add(blocks, city);
+            Add(clouds, basin);
+            Add(monuments, landmark);
+            Add(airships, courier);
+        }
+
+        internal void Arrange(Vector3 min, Vector3 max)
+        {
+            var center = (min + max) * .5f;
+            var size = max - min;
+            for (int i = 0; i < 4; ++i)
+            {
+                int s = i % 2 == 0 ? 1 : -1;
+                bool end = i >= 2;
+                float distance = 71 + i * 5;
+                var p = end ? new Vector3(center.x, 0, center.z + s * (size.z * .5f + distance))
+                    : new Vector3(center.x + s * (size.x * .5f + distance), 0, center.z);
+                p.y = min.y + size.y * ((i * 3 % 4) * .25f) - 12;
+                blocks[i].localPosition = p;
+                blocks[i].localRotation = Quaternion.Euler(0, end ? s == 1 ? 180 : 0 : -90 * s, 0);
+                blocks[i].localScale = new Vector3(((end ? size.x : size.z) + 154) / 180, .82f + .18f * i + size.y / 175, 1);
+            }
+            for (int i = 0; i < 2; i++)
+            {
+                float half = (size.z + 90) * .25f;
+                clouds[i].localPosition = new Vector3(center.x, min.y - 32 - i * 7, center.z + (i == 0 ? -half : half));
+                clouds[i].localRotation = Quaternion.Euler(0, i * 180, 0);
+                clouds[i].localScale = new Vector3((size.x + 108) / 120, 1, half / 36);
+            }
+            for (int i = 0; i < 3; i++)
+            {
+                var p = i == 0 ? new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f)) :
+                    i == 1 ? new Vector3(max.x + 39, min.y - 3, Mathf.Lerp(min.z, max.z, .79f)) :
+                    new Vector3(center.x, max.y + 8, max.z + 52);
+                monuments[i].localPosition = p;
+                monuments[i].localRotation = Quaternion.Euler(0, i == 0 ? 116 : i == 1 ? -64 : 193, 0);
+                monuments[i].localScale = Vector3.one * (i == 0 ? 1.27f : i == 1 ? .85f : 1.64f);
+                // 좌우 큰 건물보다 안쪽의 비행로를 쓴다. 맵 폭을 넘지 않는 중심 궤도와 분리한다.
+                lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :
+                    i == 1 ? new Vector3(max.x + 24, center.y + 19, center.z + 12) :
+                    new Vector3(center.x, max.y + 20, min.z - 30);
+                airships[i].localScale = Vector3.one * (1.1f + i * .32f);
+            }
+        }
+
+        internal void Tick(float time)
+        {
+            for (int i = 0; i < airships.Length; ++i)
+            {
+                float phase = time * .082f + i * 2.3f;
+                float turn = Mathf.Cos(phase), along = Mathf.Sin(phase);
+                float x = turn * 3, z = along * 33, h = 1.65f * Mathf.Sin(phase * 3);
+                airships[i].localPosition = lanes[i] + (i == 2 ? new Vector3(z, h, -x) : new Vector3(x, h, z));
+                float yaw = Mathf.Atan2(-3 * along, 33 * turn) * Mathf.Rad2Deg;
+                airships[i].localRotation = Quaternion.Euler(-h, yaw + (i == 2 ? 90 : 0), along * 7);
+            }
+        }
+
+        public void Dispose()
+        {
+            Object.Destroy(city);
+            Object.Destroy(basin);
+            Object.Destroy(landmark);
+            Object.Destroy(courier);
+        }
+    }
+}

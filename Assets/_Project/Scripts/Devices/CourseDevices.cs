@@ -108,7 +108,7 @@ namespace WhoPutThatThere
             SetTick(0);
         }
 
-        public void SetTick(int tick)
+        public void SetTick(int tick, bool movedTerrain = false)
         {
             for (int i = 0; i < count; i++)
             {
@@ -119,7 +119,7 @@ namespace WhoPutThatThere
                 views[i].Show(PlayerMotor.ToUnity(motion.Position), motion.Yaw, motion.Solid, motion.Shaking, true, tick);
             }
             // 발판을 전부 움직인 다음 한 번만 물리에 반영한다. 플레이어별로 동기화하지 않는다.
-            if (hasSurface) Physics.SyncTransforms();
+            if (hasSurface || movedTerrain) Physics.SyncTransforms();
         }
 
         public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false, bool protectedRunner = false)

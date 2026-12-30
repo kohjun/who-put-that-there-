@@ -41,6 +41,15 @@ namespace WhoPutThatThere
                 foreach (var tile in course.Tiles)
                 {
                     if (!layers.Contains(tile.Height) || tile.IsGate || tile.Kind == TileKind.Checkpoint) continue;
+                    if (tile.IsKinetic)
+                    {
+                        // 분홍 테두리는 주행 중 이동할 수 있는 전체 영역이다. 가운데는 안전한 고정 바닥처럼 채우지 않는다.
+                        var point = Point(tile.X, tile.Z);
+                        float width = Mathf.Max(1, tile.Width * ratio), height = Mathf.Max(1, tile.Depth * ratio);
+                        Mark(point, width, height, new Color32(255, 143, 210, 255));
+                        if (width > 5 && height > 5) Mark(point, width - 3, height - 3, Well);
+                        continue;
+                    }
                     var color = Color.Lerp(new Color32(87, 143, 208, 255), Color.white, tile.Height / 200f);
                     if (tile.IsProp && area.width < 100) continue;
                     Mark(Point(tile.X, tile.Z), Mathf.Max(1, tile.Width * ratio), Mathf.Max(1, tile.Depth * ratio),
@@ -89,8 +98,13 @@ namespace WhoPutThatThere
             var rect = new Rect(w - 226, 148, 200, 166);
             Vector3 where = CourseMiniMap.Draw(rect, course, build.Ceiling, build.SingleLayer, build.ViewCenter);
             var level = build.Lab.CurrentLevel;
-            Text(w - 236, 318, 220, 27, $"{build.LayerHeight}m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
-            Text(w - 236, 345, 220, 27, "지도 클릭으로 시점 이동", 15, Paper);
+            Text(w - 236, 318, 220, 27, UiLanguage.English ?
+                $"{build.LayerHeight} m   Tiles {level.Tiles}   Devices {level.Devices}" :
+                $"{build.LayerHeight}m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
+            string tip = build.Lab.Tab == WorkshopControls.Palette.Kinetic
+                ? UiLanguage.T("분홍색은 이동 범위 · 클릭해 이동", "Pink = path   /   Click to pan")
+                : UiLanguage.T("지도 클릭으로 시점 이동", "Click the map to pan");
+            Text(w - 236, 345, 220, 27, tip, 14, Paper);
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rect.Contains(Event.current.mousePosition))
             {
                 where.y = build.LayerHeight;

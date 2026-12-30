@@ -244,6 +244,7 @@ namespace WhoPutThatThere.Tests
             signals.Clear();
             particles.Clear();
             yield return Explore();
+            yield return Ride();
         }
 
         private int move;
@@ -405,6 +406,87 @@ namespace WhoPutThatThere.Tests
                     info.WriteLine(id + "Run\tTour\t" + detail);
                     info.Flush();
                 }
+            }
+        }
+
+        // 실제 모터 입력과 동적 지형만 사용한다. 마지막 컷은 경고를 무시하고 옥상에 남는 경우다.
+        private IEnumerator Ride()
+        {
+            using var terrain = new CourseTerrain(course);
+            for (int index = 0; index < KineticCourses.Count; ++index)
+            {
+                var map = KineticCourses.Create(index);
+                string id = index == 0 ? "13_Rotor" : index == 1 ? "14_Train" : "15_Tower";
+                string detail = map.Name + "\t" + KineticCourses.EnglishName(index);
+                using var lab = new RoomSession();
+                Assert.That(lab.StartLab(map, out var reason), Is.True, reason);
+                terrain.Apply(lab.Layout);
+                lab.SetLabPlaying(true);
+                using var local = new NetworkRace(lab, course, runner);
+                using var route = new KineticPilot(local, Vector3.zero).Route(index).GetEnumerator();
+                Physics.SyncTransforms();
+                sky.Tick(frame * Step, false, lab.Layout);
+                yield return null;
+                int start = index == 0 ? 208 : index == 1 ? 268 : 16;
+                bool jumped = false;
+                for (int step = 1; step <= start + 179; ++step)
+                {
+                    PlayerCommand command;
+                    if (index == 2)
+                    {
+                        float z = runner.transform.position.z;
+                        bool jump = !jumped && z >= 6.5f;
+                        if (jump) jumped = true;
+                        command = z < 14.25f ? new PlayerCommand(Vector3.forward, true, jump, false) : default;
+                    }
+                    else
+                    {
+                        Assert.That(route.MoveNext(), Is.True);
+                        command = route.Current;
+                    }
+                    local.Simulate(command, false);
+                    if (step < start) continue;
+                    local.Interpolate(Step);
+                    sky.Tick(frame * Step, false, lab.Layout);
+                    terrain.Animate(frame * Step);
+                    signals.Tick(lab, lens.transform, Step);
+                    int i = step - start;
+                    float t = i / 179f;
+                    Vector3 hero = runner.transform.position;
+                    if (index == 0)
+                    {
+                        if (i < 54)
+                            View(new Vector3(-15 + 10 * t, 13, -2 + t * 10), new Vector3(0, -1, 20), 60);
+                        else if (i < 125)
+                        {
+                            var direction = (hero - Vector3.forward * 24).normalized;
+                            View(hero + direction * 7 + Vector3.up * 3 - Vector3.Cross(Vector3.up, direction) * 3,
+                                hero + Vector3.up * .5f - direction * 1.5f, 55);
+                        }
+                        else View(new Vector3(30, 12, -7 + 8 * t), new Vector3(11, -1, 24), 57);
+                    }
+                    else if (index == 1)
+                    {
+                        if (i < 45)
+                            View(new Vector3(6, 5, -2 + 16 * t), new Vector3(0, 0, 13 + 12 * t), 56);
+                        else if (i < 133)
+                            View(new Vector3(18 - 4 * t, 6, hero.z + 19), new Vector3(0, -2, hero.z + 3), 58);
+                        else View(hero + new Vector3(-4, 4, -8), hero + new Vector3(0, 0, 5), 59);
+                    }
+                    else
+                    {
+                        if (i < 49)
+                            View(new Vector3(6, 5, -7 + 35 * t), new Vector3(0, 0, 11 + 15 * t), 60);
+                        else if (i < 132)
+                            View(new Vector3(-8 + 6 * t, 5, 6), new Vector3(0, .2f, 16), 55);
+                        else View(new Vector3(19, 4, 3 + 5 * t), new Vector3(0, -5, 16), 62);
+                    }
+                    yield return null;
+                    string stillName = i == 32 ? id + "Board" : i == 88 ? id :
+                        i == 118 ? id + "Ride" : i == 162 ? id + "Action" : null;
+                    Record("Tour", stillName, detail);
+                }
+                signals.Clear();
             }
         }
 

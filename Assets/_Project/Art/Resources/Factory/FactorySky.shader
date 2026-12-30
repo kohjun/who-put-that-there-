@@ -6,6 +6,7 @@ Shader "WhoPutThatThere/FactorySky"
         _Zenith ("Zenith", Vector) = (0.17, 0.39, 0.85, 1)
         _Middle ("Middle", Vector) = (0.32, 0.76, 0.996, 1)
         _Horizon ("Horizon", Vector) = (0.86, 0.95, 1, 1)
+        _Depth ("Depth", Vector) = (0.19, 0.43, 0.74, 1)
         _Night ("Night", Float) = 0
     }
     SubShader
@@ -20,7 +21,7 @@ Shader "WhoPutThatThere/FactorySky"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             CBUFFER_START(UnityPerMaterial)
-                float4 _SunDirection, _Zenith, _Middle, _Horizon;
+                float4 _SunDirection, _Zenith, _Middle, _Horizon, _Depth;
                 float _Night;
             CBUFFER_END
 
@@ -43,14 +44,31 @@ Shader "WhoPutThatThere/FactorySky"
                 float3 d = normalize(input.ray);
                 half3 sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.065,.185,d.y));
                 sky = lerp(sky, _Zenith.rgb, smoothstep(.14,.98,d.y));
-                sky = lerp(sky, _Middle.rgb * .9, 1 - smoothstep(-.53,.0,d.y));
+                // 직하방까지 색이 변하도록 하여 낙하 코스에서도 높이를 읽기 쉽게 한다.
+                sky = lerp(_Depth.rgb, sky, smoothstep(-.84,.015,d.y));
 
-                // 낮은 운해의 두 층. 방향만 사용해 카메라 회전 시 이음매가 생기지 않는다.
-                float band = d.y + .033*sin(d.z*11 + d.x*5) + .018*sin(d.x*24 - d.z*22);
-                sky = lerp(sky, _Horizon.rgb, .55*(1-smoothstep(-.156,-.149,band))*smoothstep(-.33,-.16,d.y));
+                // 방향 벡터를 그대로 쓴 두 겹 운해. 광각 회전 시 경도 경계나 반복 텍스처가 없다.
+                float2 a = float2(d.x * 15 + d.z * 5, d.z * 23 - d.x * 21);
+                float2 billow = sin(a);
+                float band = d.y + .038 * billow.x + .023 * billow.y;
+                float lip = smoothstep(-.24, -.066, d.y) * (1 - smoothstep(-.085, -.078, band));
+                sky = lerp(sky, _Horizon.rgb, .71 * lip);
+                float lobe = d.y - .042 * billow.y + .019 * sin(2.9 * a.x + a.y);
+                float bank = smoothstep(-.57,-.26,d.y) * (1 - smoothstep(-.224,-.216,lobe));
+                sky = lerp(sky, lerp(_Horizon.rgb,_Middle.rgb,.33), .64 * bank);
+                float edge = smoothstep(-.243,-.233,lobe) * bank;
+                sky = lerp(sky, _Horizon.rgb, .76 * edge);
+
                 float s = saturate(dot(d, _SunDirection.xyz));
-                sky = lerp(sky, half3(1,.91,.64), .65*smoothstep(.86,1.,s));
-                sky = lerp(sky, half3(1,.99,.90), smoothstep(.9977,.998,s));
+                half3 glow = lerp(half3(1,.91,.64),half3(.52,.61,.91),_Night);
+                sky = lerp(sky, glow, .55 * smoothstep(.89,1.,s));
+                float sun = smoothstep(.9975,.9979,s);
+                if (_Night > .5)
+                {
+                    float3 shadow = normalize(_SunDirection.xyz + float3(.052,.025,.012));
+                    sun *= 1 - smoothstep(.9972,.9976,dot(shadow,d));
+                }
+                sky = lerp(sky, half3(1,.99,.90), sun);
                 // 밤하늘에서는 고정한 방향 격자의 꼭짓점마다 크기가 다른 별을 찍는다.
                 if (_Night > .5 && d.y > 0)
                 {
@@ -60,6 +78,7 @@ Shader "WhoPutThatThere/FactorySky"
                     float star = 1 - smoothstep(.025, .083, length(offsetUV));
                     sky += half3(.78,.82,1) * star * smoothstep(.84, .96, seed) * smoothstep(.02,.3,d.y);
                 }
+                sky = saturate(sky);
                 #ifndef UNITY_COLORSPACE_GAMMA
                     sky = SRGBToLinear(sky);
                 #endif

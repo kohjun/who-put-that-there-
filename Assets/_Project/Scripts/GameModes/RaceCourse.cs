@@ -9,6 +9,7 @@ namespace WhoPutThatThere
         [SerializeField] private BoxCollider goal;
         [SerializeField] private float fallY = -9f;
 
+        internal CourseTerrain Terrain { get; set; }
         public Transform Spawn => spawn;
         public BoxCollider Goal => goal;
         public float FallY => fallY;

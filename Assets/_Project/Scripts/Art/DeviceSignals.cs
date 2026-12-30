@@ -122,6 +122,23 @@ namespace WhoPutThatThere
             return count;
         }
 
+        // 공중에서 바로 아래 지면만 가리킨다. 아직 도착하지 않은 기차나 사라진 지붕에는 그리지 않는다.
+        internal static bool Landing(SignalMesh target, PlayerMotor motor)
+        {
+            if (!motor || motor.IsGrounded || motor.IsHanging) return false;
+            Vector3 feet = motor.transform.position;
+            if (!Physics.Raycast(feet + Vector3.up * .04f, Vector3.down, out var hit, 16f,
+                    motor.GroundMask, QueryTriggerInteraction.Ignore) || hit.distance < .65f || hit.normal.y < .95f)
+                return false;
+            Vector3 at = hit.point + Vector3.up * .09f;
+            Color mint = new Color32(65, 255, 207, 245);
+            target.Arc(at, .44f, 0, 360, .14f, new Color32(12, 31, 62, 230), 16);
+            target.Arc(at + Vector3.up * .02f, .44f, 0, 360, .069f, mint, 16);
+            for (int i = 1; i < 5; i++)
+                target.Spark(Vector3.Lerp(at, feet, i * .2f), .055f, mint);
+            return true;
+        }
+
         public void Tick(RoomSession room, Transform camera, float delta, LocalMultiplayer game = null)
         {
             if (room != current || room.RaceId != race)
@@ -153,6 +170,9 @@ namespace WhoPutThatThere
                     strokes.Contact(effect.Kind, effect.Feet, effect.Direction, effect.Entrance, 1f - effect.Remaining / Duration);
                 effect.Remaining -= delta;
             }
+
+            if (game && game.Spectating < 0 && room.State == RoomState.Racing)
+                Landing(mesh, game.Practice ? game.Practice.Runner : null);
 
             int count = Nearest(room, eye, camera.forward);
             for (int n = 0; n < count && mesh.Count < SignalMesh.MaxQuads - 32; ++n)

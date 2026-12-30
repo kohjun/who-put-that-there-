@@ -11,7 +11,7 @@ namespace WhoPutThatThere
         public const int MaxDevices = 160;
         public const int MaxBytes = 3600; // 형식 4는 한글 20자, 조각 160개, 포털 160쌍이 3589바이트다.
         private const uint Magic = 0x54545057; // WPTT
-        private const byte LegacyFormat = 1, FestivalFormat = 2, SizeFormat = 3, Format = 4, ThemeFormat = 5;
+        private const byte LegacyFormat = 1, FestivalFormat = 2, SizeFormat = 3, Format = 4, ThemeFormat = 5, MotionFormat = 6;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         private static bool NeedsFormat3(CourseTile tile) => tile.Kind > TileKind.Balloon || tile.Resized ||
@@ -33,13 +33,13 @@ namespace WhoPutThatThere
             using var writer = new BinaryWriter(stream, Utf8, true);
             writer.Write(Magic);
             // 새 조각이 없는 맵은 원래 형식과 바이트 단위로 호환되게 보관한다.
-            byte format = layout.Theme != CourseTheme.Sky ? ThemeFormat :
+            byte format = layout.Tiles.Exists(t => t.IsKinetic) ? MotionFormat : layout.Theme != CourseTheme.Sky ? ThemeFormat :
                 layout.RequiresVerticalFormat() || layout.Devices.Exists(NeedsFormat4) ? Format :
                 layout.Tiles.Exists(NeedsFormat3) || layout.Devices.Exists(d => d.Kind > DeviceKind.IceFloor) ? SizeFormat :
                 layout.Tiles.Exists(t => t.Kind > TileKind.Finish) ? FestivalFormat : LegacyFormat;
             writer.Write(format);
             writer.Write(layout.IsCustom);
-            if (format == ThemeFormat) writer.Write((byte)layout.Theme);
+            if (format >= ThemeFormat) writer.Write((byte)layout.Theme);
             var name = Utf8.GetBytes(layout.Name);
             writer.Write((byte)name.Length);
             writer.Write(name);
@@ -86,11 +86,11 @@ namespace WhoPutThatThere
                 using var reader = new BinaryReader(stream, Utf8);
                 uint magic = reader.ReadUInt32();
                 byte format = reader.ReadByte();
-                if (magic != Magic || format < LegacyFormat || format > ThemeFormat)
+                if (magic != Magic || format < LegacyFormat || format > MotionFormat)
                     throw new InvalidDataException("지원하지 않는 코스 형식입니다.");
                 byte custom = reader.ReadByte();
-                var theme = format == ThemeFormat ? (CourseTheme)reader.ReadByte() : CourseTheme.Sky;
-                if (format == ThemeFormat && (custom != 1 || theme == CourseTheme.Sky || theme > CourseTheme.Scrap))
+                var theme = format >= ThemeFormat ? (CourseTheme)reader.ReadByte() : CourseTheme.Sky;
+                if (format >= ThemeFormat && (custom != 1 || format == ThemeFormat && theme == CourseTheme.Sky || theme > CourseTheme.Scrap))
                     throw new InvalidDataException("지원하지 않는 코스 테마입니다.");
                 int length = reader.ReadByte();
                 if (custom > 1 || length > CourseLayout.MaxNameLength * 3) throw new InvalidDataException();
@@ -127,6 +127,8 @@ namespace WhoPutThatThere
                         throw new InvalidDataException("이 코스 버전에서는 사용할 수 없는 조각입니다.");
                     layout.Tiles.Add(tile);
                 }
+                if ((format == MotionFormat) != layout.Tiles.Exists(t => t.IsKinetic))
+                    throw new InvalidDataException("코스 형식과 움직이는 지형을 확인하세요.");
                 if (!layout.Validate(out string reason)) throw new InvalidDataException(reason);
 
                 if (format < Format && layout.RequiresVerticalFormat())

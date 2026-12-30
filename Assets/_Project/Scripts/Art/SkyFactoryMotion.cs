@@ -11,7 +11,7 @@ namespace WhoPutThatThere
         private readonly FactoryDaylight daylight;
         private readonly Shader enamel;
         private CourseTheme theme;
-        private CourseSkyline skyline;
+        private CourseSkyline skyline, skyPort;
         private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
         private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
         private readonly List<(Transform node, Vector3 basePoint)> steam = new List<(Transform, Vector3)>();
@@ -69,7 +69,11 @@ namespace WhoPutThatThere
             skyline?.Tick(layout, time, !building);
             daylight?.Tick(building, theme);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
-            docks?.Tick(time, showHorizon && launch && launch.gameObject.activeSelf);
+            bool showFactory = showHorizon && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
+            docks?.Tick(time, showFactory);
+            if (showFactory && enamel && horizon && skyPort == null)
+                skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky);
+            skyPort?.Tick(null, time, showFactory);
             if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)
             {
@@ -103,6 +107,8 @@ namespace WhoPutThatThere
         {
             skyline?.Dispose();
             skyline = null;
+            skyPort?.Dispose();
+            skyPort = null;
             theme = CourseTheme.Sky;
             daylight?.Restore();
             docks?.Tick(0, false);

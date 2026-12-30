@@ -76,8 +76,9 @@ namespace WhoPutThatThere
             Text(22, 19, layout.IsCustom ? 102 : 204, 35, layout.IsCustom ? Copy.Editor : Copy.Lab, 19, Gold);
             if (layout.IsCustom && Chip(128, 21, 94, 29, lab.SnapEnabled ? UiLanguage.T("연결 켬  G", "Snap on  G") : UiLanguage.T("연결 끔  G", "Snap off  G"),
                 lab.SnapEnabled ? Mint : Well, !lab.SelectionHeld, 14)) lab.ToggleSnap();
-            bool devices = Chip(26, 55, 94, 31, UiLanguage.T("장치", "Devices"), lab.Tab == Palette.Devices ? Mint : Well);
-            bool tiles = Chip(128, 55, 94, 31, UiLanguage.T("지형", "Terrain"), lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom);
+            bool devices = Chip(26, 55, 62, 31, UiLanguage.T("장치", "Devices"), lab.Tab == Palette.Devices ? Mint : Well, true, 15);
+            bool tiles = Chip(93, 55, 60, 31, UiLanguage.T("지형", "Terrain"), lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom, 15);
+            bool kinetic = Chip(158, 55, 64, 31, UiLanguage.T("움직임", "Motion"), lab.Tab == Palette.Kinetic ? Gold : Well, layout.IsCustom, 15);
             bool structures = Chip(26, 90, 94, 31, UiLanguage.T("구조물", "Structures"), lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom, UiLanguage.English ? 15 : 17);
             bool decorations = Chip(128, 90, 94, 31, UiLanguage.T("장식", "Decor"), lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom);
             int selected = -1;
@@ -93,6 +94,7 @@ namespace WhoPutThatThere
                     string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}{UiLanguage.T("    다음 장치  Tab", "    Next  Tab")}";
                     if (Chip(26, 422, 196, 39, page, Well)) lab.SwitchDevices();
                 }
+                else if (lab.Tab == Palette.Kinetic) DrawMotionGuide(lab);
                 else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
                 else
                 {
@@ -159,7 +161,7 @@ namespace WhoPutThatThere
 
             string status = lab.Hint ?? (lab.Transforming ? Copy.PositionHelp : lab.Selecting ? Copy.GroupHelp :
                 lab.Tab == Palette.Structures ? Copy.StructureHelp : lab.Tab == Palette.Decorations ? Copy.DecorHelp :
-                lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
+                lab.Tab == Palette.Kinetic ? Copy.KineticHelp : lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
@@ -174,12 +176,14 @@ namespace WhoPutThatThere
             bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
             Text(260, h - 96, w - 288, 39, status, 18, invalid ? Red : Mint);
             string keys = lab.Copying ? (lab.Group.TileCount == 0 ? Copy.DeviceCopyKeys : Copy.CopyKeys) :
-                lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys : Copy.Camera + "       " + Copy.Place;
+                lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys :
+                lab.Tab == Palette.Kinetic ? Copy.MotionKeys : Copy.Camera + "       " + Copy.Place;
             Text(260, h - 57, w - 288, 34, keys, 15, Paper);
             DrawNotice();
 
-            if (devices || tiles || structures || decorations)
-                lab.SetTab(devices ? Palette.Devices : tiles ? Palette.Ground : structures ? Palette.Structures : Palette.Decorations);
+            if (devices || tiles || kinetic || structures || decorations)
+                lab.SetTab(devices ? Palette.Devices : tiles ? Palette.Ground : kinetic ? Palette.Kinetic :
+                    structures ? Palette.Structures : Palette.Decorations);
             else if (selected >= 0) lab.Choose(selected);
             else if (select) lab.SelectTool();
             else if (erase) lab.Erase();
@@ -223,7 +227,9 @@ namespace WhoPutThatThere
             var tile = new CourseTile { Kind = lab.TileAt(i) };
             if (Event.current.type == EventType.Repaint)
             {
-                if (lab.Tab == Palette.Structures || lab.Tab == Palette.Decorations)
+                if (lab.Tab == Palette.Kinetic)
+                    MotionIcon(tile.MotionKind, new Vector2(51, center), 14, 0, RoomSession.TickRate);
+                else if (lab.Tab == Palette.Structures || lab.Tab == Palette.Decorations)
                     DrawPieceIcon(tile.Kind, new Vector2(51, center));
                 else if (lab.TerrainTab)
                 {
@@ -326,7 +332,7 @@ namespace WhoPutThatThere
         private void DrawDialog(WorkshopControls lab)
         {
             Box(0, 0, w, h, Shade, 0);
-            float extra = dialog == Dialog.New ? 56 : 0;
+            float extra = dialog == Dialog.New ? 112 : 0;
             float x = w / 2 - 398, y = h / 2 - 251 - extra * .5f;
             Box(x, y, 796, 502 + extra, Ink, 28);
             bool saving = dialog == Dialog.Save;
@@ -357,14 +363,21 @@ namespace WhoPutThatThere
             {
                 Text(x, y + 78, 796, 38, UiLanguage.T("새 코스도 원래대로 되돌릴 수 있어요. 저장 파일은 그대로 유지됩니다.",
                     "You can undo a course change. Saved files are kept."), 17, Paper);
-                // 첫 줄은 세 가지 도전 코스다. 원본 교체도 다른 코스처럼 실행 취소가 가능하다.
+                // 대기실과 같은 순서로 움직이는 맵, 도전 코스, 테마 코스를 보여 준다.
+                for (int i = 0; i < KineticCourses.Count; i++)
+                {
+                    if (!Chip(x + 47 + i * 238, y + 123, 226, 48, Copy.Kinetic(i), Mint, true, 16)) continue;
+                    Replace(lab, KineticCourses.Create(i));
+                    return;
+                }
+                y += 56;
                 for (int i = 0; i < ChallengeCourses.Count; i++)
                 {
                     if (!Chip(x + 47 + i * 238, y + 123, 226, 48, WorkshopText.Challenge(i), Coral)) continue;
                     Replace(lab, ChallengeCourses.Create(i));
                     return;
                 }
-                y += extra;
+                y += 56;
                 for (int i = 0; i < OfficialCourses.Count; i++)
                 {
                     var theme = (CourseTheme)(i + 1);
@@ -396,7 +409,7 @@ namespace WhoPutThatThere
                 if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("코드 붙여넣기", "Paste code"), Mint))
                 {
                     if (CourseWorkshop.TryReadCode(GUIUtility.systemCopyBuffer, out var decoded)) Replace(lab, decoded);
-                    else ShowNotice(UiLanguage.T("클립보드에 올바른 WPTT4- 또는 WPTT5- 맵 코드가 없습니다.", "Copy a valid WPTT4- or WPTT5- map code first."));
+                    else ShowNotice(Copy.InvalidCode);
                 }
                 return;
             }

@@ -38,6 +38,7 @@ namespace WhoPutThatThere
             devices.BeginRace();
             local = room.LocalSlot;
             course = map;
+            ParkTerrain();
             RaceId = room.RaceId;
             // 비활성 부모 아래 복제해서 소유자 입력의 OnEnable이 한 번도 실행되지 않게 한다.
             var staging = new GameObject("RemoteStaging");
@@ -117,7 +118,7 @@ namespace WhoPutThatThere
             if (updated)
             {
                 predictedTick = room.SnapshotTick;
-                devices.SetTick(predictedTick);
+                AdvanceCourse(predictedTick);
             }
             for (int i = 0; i < runners.Length; ++i)
             {
@@ -179,6 +180,7 @@ namespace WhoPutThatThere
 
         public void Interpolate(float delta, float fraction = 1f)
         {
+            course.Terrain?.PresentSurfaces(DeviceTick, fraction);
             if (room.IsHost)
             {
                 for (int slot = 0; slot < presentation.Length; slot++)
@@ -218,7 +220,7 @@ namespace WhoPutThatThere
             var input = new MoveInput(tick, command.Direction.x, command.Direction.z, buttons);
             if (room.IsHost)
             {
-                devices.SetTick(tick);
+                AdvanceCourse(tick);
                 bool resolved = false;
                 for (int i = 0; i < runners.Length; ++i)
                 {
@@ -245,8 +247,22 @@ namespace WhoPutThatThere
             else if (predictedTick < lastSnapshot + RoomSession.SnapshotInterval)
             {
                 // 관전자는 입력을 보내지 않는다. 패킷 사이에도 왕복·회전·붕괴는 한 틱씩 진행한다.
-                devices.SetTick(++predictedTick);
+                AdvanceCourse(++predictedTick);
             }
+        }
+
+        private void ParkTerrain()
+        {
+            if (!course || course.Terrain == null || !course.Terrain.MoveSurfaces(0)) return;
+            course.Terrain.PresentSurfaces(0, 1);
+            Physics.SyncTransforms();
+        }
+
+        // 수신 위치 복원 전에 발판부터 되돌린다. 재예측·관전도 호스트와 같은 시간 함수를 사용한다.
+        private void AdvanceCourse(int at)
+        {
+            bool moved = course.Terrain?.MoveSurfaces(at) == true;
+            devices.SetTick(at, moved);
         }
 
         private void HostStep(int slot, MoveInput input)
@@ -302,7 +318,7 @@ namespace WhoPutThatThere
         private void Predict(MoveInput input)
         {
             // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
-            devices.SetTick(++predictedTick);
+            AdvanceCourse(++predictedTick);
             if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
             else devices.Move(runners[local], ToCommand(input), room.BoostActive,
                 predictedTick <= room.Players[local].ProtectedUntil);
@@ -331,6 +347,7 @@ namespace WhoPutThatThere
             correction = null;
             presentation[local] = null;
             devices.Dispose();
+            ParkTerrain();
             if (runners[local])
             {
                 runners[local].SetGrip(1, 1);

@@ -13,7 +13,8 @@ namespace WhoPutThatThere
         public Mesh Make(CourseTile tile, CourseTheme theme = CourseTheme.Sky)
         {
             var kind = tile.Kind;
-            if (tile.IsBarrier) Barrier(tile);
+            if (tile.IsKinetic) Guideway(tile);
+            else if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind);
             else if (theme != CourseTheme.Sky)
             {
@@ -28,6 +29,26 @@ namespace WhoPutThatThere
                 if (kind == TileKind.Piston) Piston();
             }
             return Finish("Workshop" + kind);
+        }
+
+        private void Guideway(CourseTile tile)
+        {
+            if (tile.Kind != TileKind.Train)
+            {
+                // 설치 미리보기에도 같은 작동 면적을 쓴다. 실제 주행 시에는 전용 모형이 대체한다.
+                Block(Top, 0, 0, 0, tile.Breadth, tile.Length, .35f, .35f);
+                return;
+            }
+            for (int i = -11; i <= 11; ++i)
+            {
+                Block(Ink, 0, -7.32f, i * 2, 7.6f, .5f, .4f, .12f);
+                Block(Mark, 0, -7.31f, i * 2, 1.6f, .28f, .08f, .08f);
+            }
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Block(Rim, side * 2.85f, -7, 0, .48f, 46, .34f, .08f);
+                Block(Top, side * 2.85f, -7.66f, 0, .69f, 46, .31f, .1f);
+            }
         }
 
         private void Flat(CourseTile tile)

@@ -4,7 +4,7 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // 한 기계의 표식·테두리·고정구를 한 메시로 굽는다. 색상은 8칸 팔레트의 중앙 UV로 선택한다.
-    internal sealed class ToyMould
+    internal sealed partial class ToyMould
     {
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<Vector3> normals = new List<Vector3>();

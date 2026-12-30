@@ -171,6 +171,26 @@ namespace WhoPutThatThere
             return m.Finish("FloatingDrydock");
         }
 
+        // 점프 구간에서는 비행 엔진의 빛, 넓은 구역에서는 대형 실린더와 버팀대를 볼 수 있다.
+        // 원래 충돌 상판 안쪽에만 매달고 이웃 발판 간격은 그대로 비워 둔다.
+        private static void Engine(ToyMould m, Vector3 center, Vector3 size)
+        {
+            float radius = Mathf.Min(size.x, size.z) * .29f;
+            var point = center + Vector3.down * 1.54f;
+            m.Ring(Ink, point, radius, 0, .88f, sides: 10);
+            m.Ring(Orange, point + Vector3.down * .45f, radius * .94f, 0, .33f, sides: 10);
+            m.Ring(Blue, point + Vector3.down * .84f, radius * .79f, 0, .56f, sides: 10);
+            m.Ring(Aqua, point + Vector3.down * 1.2f, radius * .65f, radius * .48f, .25f, sides: 10);
+            if (radius < 1.5f) return;
+            for (int x = -1; x <= 1; x += 2)
+            for (int z = -1; z <= 1; z += 2)
+            {
+                var outer = center + new Vector3(x * size.x * .39f, -1.1f, z * size.z * .39f);
+                m.Spar(Mint, outer, point + new Vector3(x * radius * .38f, -.9f, z * radius * .38f), .49f);
+                m.Box(Gold, outer, new Vector3(.9f, .89f, .9f));
+            }
+        }
+
         // 상판과 점프 표시는 가리지 않고 양쪽 가장자리·하단 범퍼에만 진행 유도등을 묶어 그린다.
         private static Mesh MakeTrim(Transform course)
         {
@@ -183,6 +203,7 @@ namespace WhoPutThatThere
                 var center = course.InverseTransformPoint(deck.parent.position);
                 var size = deck.localScale;
                 if (!Mathf.Approximately(size.y, .68f) || size.x < 2 || size.z < 3) continue;
+                Engine(m, center, size);
                 if (deck.parent.name == "LaunchPlaza" && size.x >= 12 && size.z >= 8)
                 {
                     // 기존 출발 차선 사이에만 체커를 넣고 점프선과 화살표는 비운다.

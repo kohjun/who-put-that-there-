@@ -62,8 +62,8 @@ namespace WhoPutThatThere
         public void AddDeck(float left, float right, float back, float front, float height, int underhang = 1) =>
             decks.Add(new Rect(left, right, back, front, height, 0, underhang));
 
-        internal void Exclude(float left, float right, float back, float front, float height, int rise, TileKind kind) =>
-            excluded.Add(new Rect(left, right, back, front, height, rise, 1, kind));
+        internal void Exclude(float left, float right, float back, float front, float height, int rise, TileKind kind, int underhang = 1) =>
+            excluded.Add(new Rect(left, right, back, front, height, rise, underhang, kind));
 
         private bool SameLayer(float a, float b) => !custom || Math.Abs(a - b) < CourseLayout.LayerSpacing;
 
@@ -186,7 +186,8 @@ namespace WhoPutThatThere
             foreach (var blocked in excluded)
             {
                 if (!blocked.ConflictsAt(point.Y) || !blocked.Overlaps(reach)) continue;
-                reason = blocked.Kind == TileKind.Start || blocked.Kind == TileKind.Finish ?
+                reason = blocked.Kind >= TileKind.Rotor ? "움직이는 지형의 작동 범위는 비워 두세요." :
+                    blocked.Kind == TileKind.Start || blocked.Kind == TileKind.Finish ?
                     "출발 또는 결승 보호 구역과 겹칩니다." :
                     "장치나 작동 범위가 경사로, 계단, 장식, 벽, 난간 또는 체크포인트와 겹칩니다.";
                 return false;
@@ -264,15 +265,15 @@ namespace WhoPutThatThere
             foreach (var tile in layout.Tiles)
             {
                 int offset = tile.Height - CourseLayout.MinHeight;
-                if (!tile.IsProp && !tile.IsIncline && (uint)offset <= range) levels[offset * 2] = true;
+                if (!tile.IsKinetic && !tile.IsProp && !tile.IsIncline && (uint)offset <= range) levels[offset * 2] = true;
             }
             // 평균으로 만든 높이를 재사용하지 않도록 원본 지지면끼리만 조합한다.
             foreach (var a in layout.Tiles)
             {
-                if (a.IsProp || a.IsIncline) continue;
+                if (a.IsProp || a.IsIncline || a.IsKinetic) continue;
                 foreach (var b in layout.Tiles)
                 {
-                    if (b.IsProp || b.IsIncline || a.Height >= b.Height ||
+                    if (b.IsProp || b.IsIncline || b.IsKinetic || a.Height >= b.Height ||
                         b.Height - a.Height > (CourseLayout.LayerSpacing - 1) * 2) continue;
                     int index = a.Height + b.Height - 2 * CourseLayout.MinHeight;
                     if ((uint)index < levels.Length) levels[index] = true;

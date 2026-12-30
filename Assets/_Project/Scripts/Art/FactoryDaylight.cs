@@ -67,23 +67,26 @@ namespace WhoPutThatThere
             sky.SetVector("_Zenith", Read(top));
             sky.SetVector("_Middle", Read(mid));
             sky.SetVector("_Horizon", Read(horizon));
+            sky.SetVector("_Depth", Color.Lerp(Color.black, Color.Lerp(Read(top), Read(mid), .45f),
+                theme == CourseTheme.Midnight ? .56f : .77f));
             sky.SetFloat("_Night", theme == CourseTheme.Midnight ? 1 : 0);
             sun.color = Read(sunTint);
             // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
             bool night = theme == CourseTheme.Midnight;
             bool factory = theme == CourseTheme.Sky;
-            sun.intensity = night ? .78f : .52f;
+            sun.intensity = night ? .74f : .43f;
             sun.shadowStrength = .76f;
-            RenderSettings.ambientGroundColor = Read(reflected);
+            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, Read(reflected), night ? .82f : .66f);
             Color ambient = factory ? new Color32(185, 220, 255, 255) :
                 Color.Lerp(Read(mid), Color.white, .38f);
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .48f : night ? .85f : .44f);
-            RenderSettings.ambientEquatorColor = factory ? new Color32(149, 188, 232, 255) :
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .41f : night ? .82f : .39f);
+            Color fill = factory ? new Color32(149, 188, 232, 255) :
                 Color.Lerp(Read(horizon), Read(top), .43f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(Color.black, fill, night ? .92f : .76f);
             RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) : Read(horizon);
-            // 높은 지점에서도 다음 층이 안개에 묻히지 않게 한다. 기존 공장은 기존 거리를 유지한다.
-            RenderSettings.fogStartDistance = factory ? 43 : 74;
-            RenderSettings.fogEndDistance = factory ? 212 : 270;
+            // 가까운 진행 경로와 원경 마을의 채도 차이를 확보한다.
+            RenderSettings.fogStartDistance = factory ? 36 : 40;
+            RenderSettings.fogEndDistance = factory ? 212 : 250;
         }
 
         public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)

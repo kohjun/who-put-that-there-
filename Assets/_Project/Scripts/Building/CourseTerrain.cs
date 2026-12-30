@@ -21,6 +21,14 @@ namespace WhoPutThatThere
             public CourseTile Tile { get; private set; }
             private Material[] shown;
 
+            public KineticDeck Mechanism { get; private set; }
+
+            public void ClearMechanism()
+            {
+                Mechanism?.Dispose();
+                Mechanism = null;
+            }
+
             public Piece(Transform parent, bool solid)
             {
                 var obj = new GameObject(solid ? "Tile" : "Preview");
@@ -43,13 +51,19 @@ namespace WhoPutThatThere
 
             public void Show(CourseTile tile, Mesh mesh, Mesh blades, Material[] palette)
             {
+                if (Mechanism != null && (Tile.Kind != tile.Kind || Tile.Rotation != tile.Rotation))
+                    ClearMechanism();
+                if (Floor && tile.IsKinetic && Mechanism == null) Mechanism = new KineticDeck(Root, tile);
+                Renderer.enabled = !Floor || !tile.IsKinetic || tile.Kind == TileKind.Train;
                 if (Filter.sharedMesh != mesh)
                 {
                     Filter.sharedMesh = mesh;
                     pickBounds = mesh.bounds;
                     if (Floor)
                     {
-                        Floor.enabled = !tile.IsDecoration;
+                        Floor.enabled = !tile.IsDecoration && !tile.IsKinetic;
+                        if (tile.IsKinetic)
+                            pickBounds = new Bounds(Vector3.down * .4f, new Vector3(tile.Breadth, .8f, tile.Length));
                         // 윗면 중심과 두 끝을 메시와 일치시킨다. 계단도 발끝이 걸리지 않는 연속 경사를 쓴다.
                         isBarrier = tile.IsBarrier;
                         float run = tile.Length;
@@ -109,6 +123,7 @@ namespace WhoPutThatThere
         private readonly RaceCourse course;
         private readonly List<GameObject> hidden = new List<GameObject>();
         private readonly List<Piece> pieces = new List<Piece>();
+        private readonly List<KineticDeck> machines = new List<KineticDeck>();
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
         private CourseTheme theme;
@@ -154,7 +169,9 @@ namespace WhoPutThatThere
             }
 
             // 같은 프레임의 놓기와 되돌리기 사이에도 이전 콜라이더가 남지 않도록 풀을 재사용한다.
+            course.Terrain = this;
             spinners.Clear();
+            machines.Clear();
             bool reskin = theme != layout.Theme;
             theme = layout.Theme;
             if (reskin) previewValid = null;
@@ -166,9 +183,14 @@ namespace WhoPutThatThere
                 var piece = pieces[i];
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(piece);
                 // 장치만 편집하거나 일부 조각만 바뀌었으면 나머지 메시와 물리 변환을 건드리지 않는다.
-                if (!reskin && i < activeCount && piece.Tile.Equals(tile)) continue;
+                if (!reskin && i < activeCount && piece.Tile.Equals(tile))
+                {
+                    if (piece.Mechanism != null) machines.Add(piece.Mechanism);
+                    continue;
+                }
                 changed = true;
                 piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), PaletteFor(tile));
+                if (piece.Mechanism != null) machines.Add(piece.Mechanism);
                 if (!layers.Contains(tile.Height)) piece.Root.gameObject.SetActive(false);
                 if (tile.Kind == TileKind.Start)
                     spawn.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + .12f, tile.Z),
@@ -177,7 +199,11 @@ namespace WhoPutThatThere
                     goal.transform.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height, tile.Z),
                         Quaternion.Euler(0, 90 * tile.Rotation, 0));
             }
-            for (int i = layout.Tiles.Count; i < activeCount; i++) pieces[i].Root.gameObject.SetActive(false);
+            for (int i = layout.Tiles.Count; i < activeCount; i++)
+            {
+                pieces[i].ClearMechanism();
+                pieces[i].Root.gameObject.SetActive(false);
+            }
             activeCount = layout.Tiles.Count;
             if (changed) Physics.SyncTransforms();
         }
@@ -187,6 +213,17 @@ namespace WhoPutThatThere
             if (kind != TileKind.Pinwheel) return null;
             if (!blades) blades = new CourseTileMesh().MakeRotor();
             return blades;
+        }
+
+        internal bool MoveSurfaces(int tick)
+        {
+            foreach (var machine in machines) machine.SetTick(tick);
+            return machines.Count != 0;
+        }
+
+        internal void PresentSurfaces(int tick, float fraction)
+        {
+            foreach (var machine in machines) machine.Present(tick, fraction);
         }
 
         internal void Animate(float time)
@@ -244,6 +281,9 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
+            if (course && course.Terrain == this) course.Terrain = null;
+            machines.Clear();
+            for (int i = 0; i < activeCount; i++) pieces[i].ClearMechanism();
             layers = new LayerFilter(float.PositiveInfinity);
             if (!root || !root.gameObject.activeSelf) return;
             HidePreview();
@@ -298,6 +338,8 @@ namespace WhoPutThatThere
             colors[TileKind.Balloon] = new[] { violet, orange, ink, cream };
             colors[TileKind.Wall] = new[] { sky, blue, ink, white };
             colors[TileKind.Railing] = new[] { gold, orange, ink, white };
+            colors[TileKind.Train] = new[] { sky, gold, ink, white };
+            colors[TileKind.Rotor] = colors[TileKind.Tower] = colors[TileKind.Train];
             colors[TileKind.Checkpoint] = new[] { mint, teal, ink, white };
 
             // 색을 바꾸더라도 틈과 진행 표식에는 명암차를 남긴다. 팔레트별 배열과 머티리얼을 공유한다.

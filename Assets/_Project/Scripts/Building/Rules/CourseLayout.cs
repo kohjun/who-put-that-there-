@@ -8,7 +8,7 @@ namespace WhoPutThatThere
     {
         Plaza, Deck, Bridge, Step, Start, Finish,
         Ramp, Stairs, Truss, Piston,
-        Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint
+        Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint, Rotor, Train, Tower
     }
 
     // 각 조각의 원점은 상판 중앙이다. 좌표와 높이는 1 m, 회전은 90도 단위로 저장한다.
@@ -17,6 +17,8 @@ namespace WhoPutThatThere
         public TileKind Kind;
         public int X, Z, Height, Rotation, Tint;
 
+        public bool IsKinetic => Kind >= TileKind.Rotor && Kind <= TileKind.Tower;
+        public KineticKind MotionKind => (KineticKind)(Kind - TileKind.Rotor);
         public bool IsGate => Kind == TileKind.Start || Kind == TileKind.Finish;
         public bool IsIncline => Kind == TileKind.Ramp || Kind == TileKind.Stairs;
         public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon || Kind == TileKind.Checkpoint;
@@ -74,6 +76,10 @@ namespace WhoPutThatThere
             TileKind.Wall => (0, 6, "벽"),
             TileKind.Railing => (0, 6, "난간"),
             TileKind.Checkpoint => (4, 2, "체크포인트"),
+            // 고정 조각과 장치는 현재 위치뿐 아니라 이동 중 지나갈 영역 밖에만 둔다.
+            TileKind.Rotor => (32, 32, "회전교"),
+            TileKind.Train => (8, 46, "왕복 열차"),
+            TileKind.Tower => (10, 10, "붕괴 빌딩"),
             _ => (0, 0, string.Empty)
         };
 
@@ -81,7 +87,7 @@ namespace WhoPutThatThere
         public static CourseTile At(TileKind kind, int x, int z, int height = 0, int rotation = 0, int tint = 0) =>
             new CourseTile { Kind = kind, X = x, Z = z, Height = height, Rotation = rotation, Tint = tint };
 
-        internal bool InBounds() => ValidSize && Kind <= TileKind.Checkpoint && (uint)Rotation < 4 && (uint)Tint < 8 &&
+        internal bool InBounds() => ValidSize && Kind <= TileKind.Tower && (uint)Rotation < 4 && (uint)Tint < 8 &&
             Height >= (IsGate ? 0 : CourseLayout.MinHeight) && Height <= CourseLayout.MaxHeight - Rise &&
             X >= CourseLayout.MinX + Width / 2 && X <= CourseLayout.MaxX - Width / 2 &&
             Z >= CourseLayout.MinZ + Depth / 2 && Z <= CourseLayout.MaxZ - Depth / 2;
@@ -94,7 +100,8 @@ namespace WhoPutThatThere
             Z >= BuildField.NearZ + Depth / 2 && Z <= BuildField.FarZ - Depth / 2);
 
         // 풀에서 사용하는 하부 프레임과 아치까지 고려한다. 경사면은 가장 높은 끝을 기준으로 한다.
-        internal int Underhang => Kind == TileKind.Piston ? 4 : Kind == TileKind.Truss ? 3 : IsProp ? 0 : 1;
+        internal int Underhang => Kind == TileKind.Tower ? 28 : Kind == TileKind.Rotor ? 18 :
+            Kind == TileKind.Train ? 8 : Kind == TileKind.Piston ? 4 : Kind == TileKind.Truss ? 3 : IsProp ? 0 : 1;
         private int Headroom => Kind == TileKind.Finish ? 7 : Kind == TileKind.Balloon ? 5 : 4;
         internal bool SeparateLayer(CourseTile other)
         {
@@ -108,7 +115,7 @@ namespace WhoPutThatThere
         {
             // 두 조각이 최대 크기여도 닿지 않는 경우 회전별 폭·길이를 계산하지 않는다.
             int dx = Math.Abs(X - other.X), dz = Math.Abs(Z - other.Z);
-            int limit = Math.Max(MaxSpan, CourseLayout.GateSize);
+            int limit = IsKinetic || other.IsKinetic ? 46 : Math.Max(MaxSpan, CourseLayout.GateSize);
             return dx < limit && dz < limit && dx < (Width + other.Width) / 2 && dz < (Depth + other.Depth) / 2;
         }
 
@@ -121,7 +128,7 @@ namespace WhoPutThatThere
         }
 
         // 난간과 벽의 중심선은 바닥 가장자리에 딱 붙여 놓을 수 있다.
-        internal bool CanCarry(CourseTile prop) => !IsIncline && !IsGate && !IsProp &&
+        internal bool CanCarry(CourseTile prop) => !IsKinetic && !IsIncline && !IsGate && !IsProp &&
             Math.Abs(prop.X - X) * 2 + (int)prop.Width <= Width &&
             Math.Abs(prop.Z - Z) * 2 + (int)prop.Depth <= Depth;
 
@@ -134,6 +141,7 @@ namespace WhoPutThatThere
     // 지형과 장치는 함께 저장하되 지지면 높이와 장치 간격은 현재 방의 설정으로 다시 판정한다.
     public sealed class CourseLayout
     {
+        public const int MaxKineticTiles = 12;
         public const int MaxTiles = 160, MaxNameLength = 20;
         public const int MinHeight = -2, MaxHeight = 200, GateSize = 16, LayerSpacing = 5;
         public const int MinX = -256, MaxX = 256, MinZ = -256, MaxZ = 256;
@@ -287,11 +295,22 @@ namespace WhoPutThatThere
                     if (floor.Height == tile.Height && floor.CanCarry(tile)) { supported = true; break; }
                 if (!supported) return false;
             }
+            int moving = tile.IsKinetic ? 1 : 0;
             for (int i = 0; i < count; ++i)
             {
                 var other = Tiles[i];
+                if (tile.IsKinetic && other.IsKinetic && ++moving > MaxKineticTiles)
+                {
+                    reason = "움직이는 지형은 최대 12개까지 놓을 수 있습니다.";
+                    return false;
+                }
                 if (replaceGate && other.Kind == tile.Kind) continue;
                 if (!tile.Overlaps(other) || tile.SeparateLayer(other)) continue;
+                if (tile.IsKinetic || other.IsKinetic)
+                {
+                    reason = "움직이는 지형의 작동 범위가 겹칩니다.";
+                    return false;
+                }
                 if (tile.IsBarrier || other.IsBarrier)
                 {
                     var adjacent = tile.IsBarrier ? other : tile;
@@ -388,9 +407,9 @@ namespace WhoPutThatThere
             {
                 float left = tile.X - tile.Width / 2, right = tile.X + tile.Width / 2;
                 float back = tile.Z - tile.Depth / 2, front = tile.Z + tile.Depth / 2;
-                if (tile.IsProp || tile.IsIncline || tile.IsGate)
-                    field.Exclude(left, right, back, front, tile.Height, tile.Rise, tile.Kind);
-                if (!tile.IsProp && !tile.IsIncline)
+                if (tile.IsProp || tile.IsIncline || tile.IsGate || tile.IsKinetic)
+                    field.Exclude(left, right, back, front, tile.Height, tile.Rise, tile.Kind, tile.IsKinetic ? tile.Underhang : 1);
+                if (!tile.IsProp && !tile.IsIncline && !tile.IsKinetic)
                     field.AddDeck(left, right, back, front, tile.Height, tile.Underhang);
             }
             return field;

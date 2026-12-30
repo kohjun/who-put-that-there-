@@ -457,40 +457,46 @@ namespace WhoPutThatThere
 
         private void DrawCoursePicker(RoomSession room)
         {
-            Text(32, 13, 992, 44, UiLanguage.T("함께 달릴 맵 선택", "Choose a course"), 29, Gold);
-            Text(32, 57, 992, 31, WorkshopText.LobbyTip, 16, Paper);
+            Text(32, 5, 992, 42, UiLanguage.T("함께 달릴 맵 선택", "Choose a course"), 29, Gold);
+            Text(32, 43, 992, 28, WorkshopText.LobbyTip, 16, Paper);
+            for (int i = 0; i < KineticCourses.Count; i++)
+            {
+                if (!Button(62 + i * 314, 75, 303, 40, WorkshopText.Kinetic(i), Mint)) continue;
+                if (room.SelectCourse(KineticCourses.Create(i), out courseWarning)) coursePicker = null;
+                return;
+            }
             for (int i = 0; i < ChallengeCourses.Count; i++)
             {
-                if (!Button(62 + i * 314, 91, 303, 46, WorkshopText.Challenge(i), Coral)) continue;
+                if (!Button(62 + i * 314, 123, 303, 40, WorkshopText.Challenge(i), Coral)) continue;
                 if (room.SelectCourse(ChallengeCourses.Create(i), out courseWarning)) coursePicker = null;
                 return;
             }
             for (int i = 0; i < OfficialCourses.Count; i++)
             {
                 var theme = (CourseTheme)(i + 1);
-                if (Button(62 + i % 3 * 314, 145 + i / 3 * 49, 303, 41,
+                if (Button(62 + i % 3 * 314, 171 + i / 3 * 44, 303, 36,
                     UiLanguage.T(OfficialCourses.Name(theme), OfficialCourses.EnglishName(theme)), Gold))
                 {
                     if (room.SelectCourse(OfficialCourses.Create(theme), out courseWarning)) coursePicker = null;
                     return;
                 }
             }
-            bool sky = Button(62, 244, 223, 41, WorkshopText.Sky, Mint);
-            bool lab = Button(298, 244, 223, 41, WorkshopText.Lab, Gold);
-            bool template = Button(534, 244, 223, 41, WorkshopText.Template, Mint);
-            bool festival = Button(770, 244, 223, 41, WorkshopText.Festival, Mint);
-            bool climb = Button(62, 293, 223, 41, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Mint);
-            bool descent = Button(298, 293, 223, 41, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Mint);
-            bool straight = Button(534, 293, 223, 41, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Mint);
-            bool tower = Button(770, 293, 223, 41, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Gold);
-            Text(62, 336, 932, 30, UiLanguage.T("내가 저장한 맵", "My saved courses"), 17, Mint, true);
+            bool sky = Button(62, 259, 223, 36, WorkshopText.Sky, Mint);
+            bool lab = Button(298, 259, 223, 36, WorkshopText.Lab, Gold);
+            bool template = Button(534, 259, 223, 36, WorkshopText.Template, Mint);
+            bool festival = Button(770, 259, 223, 36, WorkshopText.Festival, Mint);
+            bool climb = Button(62, 303, 223, 36, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Mint);
+            bool descent = Button(298, 303, 223, 36, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Mint);
+            bool straight = Button(534, 303, 223, 36, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Mint);
+            bool tower = Button(770, 303, 223, 36, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Gold);
+            Text(62, 341, 932, 28, UiLanguage.T("내가 저장한 맵", "My saved courses"), 17, Mint, true);
             if (Button(62, 577, 255, 57, UiLanguage.T("이전 6개", "Previous 6"), Well)) coursePicker.Turn(-1);
             if (Button(739, 577, 255, 57, UiLanguage.T("다음 6개", "Next 6"), Well)) coursePicker.Turn(1);
             int slot = -1;
             for (int j = 0; j < CourseShelf.PageSize; ++j)
             {
                 int i = coursePicker.First + j;
-                float left = 62 + j % 2 * 476, top = 369 + j / 2 * 54;
+                float left = 62 + j % 2 * 476, top = 371 + j / 2 * 53;
                 if (Button(left, top, 456, 46, coursePicker.Labels[i], Well, coursePicker.Available[i])) slot = i;
                 CourseMiniMap.Draw(new Rect(left + 6, top + 3, 42, 43), coursePicker.Maps[i]);
             }

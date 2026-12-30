@@ -201,7 +201,7 @@ namespace WhoPutThatThere
                 Text(24, 50, 452, 58, Copy.Title, 39, Gold);
                 Text(24, 109, 452, 38, UiLanguage.English ? "SKY FACTORY" : TrialText.Title, 27, Paper);
                 Text(24, 461, 452, 35, Copy.Motto, 21, Mint);
-                Text(24, 496, 452, 32, UiLanguage.English ? "WPTT    /    0.29" : TrialText.Motto, 18, Paper);
+                Text(24, 496, 452, 32, UiLanguage.English ? "WPTT    /    0.30" : TrialText.Motto, 18, Paper);
                 Text(508, 24, 489, 47, Copy.Choose, 22, Paper, true);
                 practice = Mode(81, Copy.Solo, Copy.SoloHint, Gold);
                 rooms = Mode(172, Copy.Multi, solo.Steam?.Offered == true ?
