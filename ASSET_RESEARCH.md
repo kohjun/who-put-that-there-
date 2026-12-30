@@ -1,5 +1,52 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.40.0 코스를 달릴 때 보이는 것
+
+[6쪽 비교 자료](Tools/Art/Direction/WPTT040Design.pdf)에는 WPTT의 에디터 촬영본과 프로젝트의 프리텐다드 Bold를 사용했다.
+
+공개된 폴가이즈 커뮤니티 자료에서 점프할 장소와 시기를 판단하는 상황을 골랐다. [Gate Crash 공략](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/gate-crash.html#L28-L40)에서는 문이 올라오는 시점을 보고 속도를 조절한다. 우리 게임에서 같은 결정을 하려면 시선이 향하는 곳에 작동 방향과 시점을 알려야 한다. [Tip Toe의 흔들림](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/tip-toe.html)은 기존 가짜 바닥의 흔들림과 비교했다. X와 Reddit 원문은 접근하지 못해 인용하지 않았다. 아래의 공개 구현은 비슷한 문제를 푸는 다른 개발자들의 사례다. 폴가이즈의 코드, 설정값이나 개발 도구는 확인하지 않았다.
+
+### 밝은 가장자리와 비워 둔 주행로
+
+- [Godot 데모 Truck Town의 경주로](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/truck_town/town/model/racetrack_csg.tscn)에서 곡선을 따라 단면을 잇고 길이를 기준으로 UV를 이어 주는 `path_continuous_u`와 `path_u_distance`를 확인했다. 저장소 라이선스는 [MIT](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/LICENSE.md)다. `CurvedSurface.cs`의 `CourseTileMesh.Trackway`는 굽이와 나선의 각 행 중심 간 3D 거리를 합해 인쇄의 세로 좌표로, 행 안의 물리 폭을 가로 좌표로 쓴다. 각 단면의 위치와 실제 충돌 범위는 그대로다.
+- [SuperTuxKart 커뮤니티의 무늬 지침](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/Texture_Guidelines.md#patterns)에서 주행할 때 보이는 반복과 조명이 섞인 인쇄 문제를 확인했다. [웹사이트 라이선스](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/LICENSE)는 MIT다. [Valve의 디테일 텍스처 혼합 방식](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/materialsystem/stdshaders/VertexLitGeneric_Detail_LerpBase.psh)도 검토했다. Source 1 SDK는 독자 약관이 있는 공개 소스로, 개념만 참고했다. 게임에서는 원판을 캐시에 넣을 때 색 채널별 평균과 각 픽셀을 66대 34로 섞는다. 요철 세기는 0.67에서 0.29로 낮추고 일반 인쇄 간격을 넓혔다. 표식, 사용자 색, 밉과 필터 설정은 따로 유지한다.
+- Fall Guys 커뮤니티가 보관한 [Dizzy Heights](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/dizzy-heights.png)와 [Lily Leapers](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/lily-leapers.png)의 화면에서 발판 테두리와 상판 사이의 대비, 배경과 점프 대상의 구분을 관찰했다. 자체 코스는 활주로 중앙의 반복 장식을 줄이고 양 끝이 다른 발판과 맞닿지 않은 경우에 짧은 착지 표시를 남긴다. 옆면의 소재와 기계, 출발·결승 표장을 살리고 원거리 건물 간격과 높이를 조절했다.
+- 이번 지형 작업에 외부 코드, 이미지, 모델과 패키지를 포함하지 않았다. 게임과 커뮤니티의 그림은 참고 자료이며 재사용 권리를 가정하지 않는다.
+
+### 캐릭터의 주행과 회복
+
+폴가이즈 커뮤니티 공략에서 [점프 클럽의 회전봉 피격 뒤 복귀](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/jump-club.html#L14-L19)와 [월 가이즈의 점프·다이빙·매달리기](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/wall-guys.html#L17-L32)를 읽고, 균형을 잃은 뒤에도 다음 동작이 읽히는지를 검토했다. 공개 공략의 상황 설명만 참고했고 영상이나 제작사 내부 구현은 확인하지 않았다. 태엽 로봇의 15개 관절과 장갑, 태엽으로 표현했다. 아래 공개 구현과 토론에서 기법을 확인하고 이 프로젝트의 상태와 수식에 맞춰 새로 작성했다. 다른 게임의 캐릭터, 소스, 모션 캡처 파일과 텍스처를 넣지 않았다.
+
+| 확인한 자료 | 사용한 기법 |
+|---|---|
+| [ozz-animation의 걷기와 달리기 혼합](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/motion_blend/sample_motion_blend.cc#L213-L249), [MIT](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md) | `RunnerVisual`은 실제 이동 거리로 갱신한 한 보행 주기에 걷기와 질주 자세를 섞는다. 속도가 붙으면 장갑을 벌리고 상체와 장갑이 서로 다른 시점에 흔들린다. |
+| [Daniel Holden의 관성 전환 토론](https://github.com/orangeduck/Motion-Matching/issues/20#issuecomment-1439103970)과 [잔여 자세의 감쇠](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/spring.h#L115-L142), [MIT](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/LICENSE) | 기절이 풀릴 때 몸통의 남은 기울기만 저장한다. `RunnerMotion`이 해당 각도에 임계 감쇠를 적용해 새 조작에 따른 자세와 분리한다. |
+| [Wolfire Games의 Overgrowth 관절 복귀](https://github.com/WolfireGames/overgrowth/blob/245fe4828631c84c0023d29d1525f5716ccb6106/Data/Scripts/aschar.as#L14795-L14836), [Apache-2.0과 별도 에셋 조건](https://github.com/WolfireGames/overgrowth/blob/245fe4828631c84c0023d29d1525f5716ccb6106/README.md#license) | `ImpactRig`의 부모 기준 관절 회전에 복귀 시간을 차등 적용한다. 고개와 어깨가 먼저 방향을 되찾고 손발은 뒤따른다. `RobotAct`는 밀린 방향에 따라 한쪽 손을 먼저 내밀고 일어선다. |
+
+공중에서 기절이 풀리면 착지한 뒤 한 번만 일어선다. 매달리기, 공중 점프, 다이빙, 코스 함정, 재피격과 리스폰은 대기 동작을 취소한다. 강한 타격 직후 눈을 질끈 감았다가 어지러운 표정으로, 착지 후에는 크게 뜬 다음 원래 고른 눈으로 돌아간다. 기절 시간, 조작권, 카메라, 충돌체, 점수와 패킷은 바뀌지 않는다.
+
+### 장치 25종의 접촉면과 작동 신호
+
+| 확인한 자료 | 게임에서 적용한 방법 |
+|---|---|
+| 폴가이즈 커뮤니티의 [The Whirlygig](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/the-whirlygig.png), [Jump Club](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/jump-club.png) | 움직이는 날개 끝의 넓은 띠와 축의 큰 방향 표시를 화면에서 관찰했다. 장난감 공장에서는 작은 반복 눈금을 줄이고 타격 패드와 과녁을 크게 남겼다. 이동 벽과 발판 상판의 방향 표시는 복귀할 때 돌아간다. 실제 제작사 내부 알고리즘은 확인하지 않았다. 게임 이미지와 모델은 가져오지 않았다. |
+| [three.js의 RoundedBoxGeometry](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/examples/jsm/geometries/RoundedBoxGeometry.js#L59-L82), [평면과 법선 토론](https://github.com/mrdoob/three.js/issues/20665), [MIT](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE) | 모서리 사이의 평면을 지키는 원칙을 적용했다. 자체 금형은 둘레 16점과 단면 6줄로 상자와 원판의 둥근 완충재를 만든다. 삼각형이 모서리를 넘어가거나 접지면 높이가 바뀌지 않게 했다. |
+| [Unity Graphics의 Lit 입력](https://github.com/Unity-Technologies/Graphics/blob/52dcb5726277b769559de8bf0155f7b021bea913/Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl#L137-L162), [Unity Companion License](https://github.com/Unity-Technologies/Graphics/blob/52dcb5726277b769559de8bf0155f7b021bea913/Packages/com.unity.render-pipelines.universal/LICENSE.md) | URP Lit의 금속도 R, 매끄러움 A 규약을 사용했다. 같은 UV 좌표로 고무, 인쇄, 황동, 플라스틱 표면을 구분하고 인쇄 색이 바뀌어도 광택 지도는 공유한다. |
+| [Valve의 작동 시점 신호 사례](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/shared/tf/tf_weapon_grenade_pipebomb.cpp#L349-L367), [Source 1 SDK License](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/LICENSE) | 작동 가능 시점에 시각 신호를 맞추는 사례를 읽었다. SDK의 상업 이용 제한을 고려해 코드와 에셋을 포함하지 않았다. 대포, 레이저, 압착기, 스프링 펀치에 기존 판정 및 예고선과 같은 틱을 사용했다. 대기 민트, 예고 노랑, 작동 빨강을 해당 부분의 인쇄에만 적용한다. 과녁과 궤적, 작동 부품의 움직임도 유지한다. |
+
+새 패키지와 외부 에셋은 없다. 기존 판정과 사용자 프리팹 보호 옵션, 장치별 공유 메시와 미리보기의 설치 가능 색을 유지한다. 편집할 때 이동 방향은 출발 기준이고, 달릴 때는 주자가 보는 틱의 실제 이동 방향이다.
+
+### 그늘 속에서도 구분되는 로봇
+
+[Google Filament의 간접광 계산](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_light_indirect.fs#L40-L110)과 [라이선스](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/LICENSE)를 검토했다. Apache-2.0이다. [Godot의 노출과 환경광 토론](https://github.com/godotengine/godot/issues/104174)도 참고했다. 광원 세기를 한꺼번에 올리면 윗면의 흰색과 표식을 잃기 쉽다. 그래서 방향별로 확산광을 나눠 조정했다. `FactoryDaylight`에서 하늘과 지면색에 지평선색을 선형 공간에서 섞어 Unity의 세 방향 환경광으로 보낸다. 별도 렌더러나 큐브맵은 설치하지 않았다.
+
+### 시야를 가리지 않는 HUD
+
+- [SuperTuxKart의 주행 화면](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/states_screens/race_gui.cpp#L415-L455), [순위 표시 토론](https://github.com/supertuxkart/stk-code/issues/3567)과 [Valve의 목표 시간 표시](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/client/tf/tf_hud_objectivestatus.cpp#L187-L232)를 검토했다. SuperTuxKart 코드는 GPL-3.0 이상, Valve 코드는 Source 1 SDK 약관을 따른다. 경기별로 필요한 정보와 항상 표시할 정보를 가르는 방식만 참고했다. WPTT에서는 추격 시간이 시작돼도 타이머의 자리를 옮기지 않고, 연습 중에는 키 안내를 접는다.
+- [Material Color Utilities의 대비 계산](https://github.com/material-foundation/material-color-utilities/blob/e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1/typescript/contrast/contrast.ts#L44-L54)을 [Apache-2.0](https://github.com/material-foundation/material-color-utilities/blob/e7dd2e6b54aa20d9a820aa11598a020e04ff9aa1/LICENSE) 조건으로 외부 검사 환경에서 실행했다. `MultiplayerHud`와 `Showroom`의 `Color32`에서 sRGB를 읽어 `xyzFromArgb`의 Y와 `Contrast.ratioOfYs`로 13개 배색을 확인했다. 가장 낮은 조합은 Cloud와 Teal의 8.01대 1, 가장 높은 조합은 Paper와 Ink의 14.47대 1이다. 단색끼리의 비교이며 글자 두께나 배경이 비치는 실제 장면은 별도로 본다.
+
+외부 코드를 프로젝트에 복사하거나 제3자 에셋을 새로 들여온 항목은 없다. [실제 게임 화면 비교](DESIGN_REVIEW.md)와 [촬영 절차](Tools/Capture/README.md)를 함께 확인한다.
+
 [아트 디렉션](ART_DIRECTION.md) · [그림으로 보는 제작 가이드](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [출시 준비](STEAM_RELEASE.md)
 
 최초 에셋 조사는 2026년 12월 29일 게임 코드 `5f6a611`, Unity 6000.0.75f1, URP 17.0.4를 기준으로 진행했다. 12월 30일에 [0.31.0 지형과 환경 그래픽](#0310-지형과-환경-그래픽)의 기술 출처와 적용 범위를 대조했다.

@@ -29,12 +29,15 @@ def runs(source, target, counts):
     encode(target, *sequences(source, counts), '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0', '-an')
 
 
-def compare(before, after, target, counts):
+def compare(before, after, target, counts, release='038'):
     # 같은 코스의 첫 입력을 맞춘다. 주행 속도를 유지하고 짧은 쪽은 마지막 프레임을 유지한다.
-    inputs = sequences(before, counts['037']) + sequences(after, counts['038'])
+    previous = {'038': '037', '040': '039'}[release]
+    inputs = sequences(before, counts[previous]) + sequences(after, counts[release])
     labels = [('나선 경사로', '반지름 5m   상승 6m', '반지름 7m   상승 8m'),
               ('원형 섬', '지름 8m', '가로 12m와 10m 교차 배치'),
               ('곡선 도로', '굽이 6   평지', '굽이 −7   상승 3m')]
+    if release == '040':
+        labels = [(name, '0.39', '0.40') for name in ('태엽 시계탑', '비눗방울 만', '한밤의 작업장')]
     filters = []
     font = 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
     for i, (name, old, new) in enumerate(labels):
@@ -53,6 +56,16 @@ def mouse_look(source, target):
     if sorted(f.name for f in directory.glob('Look_*.png')) != [f'Look_{i:03}.png' for i in range(90)]:
         raise ValueError('시점 회전 원본 Look_000.png부터 Look_089.png까지 확인하세요.')
     encode(target, '-framerate', 15, '-i', directory / 'Look_%03d.png', '-an')
+
+
+def bounce(source, target):
+    directory = source / 'film'
+    if sorted(f.name for f in directory.glob('Bounce_*.png')) != [f'Bounce_{i:03}.png' for i in range(60)]:
+        raise ValueError('연쇄 타격 원본 Bounce_000.png부터 Bounce_059.png까지 확인하세요.')
+    # 같은 프레임을 정상 속도와 1/3 속도로 한 번씩 재생한다.
+    encode(target, '-framerate', 30, '-i', directory / 'Bounce_%03d.png',
+           '-filter_complex', '[0:v]split[base][slow];[slow]setpts=3*PTS[detail];'
+           '[base][detail]concat=n=2:v=1:a=0,fps=30', '-an')
 
 
 def awards(source, target, sound=True):
@@ -79,17 +92,20 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039'], required=True)
-    cli.add_argument('--previous', type=Path, help='0.38과 나란히 재생할 0.37 원본 폴더')
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040'], required=True)
+    cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release != '038':
-        cli.error('--previous는 0.38 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040'):
+        cli.error('--previous는 0.38 및 0.40 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
     counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90), '039': (132, 50, 90)}
-    if args.release == '039':
+    counts['040'] = counts['039']
+    if args.release == '040':
+        bounce(args.source, prefix.with_name(prefix.name + '_Bounce.mp4'))
+    if args.release in ('039', '040'):
         mouse_look(args.source, prefix.with_name(prefix.name + '_Mouse.mp4'))
     runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), counts[args.release])
     awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), args.release != '036')
     if args.previous:
-        compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), counts)
+        compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), counts, args.release)

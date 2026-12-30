@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from Compare035 import shots
+from Compare035 import VERSIONS, shots
 
 
 OUTLINED = {'02_Lobby', '08_LobbyFull', '07_Settings', '03_Shop', '11_Shop', '12_Shop'}
@@ -35,9 +35,9 @@ def measure(file):
     return count_lines(ink) + count_lines(ink.T)
 
 
-def check(folder, previous=None):
+def check(folder, previous=None, release='038'):
     unexpected = []
-    for _, _, key, pair in shots('038'):
+    for _, _, key, pair in shots(release):
         name = key + '.png'
         count = measure(folder / name)
         before = f'{measure(previous / name):>2} → ' if previous and pair else ''
@@ -50,7 +50,9 @@ def check(folder, previous=None):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('folder', type=Path, help='0.38 촬영 원본')
-    cli.add_argument('--previous', type=Path, help='비교할 0.37 촬영 원본')
+    cli.add_argument('folder', type=Path, help='촬영 원본 폴더')
+    cli.add_argument('--release', choices=VERSIONS[VERSIONS.index('038'):], default='038',
+                     help='촬영 버전. 이전 폴더와 비교할 때 각 버전에 포함된 화면만 검사합니다.')
+    cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    check(args.folder, args.previous)
+    check(args.folder, args.previous, args.release)

@@ -1,5 +1,20 @@
 # Who Put That There? 플레이 촬영
 
+## 0.40 연쇄 타격과 주행 비교
+
+[테스트만 실행하기](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)에서 `capture_ui`를 켠다. 0.39의 원본과 `film`을 `TestResults/before`에, 0.40의 원본과 `film`을 `TestResults/after`에 각각 둔다. 저장소 루트에서 Python 3, Pillow, NumPy와 한글 폰트 그리기를 지원하는 FFmpeg로 실행한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 040 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 040 TestResults/after TestResults/review --previous TestResults/before
+python3 -B Tools/Capture/CheckOutlines.py --release 040 TestResults/after --previous TestResults/before
+```
+
+- `WhoPutThatThere040.html`의 **겹쳐 보기**에서 흰 선을 움직이면 같은 화면의 왼쪽은 0.39, 오른쪽은 0.40이다. ZIP에는 양쪽 게임 화면의 원본 PNG만 들어간다. 파일을 내려받아 브라우저에서 오프라인으로 연다.
+- `WPTT040_Bounce.mp4`는 실험실의 가속 발판에서 출발해 범퍼에 맞는 60프레임이다. 호스트에서 첫 접촉과 다음 접촉이 순서대로 한 초 이내에 기록돼야 한다. 시작 위치와 촬영 렌즈만 지정하며 밀리는 힘은 실제 장치가 준다. `Bounce_000.png`에서 `Bounce_059.png`까지 초당 30장으로 한 번, 같은 장면을 3분의 1 속도로 한 번 재생한다.
+- `WPTT040_Run.mp4`에는 태엽 시계탑, 비눗방울 만과 한밤의 작업장의 시험 주행을 담는다. `WPTT040_Compare.mp4`는 두 버전의 코스와 시작 입력을 맞춘다. `WPTT040_Mouse.mp4`는 [시점 회전](#039-실제-주행-카메라)을 보여 준다. 모두 무음이다. `WPTT040_Awards.mp4`만 시상식 효과음을 게임 시간에 맞춰 따로 넣는다.
+- 고정 입력을 쓰는 에디터 시험이다. 사람이 조작한 인터넷 경기와 구분한다. `CheckOutlines.py`는 사진에서 긴 남색 선을 검사하며, 전체 글자 및 가독성은 UI 측정과 화면 검토를 병행한다.
+
 ## 게임 UI 촬영
 
 [게임 빌드 없이 테스트만 실행하기](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)에서 `capture_ui`를 선택한다. `UiReel.cs`가 PlayMode 테스트에 들어간다. 일반 Play와 기존 `capture`에는 추가되지 않는다.

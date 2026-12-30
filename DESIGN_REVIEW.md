@@ -1,5 +1,30 @@
 # Who Put That There? 화면 검토
 
+## 0.40.0 주행 화면
+
+[6쪽 주행 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)에서 발판, 범퍼 피격과 회복, 장치 재질, 야간 조명과 UI를 먼저 볼 수 있다.
+
+[0.39 촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52713942335)과 [0.40 촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52766437432)을 비교한다. 각 링크는 Unity Game 뷰에서 얻은 원본이다. [화면 비교 도구](Tools/Capture/README.md#040-연쇄-타격과-주행-비교)로 48쌍을 겹쳐 볼 수 있다.
+
+| 장면 | 0.39 | 0.40 | 확인할 부분 |
+|---|---|---|---|
+| 시작 화면 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/01_Menu.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/01_Menu.png) | 선택한 로봇과 노란색 멀티플레이 버튼, 화면 아래의 공장과 구름 |
+| 레이스 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/05_Race.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/05_Race.png) | 시계와 내 순위, 출발선 주자 사이의 여백 |
+| 범퍼 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/19_Combo.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/19_Combo.png) | 빨간 과녁과 파란색 완충재, 몸을 접는 순간 |
+| 태엽 시계탑 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/61_Route.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/61_Route.png) | 나선의 안쪽과 바깥쪽, 윗면의 길 방향 |
+| 비눗방울 만 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/62_Route.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/62_Route.png) | 밝은 물과 원형 섬의 테두리 |
+| 한밤의 작업장 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/63_Route.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/63_Route.png) | 어두운 건물 앞의 굽은 도로와 달릴 수 있는 면 |
+| 대기실 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/08_LobbyFull.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/08_LobbyFull.png) | 긴 이름과 16좌석, 준비 버튼 |
+| 상점 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/03_Shop.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/03_Shop.png) | 장치 비용, 분류, 카드와 윤곽선 |
+| 결과 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/06_Result.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/06_Result.png) | 시상식 직후 순위표와 다시하기 버튼 |
+
+[가속](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/film/Bounce_000.png), [범퍼 피격](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/film/Bounce_004.png), [공중 반동](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/film/Bounce_008.png), [착지](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/film/Bounce_016.png), [회복](https://github.com/kohjun/who-put-that-there-/blob/gallery/52766437432/film/Bounce_026.png)을 차례로 본다. 첫 충돌 직후부터 카메라가 주자를 따라 회전한다. 두 번째 장치까지는 실험실의 힘과 마찰이 주자를 이동시킨다.
+
+- [Unity #61](https://github.com/kohjun/who-put-that-there-/actions/runs/52766437432)에서 67가지 상태의 한영 문구 1,853개를 검사했다. 영역 초과와 겹침 경고가 없었다. 촬영본의 ‘게임 화면을 클릭하세요’는 에디터의 포커스 안내다.
+- `CheckOutlines.py`로 비교한 48쌍 중 대기실 두 장, 설정 한 장, 장치 상점 세 장에서만 긴 남색 윤곽선을 확인했다. 장치의 물리적인 가장자리나 바닥의 경고 표시는 별도다.
+- 비교 페이지를 Chromium에 불러와 48쌍의 전환, 경계 조정, 저장 대상과 320, 390, 1024, 1440px 화면 너비에서 가로 넘침 여부를 확인했다. 생성한 영상 5개를 모두 디코딩하고 원본 ZIP의 무결성을 검사했다.
+- [주행 화면 기준](ART_DIRECTION.md#040-주행-화면의-우선순위)과 [공개 자료 및 이용 조건](ASSET_RESEARCH.md#0400-코스를-달릴-때-보이는-것)을 유지한다. 수치 측정과 별도로 긴 닉네임, 시작 지점의 주자 겹침과 중앙 시야를 실기에서 확인한다.
+
 ## 0.39.0 로봇과 시점
 
 [구름 위 장난감 공장](ART_DIRECTION.md#039-구름-위-장난감-공장)에서 먼저 읽혀야 할 대상은 내 로봇, 다음 착지점, 위험한 부품이다. [화면 가이드](Tools/Art/Direction/WPTT039Design.pdf) 2쪽에서 이전 외장과 새 외장을 비교한다. 두 버전에서 Unity 메인 메뉴의 같은 영역을 잘라 나란히 놓았다.

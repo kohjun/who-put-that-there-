@@ -1,5 +1,9 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.40 연쇄 타격 촬영
+
+**Run workflow**에서 `capture_ui`만 선택하고 `build_windows`, `test_relay`와 `capture`는 해제한다. 에디터 시험에서 가속 발판과 범퍼가 차례대로 발동해야 한다. 원본 보관 전 `Bounce_000.png`부터 `Bounce_059.png`까지 확인하고 `gallery/실행번호` 브랜치의 `film`에 함께 저장한다. [비교 화면과 영상 만들기](Tools/Capture/README.md#040-연쇄-타격과-주행-비교)에서 0.39와 함께 확인할 수 있다.
+
 ## 곡면 코스 촬영
 
 [게임 빌드 없이 테스트만 실행하기](#게임-빌드-없이-테스트만-실행하기)에서 `build_windows=false`와 `capture_ui=true`를 함께 지정한다. `capture=false`와 `test_relay=false`로 실행해도 시험 주행 세 곳과 시상식이 포함된다. `Run1_000.png` 등 코스별 프레임과 `Frame000_*.png`는 원본 브랜치의 `film` 아래에 저장한다. 0.39의 `Look_000.png`부터 `Look_089.png`는 [실제 주행 카메라](Tools/Capture/README.md#039-실제-주행-카메라)로 수평과 수직 회전을 재현한 원본이다. 0.38부터 `64_Panel.png`에서 `66_Panel.png`까지 세 편집 화면도 필수로 검사한다. [비교 자료 제작](Tools/Capture/README.md#038-지형-편집과-주행-비교)에서 영상과 대조용 HTML을 만드는 명령을 확인한다.
