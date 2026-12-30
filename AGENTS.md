@@ -9,7 +9,7 @@
 
 ## 작업 순서
 
-1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, ART_DIRECTION.md, ASSET_RESEARCH.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
+1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, ART_DIRECTION.md, ASSET_RESEARCH.md, LEVEL_RESEARCH.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
 2. 저장소 루트가 Unity 프로젝트다. 기존 체크아웃과 사용자 변경 사항을 확인하고 별도 요청이 없는 한 worktree를 만들지 않는다. 대규모 삭제, 패키지 업그레이드, 렌더러나 입력 설정 교체는 영향부터 확인한다.
 3. 한 번에 플레이 가능한 한 단계씩 개발한다. 별도 요청 없이 다음 단계용 서비스나 인증을 필수 의존성으로 도입하지 않는다. 외부 캐릭터, 맵, UI, 음원 복제를 금지하고 에셋 출처와 라이선스를 남긴다.
 4. 에디터가 있으면 Setup Project, Validate Project, 테스트, 실제 플레이 순으로 확인한다. 에디터가 없으면 가능한 컴파일과 정적 검사를 실시한다. 실행한 테스트 수, 실패, 미실행 항목을 구분한다. 플레이 인원과 네트워크 성능을 추정으로 인증하지 않는다.
@@ -87,7 +87,7 @@
 ## 0.21.0~0.23.0 로봇과 장치 연출
 
 - `Tools/Art/Direction/WindupStudy.blend`에서 `Tools/Art/ExportWindup.py`를 거쳐 `Models/Windup.bytes`를 생성한다. 변경 시 `python3 -B -m unittest Tools.CI.test_windup`과 Unity의 Setup, Validate, WindupRigTests를 실행한다. 관절 순서, 피벗과 부품 바인딩, 두 LOD의 작업복 색을 같이 확인한다.
-- 꾸미기는 `RoomOutfit`의 36가지 조합을 입장 요청과 명단에서만 교환한다. 미리보기는 실시간 모터와 분리한다. 구버전 거부, 참가·재경기·취소와 16명 명단 크기를 시험한다.
+- 꾸미기는 `RoomOutfit`의 240가지 조합을 입장 요청과 명단에서만 교환한다. 미리보기는 실시간 모터와 분리한다. 구버전 거부, 참가·재경기·취소와 16명 명단 크기를 시험한다.
 - 새 장치는 `ToyDeviceDesign`과 `DeviceStrokes`까지 함께 갱신한다. 이미 배치한 장치와 미리보기, 연출의 가시 범위와 호스트 판정을 구분한다. 화면 연출에 득점과 충돌 판정을 의존시키지 않는다. 자동 생성 모델 외의 변경과 커스텀 모델 보호 설정을 존중한다.
 
 ## 0.24.0 배경과 소리
@@ -95,3 +95,20 @@
 - `Tools/Audio/README.md`에 따라 `python3 -B -m unittest Tools.CI.test_music Tools.CI.test_sfx`와 변경한 음원의 계측을 실행한다. 원본 출처, CC0 범위, 파일별 해시를 유지한다. 기존 효과음 대체 경로, 전체 음소거와 Esc 취소를 보존한다.
 - `GameMusic`과 `RaceAudio`는 로컬에서만 상태를 읽는다. 레이스와 추가 타악기의 루프 길이, 동시 예약 시각, 강화 끄기, 연속 재시작, 공통 스냅샷 재수신과 관전 전환을 확인한다.
 - Sky Factory의 하역장과 상판 표식은 충돌체와 저장 데이터에 넣지 않는다. 사용자 맵 전환과 설치 비행, 사용자 하늘 설정, 안개와 씬 해제 후 복원, 그래픽 장치가 없는 환경의 기본값을 검사한다. Blender 검토본과 Unity 실행 화면을 구분한다.
+
+## 0.25~0.27 검증
+
+- 메인 화면에서 언어를 바꿨다가 취소·저장했을 때 이전 언어의 캐시가 남지 않게 한다. 한국어 기본값, 기존 키보드와 마우스 입력을 유지한다. 실물 패드 검증은 축 설정 검사와 구분한다.
+- 감정 표현은 호스트의 슬롯·시점 검사와 재사용 대기를 통과해야 한다. 하위 호환 외형 0~35, 테마가 없는 맵 코드의 이전 형식을 유지한다. 코스 추가 시 OfficialCourses, CourseCodec, 하늘과 음악, 선택 목록, 지형 테스트를 함께 확인한다.
+- `capture`는 기본 false를 유지한다. 선택하면 연출된 촬영 파일이 공개 브랜치에 올라간다. 실제 사용자 이름, 참가 코드, 서비스 로그를 노출하지 않는다. 촬영용 소스는 별도 경로에 보관하며 Setup이나 일반 Play에서 활성화하지 않는다.
+
+## 0.28 도전 코스와 위험 예고
+
+- ChallengeCourses를 바꾸면 공식 코스의 실제 방 전송과 WPTT5 공유, 실험실에서 중립 장치를 켠 채 이동·점프 입력으로 완주하는 검사를 함께 확인한다.
+- 경고선과 실제 장치의 틱 계산을 따로 구현하지 않는다. 둥근 경계의 빗맞음, 이탈과 재진입, 같은 장치의 반복 기절, 다른 장치에서 받은 속도와 설치자 피격을 같이 확인한다.
+
+## 0.29 입체 코스
+
+- [설계 자료](LEVEL_RESEARCH.md)와 공식 경로별 첫 주행을 먼저 확인한다. 테마 번호와 기존 맵 코드를 유지한다. 공식 원본을 바꿔도 저장한 사본을 덮어쓰지 않는다.
+- 광장 회전은 출구 방향을 나타낸다. 갈림길과 복귀로를 바꿀 때 같은 좌표의 상하층, 복귀 포털과 단축 가능 범위, 실제 장치를 켠 도전 코스 입력 주행을 함께 점검한다. 일반 코스의 지형 주행 검사와 구분해 보고한다.
+- NUnit에서 테스트 객체가 반복 사용된다. Unity 렌더러를 가진 일반 C# 객체는 TearDown에서 Dispose 후 필드도 비운다.

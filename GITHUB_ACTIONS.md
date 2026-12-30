@@ -9,6 +9,14 @@
 3. 독립 검사에서 기본 설치 코인 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
+### PlayMode 영상과 스크린샷
+
+촬영은 기본으로 꺼져 있다. 수동 실행에서 **Windows x64 빌드**를 해제하고 **게임 빌드 없이 로컬 PlayMode 장면을 촬영해 저장소의 gallery 브랜치에 공개**를 선택하면 [촬영용 검사](Tools/Capture/README.md)를 추가한다. 공개 저장소이므로 테스트용 이름과 게임 데이터만 사용한다. 비공개 촬영은 로컬 에디터에서 진행한다.
+
+`gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=true`로도 실행할 수 있다. Unity 6의 내장 Image Conversion 모듈과 그래픽 장치가 필요하다. 이 경로는 PlayMode에서 프레임을 저장하므로 `-nographics`를 쓰지 않는다.
+
+원본, 자막 있는 JPG, MP4는 **Actions → 실행 결과 → Artifacts → Factory-Reel-실행번호**에 14일간 보관한다. 이름의 번호는 URL 끝의 run ID다. 그 뒤 별도 작업이 Unity 시크릿과 체크아웃 없이 파일 이름과 형식, 크기를 확인하고 미디어만 독립된 `gallery/<run ID>` 브랜치로 올린다. main에는 결과물을 커밋하지 않는다. 같은 실행을 다시 시도하면 이미 게시한 브랜치를 강제로 덮어쓰지 않는다. 새 브랜치가 필요하면 새 Run workflow를 시작한다.
+
 ### Steam 검사 범위
 
 일반 워크플로는 기본 UGS·로컬 경로와 Steam 초대 처리의 모의 테스트를 실행한다. Steam 계정, Steamworks.NET과 App ID는 필요 없다. Windows 출력을 선택해도 로컬 전용 Steam 초대 설정이나 디포 업로드를 자동 적용하지 않는다. [Steam 출시 준비](STEAM_RELEASE.md)에 별도 설정과 사전 검사를 정리했다. Steam 인증 정보는 GitHub에 등록하지 않는다.

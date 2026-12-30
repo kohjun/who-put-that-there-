@@ -17,18 +17,20 @@
 
 - **모델 변환을 맡은** `Tools/Art/ExportWindup.py`는 Blender 원본의 주황 로봇을 중립 자세로 펴고 좌표·법선·삼각형 순서를 Unity로 변환한다. `Models/Windup.bytes`에 WPT1 헤더, 15개 관절과 15개 메시를 저장한다. `WindupBaker.Ensure`가 Setup 때 바인드 포즈와 메시, 12색 팔레트와 재질을 `ScriptableObjects/Resources/Windup023.asset` 하나에 저장한다. 원본 해시나 참조가 다르면 기존 파일을 덮어쓰지 않고 오류를 알린다.
 - **관절 동작을 담당하는** `WindupRig`의 몸통·머리·태엽과 좌우 어깨·팔꿈치·손목·엉덩이·무릎·발목은 같은 관절 계층을 공유한다. 각 기계 부품이 휘지 않도록 정점마다 한 관절에 가중치 1을 준다. 본체와 작업복은 화면 높이 비율 11.5%를 기준으로 9,718 / 3,826 삼각형을 사용한다. 바이저·표정·배지·안테나 및 선택 장식은 별도다. `RunnerVisual`이 보폭과 충격을 계산하고 `ImpactRig`에서 받은 물리 회전에 손발의 회복 동작을 더한다. 발바닥 기준점은 접지 보정에만 쓰며 콜라이더를 추가하지 않는다.
-- **꾸미기 화면** `OutfitMenu`에서 임시 선택을 유지하고 `OutfitPreview`가 모터 없는 복제본과 전용 렌더 텍스처를 소유한다. 저장한 `WhoPutThatThere.Outfit`을 `SoloTrial`이 읽는다. `RoomOutfit`은 머리 + 4 × (눈 + 3 × 무늬)를 0~35 범위 1바이트로 검증한다. `Hello`와 명단에서만 전송한다. 호스트의 중복 색상 조정과 독립적이며 `NetworkRace`는 두 LOD의 작업복 색과 장식을 따로 적용한다. 자세 스냅샷 크기는 유지한다.
+- **꾸미기 화면**에서 `OutfitMenu`는 임시 외형을 보관한다. `OutfitPreview`의 모터 없는 복제본에서 회전·동작을 확인하고 저장하면 `WhoPutThatThere.Outfit`을 갱신한다. `WindupWardrobe`는 기존 `Windup023`을 유지하며 새 부품 9개를 처음 요청할 때 각각 한 번 만들어 두 LOD와 미리보기에서 공유한다.
+- **외형 번호**는 `RoomOutfit.Encode`가 머리 8종 × 눈 5종 × 작업복 6종을 1바이트로 지정한다. 기존 0–35는 그대로다. 36–71은 새 머리와 기존 눈·작업복, 72–119는 모든 머리와 새 눈·기존 작업복, 120–239는 새 작업복 조합이다. 240 이상은 거절한다. 번호는 `Hello`와 명단으로만 전송한다. 방장이 정하는 색상은 독립적이다.
+- **동작**은 `RobotAct.Key`가 읽고 `RobotAct.Sample`이 경과 시간으로 관절·얼굴 값을 계산한다. `RoomSession`의 `RoomGestures.cs`에서는 인사, 환호, 꾸벅 요청만 받는다. 호스트가 연결 슬롯, 경기 번호, 대기실·레이스 단계, 주자의 완료 여부와 2초 간격을 확인하고 `Packet.Gesture`로 슬롯을 붙여 배포한다. 수신 시각부터 1.75초간 재생한다. 명단 갱신은 동작을 유지하고 경기나 단계가 바뀌면 무효화한다. 승리와 패배는 판정 결과로 정한다. `RunnerVisual`은 지상 동작에만 합성하고 모터, 캡슐과 자세 패킷을 바꾸지 않는다.
 - **장치 외형**은 `DeviceView.Spawn`이 생성한 복제본에 `ToyDeviceShell`이 둥근 금형과 `ToyDeviceDesign`의 종별 장식을 붙인다. 같은 종류끼리 메시를 공유한다. 예고·붕괴·회전은 기존 축을 따르며 설치 외곽선은 `ToyPlacementGuide`에서 교체한다.
 - **시각 효과**는 `RacePresentation → DeviceSignals → DeviceStrokes → SignalMesh` 순으로 그린다. 반복 궤적은 표시 틱, 접촉은 호스트가 확정한 장치와 틱, 지뢰·용암·가짜 바닥은 장치 발동 기록을 쓴다. 주자별 접촉 두 건을 보관하며 재수신을 무시한다. 보호와 접촉부터 그리고 카메라 주변 28m 내 장치 최대 48개의 반복 연출을 추가한다. URP 투명 메시의 한도는 사각형 2,048개다. 이 한도는 충돌 판정 수에 영향을 주지 않는다.
 
 ## 혼자 연습의 한 프레임
 
-1. `LocalPlayerInput`이 키보드와 마우스를 읽어 `RaceCamera.Look`의 수평각 기준으로 월드 방향을 계산한다. 점프와 다이빙은 누른 순간만 `PlayerCommand`에 담는다.
+1. `LocalPlayerInput`이 키보드·마우스와 `ControllerInput`의 Windows XInput 축을 읽어 `RaceCamera.Look`의 수평각 기준으로 월드 방향을 계산한다. 점프와 다이빙은 누른 순간만 `PlayerCommand`에 담는다.
 2. `PlayerMotor.Simulate`가 한 프레임을 최대 1/60초 간격으로 나눠 보정한다. 발판의 로컬 접점을 월드로 변환해 탑승 이동을 적용하고, SphereCast로 경사와 접지를 판단한다. CharacterController.Move가 충돌을 해결한다. 2번 레이어는 플레이어끼리의 충돌과 바닥·카메라 검사에서 제외한다. 지형은 Default다.
 3. 지면에서 떨어진 직후의 점프 허용 시간과 착지 직전의 입력 보관 시간을 분리한다. `PlayerSurface`가 있으면 가속과 제동 배율을 사용한다. `ApplyKnockback`은 외부 속도 변화와 기절 시간을 주입한다. 이 두 확장점은 장치 구현 전에도 테스트할 수 있다.
 4. 실행 순서 30의 `SoloTrial`이 캡슐 중심의 이전·현재 위치로 결승선 통과를 확인한다. `TrialClock`은 Unity에 의존하지 않고 Ready → Running → Finished와 세션 최고 기록을 관리한다. 리스폰은 모터와 카메라 위치를 동시에 초기화한다. 재도전은 현재 기록과 추락 횟수도 초기화한다.
 5. `RunnerVisual`은 LateUpdate에서 속도와 상태에 맞춰 자세, 태엽, 눈, 착지 변형을 바꾼다. SetTint는 MaterialPropertyBlock을 사용한다. `RaceCamera`는 상하각을 제한하고 장애물 앞에서 즉시 거리를 좁힌 후 천천히 복귀한다. 급강하·넉백 중에는 시선을 돌리지 않고 추적점과 실제 중심점 사이의 거리를 `maxFollowLag`(기본 1m) 이내로 유지한다.
-6. `TrialHud`는 IMGUI로 상태를 읽어 시간, 추락 횟수, 코스 진행률과 안내를 그린다. 진행률은 경로의 실제 길이 대신 출발점에서 결승까지의 수평축에 투영한 값이다. 한국어 문구는 `TrialText`에 모은다.
+6. `TrialHud`는 IMGUI로 상태를 읽어 시간, 추락 횟수, 코스 진행률과 안내를 그린다. 진행률은 경로의 실제 길이 대신 출발점에서 결승까지의 수평축에 투영한 값이다. 기본 문구는 `TrialText`에서 읽고 현재 언어에 맞춰 표시한다.
 
 완주 시 혼자 연습과 멀티플레이 호스트 모두 PlayerMotor.SettleAtGoal로 수평 속도와 예약 점프를 초기화하고 결승 영역 위에 착지시킨다. 탑승 위치는 마지막 지지 콜라이더가 여전히 활성 상태일 때만 적용한다.
 
@@ -54,18 +56,28 @@
 
 ## 코스 제작
 
-`LayerFilter`는 전체, 기준 높이 이하, 현재 한 층(기준 높이보다 1m 낮은 경계 제외)의 표시·클릭·드래그·연결 조건을 통일한다. 포털 입구와 출구는 각자 높이에서 보인다. `CourseLayers`는 레이아웃 교체와 장치 수 변화 시 층별 범위와 개수를 갱신한다. `CourseTerrain`은 같은 순번의 동일 조각을 유지하고 `CourseDevices.RefreshWorkshop`은 장치 종류와 포털 색상이 같으면 뷰를 재사용한다. 필터는 편집 시에만 쓰며 저장과 설치 검증은 전체 맵을 대상으로 한다. 기존 형식 4를 유지한다.
+`LayerFilter`는 전체, 기준 높이 이하, 현재 한 층(기준 높이보다 1m 낮은 경계 제외)의 표시·클릭·드래그·연결 조건을 통일한다. 포털 입구와 출구는 각자 높이에서 보인다. `CourseLayers`는 레이아웃 교체와 장치 수 변화 시 층별 범위와 개수를 갱신한다. `CourseTerrain`은 같은 순번의 동일 조각을 유지하고 `CourseDevices.RefreshWorkshop`은 장치 종류와 포털 색상이 같으면 뷰를 재사용한다. 필터는 편집 시에만 쓰며 저장과 설치 검증은 전체 맵을 대상으로 한다. 층 필터 자체는 저장하지 않는다.
 
 1. `PauseMenu`에서 `LocalMultiplayer.OpenLab`으로 들어간다. `RoomSession.StartLab`은 연결을 열지 않고 한 명을 생성한다. 장치 25종과 시간 제한 없는 Building 상태에서 `SetLabPlaying`으로 Racing에 들어간다. 주행과 재시작 시 RaceId를 바꿔 기존 장치 효과를 정리하고 같은 `NetworkRace`와 `DeviceSimulation`으로 시험한다.
 2. `BuildController`와 `BuildFlight`가 설치 카메라의 두 투영 방식, 비행 속도 보간, 숨긴 층과 장치 조준을 관리한다. 설치 종료 시 원래 카메라와 클리핑 거리를 복원한다. `WorkshopControls`가 입력을, `WorkshopHud`가 도구함과 파일 창을 맡는다. `CourseWorkshop`은 직전 코스 사본으로 최대 40회의 실행 취소와 다시 실행을 지원한다. 저장 시점을 기억하고 되돌린 뒤 새로 편집하면 이전 분기의 복원 목록을 비운다. `CourseLibrary`는 파일명을 슬롯 번호로만 결정하고 임시 파일 기록이 끝나면 교체한다.
-3. `CourseLayout`은 종류, 중심 좌표, 높이, 회전, 치수, 색상 번호, 장치와 이름을 가진다. `CourseTerrain`과 `CourseTileMesh`가 실제 상판 메시와 충돌체를 만들고 이전 `RaceCourse`의 출발·결승 참조를 교체한다. 원래 코스에 돌아갈 때 숨겼던 객체와 참조를 복구한다. 실제 지형은 `BuildField`를 생성한 것과 같은 치수를 쓴다. 장치 높이와 겹침 여부는 새 지형에서 다시 계산한다.
-4. 저장과 방 전송은 같은 `CourseCodec`을 쓴다. 기본 지형은 형식 1, 구조물·장식은 형식 2, 크기·벽·난간·체크포인트와 0.13.0 장치는 형식 3으로 보존한다. 이전 파일은 그 버전의 범위와 겹침 규칙을 검사한다. 확장 영역, 다층 구조, 색상, 자유 게이트 또는 신규 장치가 포함되면 형식 4로 저장한다. WPTT 헤더와 UTF-8 이름 뒤에 최대 160조각과 사전 장치 160개를 기록한다. 장치 설정은 별도 메시지로 전달하며 경로와 실행 코드는 전달하지 않는다.
+3. `CourseLayout`은 종류, 중심 좌표, 높이, 회전, 치수, 색상 번호, 장치, 이름과 `Theme`을 가진다. `CourseTerrain`과 `CourseTileMesh`가 실제 상판 메시와 충돌체를 만들고 이전 `RaceCourse`의 출발·결승 참조를 교체한다. 원래 코스에 돌아갈 때 숨겼던 객체와 참조를 복구한다. 실제 지형은 `BuildField`를 생성한 것과 같은 치수를 쓴다. 장치 높이와 겹침 여부는 새 지형에서 다시 계산한다.
+4. 저장과 방 전송은 같은 `CourseCodec`을 쓴다. 기본 지형은 형식 1, 구조물·장식은 형식 2, 크기·벽·난간·체크포인트와 0.13.0 장치는 형식 3으로 보존한다. 이전 파일은 그 버전의 범위와 겹침 규칙을 검사한다. 확장 영역, 다층 구조, 색상, 자유 게이트 또는 신규 장치가 포함되면 형식 4로 저장한다. 배경 테마가 지정된 편집 코스에만 형식 5를 쓴다. WPTT 헤더와 UTF-8 이름 뒤에 최대 160조각과 사전 장치 160개를 기록한다. 장치 설정은 별도 메시지로 전달하며 경로와 실행 코드는 전달하지 않는다.
 5. 방장의 `SelectCourse`는 대기실에서만 허용된다. `RoomCourse`가 지형과 장치를 검증한 뒤 달라진 코스를 동기화하고 참가자 준비를 해제한다. 늦게 들어온 플레이어는 명단보다 먼저 코스를 받는다. 저장 맵은 상대 PC에 자동 기록하지 않는다. 설치 목록은 중립 장치(Owner −1, Round 0) 뒤에 각 라운드 승인분을 이어 붙인다. 장치 귀속은 16비트이며 65535가 귀속 없음이다.
 
-### 다층 코스와 형식 4
+### 공식 코스와 테마
+
+- `OfficialCourses.Create`가 새 지형, 체크포인트와 중립 장치를 만든다. `Route`는 광장 좌표와 너비를 받아 경사로, 계단과 평지를 연결한다. `Ribbon`, `TwinClocks`, `NightShift`, `Railway`, `Quarry`에 서로 다른 지름길과 복구 동선을 더했다. `Archipelago`는 섬과 복귀 구역을 독립적으로 만든다. 기존 `CourseRoutes.Tower`는 200m 예제 코스로 남는다. 모두 기존 `CourseTerrain`과 `BuildField`를 거친다. 공식 코스마다 별도 씬을 생성하지 않는다.
+- `ChallengeCourses.Create`는 도약탑과 용광로의 지역별 진행 축을 바꾸며, 교차전은 지상 다섯 레인에 고가 횡단로 두 곳을 더한다. 공식·도전 코스 모두 기존 형식 5로 좌표와 장치를 직접 보낸다. 클라이언트가 제목으로 지형을 다시 생성하지 않는다.
+- `CourseTileTrim`은 상판·측면·하부와 광장 화살표를 기존 4개 재질 슬롯에 그린다. `CourseTerrain`은 크기와 테마에 맞춘 메시를 재사용한다. 기존 규격의 충돌체와 설치 판정은 유지한다. `ClockworkHeart`는 96m 시계탑의 중앙 안전 반경 9m를 확인하고 지형 편집이나 설치 중에는 숨긴다.
+
+- `WorkshopHud`의 새 맵은 `CourseWorkshop.Change`로, `MultiplayerHud.DrawCoursePicker`의 방장 선택은 `RoomSession.SelectCourse`로 들어간다. 두 경로 모두 `ResolveCourse`에서 전체 지형과 사전 장치를 다시 검사한다. `CourseLayout.Clone`은 테마를 보존하며 대기실 중복 검사에는 테마를 포함한다. 제목만 보고 테마를 추론하지 않는다.
+- `RacePresentation`이 현재 방의 레이아웃을 `SkyFactoryMotion.Tick`에 넘긴다. `DistrictModels`가 테마별 고정·가동 메시를 만들고 `CourseSkyline`이 두 메시와 8색 재질을 공유하는 배경 구조물 12개를 코스 경계 밖에 배치한다. 충돌체를 만들지 않으며 설치 때는 숨긴다. 테마 전환과 종료 때 전용 메시, 재질, 텍스처와 오브젝트를 해제한다. `FactoryDaylight`는 테마에 맞춰 하늘, 안개, 주변광과 태양을 조정하고 한밤의 작업장에서만 별을 켠다.
+
+### 다층 코스와 형식 4·5
 
 - 조각당 8바이트를 쓴다. 종류 1바이트, X·Z 각각 부호 있는 16비트, 높이에서 최저 높이 −2m를 뺀 값 1바이트, 방향 2비트와 색상 3비트를 합한 1바이트, 폭·길이 각 4비트다. 치수 0은 기본값, 나머지는 2m 단위다. 색상은 0이 기본, 1~7이 공용 팔레트다. 색만 바뀐 조각은 메시와 충돌체를 그대로 재사용한다.
-- 형식 4의 사용자 장치 좌표는 X·Y·Z를 0.5m 단위 부호 있는 16비트로 기록한다. 포털은 입구·출구와 종류·회전을 합쳐 14바이트다. 최장 한글 이름과 최대 조각, 포털 160쌍을 모두 넣어도 3,589바이트다. 코스 상한은 3,600바이트이고 패킷 상한은 4,096바이트다. Sky Factory와 이전 슬롯은 실수 높이를 보존한다.
+- 형식 4·5의 사용자 장치 좌표는 X·Y·Z를 0.5m 단위 부호 있는 16비트로 기록한다. 포털은 입구·출구와 종류·회전을 합쳐 14바이트다. 최장 한글 이름과 최대 조각, 포털 160쌍을 넣으면 형식 4는 3,589바이트, 형식 5는 3,590바이트다. 코스 상한은 3,600바이트이고 패킷 상한은 4,096바이트다. Sky Factory와 이전 슬롯은 실수 높이를 보존한다.
+- 형식 5는 사용자 지형 플래그 바로 뒤, 이름 길이 앞에 `CourseTheme` 1바이트를 넣는다. 값은 Candy 1, Clockwork 2, Bubble 3, Midnight 4, Express 5, Scrap 6이다. 다른 번호나 고정 지형을 지정한 형식 5는 거절한다. 형식 1~4는 Sky 0으로 복원한다.
 - `CourseTile.SeparateLayer`는 아래 조각의 가장 높은 끝과 위 조각의 하부 구조를 대조한다. 기본 간격은 5m이며 철골, 피스톤, 결승 아치에는 여유를 더 둔다. 사용자 코스는 X·Z 각각 −256~256m, 지면 높이 −2~200m, 출발·결승 높이 0~200m 범위다. `CourseTerrain`은 두 광장의 높이와 회전을 실제 출발 변환과 결승 판정 상자에 적용한다. 고정 Sky Factory는 기존 경계를 유지한다.
 - `BuildField`는 배치와 포털 출구를 별도로 검사한다. 미리보기와 구형 파일은 요청 높이에 가장 가까운 지지면으로 보정한다. 사용자 코스의 설치 확정은 호스트가 계산한 높이와 요청 높이가 일치해야 한다. 겹친 층의 기둥들을 함께 평균 내지 않도록 먼저 층을 고른다. `BuildController.BridgePoint`는 코스가 바뀔 때만 상판과 가능한 중간 높이를 모은 뒤 매 프레임 해당 후보에만 광선을 투영한다.
 - `CourseTerrain.SetCeiling`은 기준 높이보다 높은 조각의 메시와 충돌체를 함께 숨긴다. 드래그, 클릭과 연결도 같은 높이 제한을 적용한다. 주행 전에 전체 층을 복원한다. 지형을 옮기거나 지워서 남은 장치가 5m 이상 다른 층으로 이동하게 되면 `KeepsDeviceLayers`가 편집을 거절한다. 함께 선택한 장치에는 먼저 높이 이동량을 반영한다.
@@ -73,7 +85,7 @@
 ### 맵 보관과 검증
 
 - `CourseLibrary`는 기존 슬롯 1~6의 파일명을 유지하며 30개까지 지원한다. `CourseShelf`는 창을 열 때 파일을 읽고 `CourseMiniMap`은 캐시된 타일과 장치에서 미리보기와 현재 지도 좌표를 계산한다.
-- `CourseWorkshop.RecordClear`는 F5 주행 종료 직전 완주자의 지형·장치 사본을 이름과 분리해 보관한다. 복사 버튼을 눌렀을 때만 비교하고 `WPTT4-`와 코스 바이트의 Base64를 클립보드에 쓴다. 명시적 붙여넣기에서만 클립보드를 읽는다. 길이·형식·코스·장치를 검증한 뒤 편집 이력 한 단계로 반영한다. 이 검사는 로컬 편집 도우미이며 파일과 방 전송은 기존대로 작동한다.
+- `CourseWorkshop.RecordClear`는 F5 주행 종료 직전 완주자의 지형·장치 사본을 이름과 분리해 보관한다. 복사 버튼을 누르면 테마를 포함해 비교한다. 형식 1~4에는 `WPTT4-`, 형식 5에는 `WPTT5-`를 붙여 코스 바이트를 Base64로 공유한다. 접두사와 실제 테마 유무가 다르면 가져오기를 거절한다. 명시적 붙여넣기에서만 클립보드를 읽는다. 길이·형식·코스·장치를 검증한 뒤 편집 이력 한 단계로 반영한다. 이 검사는 로컬 편집 도우미이며 파일과 방 전송은 기존대로 작동한다.
 - 겹친 상판 사이에 다리를 놓을 때는 보정한 높이를 다시 요청해 같은 높이가 나오는지 확인한다. 반복할 때 층이 계속 바뀌는 위치를 거절해 파일·호스트·클라이언트의 재검사 결과를 일치시킨다.
 
 ### 구조물과 장식
@@ -124,6 +136,7 @@ SoloTrial이 F2를 감지하면 같은 오브젝트에 LocalMultiplayer와 Multi
 
 ### 설치와 장치 판정
 
+- `BuildHud.DrawHeader`는 방 시계에서 남은 초를 올림해 표시한다. 같은 클래스의 `CreditShop.cs`는 잔액과 지급액이 바뀔 때 지갑 표시를 갱신한다. 설치 코인 모드에서 목록 버튼이나 Tab은 `BuildController.ClearPreview`로 현재 미리보기를 취소한다. 선택, 취소와 목록 필터 변경으로는 설치 요청이나 코인 차감이 발생하지 않는다.
 - `DeviceShelf`는 호스트가 보낸 장치 배열을 재정렬하지 않고 화면 슬롯에 해당하는 원래 인덱스만 보관한다. 분류, 구매 가능 필터, 배열, 잔액이 달라질 때 다시 계산한다. 빈 페이지는 1쪽으로 유지하고 유효하지 않은 슬롯은 −1로 돌려준다. 클릭과 숫자 키가 이 매핑을 공유하고 최종 가격과 승인은 기존 방장 처리를 거친다. 필터와 페이지는 클라이언트 UI에만 있다.
 - `DeviceIcons`는 `Resources/UI/DeviceIcons.png`를 처음 그릴 때 한 번 읽고 192픽셀 정사각형 25칸으로 나누어 그린다. SVG 원본은 위에서부터 행 순서대로, 텍스처 좌표는 아래쪽이 원점이다. `Tools/CI/test_device_icons.py`에서 열거형과 SVG의 그룹 순서·PNG 규격을, `SetupTests`에서 실제 가져오기와 각 그림의 위치를 확인한다.
 
@@ -163,7 +176,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ### 인터넷 전송
 
 - `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
-- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 새 조각을 해석하지 못하는 클라이언트의 접속을 방지하기 위해 프로토콜 0x57501300만 받는다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 테마, 외형과 동작 패킷을 동일하게 해석하도록 프로토콜 0x57501400만 받는다.
 - RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
 - Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
 - LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
@@ -179,18 +192,20 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ## Phase 7 · 로컬 연출과 메뉴
 
 - `SoloTrial.Start`가 기존 씬에 PauseMenu, RaceAudio, GameMusic, RacePresentation을 연결한다. PC 빌드의 첫 화면만 제목 메뉴다. PauseMenu가 LocalPlayerInput보다 먼저 Esc를 처리하고 보관된 입력을 비운다. 혼자 연습에서는 닫을 때 기존 timeScale을 복원한다. 대전에서는 빈 입력으로 네트워크 틱을 유지하고 경기 종료나 연결 해제 시 메뉴를 닫는다.
+- `UiLanguage`는 표시할 때 한국어와 영어를 고른다. 설정 취소 시 이전 선택을 복원하고 저장 시 `WhoPutThatThere.English`에 기록한다. 사용자 이름과 저장한 맵 이름은 변환하지 않는다. `ControllerInput`은 두 스틱에 반경 0.18의 데드존을 적용한다. 이동은 WASD 입력이 없을 때 스틱 값을 사용한다. `MenuFocus`는 주요 메뉴에서 Repaint 중 활성 버튼의 순서를 세며 한 프레임에 한 번만 패드 입력을 처리한다.
+- `Showroom`은 별도 카메라와 1024×448 렌더 텍스처에 최대 네 로봇을 표시한다. 대기실은 전체 명단과 네 명 단위 미리보기를 함께 보여준다. `MatchHud`는 정산표 위에 공간이 있으면 `Standings`의 상위 세 자리를 2·1·3위 순으로 배치한다. 두 명 이하면 기존 순서를 유지한다. 실제 주행 캐릭터를 옮기지 않는다.
 - `GamePreferences`가 PlayerPrefs의 WhoPutThatThere 접두사로 감도, 상하 반전, 전체·배경 음악·효과음과 PC 화면 설정을 보관한다. `RaceOrder`는 완주 순위를 우선하고 진행 중에는 Sky Factory에서 +Z, 사용자 맵에서는 출발점부터 결승점까지의 3차원 축에 투영한 좌표를 사용한다. 동률이면 슬롯 번호순이다. 이 순위는 점수 판정에 쓰지 않는다.
 - `RunnerVisual`은 보폭·태엽·선회와 충격 후 복원을 처리한다. 첫 기절 시 `ImpactRig`가 독립된 기준 몸체에 충돌체가 없는 Rigidbody 5개를 CharacterJoint로 연결한다. 표시용 회전만 모델에 섞고 회복하면 물리 오브젝트를 비활성화한다. 원격 로봇도 각 화면에서 따로 계산한다.
 - `RunnerMotion`은 점프·추가 도약·회복 전환을 한 번만 적용하고, `RunnerVisual`이 몸통·무릎·태엽과 안테나의 잔진동을 조절한다. `ImpactRig`는 연속 피격 때 직전 관절 각속도의 32%를 잇는다. 게임 판정용 속도는 바꾸지 않는다.
 - `CharacterBuilder`와 `RunnerVisual.Awake`가 같은 `RunnerSignal.Attach`를 쓴다. 기본 로봇의 기존 구형 메시와 재질을 공유한다. 장식이 있는 복제본에는 기존 부품을 다시 연결한다. 구형 프리팹은 실행 인스턴스에서만 조립하며 필요한 부품이 없는 교체 모델에는 붙이지 않는다.
-- `WindupBadge`는 타이틀의 비정지 시간으로 움직인다. `TrialHud`는 결승 판정까지 진행률을 99%로 제한하고 `RecoveryStatus`는 서버의 경기 번호와 참가자별 스냅샷에서 복귀 위치·높이·보호 시간을 구한다. 두 UI 모두 점수, 권한과 패킷 형식을 바꾸지 않는다.
+- 타이틀의 `OutfitPreview`는 비정지 시간으로 움직인다. 미리보기를 사용할 수 없으면 `WindupBadge`를 그린다. `TrialHud`는 결승 판정까지 진행률을 99%로 제한하고 `RecoveryStatus`는 서버의 경기 번호와 참가자별 스냅샷에서 복귀 위치·높이·보호 시간을 구한다. 두 UI 모두 점수, 권한과 패킷 형식을 바꾸지 않는다.
 - `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 이동 48칸과 완주 색종이 80칸, 동적 메시를 재사용한다. `FactoryDocks`는 원본 코스에서만 KayKit 모델과 공용 선체, 상판 표식을 그린다. `FactoryDaylight`는 기본 카메라, 태양, 하늘 설정이 맞을 때만 하늘과 광원을 변경한다. 설치 중 안개를 끄고 해제 시 원래 설정을 복원한다.
-- `GameMusic`은 솔로 시계와 방 상태, `BoostActive`를 읽는다. 48kHz 스테레오 Ogg 5개에 고정 채널을 둔다. 전환 시 전력 합을 정규화하고 레이스·강화는 같은 DSP 시각으로 예약한다. 카운트다운, 주행 중 메뉴와 주요 알림에서는 음악 음량을 낮춘다. `GamePreferences`의 기존 Volume은 전체 음량이고 Music, Effects는 각 채널의 독립 배율이다.
+- `GameMusic`은 솔로 시계와 방 상태, `BoostActive`를 읽는다. 기본 5개 채널을 유지하고 `SelectTour`가 주행 채널의 클립을 `Resources/Tours/{CourseTheme}`에서 선택한다. 테마별 32마디 루프는 64마디 강화 타악기 한 주기에 두 번 돈다. 원본 하늘이나 클립이 없는 코스는 기본 주행곡으로 돌아간다. 전환 시 전력 합을 정규화하고 레이스·강화는 같은 DSP 시각으로 예약한다. 카운트다운, 주행 중 메뉴와 주요 알림에서는 음악 음량을 낮춘다. `GamePreferences`의 기존 Volume은 전체 음량이고 Music, Effects는 각 채널의 독립 배율이다.
 - `RaceAudio`는 `SfxBank`의 모노 WAV 51개와 기존 `EffectSamples` 대체 경로를 쓴다. `DeviceSound`는 호스트가 확정한 접촉과 발동 틱을 읽고, 접근 예고는 장치 주기로 계산한다. `SfxVoices`는 12개 채널에서 중요도와 70ms 이내의 중복을 비교한다. 관전 대상과 본인은 중앙, 주변 주자는 위치 기반으로 들리며 위험 예고는 10m, 다른 주자는 16m 안에서 시작한다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
 
 ## Phase 8 · 패킷과 플랫폼
 
-- `RoomSnapshot`은 프로토콜 `0x57501300`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- `RoomSnapshot`은 프로토콜 `0x57501400`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
 - 주자마다 타격 점수 2바이트, 체크포인트 순번+1(없으면 0) 1바이트, 복귀 보호 종료 틱 2바이트, 매달림 타이머 유무와 공중 도약 사용 여부 1바이트를 기록한다. 타이머가 0이 아닐 때만 실수 4바이트를 더 보낸다. 주자 1명당 28~101바이트다. 장치 560개가 전부 발동하고 모든 주자 필드를 넣은 보수적 크기는 13 + 70 + 560 × 4 + 16 × 101 = 3,939바이트다. 방 버전이 다른 상대는 최초 연결에서 거절한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. Steam 초대도 같은 메서드로 전달한다.
 - `Tools/RoomSmoke.cs`, `DeviceSmoke.cs`, `MatchSmoke.cs`, `CreditSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
@@ -212,7 +227,14 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 
 - `Tools/CI/WorkshopSmoke.cs`는 선택형 .NET 검사다. 일반 검사를 통과한 뒤 `workshop` 인자를 주면 구매 순서를 제외한 중복 조합을 탐색하고 다층 코스의 승인·저장·공유 바이트를 비교한다.
 - `.github/workflows/unity-windows.yml`의 checks 작업은 `Tools/CI/checks.sh`를 실행한다. .NET 8에서 NUnit 패키지 버전과 해시를 고정해 기존 LogicTestRunner와 RoomSmoke를 한 번에 컴파일한다. 인자 없는 CiChecks는 NUnit, 인자가 있는 CiChecks는 각 TCP 프로세스의 진입점이다. `WPTT_CHECKS_DLL`이 없으면 RunRoomSmoke는 기존 Unity 동봉 Mono로 컴파일한다.
-- 인증 값은 main push 또는 main 수동 실행의 GameCI 단계에서만 주입한다. PR에서는 독립 검사만 수행한다. 라이선스를 사용하는 작업은 같은 동시 실행 그룹에서 하나씩 실행한다. GitHub 토큰 권한은 contents 읽기로 제한한다.
-- 같은 Ubuntu VM 안에서 Windows Mono 에디터 이미지를 재사용한다. `ProjectSetup.Setup`과 내부 `ProjectValidator.Check`가 씬, 프리팹, 장치, 설정을 준비한다. Test Runner의 all 모드는 PlayMode와 EditMode를 각각 실행한다. `Tools/CI/verify.py`에서 두 XML 집계와 게임 어셈블리를 대조하고 성공하면 `WindowsBuild.Create`가 실행된다. 로컬 Windows 명령의 별도 Setup 반복 검사도 유지한다.
+- 인증 값은 main push 또는 main 수동 실행의 GameCI 단계에서만 주입한다. PR에서는 독립 검사만 수행한다. 라이선스를 사용하는 작업은 같은 동시 실행 그룹에서 하나씩 실행한다. 검사와 Unity 작업의 GitHub 토큰은 저장소 내용을 읽기만 한다.
+- 같은 Ubuntu VM 안에서 Windows Mono 에디터 이미지를 재사용한다. `ProjectSetup.Setup`과 내부 `ProjectValidator.Check`가 씬, 프리팹, 장치, 설정을 준비한다. Test Runner의 all 모드는 PlayMode와 EditMode를 각각 실행한다. `Tools/CI/verify.py`에서 두 XML 집계와 게임 어셈블리를 대조한다. main push 또는 수동 `build_windows`를 선택하고 검사를 통과한 경우에만 `WindowsBuild.Create`가 실행된다. 로컬 Windows 명령의 별도 Setup 반복 검사도 유지한다.
+- 수동 촬영은 `capture=true`, `build_windows=false`일 때만 `Tools/Capture/FactoryReel.cs`를 PlayMode 테스트에 복사한다. SkyFactory 씬과 로컬 방에서 지정한 출발 위치·이동 입력·촬영 카메라로 장면을 재현한다. 원본 프레임과 후처리 결과를 구분한다. main 수동 촬영에서만 별도 `media` 작업에 저장소 쓰기 권한을 부여한다. 이 작업은 승인된 파일명, 크기와 MIME 유형의 JPEG·MP4만 `gallery/<실행 번호>` 브랜치로 보낸다.
 - `Builds/Windows64_*` 중 이번 작업이 생성한 폴더 하나만 허용한다. PE x64 실행 파일과 UnityPlayer, Mono·게임 어셈블리, 데이터를 확인해 별도 출력 폴더에 복사한다. 디버그 백업은 제외하고 한글 폰트 고지를 추가한다. 리포트와 플레이어는 서로 다른 아티팩트다. Unity가 생성한 에셋은 저장소로 자동 커밋하지 않는다.
 - `Tools/CI/cloud.py`가 수동 입력 `project_id` 또는 저장소 변수 `UNITY_PROJECT_ID`를 확인한다. 검사가 끝난 CI 작업 공간의 생성된 PlayerSettings에만 적용한다. `WindowsBuild.Create`에서 `Application.cloudProjectId`, 패키징 후 `globalgamemanagers`를 대조한다. 공개 ID가 없으면 Local, 있으면 UGS로 ZIP을 구분하며 서비스 활성화와 실제 접속은 별개다.
+
+## 도전 코스와 함정 판정
+
+`ChallengeCourses.Create(0~2)`는 기존 Clockwork·Scrap·Candy 테마 위에 새로운 타일·중립 장치를 배치한다. 선택 번호는 저장하지 않는다. 호스트는 검증된 실제 배치를 참여자에게 보낸다. 맵 제작은 기존 교체·실행 취소·완주 후 공유 흐름을 쓴다. 새 도전 코스를 더하면 WorkshopText, 두 선택 창, 실제 전송과 지형 완주 검사, 촬영 컷 수와 믹스 길이를 함께 확인한다.
+
+`FactoryHazards`가 먼저 이동 구간을 자른 뒤 `DeviceImpact.RoundCorners`가 둥근 모서리의 첫 교차와 접촉면 법선을 계산한다. 범퍼의 접촉 이력은 같은 장치, 같은 슬롯에만 적용된다. 원래 소유권, 타격 점수와 발동 틱 형식은 유지한다. `HazardWarnings`는 작동 로직이 쓰는 시간·속도와 크기로 예고를 그린다. 메시가 새 충돌체나 네트워크 이벤트를 만들지 않는다.
