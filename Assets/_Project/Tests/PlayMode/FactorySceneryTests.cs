@@ -168,6 +168,13 @@ namespace WhoPutThatThere.Tests
                 Assert.That(RenderSettings.skybox.GetVector("_Depth"), Is.Not.EqualTo(depth));
                 Assert.That(RenderSettings.ambientSkyColor.maxColorComponent, Is.LessThan(.5f));
                 Assert.That(RenderSettings.fogEndDistance, Is.GreaterThanOrEqualTo(250f));
+                foreach (var theme in new[] { CourseTheme.Candy, CourseTheme.Scrap, CourseTheme.Bubble, CourseTheme.Express })
+                {
+                    light.Tick(false, theme);
+                    // 150m 너머의 하부 경로가 선형 안개에 1/3 이상 가려지지 않게 한다.
+                    Assert.That(Mathf.InverseLerp(RenderSettings.fogStartDistance, RenderSettings.fogEndDistance, 150),
+                        Is.LessThan(1f / 3), theme.ToString());
+                }
                 light.Tick(false, CourseTheme.Midnight);
                 Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(1f));
                 Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.Not.EqualTo(original));

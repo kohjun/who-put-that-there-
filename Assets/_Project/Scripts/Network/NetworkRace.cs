@@ -21,6 +21,31 @@ namespace WhoPutThatThere
         private readonly Transform[] presentation = new Transform[RoomSession.Capacity];
         private readonly int[] respawns = new int[RoomSession.Capacity];
         private readonly RunnerPose[] blendFrom = new RunnerPose[RoomSession.Capacity];
+        // 원격 주자는 과거 두 자세를 보간하지만 발판은 로컬 입력을 예측한 시각에 그린다.
+        // 같은 발판에 서 있는 동안 두 자세를 발판 좌표로 보간해 열차 끝에서 밀려 보이지 않게 한다.
+        private struct RiderBlend
+        {
+            private Transform display;
+            private bool continuing;
+            private Vector3 from, to;
+
+            internal void Sample(CourseTerrain terrain, Vector3 visible, in RunnerPose pose, bool relocated)
+            {
+                var next = terrain.RiderFrame(PlayerMotor.ToUnity(pose.Position), out to);
+                continuing = next && next == display && !relocated;
+                display = next;
+                if (continuing) from = display.InverseTransformPoint(visible);
+            }
+
+            internal NVector3 Position(NVector3 start, NVector3 end, float amount)
+            {
+                if (!display) return NVector3.Lerp(start, end, amount);
+                if (!continuing) return NVector3.Lerp(start, PlayerMotor.ToNumerics(display.TransformPoint(to)), amount);
+                return PlayerMotor.ToNumerics(display.TransformPoint(Vector3.Lerp(from, to, amount)));
+            }
+        }
+
+        private readonly RiderBlend[] riders = new RiderBlend[RoomSession.Capacity];
         private readonly Queue<MoveInput> predictions = new Queue<MoveInput>();
         private readonly int local;
         private int tick;
@@ -119,6 +144,16 @@ namespace WhoPutThatThere
             {
                 predictedTick = room.SnapshotTick;
                 AdvanceCourse(predictedTick);
+                // 로컬 슬롯의 미확인 입력을 재실행하기 전에 모든 원격 접점을 같은 시각에서 읽는다.
+                for (int slot = 0; slot < runners.Length; slot++)
+                {
+                    var remote = room.Players[slot];
+                    if (slot == local || !runners[slot] || remote == null) continue;
+                    if (course.Terrain != null && remote.Pose.Grounded)
+                        riders[slot].Sample(course.Terrain, runners[slot].transform.position, remote.Pose,
+                            respawns[slot] != remote.Respawns + remote.Warps);
+                    else riders[slot] = default;
+                }
             }
             for (int i = 0; i < runners.Length; ++i)
             {
@@ -202,7 +237,7 @@ namespace WhoPutThatThere
             {
                 if (i == local || !runners[i]) continue;
                 var pose = room.Players[i].Pose;
-                pose.Position = NVector3.Lerp(blendFrom[i].Position, pose.Position, t);
+                pose.Position = riders[i].Position(blendFrom[i].Position, pose.Position, t);
                 pose.Yaw = Mathf.LerpAngle(blendFrom[i].Yaw, pose.Yaw, t);
                 runners[i].DisplayPose(pose);
             }

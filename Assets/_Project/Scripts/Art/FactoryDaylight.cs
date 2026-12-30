@@ -83,10 +83,13 @@ namespace WhoPutThatThere
             Color fill = factory ? new Color32(149, 188, 232, 255) :
                 Color.Lerp(Read(horizon), Read(top), .43f);
             RenderSettings.ambientEquatorColor = Color.Lerp(Color.black, fill, night ? .92f : .76f);
-            RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) : Read(horizon);
-            // 가까운 진행 경로와 원경 마을의 채도 차이를 확보한다.
-            RenderSettings.fogStartDistance = factory ? 36 : 40;
-            RenderSettings.fogEndDistance = factory ? 212 : 250;
+            // 긴 내리막과 밝은 하늘에서는 원거리까지 다음 발판과 배경이 섞이지 않게 한다.
+            bool bright = theme == CourseTheme.Candy || theme == CourseTheme.Scrap ||
+                theme == CourseTheme.Bubble || theme == CourseTheme.Express;
+            RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) :
+                bright ? Color.Lerp(Read(horizon), Read(top), .18f) : Read(horizon);
+            RenderSettings.fogStartDistance = factory ? 36 : bright ? 72 : 40;
+            RenderSettings.fogEndDistance = factory ? 212 : bright ? 340 : 250;
         }
 
         public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)

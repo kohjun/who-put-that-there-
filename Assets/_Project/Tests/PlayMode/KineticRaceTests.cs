@@ -130,10 +130,13 @@ namespace WhoPutThatThere.Tests
             Assert.That(RoofAt(120), Is.False, "이전 코스의 판정이 풀에 남아서는 안 됩니다.");
         }
 
-        [TestCase(0, 12, 120)]
-        [TestCase(1, 17, 150)]
-        [TestCase(2, 15, 174)]
-        public void SocketClientReconcilesRiderAcrossMotionAndCollapse(int index, int start, int end)
+        [TestCase(0, 12, 120, false)]
+        [TestCase(1, 17, 150, false)]
+        [TestCase(2, 15, 174, false)]
+        [TestCase(0, 12, 74, true)]
+        [TestCase(1, 17, 74, true)]
+        [TestCase(2, 15, 158, true)]
+        public void SocketClientReconcilesRiderAcrossMotionAndCollapse(int index, int start, int end, bool pending)
         {
             using var host = new RoomSession();
             using var guest = new RoomSession();
@@ -164,12 +167,43 @@ namespace WhoPutThatThere.Tests
             using var client = new NetworkRace(guest, course, Runner());
             var slot = guest.LocalSlot;
             server.Runner(slot).Respawn(new Vector3(Offset, .04f, start), Quaternion.identity);
+            if (pending)
+                server.Runner(host.LocalSlot).Respawn(new Vector3(Offset, .04f, index == 1 ? 8.45f : start), Quaternion.identity);
             for (int tick = 1; tick <= end; ++tick)
             {
                 server.Simulate(default, false);
                 if (tick % RoomSession.SnapshotInterval != 0) continue;
                 Wait(() => guest.SnapshotTick == tick);
+                // 4개 입력은 방금 수신한 스냅샷에 포함될 수 없다. 순서대로 재예측한 뒤 두 로봇을 확인한다.
+                if (pending && tick == end)
+                {
+                    for (int i = 0; i < 4; i++) client.Simulate(default, false);
+                    client.Synchronize();
+                    Assert.That(client.DeviceTick, Is.EqualTo(tick + 4));
+                    client.Interpolate(NetworkRace.Step * .5f, .5f);
+                    if (index == 2)
+                    {
+                        Assert.That(client.Runner(slot).IsGrounded, Is.False, "붕괴 틱을 넘어 재예측해야 합니다.");
+                        return;
+                    }
+                    Vector3 Expected(float frame, float distance)
+                    {
+                        if (index == 0)
+                            return new Vector3(Offset, 0, 24) +
+                                Quaternion.Euler(0, -360 * frame / KineticMotion.RotorPeriod, 0) * (Vector3.back * distance);
+                        float center = 31 - 14 * Mathf.Cos(2 * Mathf.PI * frame / KineticMotion.TrainPeriod);
+                        return new Vector3(Offset, 0, center - distance);
+                    }
+                    var me = client.Runner(slot).transform.position;
+                    var other = client.Runner(host.LocalSlot).transform.position;
+                    var myTarget = Expected(tick + 4, index == 0 ? 12 : 0);
+                    var theirTarget = Expected(tick + 3.5f, index == 0 ? 12 : 8.55f);
+                    Assert.That(Vector3.Distance(me, myTarget), Is.LessThan(.25f), $"local {me} expected {myTarget}");
+                    Assert.That(Vector3.Distance(other, theirTarget), Is.LessThan(.25f), $"remote {other} expected {theirTarget}");
+                    return;
+                }
                 client.Synchronize();
+                client.Interpolate(NetworkRace.Step * 2);
                 Assert.That(client.DeviceTick, Is.EqualTo(tick));
                 Assert.That(Vector3.Distance(client.Runner(slot).transform.position, server.Runner(slot).transform.position),
                     Is.LessThan(.04f));

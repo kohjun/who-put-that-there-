@@ -1,3 +1,4 @@
+#if UNITY_EDITOR
 using System.Linq;
 using NUnit.Framework;
 using UnityEngine;
@@ -137,3 +138,4 @@ namespace WhoPutThatThere.Tests
         }
     }
 }
+#endif

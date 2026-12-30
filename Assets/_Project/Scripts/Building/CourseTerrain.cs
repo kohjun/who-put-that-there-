@@ -215,6 +215,17 @@ namespace WhoPutThatThere
             return blades;
         }
 
+        internal Transform RiderFrame(Vector3 point, out Vector3 foot)
+        {
+            foreach (var machine in machines)
+            {
+                var display = machine.RiderFrame(point, out foot);
+                if (display) return display;
+            }
+            foot = default;
+            return null;
+        }
+
         internal bool MoveSurfaces(int tick)
         {
             foreach (var machine in machines) machine.SetTick(tick);

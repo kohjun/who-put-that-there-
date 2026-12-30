@@ -25,6 +25,10 @@ namespace WhoPutThatThere
             visual = new GameObject("Display").transform;
             visual.SetParent(anchor, false);
             model = new KineticModel(visual, kind);
+            // 이동하거나 사라지는 면은 정적 벽처럼 공중에서 매달리거나 벽차기할 수 없다.
+            var rigidbody = body.gameObject.AddComponent<Rigidbody>();
+            rigidbody.isKinematic = true;
+            rigidbody.useGravity = false;
             deck = body.gameObject.AddComponent<BoxCollider>();
             deck.size = kind == KineticKind.Train ? new Vector3(8, .68f, 18) :
                 kind == KineticKind.Rotor ? new Vector3(6, .68f, 30) : new Vector3(10, .68f, 10);
@@ -57,6 +61,20 @@ namespace WhoPutThatThere
                 indices[k + 3] = sides; indices[k + 4] = sides + i; indices[k + 5] = sides + i - 1;
             }
             return new Mesh { name = "RotorSupport", vertices = points, triangles = indices };
+        }
+
+        // 호스트 자세를 받은 시점의 지지면에서 발의 상대 위치를 찾는다. 빌딩은 무너질 때까지 고정이다.
+        internal Transform RiderFrame(Vector3 point, out Vector3 foot)
+        {
+            foot = default;
+            if (kind == KineticKind.Tower || !deck.enabled) return null;
+            foot = body.InverseTransformPoint(point);
+            const float edge = .25f;
+            if (Mathf.Abs(foot.y) > edge) return null;
+            var size = deck.size;
+            if (Mathf.Abs(foot.x) <= size.x * .5f + edge && Mathf.Abs(foot.z) <= size.z * .5f + edge)
+                return visual;
+            return hub && foot.x * foot.x + foot.z * foot.z <= (6 + edge) * (6 + edge) ? visual : null;
         }
 
         internal void SetTick(int tick)
