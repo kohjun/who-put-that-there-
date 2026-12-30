@@ -6,7 +6,8 @@ namespace WhoPutThatThere
     internal static class RoomLayout
     {
         internal const float Width = 1056, Height = 680;
-        internal const float FieldSplit = 382;
+        internal const float FieldSplit = 378;
+        internal static readonly Rect Robot = new Rect(764, 36, 256, 382);
         internal static readonly Rect Course = new Rect(36, 110, 984, 48);
         internal static readonly Rect Match = new Rect(36, 164, 984, 48);
         internal static readonly Rect Stage = new Rect(36, 222, 480, 340);

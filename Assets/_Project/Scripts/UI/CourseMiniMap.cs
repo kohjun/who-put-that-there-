@@ -100,9 +100,9 @@ namespace WhoPutThatThere
             var level = build.Lab.CurrentLevel;
             Text(w - 236, 318, 220, 27, UiLanguage.English ?
                 $"{build.LayerHeight} m   Tiles {level.Tiles}   Devices {level.Devices}" :
-                $"{build.LayerHeight}m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
+                $"{build.LayerHeight} m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
             string tip = build.Lab.Tab == WorkshopControls.Palette.Kinetic
-                ? UiLanguage.T("분홍색은 이동 범위 · 클릭해 이동", "Pink = path   /   Click to pan")
+                ? UiLanguage.T("분홍색은 이동 경로", "Pink shows the path")
                 : UiLanguage.T("지도 클릭으로 시점 이동", "Click the map to pan");
             Text(w - 236, 345, 220, 27, tip, 14, Paper);
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rect.Contains(Event.current.mousePosition))

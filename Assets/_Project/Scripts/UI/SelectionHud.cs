@@ -16,7 +16,7 @@ namespace WhoPutThatThere
             {
                 lastTiles = group.TileCount;
                 lastDevices = group.DeviceCount;
-                groupCount = $"조각 {lastTiles}   ·   장치 {lastDevices}";
+                groupCount = $"조각 {lastTiles}     장치 {lastDevices}";
             }
             bool active = !lab.SelectionHeld && group.Count > 0;
             bool moving = lab.Transforming;
@@ -25,21 +25,21 @@ namespace WhoPutThatThere
                 lab.Copies > 1 ? "반복 복사" : lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
             Text(26, 132, 196, 30, title, 17, Gold);
             Text(26, 161, 196, 30, groupCount, 16, Paper);
-            bool move = Chip(26, 203, 94, 39, "이동  M", moving && !lab.Copying ? Gold : Mint, active);
-            bool copy = Chip(128, 203, 94, 39, "복사  C", lab.Copying && lab.Copies == 1 ? Gold : Mint, active && lab.CopyLimit >= 1);
+            bool move = Chip(26, 203, 94, 39, "이동  M", moving && !lab.Copying ? Mint : Well, active);
+            bool copy = Chip(128, 203, 94, 39, "복사  C", lab.Copying && lab.Copies == 1 ? Mint : Well, active && lab.CopyLimit >= 1);
             bool rotate = Chip(26, 248, 94, 39, "회전  R", Well, active);
-            bool repeat = Chip(128, 248, 94, 39, "반복  N", lab.Copies > 1 ? Gold : Mint, active && lab.CopyLimit >= 2);
-            bool lower = Chip(26, 293, 94, 39, "높이 −1", Well, active && group.TileCount > 0);
+            bool repeat = Chip(128, 248, 94, 39, "반복  N", lab.Copies > 1 ? Mint : Well, active && lab.CopyLimit >= 2);
+            bool lower = Chip(26, 293, 94, 39, "높이 -1", Well, active && group.TileCount > 0);
             bool raise = Chip(128, 293, 94, 39, "높이 +1", Well, active && group.TileCount > 0);
             bool delete = Chip(26, 338, 94, 39, "삭제  Del", Red, active && !moving);
             bool cancel = Chip(128, 338, 94, 39, moving ? "변경 취소" : "선택 해제", Well, active);
             if (lab.Copying)
             {
-                bool fewer = Chip(26, 384, 38, 36, "−", Well, lab.Copies > 1, 22);
+                bool fewer = Chip(26, 384, 38, 36, "-", Well, lab.Copies > 1, 22);
                 Text(64, 384, 120, 36, $"복사본 {lab.Copies}개", 16, Gold);
                 bool more = Chip(184, 384, 38, 36, "+", Well, lab.Copies < lab.CopyLimit, 22);
                 if (fewer || more) lab.AdjustCopies(fewer ? -1 : 1);
-                Text(26, 425, 196, 36, $"조각 +{group.TileCount * lab.Copies}   ·   장치 +{group.DeviceCount * lab.Copies}", 15, Mint);
+                Text(26, 425, 196, 36, $"조각 +{group.TileCount * lab.Copies}     장치 +{group.DeviceCount * lab.Copies}", 15, Mint);
             }
             else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
             else if (!moving) Text(26, 397, 196, 36, "조각 한 개를 골라 크기 변경", 14, Muted);
@@ -95,7 +95,7 @@ namespace WhoPutThatThere
         {
             float x = drag.Min.X / scale, y = h - drag.Max.Y / scale;
             float width = (drag.Max.X - drag.Min.X) / scale, height = (drag.Max.Y - drag.Min.Y) / scale;
-            Color edge = drag.Additive ? Gold : Mint;
+            Color edge = drag.Additive ? Mint : Well;
             Box(x, y, width, height, new Color(edge.r, edge.g, edge.b, .16f), 0);
             Box(x - 1, y - 1, width + 2, 2, edge, 0);
             Box(x - 1, y + height - 1, width + 2, 2, edge, 0);

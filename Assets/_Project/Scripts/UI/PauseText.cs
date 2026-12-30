@@ -33,7 +33,7 @@ namespace WhoPutThatThere
         internal static string EditorStop => UiLanguage.T("에디터에서는 상단 Play 버튼을 눌러 종료하세요.", "Stop Play mode in the editor to quit.");
         internal static string Online => UiLanguage.T("메뉴가 열려 있어도 경기는 계속됩니다.", "Your race continues while this menu is open.");
         internal static string Cancel => UiLanguage.T("취소", "Cancel");
-        internal static string Apply => UiLanguage.T("저장하고 적용", "Save and apply");
+        internal static string Apply => UiLanguage.T("저장", "Save");
         internal static string Volume => UiLanguage.T("전체 음량", "Master volume");
         internal static string Music => UiLanguage.T("배경 음악", "Music");
         internal static string Effects => UiLanguage.T("효과음", "Effects");
@@ -44,6 +44,5 @@ namespace WhoPutThatThere
         internal static string On => UiLanguage.T("켜짐", "On");
         internal static string Off => UiLanguage.T("꺼짐", "Off");
         internal static string Editor => UiLanguage.T("해상도와 전체 화면은 PC 빌드에서 변경할 수 있습니다.", "Resolution and fullscreen are available in the PC build.");
-        internal static string Saved => UiLanguage.T("설정을 저장했습니다.", "Settings saved.");
     }
 }

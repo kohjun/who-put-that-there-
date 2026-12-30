@@ -68,6 +68,13 @@ namespace WhoPutThatThere.Tests
                         Assert.That(stage.GetComponentInChildren<Collider>(true), Is.Null);
                         var copy = stage.GetComponentInChildren<RunnerVisual>();
                         Assert.That(copy.Outfit, Is.EqualTo(35));
+                        // 방을 만들기 전에 색을 여러 번 골라도 같은 복제본과 렌더 대상을 쓴다.
+                        var texture = preview.Texture;
+                        preview.SetPaint(0);
+                        preview.SetPaint(RoomSession.Capacity - 1);
+                        Assert.That(preview.Texture, Is.SameAs(texture));
+                        Assert.That(stage.GetComponentInChildren<RunnerVisual>(), Is.SameAs(copy));
+                        Assert.That(copy.Outfit, Is.EqualTo(35));
                         preview.Turn(45);
                         preview.Front();
                         preview.Show(3);

@@ -7,7 +7,9 @@ namespace WhoPutThatThere
     // 저장하기 전까지는 무대의 복제본만 바꾼다. 취소해도 라이브 모터와 방 명단은 그대로다.
     internal sealed class OutfitMenu : System.IDisposable
     {
-        internal const int Width = 1100, Height = 654;
+        internal const int Width = (int)RoomLayout.Width, Height = 654;
+        private const int Inset = 36, Controls = 456, Content = Width - Controls - Inset;
+        private const int Gap = 12;
         internal static string Title => T("로봇 꾸미기", "Customize");
         private static readonly string[] Heads = { "기본", "날개", "별", "귀", "왕관", "헤드셋", "새싹", "리본" };
         private static readonly string[] Eyes = { "기본", "웃음", "집중", "놀람", "하트" };
@@ -39,42 +41,42 @@ namespace WhoPutThatThere
         private void Show(byte style)
         {
             draft = style;
-            id = (style + 1).ToString("000") + " / " + RoomOutfit.Count;
+            id = English ? $"Style {style + 1} of {RoomOutfit.Count}" : $"{RoomOutfit.Count}개 중 {style + 1}번째";
             preview.Show(style);
         }
 
         internal bool Draw()
         {
             focus.Begin(0);
-            Panel(0, 0, Width, Height, Ink, 24);
-            Panel(22, 22, 420, 610, Well, 23);
-            Text(41, 31, 380, id, 17, Muted);
+            Panel(0, 0, Width, Height, Ink, 22);
+            Panel(Inset, Inset, 384, Height - 2 * Inset, Well, 20);
+            Text(Inset, 43, 384, id, 16, Muted);
             if (preview.Texture)
             {
                 float elapsed = Time.unscaledTime - start;
                 if (elapsed >= RoomSession.GestureDuration) gesture = RobotGesture.Idle;
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
-                GUI.DrawTexture(new Rect(43, 76, 378, 403), preview.Texture, ScaleMode.ScaleToFit);
-                if (Button(42, 489, 117, T("왼쪽", "Left"), Ink)) preview.Turn(-45);
-                if (Button(169, 489, 126, T("정면", "Front"), Ink)) preview.Front();
-                if (Button(305, 489, 117, T("오른쪽", "Right"), Ink)) preview.Turn(45);
+                GUI.DrawTexture(new Rect(54, 96, 348, 372), preview.Texture, ScaleMode.ScaleToFit);
+                if (Button(54, 488, 108, T("왼쪽", "Left"), Ink)) preview.Turn(-45);
+                if (Button(174, 488, 108, T("정면", "Front"), Ink)) preview.Front();
+                if (Button(294, 488, 108, T("오른쪽", "Right"), Ink)) preview.Turn(45);
                 for (int i = 0; i < 3; ++i)
                 {
                     var action = (RobotGesture)(i + 1);
-                    if (Button(42 + i * 130, 553, 120, (English ? EnglishActions : Actions)[i],
-                        gesture == action ? Gold : Ink))
+                    if (Button(54 + i * 120, 550, 108, (English ? EnglishActions : Actions)[i],
+                        gesture == action ? Mint : Ink))
                     {
                         gesture = action;
                         start = Time.unscaledTime;
                     }
                 }
             }
-            else Text(42, 268, 380, T("미리 보기를 사용할 수 없어요.", "Preview unavailable"), 19, Paper);
+            else Text(Inset, 268, 384, T("미리 보기를 사용할 수 없어요.", "Preview unavailable"), 18, Paper);
 
-            Text(477, 26, 322, Title, 31, Gold, true);
-            if (Button(805, 26, 123, T("기본형", "Default"), Well)) Show(0);
-            if (Button(942, 26, 122, T("무작위", "Shuffle"), Mint))
+            Text(Controls, Inset, 300, Title, 32, Paper, true);
+            if (Button(780, Inset, 114, T("기본형", "Default"), Well)) Show(0);
+            if (Button(906, Inset, 114, T("무작위", "Shuffle"), Well))
                 Show((byte)((draft + random.Next(1, RoomOutfit.Count)) % RoomOutfit.Count));
 
             int head = Row(103, T("머리 장식", "Headgear"), English ? EnglishHeads : Heads, RoomOutfit.Head(draft), 4);
@@ -83,10 +85,10 @@ namespace WhoPutThatThere
             byte next = RoomOutfit.Encode(head, eyes, suit);
             if (next != draft) Show(next);
 
-            Text(477, 505, 586, T("대기실과 레이스에서 F6 인사    F7 환호    F8 꾸벅",
-                "Lobby and race      F6 Wave    F7 Cheer    F8 Bow"), 17, Muted, true);
-            bool cancel = Button(477, 565, 219, T("취소", "Cancel"), Well);
-            bool save = Button(712, 565, 352, T("저장하고 적용", "Save and apply"), Gold);
+            Text(Controls, 505, Content, T("대기실과 레이스에서 F6 인사    F7 환호    F8 꾸벅",
+                "Lobby and race      F6 Wave    F7 Cheer    F8 Bow"), 16, Muted, true);
+            bool cancel = Button(Controls, 568, 276, PauseText.Cancel, Well);
+            bool save = Button(744, 568, 276, PauseText.Apply, Gold);
             if (save)
             {
                 practice.ApplyOutfit(draft);
@@ -97,12 +99,17 @@ namespace WhoPutThatThere
 
         private int Row(int y, string name, string[] options, int selected, int columns)
         {
-            Text(477, y - 9, 520, name, 20, Paper, true);
-            int step = 600 / columns;
+            Text(Controls, y, Content, name, 20, Paper, true, 32);
+            // 나머지 픽셀을 열마다 나눠 마지막 항목도 오른쪽 기준선에 맞춘다.
             for (int i = 0; i < options.Length; ++i)
-                if (Button(477 + i % columns * step, y + 39 + i / columns * 62,
-                    step - 12, options[i], i == selected ? Mint : Well))
+            {
+                int column = i % columns;
+                int x = column * (Content + Gap) / columns;
+                int end = (column + 1) * (Content + Gap) / columns - Gap;
+                if (Button(Controls + x, y + 39 + i / columns * 62, end - x,
+                    options[i], i == selected ? Mint : Well))
                     selected = i;
+            }
             return selected;
         }
 
@@ -118,13 +125,13 @@ namespace WhoPutThatThere
             return true;
         }
 
-        private void Text(int x, int y, int width, string text, int size, Color color, bool left = false)
+        private void Text(int x, int y, int width, string text, int size, Color color, bool left = false, int height = 50)
         {
             if (Event.current.type != EventType.Repaint) return;
             label.fontSize = size;
             label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             label.normal.textColor = color;
-            GUI.Label(new Rect(x, y, width, 50), text, label);
+            GUI.Label(new Rect(x, y, width, height), text, label);
         }
 
         public void Dispose() => preview.Dispose();

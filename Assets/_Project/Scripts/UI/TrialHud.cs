@@ -52,11 +52,11 @@ namespace WhoPutThatThere
                 DrawHeader(w, TrialText.ProgressPercent(progress, finished));
                 float mid = w / 2;
                 if (finished) DrawResult(mid, Mathf.Max(243, h * .43f));
-                else if (!trial.Captured) Banner(mid, 116, 490, UiLanguage.T(TrialText.Resume, "Click to resume    ·    Esc   Menu"));
+                else if (!trial.Captured) Banner(mid, 116, 490, UiLanguage.T(TrialText.Resume, "Click to resume    Esc for menu"), true);
                 else if (trial.Runner.IsHanging) Banner(mid, h - 136, 465, UiLanguage.T(TrialText.Hanging, "Hanging    Space   Climb    Ctrl   Drop"));
                 else if (clock.State == TrialClock.Stage.Ready) Banner(mid, h - 136, 400, UiLanguage.T(TrialText.Ready, "Leave the plaza to start the clock!"));
-                else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    ·    Still timing"));
-                else if (progress > .17f && progress < .31f) Banner(mid, h - 136, 590, UiLanguage.T(TrialText.Hint, "Left   Detour     /     Middle   Shortcut     /     Right   Bridge"));
+                else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    Still timing"));
+                else if (progress > .17f && progress < .31f) Banner(mid, h - 136, 590, UiLanguage.T(TrialText.Hint, "Left   Detour     Middle   Shortcut     Right   Bridge"));
                 DrawKeys(mid, h - 74);
             }
             finally { GUI.matrix = previous; }
@@ -100,27 +100,27 @@ namespace WhoPutThatThere
                 percent = progress + "%";
             }
             Panel(24, 24, 248, 76, Ink, 21);
-            Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 21 : 24, Paper);
-            Text(24, 62, 248, 28, UiLanguage.T(TrialText.Course, "SKY FACTORY    /    SOLO"), 16, Mint);
+            Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Paper);
+            Text(24, 62, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Mint);
 
             float x = w / 2 - 190;
             Panel(x, 24, 380, 76, Ink, 21);
             Text(x + 10, 31, 60, 31, UiLanguage.T(TrialText.Start, "Start"), 16, Muted);
             Text(x + 100, 27, 180, 38, percent, 24, Paper);
-            Text(x + 310, 31, 60, 31, UiLanguage.T(TrialText.Goal, "Finish"), 16, Gold);
+            Text(x + 310, 31, 60, 31, UiLanguage.T(TrialText.Goal, "Finish"), 16, Muted);
             Panel(x + 34, 72, 312, 8, Well, 4);
             float filled = 312 * progress * .01f;
             if (filled > 0) Panel(x + 34, 72, filled, 8, Mint, 4);
             for (int i = 1; i < 4; ++i) Panel(x + 32 + 78 * i, 69, 4, 14, Ink, 2);
-            Panel(x + 25 + filled, 67, 18, 18, Gold, 9);
+            Panel(x + 25 + filled, 67, 18, 18, Mint, 9);
             Panel(x + 30 + filled, 72, 8, 8, Ink, 4);
 
             Panel(w - 330, 24, 306, 76, Ink, 21);
-            Text(w - 330, 26, 154, 41, time, 29, Paper);
-            Text(w - 330, 63, 154, 26, falls, 16, Gold);
+            Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Paper, true);
+            Text(w - 322, 63, 130, 26, falls, 16, Muted, true);
             Panel(w - 176, 40, 2, 44, Well, 1);
-            Text(w - 174, 32, 150, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 15, Muted);
-            Text(w - 174, 55, 150, 34, bestTime, 20, Mint);
+            Text(w - 162, 32, 118, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 16, Muted, true);
+            Text(w - 162, 55, 118, 34, bestTime, 20, Mint, true);
         }
 
         private void DrawKeys(float center, float y)
@@ -147,30 +147,22 @@ namespace WhoPutThatThere
             if (finishAt < 0) finishAt = Time.unscaledTime;
             float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .36f);
             y += 42 * (1 - t) * (1 - t);
-            for (int i = 0; i < 12; i++)
-            {
-                float angle = (i + .5f) * Mathf.PI / 6;
-                float r = 1 + t * .12f + .025f * Mathf.Sin(Time.unscaledTime * 3 + i);
-                Panel(x + Mathf.Cos(angle) * 266 * r - 6, y + Mathf.Sin(angle) * 174 * r - 6,
-                    12, 12, i % 2 == 0 ? Mint : Gold, 6);
-            }
-            Panel(x - 200, y - 138, 400, 276, Mint, 34);
-            Panel(x - 197, y - 135, 394, 270, Ink, 32);
-            Text(x - 197, y - 121, 394, 46, UiLanguage.T(TrialText.Finish, "Finish!"), 31, Gold);
-            Text(x - 197, y - 79, 394, 68, time, 49, Paper);
-            Text(x - 197, y - 9, 394, 32, best, 20, Mint);
-            Text(x - 197, y + 27, 394, 32, UiLanguage.T(TrialText.Motto, "Build together. Regret together."), 16, Paper);
-            Banner(x, y + 72, 222, UiLanguage.T(TrialText.Retry, "T   Try again"));
+            Panel(x - 208, y - 126, 416, 252, Ink, 22);
+            Text(x - 192, y - 109, 384, 40, UiLanguage.T(TrialText.Finish, "Finish!"), 24, Mint);
+            Text(x - 192, y - 69, 384, 58, time, 32, Paper);
+            Text(x - 192, y - 10, 384, 36, best, 20, Muted);
+            Banner(x, y + 52, 220, UiLanguage.T(TrialText.Retry, "T   Try again"), true);
         }
 
-        private void Banner(float x, float y, float width, string message)
+        private void Banner(float x, float y, float width, string message, bool action = false)
         {
-            Panel(x - width / 2, y, width, 44, Gold, 22);
-            Text(x - width / 2, y, width, 44, message, 18, Ink);
+            Panel(x - width / 2, y, width, 44, action ? Gold : Ink, 12);
+            Text(x - width / 2, y, width, 44, message, 18, action ? Ink : Paper);
         }
 
-        private void Text(float x, float y, float w, float h, string message, int size, Color color)
+        private void Text(float x, float y, float w, float h, string message, int size, Color color, bool right = false)
         {
+            label.alignment = right ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
             label.fontSize = size;
             label.normal.textColor = color;
             GUI.Label(new Rect(x, y, w, h), message, label);

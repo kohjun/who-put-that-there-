@@ -30,7 +30,7 @@ namespace WhoPutThatThere
             P95 = sorted[(Count * 95 - 1) / 100];
             float total = 0;
             for (int i = 0; i < Count; i++) total += sorted[i];
-            line = $"F9   {Count * 1000f / total:F0} FPS    P50 {P50:F1} / P95 {P95:F1} ms    3D {VisualBudget.Scale * 100:F0}%";
+            line = $"F9   {Count * 1000f / total:F0} FPS    P50 {P50:F1}    P95 {P95:F1} ms    3D {VisualBudget.Scale * 100:F0}%";
         }
 
         internal void Draw()

@@ -251,6 +251,16 @@ namespace WhoPutThatThere.Tests
 
             yield return Until(() => client.State == RoomState.FinalResult);
             Assert.That(client.Standings, Is.EqualTo(host.Room.Standings));
+            var results = new MatchHud(host.GetComponent<MultiplayerHud>(), host);
+            // 1위와 탈락자 행을 번갈아 골라도 상대가 받은 정산값을 그대로 보여 주고 총점은 유지한다.
+            foreach (int slot in new[] { 1, 0, 1 })
+            {
+                Assert.IsTrue(results.Inspect(slot));
+                Assert.AreEqual(client.Players[slot].RoundScore.ToString("+0;-0;0"), results.Breakdown[6]);
+            }
+            Assert.IsFalse(results.Inspect(-1));
+            Assert.IsFalse(results.Inspect(RoomSession.Capacity - 1));
+            Assert.AreEqual(total, host.Room.Players[1].Score);
             host.Rematch();
             yield return Until(() => client.State == RoomState.Building && host.Lens.orthographic);
             Assert.That(client.Round, Is.EqualTo(1));

@@ -9,6 +9,16 @@ namespace WhoPutThatThere.Tests
     public sealed class RoomLayoutTests
     {
         [Test]
+        public void RoomFormHasSpaceForSixteenColorsAndTheRobotInBothTabs()
+        {
+            Assert.AreEqual(OutfitMenu.Width, RoomLayout.Width);
+            Assert.AreEqual(RoomLayout.Width - 36, RoomLayout.Robot.xMax);
+            Assert.AreEqual(24, RoomLayout.Robot.x - (36 + 44 * RoomSession.Capacity));
+            Assert.That(RoomLayout.FieldSplit - 56, Is.GreaterThanOrEqualTo(12 * 20));
+            Assert.That(740 - RoomLayout.FieldSplit, Is.GreaterThanOrEqualTo(18 * (RoomInvite.MaxLength + 1) + 30));
+        }
+
+        [Test]
         public void LobbyFitsAllSixteenSeatsWithoutMovingCourseMatchOrStage()
         {
             var controls = new List<Rect> { RoomLayout.Course, RoomLayout.Match, RoomLayout.Stage };

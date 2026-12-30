@@ -45,8 +45,11 @@ namespace WhoPutThatThere
             if (build.Room.Layout?.IsCustom == true)
             {
                 Box(w / 2 - 246, 97, 492, 36, Ink, 14);
-                string mode = build.SingleLayer ? "현재 층만" : float.IsInfinity(build.Ceiling) ? "전체 층" : "위층 숨김";
-                Text(w / 2 - 246, 97, 492, 36, $"{mode}    ·    H 위 숨김   J 현재 층   ·   PgUp / Dn   {build.LayerHeight} m", 15, Gold);
+                string mode = build.SingleLayer ? UiLanguage.T("현재 층만", "Current floor") :
+                    float.IsInfinity(build.Ceiling) ? UiLanguage.T("전체 층", "All floors") : UiLanguage.T("위층 숨김", "Overhead off");
+                Text(w / 2 - 246, 97, 130, 36, mode, 16, Mint);
+                Text(w / 2 - 116, 97, 192, 36, UiLanguage.T("H 위층    J 현재 층", "H Above    J Floor"), 16, Paper);
+                Text(w / 2 + 76, 97, 170, 36, $"PgUp PgDn   {build.LayerHeight} m", 16, Paper);
             }
             Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
             Text(24, 97, 302, 36, BuildText.Cells, 16, Mint);

@@ -62,10 +62,10 @@ namespace WhoPutThatThere
                 bool pushed = player.Pose.TrapPushed;
                 Panel(24, top, 324, 113, Ink, 18);
                 Panel(40, top + 13, 16, 16, RunnerColors.Get(player.Color), 8);
-                ui.Text(67, top + 5, 135, 32, player.Name, 17, Gold, true);
-                ui.Text(207, top + 5, 128, 32, MapTrapText.Name(kind), 15, Paper);
-                Action(ui, top + 40, Mint, "E / Y", MapTrapText.Rescue(kind));
-                if (!pushed) Action(ui, top + 75, Coral, "F / B", MapTrapText.Shove(kind));
+                ui.Text(67, top + 5, 135, 32, player.Name, 16, Paper, true);
+                ui.Text(207, top + 5, 128, 32, MapTrapText.Name(kind), 16, Muted);
+                Action(ui, top + 40, Mint, UiLanguage.T("E 또는 Y", "E or Y"), MapTrapText.Rescue(kind));
+                if (!pushed) Action(ui, top + 75, Coral, UiLanguage.T("F 또는 B", "F or B"), MapTrapText.Shove(kind));
                 else ui.Text(40, top + 75, 292, 29,
                     UiLanguage.T("이미 밀린 방울은 구조만 가능", "Already pushed. Help only."), 15, Muted);
                 return;
@@ -78,23 +78,22 @@ namespace WhoPutThatThere
                 var color = effect.Shove ? Coral : Mint;
                 string action = effect.Shove ? MapTrapText.Shove(effect.Trap) : MapTrapText.Rescue(effect.Trap);
                 Panel(24, top, 324, 113, Ink, 18);
-                ui.Text(36, top + 5, 135, 31, room.Players[effect.Actor].Name, 16, Paper);
-                ui.Text(171, top + 5, 30, 31, "→", 18, color);
-                ui.Text(201, top + 5, 135, 31, room.Players[id].Name, 16, Paper);
-                Action(ui, top + 49, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
+                Action(ui, top + 4, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
+                Action(ui, top + 33, Muted, UiLanguage.T("행동", "By"), room.Players[effect.Actor].Name);
+                Action(ui, top + 62, Muted, UiLanguage.T("대상", "Target"), room.Players[id].Name);
                 Panel(40, top + 94, 292 * effect.Ticks / (float)TrapInteraction.SignalTicks, 4, color, 2);
                 return;
             }
             if (game.Spectating >= 0 || !game.Captured || room.Players[me].Pose.TrapTicks > 0) return;
             Panel(24, height - 72, 287, 48, Ink, 18);
-            ui.Text(32, height - 72, 132, 48, UiLanguage.T("E / Y   구조", "E / Y   Help"), 16, Mint);
-            ui.Text(165, height - 72, 137, 48, UiLanguage.T("F / B   방해", "F / B   Shove"), 16, Coral);
+            ui.Text(32, height - 72, 132, 48, UiLanguage.T("E 또는 Y  구조", "E or Y  Help"), 16, Mint);
+            ui.Text(165, height - 72, 137, 48, UiLanguage.T("F 또는 B  방해", "F or B  Shove"), 16, Coral);
         }
 
         private static void Action(MultiplayerHud ui, float y, Color color, string key, string label)
         {
             ui.Text(40, y, 75, 29, key, 16, color);
-            ui.Text(132, y, 202, 29, label, 17, Paper, true);
+            ui.Text(132, y, 202, 29, label, 16, Paper, true);
         }
     }
 }

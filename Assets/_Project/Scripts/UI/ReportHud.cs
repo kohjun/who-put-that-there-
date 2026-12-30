@@ -1,21 +1,22 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using static WhoPutThatThere.MultiplayerHud;
 
 namespace WhoPutThatThere
 {
-    // 최종 결과에서만 한 번 표를 구성한다. 재경기나 새 방으로 넘어가면 이전 보고서를 닫는다.
+    // 화면의 열을 나눠도 내보내기는 원래 보고서의 단위와 순서를 보존한다.
     internal sealed class ReportHud
     {
-        internal const string Title = "경기 분석";
+        internal static string Title => UiLanguage.T("경기 분석", "Match report");
         private const int PageSize = 6;
         private readonly MultiplayerHud ui;
         private readonly List<string[]> rounds = new List<string[]>();
         private readonly List<string[]> devices = new List<string[]>();
-        private static readonly string[] RoundLabels = { "라운드", "완주 / 출발", "완주율", "첫 완주", "마지막 완주", "복귀", "사용 / 지급", "적중", "연속", "타격 점수", "반복 제한" };
-        private static readonly string[] DeviceLabels = { "설치 장치", "설치 수", "쓴 코인", "적중", "연속", "타격 점수", "반복 제한" };
-        private readonly string[] pages;
-        private int page;
+        private readonly string[] roundLabels, deviceLabels, pages;
+        private static readonly int[] RoundWidths = { 60, 70, 68, 75, 85, 85, 67, 76, 76, 72, 74, 86, 90 };
+        private static readonly int[] DeviceWidths = { 228, 126, 126, 126, 126, 126, 126 };
+        private int page, selectedRound = -1, selectedDevice = -1;
         private bool copied;
         internal readonly RoomReport Data;
 
@@ -23,11 +24,20 @@ namespace WhoPutThatThere
         {
             this.ui = ui;
             Data = data;
+            bool en = UiLanguage.English;
+            roundLabels = en
+                ? new[] { "Round", "Start", "Finish", "Rate", "First", "Last", "Retry", "Spent", "Given", "Hits", "Chain", "Hit pts", "Capped" }
+                : new[] { "회차", "출발", "완주", "완주율", "첫 완주", "끝 완주", "복귀", "쓴 코인", "지급", "적중", "연속", "타격 점수", "반복 제한" };
+            deviceLabels = en
+                ? new[] { "Device", "Placed", "Coins spent", "Hits", "Chains", "Hit points", "Capped" }
+                : new[] { "설치 장치", "설치 수", "쓴 코인", "적중", "연속", "타격 점수", "반복 제한" };
+            string TimeLabel(double value) => value.ToString("F1", CultureInfo.InvariantCulture) + (en ? "s" : "초");
             foreach (var r in data.Rounds)
-                rounds.Add(new[] { (rounds.Count + 1).ToString(), $"{r.Finishes} / {r.Starts}", $"{r.FinishRate}%",
-                    r.Finishes == 0 ? "-" : $"{r.First:F1}초", r.Finishes == 0 ? "-" : $"{r.Last:F1}초",
-                    r.Respawns.ToString(), r.Issued > 0 ? $"{r.Spent} / {r.Issued}" : "카드전",
-                    r.Hits.ToString(), r.Chains.ToString(), r.Points.ToString(), r.LimitedHits.ToString() });
+                rounds.Add(new[] { (rounds.Count + 1).ToString(), r.Starts.ToString(), r.Finishes.ToString(),
+                    $"{r.FinishRate}%", r.Finishes == 0 ? "-" : TimeLabel(r.First), r.Finishes == 0 ? "-" : TimeLabel(r.Last),
+                    r.Respawns.ToString(), r.Issued > 0 ? r.Spent.ToString() : UiLanguage.T("카드", "Cards"),
+                    r.Issued > 0 ? r.Issued.ToString() : "-", r.Hits.ToString(), r.Chains.ToString(),
+                    r.Points.ToString(), r.LimitedHits.ToString() });
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
                 var d = data.Device((DeviceKind)i);
@@ -36,49 +46,68 @@ namespace WhoPutThatThere
                     d.Chains.ToString(), d.Points.ToString(), d.LimitedHits.ToString() });
             }
             pages = new string[(devices.Count + PageSize - 1) / PageSize];
-            for (int i = 0; i < pages.Length; ++i) pages[i] = $"{i + 1} / {pages.Length}";
+            for (int i = 0; i < pages.Length; ++i)
+                pages[i] = en ? $"{i + 1} of {pages.Length}" : $"{pages.Length}쪽 중 {i + 1}쪽";
         }
 
         internal bool Draw(float w, float h)
         {
-            float x = w / 2 - 550, y = h / 2 - 333;
+            float x = (w - RoomLayout.Width) / 2, y = h / 2 - 333;
             Panel(0, 0, w, h, Shade, 0);
-            Panel(x, y, 1100, 666, Ink, 26);
-            ui.Text(x + 32, y + 10, 180, 52, Title, 27, Mint, true);
-            ui.Text(x + 235, y + 10, 833, 52, "출발 후 퇴장해도 출발 인원에 포함돼요. 시간은 출발부터 측정해요.", 16, Muted);
-            Row(x, y + 69, RoundLabels, true);
-            for (int i = 0; i < rounds.Count; ++i)
-                Row(x, y + 102 + i * 33, rounds[i], false);
-            ui.Text(x + 32, y + 273, 720, 45, "장치별 누적 기록   ·   사전 장치와 자기 적중 제외", 19, Gold, true);
+            Panel(x, y, RoomLayout.Width, 666, Ink, 22);
+            x += 36;
+            ui.Text(x, y + 10, 292, 52, Title, 32, Paper, true);
+            ui.Text(x + 300, y + 10, 684, 52, UiLanguage.T("출발 인원에 중도 퇴장자 포함",
+                "Starts include players who left during the race."), 16, Muted, right: true);
+            Table(x, y + 69, RoundWidths, roundLabels, rounds, 0, rounds.Count, ref selectedRound);
+            ui.Text(x, y + 273, 244, 45, UiLanguage.T("장치별 기록", "Device stats"), 20, Paper, true);
+            ui.Text(x + 246, y + 273, 430, 45, UiLanguage.T("사전 장치와 본인 적중 제외",
+                "Excludes preset devices and self-hits."), 16, Muted, true);
             if (pages.Length > 1)
             {
-                bool back = ui.Button(x + 802, y + 278, 80, 35, "이전", Well, page > 0);
-                ui.Text(x + 882, y + 278, 100, 35, pages[page], 16, Paper);
-                bool forward = ui.Button(x + 982, y + 278, 80, 35, "다음", Well, page + 1 < pages.Length);
+                bool back = ui.Button(x + 690, y + 278, 94, 36, UiLanguage.T("이전", "Previous"), Well, page > 0);
+                ui.Text(x + 784, y + 278, 106, 36, pages[page], 16, Paper);
+                bool forward = ui.Button(x + 890, y + 278, 94, 36, UiLanguage.T("다음", "Next"), Well, page + 1 < pages.Length);
                 if (back) page--;
                 if (forward) page++;
             }
-            Row(x, y + 322, DeviceLabels, true);
-            if (devices.Count == 0) ui.Text(x, y + 369, 1100, 60, "플레이어가 설치한 장치가 없어요.", 18, Muted);
-            for (int i = 0; i < PageSize && page * PageSize + i < devices.Count; ++i)
-                Row(x, y + 355 + i * 33, devices[page * PageSize + i], false);
-            ui.Text(x + 32, y + 556, 1036, 36, "반복 제한은 같은 상대에게 같은 종류의 장치로 맞혀 점수가 줄어든 횟수예요. 연속과 반복 제한 모두 적중에 포함돼요.", 16, Muted, true);
-            ui.Text(x + 32, y + 597, 600, 47, "이름과 참가 코드 없이 표를 복사해 스프레드시트에 붙일 수 있어요.", 15, Paper, true);
-            if (ui.Button(x + 662, y + 597, 192, 47, copied ? "복사 완료" : "기록 복사", Mint))
+            Table(x, y + 322, DeviceWidths, deviceLabels, devices, page * PageSize, PageSize, ref selectedDevice);
+            if (devices.Count == 0)
+                ui.Text(x, y + 369, 984, 60, UiLanguage.T("설치한 장치가 없습니다.", "No devices placed."), 18, Muted);
+            ui.Text(x, y + 556, 984, 36, UiLanguage.T("반복 제한은 같은 장치로 같은 상대를 맞혀 점수가 줄어든 횟수입니다.",
+                "Capped hits earn fewer points for hitting the same player with the same device type."), 16, Muted, true);
+            ui.Text(x, y + 597, 580, 47, UiLanguage.T("기록을 복사할 때 닉네임과 참가 코드는 제외됩니다.",
+                "Copied results omit names and join codes."), 16, Muted, true);
+            if (ui.Button(x + 580, y + 597, 194, 47, copied ? MatchText.Copied : UiLanguage.T("기록 복사", "Copy report"), Well))
             {
                 GUIUtility.systemCopyBuffer = Data.ToTsv();
                 copied = true;
             }
-            return ui.Button(x + 874, y + 597, 192, 47, "최종 결과", Gold);
+            return ui.Button(x + 790, y + 597, 194, 47, UiLanguage.T("결과로 돌아가기", "Back to results"), Gold);
         }
 
-        private void Row(float x, float y, string[] values, bool header)
+        // 원본 데이터의 순서는 고정하고 선택한 행 하나만 강조한다.
+        private void Table(float x, float y, int[] widths, string[] labels, List<string[]> rows,
+            int start, int limit, ref int selected)
         {
-            float cell = 1040f / values.Length;
-            if (header) Panel(x + 29, y, 1042, 32, Well, 9);
-            for (int i = 0; i < values.Length; ++i)
-                ui.Text(x + 30 + cell * i, y, cell, 32, values[i], header ? 15 : 17,
-                    header ? Muted : i == 0 ? Mint : Paper);
+            for (int i = -1; i < limit && start + i < rows.Count; ++i)
+            {
+                bool header = i < 0;
+                int index = start + i;
+                var data = header ? labels : rows[index];
+                float top = y + (i + 1) * 33;
+                if (header) Panel(x, top, 984, 32, Well, 8);
+                else if (ui.Button(x, top, 984, 32, string.Empty, index == selected ? Well : Ink))
+                    selected = index == selected ? -1 : index;
+                float left = x;
+                for (int c = 0; c < widths.Length; ++c)
+                {
+                    bool name = c == 0 && widths == DeviceWidths;
+                    ui.Text(left + 6, top, widths[c] - 12, 32, data[c], 16,
+                        header ? Muted : Paper, left: name, right: !name);
+                    left += widths[c];
+                }
+            }
         }
     }
 }

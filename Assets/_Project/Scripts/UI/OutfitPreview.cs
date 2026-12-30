@@ -59,6 +59,11 @@ namespace WhoPutThatThere
             if (model) model.SetOutfit(style);
         }
 
+        internal void SetPaint(int index)
+        {
+            if (model) model.SetTint(RunnerColors.Get(index));
+        }
+
         internal void Animate(RobotGesture gesture, float elapsed)
         {
             if (model) model.PreviewPose(gesture, elapsed);

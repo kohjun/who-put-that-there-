@@ -13,8 +13,8 @@ namespace WhoPutThatThere
             foreach (var tile in build.Room.Layout.Tiles)
                 if (tile.IsKinetic) count++;
             Box(26, 258, 196, 203, Well, 13);
-            Text(29, 265, 190, 27, UiLanguage.English ? $"Moving tiles   {count} / {CourseLayout.MaxKineticTiles}" :
-                $"움직이는 지형    {count} / {CourseLayout.MaxKineticTiles}", 15, Gold);
+            Text(29, 265, 190, 27, UiLanguage.English ? $"Moving   {count} of {CourseLayout.MaxKineticTiles}" :
+                $"가동 지형 {count}개 (최대 {CourseLayout.MaxKineticTiles}개)", 15, Gold);
             if (lab.Tool < 0)
             {
                 Text(30, 302, 188, 31, UiLanguage.T("1~3으로 조각 선택", "Choose a tile with 1–3"), 15, Paper);
@@ -32,7 +32,7 @@ namespace WhoPutThatThere
             {
                 KineticKind.Rotor => turn >= 2 ? UiLanguage.T("반시계 방향", "Counterclockwise") : UiLanguage.T("시계 방향", "Clockwise"),
                 KineticKind.Train => turn % 2 == 0 ? UiLanguage.T("세로 왕복", "Along Z") : UiLanguage.T("가로 왕복", "Along X"),
-                _ => UiLanguage.English ? $"Timing   {turn + 1} / 4" : $"시작 타이밍    {turn + 1} / 4"
+                _ => UiLanguage.English ? $"Timing   {turn + 1} of 4" : $"시작 타이밍 {turn + 1}번"
             };
             Text(30, 381, 188, 25, detail, 15, Mint);
             Text(30, 408, 188, 23, WorkshopText.MotionAction(piece), 14, Paper);
