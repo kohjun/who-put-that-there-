@@ -11,6 +11,21 @@
 5. `TestResults/UiCapture`에는 한국어 PNG와 해당 실행의 문구 수, 글꼴, 영역 초과·겹침 기록이 남는다. 영문은 같은 게임 상태에서 언어를 전환해 측정한다. 글자 상자는 스타일 정렬과 실측 폭·높이 기준이다. 글자 윤곽이나 3D 오브젝트 가림은 직접 확인한다. 영역 초과는 폭 또는 높이가 1px 넘게 클 때, 겹침은 두 축 모두 2px보다 깊게 포개질 때 기록한다. 한글 입력기 조합창과 시스템 입력 커서는 이 측정에 들어가지 않는다. 텍스트 원문, 참가 코드나 외부 계정 데이터를 진단 기록에 쓰지 않는다.
 6. GitHub 작업 요약에서 `UI views`는 언어·인원·페이지별 측정 횟수, `labels`는 중복을 포함한 전체 문구 수, `warnings`는 위 기준을 넘긴 횟수다. 첫 상점 페이지 뒤의 카드들과 16석 레이스도 측정한다. 한국어 화면만 공개한다. 시상식 프레임은 문구 측정 횟수에서 제외한다. 글꼴 오류나 필수 화면 누락은 검사를 실패시킨다. 겹침 기록은 별도 경고이므로 통과 여부와 함께 확인한다.
 
+### 0.37 주행 전후 비교
+
+- 0.36 촬영용 커밋 `d21a2e5`와 새 버전의 `capture_ui` 원본을 각각 `TestResults/before`, `TestResults/after`에 푼다. 두 폴더 모두 PNG와 `film`이 필요하다. 결과를 별도 폴더에 기록한다. 같은 이름의 파일은 덮어쓴다.
+- `61_Route`부터 `63_Route`는 태엽 시계탑, 비눗방울 만, 한밤의 작업장의 고정 시점이다. `UiReel.RecordRun`이 F5 시험 주행에 들어가 시작 지점만 맞추고 30Hz 이동 입력을 보낸다. 카메라 위치와 각도는 촬영용이다. 시계탑에서는 로봇을 가리지 않도록 회전한다.
+- `Run1`, `Run2`, `Run3`은 차례로 0.36에서 43, 50, 43장, 0.37에서 104, 50, 80장이다. 15fps로 재생한다. 두 주행 영상은 무음이다. 시상식 영상은 실제 시상 프레임 뒤에 결과 창을 1.8초 보여 준다. 0.37은 첫 프레임의 시각을 기준으로 전용 효과음을 다시 합성한다. Unity의 실시간 출력 녹음은 포함되지 않는다.
+- Python 3.10 이상과 Pillow, FFmpeg가 있는 환경에서 저장소 루트에서 실행한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 037 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 036 TestResults/before TestResults/review
+python3 -B Tools/Capture/Routes.py --release 037 TestResults/after TestResults/review
+```
+
+`WhoPutThatThere037.html`의 **새 지형**에서 세 장면을 겹쳐 본다. 왼쪽이 변경 전이다. `WhoPutThatThere037.zip`에는 45쌍의 PNG만 넣는다.
+
 ### 0.36 시상식과 연쇄 타격
 
 - 0.35의 36개 화면과 상점 두 페이지(11, 12), 시상대와 수상 장면(16~18), 가속 발판에 이어 범퍼에 맞는 장면(19)을 저장한다. `13_RaceFull`은 글자 영역만 검사한다.

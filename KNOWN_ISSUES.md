@@ -1,5 +1,15 @@
 # Who Put That There? 검증과 제한
 
+## 0.37.0 곡면과 상호작용
+
+- [Unity #56](https://github.com/kohjun/who-put-that-there-/actions/runs/52704545450)에서 컴파일, Setup, Validate와 EditMode 548건, PlayMode 380건을 통과했다. `TcpCourseMatchTests.TwoDriversFinishACurveIslandAndSpiralOverTcpWithoutRespawning`은 같은 에디터에서 지형을 공유하는 호스트와 게스트의 입력, 무추락 완주, 양쪽 순위를 확인한다. 서로 다른 PC의 물리 정밀도까지 확인하지는 않았다.
+- 별도 Mono 검사 538건과 .NET의 최대 16프로세스 로컬 TCP 검사, 한 프로세스 안의 TCP 16석 동시 밀치기 검사를 통과했다. 일부가 Unity 테스트와 중복되므로 합산하지 않는다. 1280×720에서 한영 61개 화면 상태, 문구 1,503개에 영역 경고가 없었다.
+
+- 0.36의 공식 코스 12개를 당시 코드로 저장하고 0.37의 맵 코드 입력과 실험실 불러오기를 거쳐 다시 저장했다. 12개 모두 원본 바이트와 같았다. 이전에 저장한 맵은 자동으로 개조되지 않는다. [새 버전 코스](SETUP.md#곡선과-나선-시험하기)를 선택해 새로 시작한다.
+- 곡면 세 종류는 고정 규격이다. 다른 지형과 겹치는지 확인할 때 바깥 사각형을 예약하므로 나선 중앙, S자 안쪽 등에 다른 지형을 끼워 넣을 수 없다. 섬에 장치를 설치할 때는 둘레보다 약 5mm 안쪽까지 지지면으로 인정한다. 경사에는 설치할 수 없다.
+- [촬영 원본](DESIGN_REVIEW.md#0370-주행-비교)은 Unity PlayMode에서 자동 입력과 연출 카메라를 사용했다. 직접 마우스로 시점을 조작했을 때의 가림, 모든 지름길의 성공률, 여러 층이 있는 편집기에서의 수동 선택, 관절 반응과 밀치기 강도는 추가 점검 대상이다.
+- 새 통신 버전은 같은 개발본끼리 연결한다. TCP 자동 시험으로 16명 실제 플레이의 프레임 시간이나 인터넷 Relay 지연을 판단할 수 없다. 이 변경으로 Windows 빌드와 실제 Relay 대전을 실행하지 않았다.
+
 ## 0.36.0 코스와 시상식
 
 - [Unity #54](https://github.com/kohjun/who-put-that-there-/actions/runs/52700734807)에서 `7925e50`의 EditMode 524건과 PlayMode 363건을 통과했다. [게임 UI 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52700734807)에는 실제 Unity 카메라와 IMGUI가 담겨 있다. 로컬 TCP 자동 참가자를 썼고 대기 시간을 줄여 주자를 결승 지점에 옮겼다. 1280×720의 한글·영문 등 58개 상태에서 문구 1,461개를 측정했고 영역 초과와 겹침 경고는 0건이다.

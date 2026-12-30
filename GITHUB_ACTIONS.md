@@ -1,5 +1,9 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 곡면 코스 촬영
+
+[게임 빌드 없이 테스트만 실행하기](#게임-빌드-없이-테스트만-실행하기)에서 `build_windows=false`와 `capture_ui=true`를 함께 지정한다. `capture=false`와 `test_relay=false`로 실행해도 시험 주행 세 곳과 시상식이 포함된다. `Run1_000.png` 등 코스별 프레임과 `Frame000_*.png`는 원본 브랜치의 `film` 아래에 저장한다. [비교 자료 제작](Tools/Capture/README.md#037-주행-전후-비교)에서 영상과 대조용 HTML을 만드는 명령을 확인한다.
+
 ## 게임 빌드 없이 테스트만 실행하기
 
 현재 개발 중에는 Windows 플레이어 빌드를 보류한다. 기본 워크플로는 일반 main push에서 Windows 빌드까지 실행하므로 코드를 올릴 때 커밋 제목에 `[skip ci]`를 넣는다. 아래 수동 실행은 건너뛰기 표시가 있어도 동작한다.

@@ -1,5 +1,23 @@
 # Who Put That There? 화면 검토
 
+## 0.37.0 주행 비교
+
+1280×720에서 같은 구성으로 두 버전을 측정했다. 한영 61개 상태에서 문구가 1,479개에서 1,503개로 늘었고 두 버전 모두 영역 경고가 없었다. 특별상 표시가 추가된 4인과 16인 연출도 포함한다. 다른 화면 비율의 실제 게임 UI는 이 측정 범위 밖이다.
+
+비교 페이지와 원본 ZIP에서 PNG 90장을 꺼내 촬영 파일과 바이트 단위로 대조했다. 비교 페이지는 Chromium에서 375×812, 768×1024, 1280×720, 1920×1080으로 45개 화면 선택, 가로 넘침과 버튼 폭을 확인했다. 드래그와 키보드 이동, 원본 저장, 주소로 다시 열기도 확인했다.
+
+두 주행 영상은 태엽 시계탑, 비눗방울 만, 한밤의 작업장 순서로 9.07초와 15.60초다. 카메라는 시험 주행을 따라 움직인다. 에디터의 마우스 잠금이 풀려서 HUD에 주행 재개 안내가 보이지만 입력은 30Hz로 주입했다. 주행은 무음이며 시상식의 변경 후 영상에는 게임의 전용 효과음 다섯 가지를 별도 합성했다.
+
+[0.36 촬영 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52703288200)과 [0.37 촬영 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52704545450)을 [비교 도구](Tools/Capture/README.md#037-주행-전후-비교)로 확인한다. 같은 지점에서 본 사진과 입력을 보낸 시험 주행 영상은 촬영 방식이 다르다. 영상은 변경된 경로 길이에 맞춰 촬영을 마쳤다.
+
+| 장면 | 변경 전 | 변경 후 |
+|---|---|---|
+| 태엽 시계탑 | [직선 계단](https://github.com/kohjun/who-put-that-there-/blob/gallery/52703288200/61_Route.png) | [나선 경사로](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/61_Route.png) |
+| 비눗방울 만 | [사각 발판](https://github.com/kohjun/who-put-that-there-/blob/gallery/52703288200/62_Route.png) | [원형 섬](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/62_Route.png) |
+| 한밤의 작업장 | [직선 도로](https://github.com/kohjun/who-put-that-there-/blob/gallery/52703288200/63_Route.png) | [곡선 도로](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/63_Route.png) |
+| 장치 상점 | [기존 카드](https://github.com/kohjun/who-put-that-there-/blob/gallery/52703288200/03_Shop.png) | [카드와 버튼](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/03_Shop.png) |
+| 수상 장면 | [트로피](https://github.com/kohjun/who-put-that-there-/blob/gallery/52703288200/17_Awards.png) | [특별상](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/17_Awards.png) |
+
 ## 0.36.0 코스와 시상식
 
 [0.35 원본 36장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52694101471)과 [0.36 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52700734807)을 [비교 도구](Tools/Capture/README.md#036-시상식과-연쇄-타격)로 겹쳐 볼 수 있다. 같은 위치에서 찍은 Unity 화면이다. Sky Factory는 로컬 TCP 레이스이고 다른 코스는 맵 편집기의 F5 시험 주행이다. 움직이는 지형의 위상과 로봇 동작은 조금씩 다를 수 있다.
