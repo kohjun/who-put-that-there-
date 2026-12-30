@@ -91,6 +91,8 @@ namespace WhoPutThatThere
         private readonly GUIContent measure = new GUIContent();
         private readonly Rect[] nameplates = new Rect[RoomSession.Capacity];
         private readonly string[] seats = new string[RoomSession.Capacity];
+        private readonly string[] measuredNames = new string[RoomSession.Capacity];
+        private readonly string[] rosterNames = new string[RoomSession.Capacity];
         private int lastPort = -1, lastLobbyCount = -1, lastReady = -1, lastRaceCount = -1, lastFalls = -1, lastPlace = -1;
         private string roomInfo, runnerInfo, result, readiness, occupancy;
 
@@ -101,6 +103,7 @@ namespace WhoPutThatThere
             game = session;
             font = korean;
             label = field = null;
+            System.Array.Clear(measuredNames, 0, measuredNames.Length);
             for (int i = 0; i < seats.Length; ++i)
                 seats[i] = (i + 1).ToString("00", CultureInfo.InvariantCulture);
             match = new MatchHud(this, game);
@@ -390,6 +393,20 @@ namespace WhoPutThatThere
             else if (solo) game.BackToSolo();
         }
 
+        // 원격 이름 원문은 그대로 둔다. 최소 글자 크기에서도 넘치는 경우에만 명단용 이름을 한 번 만든다.
+        private string RosterName(int slot, string full)
+        {
+            if (measuredNames[slot] == full) return rosterNames[slot];
+            if (Event.current.type != EventType.Repaint) return full;
+            measuredNames[slot] = full;
+            label.fontSize = 12;
+            measure.text = full;
+            int count = full.Length;
+            while (count > 1 && label.CalcSize(measure).x > 146)
+                measure.text = full.Substring(0, --count) + "…";
+            return rosterNames[slot] = measure.text;
+        }
+
         private void DrawLobby(RoomSession room)
         {
             string code = room.IsOnline ? room.JoinCode : null;
@@ -443,7 +460,7 @@ namespace WhoPutThatThere
             if (Button(288, 228, 102, 36, UiLanguage.T("이전 무대", "Previous"), Ink, first > 0)) first -= 4;
             if (Button(398, 228, 102, 36, UiLanguage.T("다음 무대", "Next"), Ink, first + 4 < room.Count)) first += 4;
             Stage.Draw(room, new Rect(40, 270, 472, 210), null, first);
-            Text(46, 530, 460, 30, UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow"), 16, Muted);
+            string stageHint = UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow");
             int filled = 0, nextPage = first;
             float stand = 472f / Mathf.Clamp(room.Count - first, 1, 4);
             for (int i = 0; i < room.Players.Length; i++)
@@ -451,6 +468,9 @@ namespace WhoPutThatThere
                 var player = room.Players[i];
                 if (player == null) continue;
                 var seat = RoomLayout.Seat(i);
+                string displayName = RosterName(i, player.Name);
+                if (displayName != player.Name && seat.Contains(Event.current.mousePosition))
+                    stageHint = player.Name;
                 float x = seat.x, y = seat.y;
                 bool self = i == room.LocalSlot;
                 var paint = RunnerColors.Get(player.Color);
@@ -468,14 +488,15 @@ namespace WhoPutThatThere
                     Panel(u + 11, 478, stand - 22, 5, paint, 2);
                     // 네 명의 최대 길이 닉네임도 최소 12px로 표시한다. 이웃한 두 이름은 높이를 나눈다.
                     Rect labelArea = RoomLayout.StageName(col, stand);
-                    Text(labelArea.x, labelArea.y, labelArea.width, labelArea.height, player.Name, 16, Paper);
+                    Text(labelArea.x, labelArea.y, labelArea.width, labelArea.height, displayName, 16, Paper);
                 }
                 Panel(x + 6, y + 6, 27, 27, Ink, 14);
                 Panel(x + 9, y + 9, 21, 21, paint, 11);
-                Text(x + 32, y, 146, 39, player.Name, 16, Paper, true);
+                Text(x + 32, y, 146, 39, displayName, 16, Paper, true);
                 string state = i == 0 ? Copy.Leader : player.Ready ? Copy.Ready : Copy.Waiting;
                 Text(x + 178, y, 61, 39, state, 16, i == 0 ? Gold : player.Ready ? Mint : Muted);
             }
+            Text(46, 530, 460, 30, stageHint, 16, Muted);
             first = nextPage;
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             bool ready = me != null && me.Ready;
@@ -686,7 +707,7 @@ namespace WhoPutThatThere
                 if (!runner) continue;
                 Vector3 screen = camera.WorldToScreenPoint(runner.position + Vector3.up * 1.97f);
                 if (screen.z <= camera.nearClipPlane || screen.z > camera.farClipPlane) continue;
-                label.fontSize = 15;
+                label.fontSize = 16;
                 measure.text = player.Name;
                 float width = label.CalcSize(measure).x + 40f;
                 var box = new Rect(screen.x / scale - width / 2, h - screen.y / scale - 28, width, 28);
@@ -744,11 +765,16 @@ namespace WhoPutThatThere
             label.normal.textColor = color;
             label.alignment = left ? TextAnchor.MiddleLeft : right ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
             // 최대 길이 닉네임과 점수가 옆 열을 침범하지 않도록 긴 문자열만 실측한다.
-            if (text.Length * size >= w)
+            if (text.Length * size * 1.5f >= w)
             {
                 measure.text = text;
                 float measured = label.CalcSize(measure).x;
-                if (measured > w) label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (w - 2) / measured));
+                if (measured > w)
+                {
+                    label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (w - 2) / measured));
+                    // 폰트 임포터의 글자별 반올림 때문에 비례식만으로는 마지막 글자가 넘칠 수 있다.
+                    while (label.fontSize > 12 && label.CalcSize(measure).x > w) label.fontSize--;
+                }
             }
             GUI.Label(new Rect(x, y, w, h), text, label);
         }

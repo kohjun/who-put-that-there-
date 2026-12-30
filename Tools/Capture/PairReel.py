@@ -6,7 +6,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
 SOUNDS = ROOT / "Assets/_Project/Audio/Resources"
-FONT = "Assets/_Project/Art/Fonts/NotoSansKR_Bold.ttf"
+FONT = "Assets/_Project/Art/Fonts/Pretendard-Bold.ttf"
 # CaptureTrapPairs의 컷 순서. 각 컷은 60프레임이며 주자가 처음 잡힌 시점은 컷마다 다르다.
 SHOTS = (
     ("비눗방울 만", "방울 감옥", "방울을 터뜨려 내 쪽으로 당기기", "Portal", 4),
@@ -61,9 +61,9 @@ def edit(source, output):
         def text(x, y, size, body, color="ffffff", when=window):
             overlays.append(f"drawtext=fontfile={FONT}:text='{body}':fontsize={size}:fontcolor=0x{color}:x={x}:y={y}" + when)
 
-        box(22, 20, 189, 72, "0e1931@0.88")
-        text(42, 30, 16, course, "dce9fa")
-        text(41, 52, 25, trap)
+        box(22, 20, 328, 48, "0e1931@0.9")
+        text(42, 32, 22, trap)
+        text(194, 35, 18, course, "dce9fa")
         box(22, 464, 449, 48, "0e1931@0.9")
         text(42, 477, 19, key, "dce9fa")
         text(42, 477, 19, key, accent, pressed)

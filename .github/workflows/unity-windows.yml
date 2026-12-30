@@ -267,7 +267,7 @@ jobs:
         run: |
           python3 Tools/CI/verify.py package Builds "$RUNNER_TEMP/WindowsPlayer"
           python3 Tools/CI/cloud.py verify --player "$RUNNER_TEMP/WindowsPlayer"
-          install -Dm644 Assets/_Project/Art/Fonts/OFL.txt "$RUNNER_TEMP/WindowsPlayer/ThirdPartyNotices/NotoSansKR-OFL.txt"
+          install -Dm644 Assets/_Project/Art/Fonts/OFL.txt "$RUNNER_TEMP/WindowsPlayer/ThirdPartyNotices/Pretendard-OFL.txt"
       - name: Windows 플레이어 ZIP 보관
         if: steps.player.outcome == 'success'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

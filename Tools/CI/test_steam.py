@@ -124,6 +124,16 @@ class SteamPreviewTests(unittest.TestCase):
                 self.assertFalse(self.output.exists())
                 file.unlink()
 
+    def test_new_font_notice_preserves_an_existing_valid_legacy_notice(self):
+        source = self.write(prepare.OLD_NOTICE, b"wrong")
+        self.stage(failure=1)
+        source.write_bytes(prepare.OLD_LICENSE.read_bytes())
+        self.stage()
+        content = self.output / "content"
+        self.assertEqual((content / prepare.OLD_NOTICE).read_bytes(), prepare.OLD_LICENSE.read_bytes())
+        self.assertEqual((content / prepare.NOTICE).read_bytes(), prepare.FONT_LICENSE.read_bytes())
+        self.verify()
+
     def test_changed_notice_is_rejected_and_original_is_preserved(self):
         source = self.write(prepare.NOTICE, b"missing")
         self.stage(failure=1)

@@ -5,7 +5,7 @@ from sys import argv
 
 from PIL import Image, ImageDraw, ImageFont
 
-FONT = Path(__file__).resolve().parents[2] / "Assets/_Project/Art/Fonts/NotoSansKR_Bold.ttf"
+FONT = Path(__file__).resolve().parents[2] / "Assets/_Project/Art/Fonts/Pretendard-Bold.ttf"
 INK = "#102B49"
 CREAM = "#FFFFF4"
 PEACH = "#FF7E4B"

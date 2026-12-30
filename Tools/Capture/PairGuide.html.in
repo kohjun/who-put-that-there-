@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="ko">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>누가 여기다 놨어? 구조와 방해</title>
+<style>
+@font-face{font-family:Pretendard;src:url("__FONT__") format("truetype");font-weight:700;font-display:block}
+:root{color-scheme:dark;--ink:#101e34;--text:#fffdf1;--muted:#b4cce7;--mint:#61f0cb;--coral:#ff9981;--well:#254264;--gold:#ffcf41;scrollbar-gutter:stable;scrollbar-color:#789ab7 var(--ink)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--ink);color:var(--text);font:700 16px/1.5 Pretendard,"Malgun Gothic",sans-serif;word-break:keep-all;font-variant-numeric:tabular-nums}
+main{width:min(94%,1336px);margin:auto;padding:20px 0}
+header,.title,.tools,aside>div,footer{display:flex;align-items:center;justify-content:space-between;gap:10px}
+header{margin-bottom:22px}
+h1,h2,h3{margin:0;letter-spacing:-.03em}
+h1{display:flex;align-items:center;gap:14px;font-size:20px}
+h2{font-size:clamp(20px,2vw,30px)}
+h2 span{margin-left:16px;font-size:16px;color:var(--muted);vertical-align:middle}
+small,footer,.jump{color:var(--muted);font-size:14px}
+.unit{display:grid;grid-template-columns:minmax(0,1fr) min(344px,31vw);gap:clamp(22px,3vw,44px);align-items:start}
+.title,aside>div{min-height:52px;margin-bottom:12px}
+button,a{display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;min-height:44px;padding:8px 13px;border-radius:10px;cursor:pointer;font:inherit;font-size:14px;text-decoration:none;color:inherit;white-space:nowrap}
+button:hover{background:#1d3656}
+button:focus-visible,a:focus-visible{outline:3px solid var(--gold);outline-offset:1px}
+button[aria-pressed=true]{background:var(--well)}
+button[aria-pressed=true]:hover{background:#33547b}
+.group{display:flex;gap:4px}
+.stage{position:relative;overflow:hidden;border-radius:16px;aspect-ratio:16/9;background:var(--well)}
+.stage>*{display:block;width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+[hidden]{display:none!important}
+.tools{margin:13px 0 20px}
+a{background:var(--gold);color:var(--ink)}
+a:hover{background:#ffe193}
+#effects{display:grid;margin-top:16px;gap:12px}
+.effect{display:grid;gap:16px;grid-template-columns:64px 192px 1fr;align-items:baseline;min-height:46px;color:var(--muted)}
+.effect.active{color:var(--text)}
+.effect strong,em{color:var(--action);font-style:normal}
+#list{display:grid;gap:3px}
+#list button{display:grid;grid-template-columns:1.15fr 1fr auto;text-align:left;min-height:47px;padding:0 12px}
+#list button span{font-size:16px}
+#count{text-align:right;min-width:54px}
+footer{margin-top:24px;justify-content:flex-start}
+@media(max-width:1050px){
+  .unit{grid-template-columns:1fr}main{max-width:840px}
+  #list{grid-template-columns:1fr 1fr;gap:4px 16px}
+}
+@media(max-width:680px){
+  main{padding-top:10px}header{margin-bottom:8px}
+  .title{min-height:66px}h2 span{display:block;margin:0;font-size:14px}
+  .group{gap:0}button,a{padding:7px}
+  .stage{border-radius:10px}.tools{gap:4px;margin:10px 0 20px}
+  .effect{grid-template-columns:60px 1fr;gap:4px;min-height:90px}
+  .effect span{grid-column:1/-1}
+  #list{grid-template-columns:1fr}#list button{padding:0 8px}
+}
+@media(max-width:385px){
+  .title,.tools{align-items:start;flex-direction:column;gap:2px}
+  h2 span{display:inline;margin-left:8px}
+  .tools a{align-self:stretch}
+  header small{display:none}
+}
+</style>
+<main>
+<header>
+  <h1>
+    <svg viewBox="0 0 48 48" width="40" height="40" role="img" aria-label="누가 여기다 놨어?">
+      <g fill="#ffcf41"><path d="M21 10h6v14h-6z"/><circle cx="17" cy="9" r="8"/><circle cx="31" cy="9" r="8"/><rect x="2" y="19" width="44" height="28" rx="10"/></g>
+      <g fill="#101e34"><circle cx="17" cy="9" r="4"/><circle cx="31" cy="9" r="4"/><rect x="8" y="25" width="32" height="16" rx="6"/></g>
+      <g fill="#fffdf1"><rect x="15" y="29" width="4" height="8" rx="2"/><rect x="29" y="29" width="4" height="8" rx="2"/></g>
+    </svg>
+    구조와 방해
+  </h1>
+  <small>2인 플레이</small>
+</header>
+<div class="unit">
+  <section aria-label="플레이 장면">
+    <div class="title">
+      <h2 id="heading" aria-live="polite"></h2>
+      <div class="group jump"><button id="prev">이전 장면</button><button id="next">다음 장면</button></div>
+    </div>
+    <div class="stage"><video id="clip" loop playsinline muted controls></video><img id="still" alt="" hidden></div>
+    <div class="tools">
+      <div class="group" role="group" aria-label="보기 방식">
+        <button id="normal">1배속 재생</button><button id="slow">0.5배속 재생</button><button id="photo">사진 보기</button>
+      </div>
+      <a id="save" download>사진 저장</a>
+    </div>
+    <div id="effects"></div>
+  </section>
+  <aside>
+    <div>
+      <div class="group" role="group" aria-label="행동 필터">
+        <button id="all">전체</button><button id="help">구조</button><button id="push">방해</button>
+      </div>
+      <small id="count"></small>
+    </div>
+    <nav id="list" aria-label="맵별 함정"></nav>
+  </aside>
+</div>
+<footer>Unity에서 로컬 TCP로 연결하고 시작 위치, 입력 시점과 카메라를 지정해 촬영했습니다.</footer>
+</main>
+<script type="text/plain" id="font-license">__OFL__</script>
+<script>
+const data=__DATA__;
+const el=id=>document.getElementById(id);
+const clip=el('clip'),pic=el('still'),list=el('list');
+const filters=['all','help','push'], modes=['normal','slow','photo'];
+const defaultView=matchMedia('(prefers-reduced-motion: reduce)').matches?'photo':'normal';
+let current,visible,mode,filter;
+
+function saveState(){
+  const params=new URLSearchParams({scene:current.id,filter,view:mode});
+  const hash='#'+params.toString();
+  if(location.hash===hash)return;
+  try{history.replaceState(null,'',hash);}
+  catch{location.hash=hash;}
+}
+
+function play(view){
+  mode=view;
+  for(const key of modes)el(key).setAttribute('aria-pressed',key===mode);
+  clip.hidden=mode==='photo';
+  pic.hidden=!clip.hidden;
+  if(clip.hidden)clip.pause();
+  else{
+    clip.defaultPlaybackRate=clip.playbackRate=mode==='slow'?0.5:1;
+    clip.play().catch(()=>{});
+  }
+  saveState();
+}
+
+function choose(item){
+  if(item!==current){
+    current=item;
+    const name=document.createElement('span');
+    name.textContent=item.map;
+    el('heading').replaceChildren(item.title,name);
+    el('effects').replaceChildren(...item.effects.map((sentence,i)=>{
+      const line=document.createElement('div'),kind=document.createElement('strong');
+      const input=document.createElement('small'),description=document.createElement('span');
+      line.style.setProperty('--action',i?'var(--coral)':'var(--mint)');
+      line.className='effect'+(Boolean(i)===item.shove?' active':'');
+      kind.textContent=i?'방해':'구조';
+      input.textContent=i?'키보드 F 또는 패드 B':'키보드 E 또는 패드 Y';
+      description.textContent=sentence;
+      line.append(kind,input,description);
+      return line;
+    }));
+    pic.src=item.photo;
+    pic.alt=item.map+' '+item.title+' '+(item.shove?'방해':'구조');
+    el('save').href=item.photo;
+    el('save').download=pic.alt+'.jpg';
+    clip.poster=item.photo;
+    clip.src=item.video;
+    clip.setAttribute('aria-label',pic.alt+' 2초 반복');
+  }
+  data.forEach((d,i)=>list.children[i].setAttribute('aria-pressed',d===current));
+  play(mode);
+}
+
+function selectFilter(group,preferred){
+  filter=group;
+  for(const key of filters)el(key).setAttribute('aria-pressed',key===group);
+  visible=data.filter(d=>group==='all'||(group==='push')===d.shove);
+  el('count').textContent=visible.length+'개';
+  data.forEach((d,i)=>list.children[i].hidden=!visible.includes(d));
+  choose(visible.includes(preferred)?preferred:visible[0]);
+}
+
+function restore(){
+  const params=new URLSearchParams(location.hash.slice(1));
+  const group=params.get('filter'), view=params.get('view');
+  mode=modes.includes(view)?view:defaultView;
+  selectFilter(filters.includes(group)?group:'all',data.find(d=>d.id===params.get('scene')));
+}
+function step(delta){
+  choose(visible[(visible.indexOf(current)+delta+visible.length)%visible.length]);
+}
+
+data.forEach(item=>{
+  const row=document.createElement('button'),map=document.createElement('small');
+  const trap=document.createElement('span'),action=document.createElement('em');
+  map.textContent=item.map;
+  trap.textContent=item.title;
+  action.textContent=item.shove?'방해':'구조';
+  row.style.setProperty('--action',item.shove?'var(--coral)':'var(--mint)');
+  row.append(map,trap,action);
+  row.onclick=()=>{
+    choose(item);
+    if(matchMedia('(max-width:1050px)').matches)el('heading').scrollIntoView({block:'start'});
+  };
+  list.append(row);
+});
+for(const key of filters)el(key).onclick=()=>selectFilter(key,current);
+for(const key of modes)el(key).onclick=()=>play(key);
+el('prev').onclick=()=>step(-1);
+el('next').onclick=()=>step(1);
+window.addEventListener('hashchange',restore);
+document.addEventListener('keydown',e=>{
+  if(e.target===clip||e.altKey||e.ctrlKey||e.metaKey)return;
+  if(e.key!=='ArrowRight'&&e.key!=='ArrowLeft')return;
+  e.preventDefault();
+  step(e.key==='ArrowRight'?1:-1);
+  if(list.contains(e.target))list.children[data.indexOf(current)].focus({preventScroll:true});
+});
+restore();
+</script>
+</html>

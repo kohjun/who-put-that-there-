@@ -20,7 +20,9 @@ MANAGED = f"{DATA}/Managed"
 NATIVE = f"{DATA}/Plugins/x86_64"
 EXE = "WhoPutThatThere.exe"
 MONO = "MonoBleedingEdge/EmbedRuntime/mono-2.0-bdwgc.dll"
-NOTICE = "ThirdPartyNotices/NotoSansKR-OFL.txt"
+NOTICE = "ThirdPartyNotices/Pretendard-OFL.txt"
+OLD_NOTICE = "ThirdPartyNotices/NotoSansKR-OFL.txt"
+OLD_LICENSE = ROOT / "Tools/Steam/Notices/NotoSansKR-OFL.txt"
 FONT_LICENSE = ROOT / "Assets/_Project/Art/Fonts/OFL.txt"
 STEAM_ID = "WpttSteamAppId.txt"
 STEAM_LICENSE = "Steamworks.NET-LICENSE.txt"
@@ -143,6 +145,11 @@ def normalized(path):
     return path.read_text(encoding="utf-8-sig").strip().encode("utf-8")
 
 
+def legacy_notice(path):
+    # 이전 배포본의 고지 한 줄에 공백이 붙어 있었다. 행 끝 공백만 무시한다.
+    return [line.rstrip() for line in normalized(path).splitlines()]
+
+
 def player_files(source, app_id, project_id, *, raw=True):
     files = inventory(source, raw=raw)
     required = REQUIRED.copy()
@@ -158,7 +165,7 @@ def player_files(source, app_id, project_id, *, raw=True):
     if missing:
         raise ValueError("필수 파일이 없습니다. " + ", ".join(sorted(missing)))
     for name, path in files.items():
-        if name not in required and name != NOTICE:
+        if name not in required and name not in (NOTICE, OLD_NOTICE):
             lower = path.name.casefold()
             if ("steam" in lower or not PAYLOAD.fullmatch(name)
                     or lower.startswith(("nunit.", "unityeditor."))
@@ -181,11 +188,14 @@ def player_files(source, app_id, project_id, *, raw=True):
             raise ValueError("Steamworks.NET 2025.165.0의 원본 MIT 고지를 확인하세요.")
     if project_id:
         cloud.verify_player(source, project_id)
+    # 이미 배포한 플레이어의 고지는 제거하거나 다른 글꼴의 고지로 덮지 않는다.
+    if OLD_NOTICE in files and legacy_notice(files[OLD_NOTICE]) != legacy_notice(OLD_LICENSE):
+        raise ValueError("기존 Noto Sans KR 사용 고지가 원본과 다릅니다.")
     if NOTICE not in files and raw:
         # Unity에서 직접 만든 원본에는 CI가 넣는 글꼴 고지가 없을 수 있다.
         files[NOTICE] = FONT_LICENSE
     if NOTICE not in files or normalized(files[NOTICE]) != normalized(FONT_LICENSE):
-        raise ValueError("Noto Sans KR 사용 고지가 없거나 프로젝트 원본과 다릅니다.")
+        raise ValueError("Pretendard 사용 고지가 없거나 프로젝트 원본과 다릅니다.")
     return files
 
 
@@ -264,7 +274,7 @@ def main(argv=None):
         if args.command == "check":
             files = player_files(source, app_id, project_id)
             if files[NOTICE] == FONT_LICENSE:
-                print("원본에 Noto Sans KR 고지가 없어 스테이징 때 프로젝트에서 추가합니다.")
+                print("원본에 Pretendard 고지가 없어 스테이징 때 프로젝트에서 추가합니다.")
         else:
             script = build_script(app_id, args.depot_id)
             if args.command == "stage":

@@ -16,6 +16,19 @@ namespace WhoPutThatThere.Tests
         public void PracticeSceneIsWired() => ProjectValidator.Check();
 
         [Test]
+        public void PretendardPreservesTheSceneReferenceAndKoreanCharacters()
+        {
+            Assert.That(AssetDatabase.AssetPathToGUID(ProjectSetup.FontPath),
+                Is.EqualTo("37ae72bbcffd4ac88a0daad69b42f328"));
+            var font = AssetDatabase.LoadAssetAtPath<Font>(ProjectSetup.FontPath);
+            Assert.IsNotNull(font);
+            Assert.IsTrue(font.dynamic);
+            Assert.That(ProjectSetup.FontPath, Does.EndWith("/Pretendard-Bold.ttf"));
+            foreach (char c in "누가여기다놨어방울감옥구조방해힣WhoPutThatThere?0123456789")
+                Assert.IsTrue(font.HasCharacter(c), c.ToString());
+        }
+
+        [Test]
         public void ShopAtlasIsImportableAndUsesOneDistinctCellPerDevice()
         {
             var texture = DeviceIcons.Atlas;

@@ -11,6 +11,7 @@ namespace WhoPutThatThere
         private float elapsed;
         private int cursor;
         private string line;
+        private GUIStyle label;
         internal int Count { get; private set; }
         internal float P50 { get; private set; }
         internal float P95 { get; private set; }
@@ -33,11 +34,18 @@ namespace WhoPutThatThere
             line = $"F9   {Count * 1000f / total:F0} FPS    P50 {P50:F1}    P95 {P95:F1} ms    3D {VisualBudget.Scale * 100:F0}%";
         }
 
-        internal void Draw()
+        internal void Draw(Font font)
         {
-            if (line == null || Event.current.type != EventType.Repaint) return;
-            float width = Mathf.Min(Screen.width, 410f);
-            GUI.Box(new Rect((Screen.width - width) / 2, Screen.height - 32, width, 26), line);
+            if (line == null || !font || Event.current.type != EventType.Repaint) return;
+            label ??= new GUIStyle
+            {
+                font = font, fontSize = 16, alignment = TextAnchor.MiddleCenter, richText = false,
+                clipping = TextClipping.Clip, normal = { textColor = MultiplayerHud.Paper }
+            };
+            float width = Mathf.Min(Screen.width, 500f);
+            var area = new Rect((Screen.width - width) / 2, Screen.height - 34, width, 30);
+            MultiplayerHud.Panel(area.x, area.y, area.width, area.height, MultiplayerHud.Ink, 10);
+            GUI.Label(area, line, label);
         }
     }
 }

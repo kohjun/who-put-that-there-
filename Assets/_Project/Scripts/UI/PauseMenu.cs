@@ -149,7 +149,7 @@ namespace WhoPutThatThere
 
         private void OnGUI()
         {
-            if (!IsOpen) { meter?.Draw(); return; }
+            if (!IsOpen) { meter?.Draw(font); return; }
             focus.Begin(focusCycle + (int)page + (outfit != null ? 10 : title ? 20 : 0));
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             if (scale <= 0) return;
