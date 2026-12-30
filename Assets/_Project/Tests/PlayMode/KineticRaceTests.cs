@@ -83,13 +83,16 @@ namespace WhoPutThatThere.Tests
             Assert.That(lab.Players[0].FinishPlace, Is.EqualTo(1), $"{index} at {motor.transform.position}, tick {bot.Tick}");
         }
 
-        [TestCase(0, 0, 12, 120, 12, 24)]
-        [TestCase(1, 0, 17, 150, 0, 45)]
-        public void StandingRiderFollowsLocalContactAndCanJump(int index, int x, int z, int end, int toX, int toZ)
+        [TestCase(0, 0, 12, 120, 12, 24, 0)]
+        [TestCase(1, 0, 17, 150, 0, 45, 0)]
+        [TestCase(0, -4, 58, 150, -4, 86, 6)]
+        [TestCase(1, 28, 12, 120, 40, 24, 6)]
+        [TestCase(1, 60, 12, 120, 48, 24, 6)]
+        public void StandingRiderFollowsLocalContactAndCanJump(int index, int x, int z, int end, int toX, int toZ, int y)
         {
             Layout(index);
             var runner = Runner();
-            runner.Respawn(new Vector3(Offset + x, .05f, z), Quaternion.identity);
+            runner.Respawn(new Vector3(Offset + x, y + .05f, z), Quaternion.identity);
             for (int j = 0; j < 8; ++j) runner.Simulate(default, NetworkRace.Step);
             for (int i = 1; i <= end; i++)
             {
@@ -98,7 +101,7 @@ namespace WhoPutThatThere.Tests
                 runner.Simulate(default, NetworkRace.Step);
             }
             Assert.That(runner.IsGrounded, Is.True);
-            Assert.That(Vector3.Distance(runner.transform.position, new Vector3(Offset + toX, 0, toZ)), Is.LessThan(.28f));
+            Assert.That(Vector3.Distance(runner.transform.position, new Vector3(Offset + toX, y, toZ)), Is.LessThan(.28f));
             runner.Simulate(new PlayerCommand(Vector3.zero, false, true, false), NetworkRace.Step);
             Assert.That(runner.IsGrounded, Is.False);
             Assert.That(runner.Velocity.y, Is.GreaterThan(0));

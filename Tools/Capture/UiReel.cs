@@ -539,6 +539,7 @@ namespace WhoPutThatThere.Tests
                     }
                 }
                 Assert.Greater(motor.transform.position.z, 2f, "움직이는 코스 진입 주행");
+                yield return RecordUpperRoute(course);
             }
             finally
             {
@@ -546,6 +547,64 @@ namespace WhoPutThatThere.Tests
                 host.CaptureInterval = 0;
                 input.ClearCommands();
                 input.enabled = true;
+            }
+        }
+
+        // 높은 경로의 실제 지지면 중앙에서 한 번만 시작한다. 이후에는 무입력으로 주행한다.
+        private IEnumerator RecordUpperRoute(int course)
+        {
+            int tick = host.DeviceTick;
+            var motor = trial.Runner;
+            var first = course switch
+            {
+                0 => new Vector3(-4, 6, 72 + new KineticMotion(KineticKind.Train, 0, tick).Travel),
+                1 => new Vector3(28, 6, 24) + Quaternion.Euler(0, new KineticMotion(KineticKind.Rotor, 2, tick).Yaw, 0) * Vector3.back * 12,
+                _ => new Vector3(-28, 6, 11 + MovingPlatformLogic.Offset(host.Room.Spec(DeviceKind.MovingPlatform), tick))
+            };
+            motor.Respawn(first + Vector3.up * .05f, Quaternion.identity);
+            Physics.SyncTransforms();
+            var t = lens.transform;
+            var backup = new Pose(t.position, t.rotation);
+            float fov = lens.fieldOfView;
+            try
+            {
+                var (eye, aim) = course switch
+                {
+                    0 => (new Vector3(-41,32,26), new Vector3(2,4,63)),
+                    1 => (new Vector3(1,33,-15), new Vector3(41,4,24)),
+                    _ => (new Vector3(-59,31,-3), new Vector3(-18,3,30))
+                };
+                var arm = course switch
+                {
+                    0 => new Vector3(-9, 6, -7),
+                    1 => new Vector3(-6, 9, -12),
+                    _ => new Vector3(-6, 5, -8)
+                };
+                float distance = 0;
+                for (int n = 0; n < 96; ++n)
+                {
+                    yield return null;
+                    if (n % 2 == 0) continue;
+                    var feet = motor.transform.position;
+                    distance = Mathf.Max(distance, Vector3.Distance(feet, first));
+                    if (n == 7)
+                    {
+                        t.SetPositionAndRotation(eye, Quaternion.LookRotation(aim - eye));
+                        lens.fieldOfView = 59;
+                        Save($"6{course+7}_Transit");
+                    }
+                    Vector3 focus = feet + Vector3.up * .8f;
+                    t.SetPositionAndRotation(focus + arm, Quaternion.LookRotation(-arm));
+                    lens.fieldOfView = 54;
+                    Save($"Ride{course}_{n/2:D3}");
+                    if (n > 5) Assert.That(feet.y, Is.EqualTo(6f).Within(.20f), $"고가 경로 {course} 탑승");
+                }
+                Assert.Greater(distance, 1f, $"상층 {course} 운반 거리");
+            }
+            finally
+            {
+                t.SetPositionAndRotation(backup.position, backup.rotation);
+                lens.fieldOfView = fov;
             }
         }
 

@@ -23,6 +23,9 @@ namespace WhoPutThatThere
         private bool returning;
         private Renderer[] previewParts;
         private bool? previousValidity;
+        private ToyReaction reaction;
+
+        internal void React(int tick, float fraction, int trigger) => reaction?.Sample(tick, fraction, trigger);
 
         protected Transform Model => model;
         protected float OriginalDepth => originalSize.y;
@@ -43,11 +46,13 @@ namespace WhoPutThatThere
             var view = Instantiate(definition.Prefab);
             // 프리팹 생성 후 Inspector에서 크기를 바꿔도 호스트의 실제 판정 범위와 일치시킨다.
             view.model.localScale = new Vector3(spec.Width / view.originalSize.x, 1, spec.Depth / view.originalSize.y);
+            Transform mount = null;
             if (!view.keepCustomModel)
             {
                 var trim = ToyDeviceShell.Fit(kind, view.transform, view.model, spec.AngularSpeed);
                 if (trim && !preview)
                 {
+                    mount = trim.transform.parent;
                     if (kind is DeviceKind.Punch or DeviceKind.Crusher or DeviceKind.Cannon or DeviceKind.Laser)
                         view.indicator = trim;
                     if (kind is DeviceKind.MovingPlatform or DeviceKind.MovingWall)
@@ -59,6 +64,7 @@ namespace WhoPutThatThere
                 }
             }
             view.Prepare(spec, owner, exit, preview);
+            if (mount) view.reaction = new ToyReaction(kind, spec, mount, view.model, exit);
             if (preview)
             {
                 view.guide = new ToyPlacementGuide(view.transform, kind, spec);

@@ -9,6 +9,16 @@ namespace WhoPutThatThere
         private readonly DeviceEffects[] effects;
         private readonly DeviceGrid grid;
         private readonly int[] traps;
+        private readonly int[] lastPressure;
+
+        // 바닥·바람은 여러 주자가 계속 밟고 있어도 첫 진입에만 반동을 준다.
+        // 각 장치의 작동 시각은 마지막 득점 장치와 별도로 남겨 같은 틱의 연쇄도 보인다.
+        private void Press(int index, int tick)
+        {
+            if (lastPressure[index] < 0 || tick - lastPressure[index] > 1)
+                room.TriggerTicks[index] = tick;
+            lastPressure[index] = tick;
+        }
 
         // 전기·미끄럼이 기존 속도를 바꾼 다음 타격체의 힘을 더한다. 승인 순번 자체는 유지한다.
         private static int StrikeOrder(DeviceKind kind) => kind switch
@@ -40,6 +50,8 @@ namespace WhoPutThatThere
                     if (tiles[i].IsTrap) traps[--count] = i;
             System.Array.Fill(lethalTicks, -1);
             effects = new DeviceEffects[room.Devices.Count];
+            lastPressure = new int[effects.Length];
+            System.Array.Fill(lastPressure, -1);
             for (int i = 0; i < effects.Length; i++)
             {
                 var device = room.Devices[i];
@@ -131,13 +143,18 @@ namespace WhoPutThatThere
                     case DeviceKind.StickyFloor:
                         if (moved && effect.SupportedBy(start, tick))
                         {
+                            Press(i, tick);
                             room.RecordHit(i, slot, tick);
                             last = i;
                         }
                         break;
                     case DeviceKind.IceFloor:
                         if (moved && effect.OnIce(start)) room.RecordHit(i, slot, tick);
-                        if (effect.SupportedBy(pose, tick)) last = i;
+                        if (effect.SupportedBy(pose, tick))
+                        {
+                            Press(i, tick);
+                            last = i;
+                        }
                         break;
                     case DeviceKind.BlackHole:
                     case DeviceKind.Fan:
@@ -145,6 +162,7 @@ namespace WhoPutThatThere
                     case DeviceKind.Turntable:
                         if (moved && effect.FieldVelocity(start) != Vector3.Zero)
                         {
+                            Press(i, tick);
                             last = i;
                             room.RecordHit(i, slot, tick);
                         }
@@ -157,7 +175,11 @@ namespace WhoPutThatThere
                         }
                         break;
                     case DeviceKind.BlinkPlatform:
-                        if (effect.SupportedBy(pose, tick)) last = i;
+                        if (effect.SupportedBy(pose, tick))
+                        {
+                            Press(i, tick);
+                            last = i;
+                        }
                         if (tick > 0 && effect.SupportedBy(start, tick - 1) && !effect.At(tick).Solid)
                         {
                             room.RecordHit(i, slot, tick);
@@ -165,7 +187,11 @@ namespace WhoPutThatThere
                         }
                         break;
                     case DeviceKind.MovingPlatform:
-                        if (effect.SupportedBy(pose, tick)) last = i;
+                        if (effect.SupportedBy(pose, tick))
+                        {
+                            Press(i, tick);
+                            last = i;
+                        }
                         break;
                     case DeviceKind.FakeFloor:
                         if (!effect.TouchFakeFloor(tick, start, pose, out bool triggered)) break;
@@ -203,7 +229,11 @@ namespace WhoPutThatThere
             // 뒤의 충격으로 공중에 떠도 이번 이동에서 이미 밟은 바닥은 취소하지 않는다.
             bool touchedGround = pose.Grounded;
             bool changed = pad >= 0 && effects[pad].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _);
-            if (changed) last = pad;
+            if (changed)
+            {
+                room.TriggerTicks[pad] = tick;
+                last = pad;
+            }
             bool riding = pose.Grounded;
 
             // 타격체마다 같은 이동 선분을 검사하고, 실제로 나중에 부딪힌 장치에 귀속한다.
@@ -213,6 +243,9 @@ namespace WhoPutThatThere
                 int i = nearby.Strikes[n];
                 if (!effects[i].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out float hitTime, touchedGround))
                     continue;
+                // 지뢰의 기폭 시각을 덮어쓰면 폭발이 반복된다. 포신의 반동은 발사 주기로 계산한다.
+                if (room.Devices[i].Kind is not (DeviceKind.Mine or DeviceKind.Cannon))
+                    room.TriggerTicks[i] = tick;
                 room.RecordHit(i, slot, tick);
                 changed = true;
                 if (hitTime >= lastStrike)
@@ -230,6 +263,7 @@ namespace WhoPutThatThere
             }
             if (portal >= 0 && effects[portal].Apply(tick, slot, start, ref pose, ref portalUntil[slot], out _))
             {
+                room.TriggerTicks[portal] = tick;
                 last = portal;
                 changed = true;
                 warped = true;

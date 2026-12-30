@@ -117,6 +117,30 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void TransferStripsFollowTheClockAtBothStopsAndDuringRewind()
+        {
+            var pivot = new GameObject("Interchange");
+            try
+            {
+                using var train = new KineticModel(pivot.transform, KineticKind.Train);
+                var front = pivot.transform.Find("KineticModel/Skyliner/FrontCoupler");
+                var back = pivot.transform.Find("KineticModel/Skyliner/RearCoupler");
+                Assert.That(front.GetComponent<MeshFilter>().sharedMesh,
+                    Is.SameAs(back.GetComponent<MeshFilter>().sharedMesh));
+                Assert.That(front.localScale.x, Is.LessThan(.2f));
+                Assert.That(back.localScale.x, Is.EqualTo(1f).Within(.001f));
+                train.Tick(.5f, 0);
+                Assert.That(front.localScale.x, Is.EqualTo(1f).Within(.001f));
+                Assert.That(back.localScale.x, Is.LessThan(.2f));
+                train.Tick(.25f, 0);
+                Assert.That(front.localScale.x, Is.EqualTo(back.localScale.x));
+                train.Tick(0, 0);
+                Assert.That(back.localScale.x, Is.EqualTo(1f).Within(.001f));
+            }
+            finally { Object.Destroy(pivot); }
+        }
+
+        [Test]
         public void GearRotatesBeneathBothBridgeWings()
         {
             var bridge = new GameObject("Bridge");
@@ -129,10 +153,16 @@ namespace WhoPutThatThere.Tests
                 Assert.That(bounds.size.z, Is.EqualTo(30).Within(.08f));
                 Assert.That(bounds.size.x, Is.EqualTo(12).Within(.08f));
                 Assert.That(bounds.min.y, Is.InRange(-18f, -17f));
+                var mark = bridge.transform.Find("KineticModel/BridgeAlignment");
                 var initial = gear.localRotation;
                 model.Tick(.125f, 0);
+                Assert.That(mark.localScale.x, Is.LessThan(.2f));
                 Assert.That(hub.localRotation, Is.EqualTo(Quaternion.identity));
                 Assert.That(Quaternion.Angle(gear.localRotation, initial), Is.EqualTo(90).Within(.1f));
+                model.Tick(.25f, 0);
+                Assert.That(mark.localScale.x, Is.EqualTo(1f).Within(.001f));
+                model.Tick(.75f, 0);
+                Assert.That(mark.localScale.x, Is.EqualTo(1f).Within(.001f));
             }
             finally { Object.Destroy(bridge); }
         }

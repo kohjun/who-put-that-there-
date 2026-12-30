@@ -21,6 +21,7 @@ namespace WhoPutThatThere
             parents = new Rigidbody[bones.Length];
             torso = NewBody("Anchor");
             torso.isKinematic = true;
+            torso.interpolation = RigidbodyInterpolation.Interpolate;
             // 머리, 양팔, 양다리, 팔꿈치, 손목, 무릎, 발목 순으로 항상 부모부터 생성한다.
             for (int i = 0; i < bones.Length; i++)
             {
@@ -67,10 +68,13 @@ namespace WhoPutThatThere
             return body;
         }
 
-        public void Begin(Vector3 localImpact)
+        public void Begin(Vector3 localImpact) => Begin(localImpact, Quaternion.identity);
+
+        public void Begin(Vector3 localImpact, Quaternion orientation)
         {
             bool chained = Active;
             root.SetActive(true);
+            torso.rotation = orientation;
             Vector3 kick = Vector3.ClampMagnitude(localImpact, 16f);
             Vector3 spread = Mathf.Clamp01(kick.magnitude * .1f) * new Vector3(3, 1, 5);
             for (int i = 0; i < bones.Length; ++i)
@@ -85,13 +89,17 @@ namespace WhoPutThatThere
                     bones[i].localRotation, i == 0 ? 18 : i >= 5 ? 29 : 48);
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
                 Vector3 twist = Vector3.Cross(body.rotation * body.centerOfMass, -kick) * 4f;
-                body.angularVelocity = Vector3.ClampMagnitude(followThrough + twist + side * spread, 14);
+                body.angularVelocity = Vector3.ClampMagnitude(followThrough + twist + orientation * (side * spread), 14);
                 // 중심점 속도를 맞춰 관절이 벌어졌다가 갑자기 당겨지는 현상을 줄인다.
                 body.linearVelocity = parent.GetPointVelocity(body.position)
                     + Vector3.Cross(body.angularVelocity, body.rotation * body.centerOfMass);
                 body.WakeUp();
             }
         }
+
+        // 외부 프록시의 고정점을 회전시켜 팔꿈치와 무릎이 관성으로 뒤따르게 한다.
+        // 다음 PhysX 스텝에서 풀어낸 뼈의 부모 기준 회전만 실제 모델에 넘긴다.
+        public void Drive(Quaternion orientation) => torso.MoveRotation(orientation);
 
         public void Touchdown(float force)
         {

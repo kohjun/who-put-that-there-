@@ -273,7 +273,7 @@ namespace WhoPutThatThere
                 }
                 else if (motion.Stunned)
                 {
-                    knee = 29 + side * twist;
+                    knee = 29 + side * twist + 31 * motion.Tuck;
                     elbow = 24 + side * impulse;
                     boot = 12;
                 }

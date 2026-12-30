@@ -219,6 +219,7 @@ namespace WhoPutThatThere
         public void Interpolate(float delta, float fraction = 1f)
         {
             course.Terrain?.PresentSurfaces(DeviceTick, fraction);
+            devices.PresentReactions(DeviceTick, fraction);
             if (room.IsHost)
             {
                 for (int slot = 0; slot < presentation.Length; slot++)

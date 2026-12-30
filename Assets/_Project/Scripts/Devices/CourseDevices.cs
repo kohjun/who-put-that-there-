@@ -122,6 +122,18 @@ namespace WhoPutThatThere
             if (hasSurface || movedTerrain) Physics.SyncTransforms();
         }
 
+        // 호스트가 한 틱의 모든 접촉을 확정하거나 참가자의 예측을 복원한 뒤 한 번만 그린다.
+        internal void PresentReactions(int tick, float fraction)
+        {
+            float frame = Mathf.Clamp01(fraction);
+            for (int i = 0; i < count; ++i)
+            {
+                int trigger = room.TriggerTicks[i];
+                views[i].React(tick, frame, trigger);
+                exits[i]?.React(tick, frame, trigger);
+            }
+        }
+
         public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false, bool protectedRunner = false)
         {
             if (protectedRunner)

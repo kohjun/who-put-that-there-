@@ -319,6 +319,85 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void StrongHitRollsInLocalSpaceAtTheSameRateAcrossRenderFrequencies()
+        {
+            float At(int fps, float force, float yaw, Vector3 expectedAxis)
+            {
+                var motion = new RunnerMotion();
+                float dt = 1f / fps;
+                motion.Step(Ground(), dt, Stride);
+                var hit = Air(4);
+                hit.Yaw = yaw;
+                hit.Stun = .17f;
+                hit.Velocity.Z = force;
+                for (int i = 0; i < fps / 5; i++)
+                {
+                    motion.Step(hit, dt, Stride);
+                    Assert.AreEqual(i == 0, motion.Hit);
+                    Assert.That(Vector3.Distance(expectedAxis, motion.TumbleAxis), Is.LessThan(.001f));
+                }
+                float angle = motion.TumbleAngle;
+                for (int i = 0; i < fps; i++) motion.Step(hit, dt, Stride);
+                Assert.That(motion.TumbleAngle + motion.Tuck, Is.Zero);
+                return angle;
+            }
+            float normal = At(30, 11, 0, -Vector3.UnitX);
+            Assert.That(normal, Is.InRange(150, 260));
+            Assert.That(At(60, -11, 0, Vector3.UnitX), Is.EqualTo(normal).Within(.01));
+            Assert.That(At(120, 11, 90, -Vector3.UnitZ), Is.EqualTo(normal).Within(.01));
+            Assert.Greater(At(60, 19, 0, -Vector3.UnitX), normal);
+            Assert.AreEqual(0, At(30, 7, 0, Vector3.Zero));
+            Assert.AreEqual(0, At(60, 0, 0, Vector3.Zero));
+        }
+
+        [Test]
+        public void NewHitRedirectsTheRollAndMovementSkillsCancelIt()
+        {
+            var motion = new RunnerMotion();
+            var hit = Air(3);
+            hit.Velocity.X = 12;
+            hit.Stun = .17f;
+            motion.Step(hit, Dt, Stride);
+            Assert.AreEqual(Vector3.UnitZ, motion.TumbleAxis);
+            hit.Stun = .4f;
+            hit.Velocity.X = -12;
+            motion.Step(hit, Dt, Stride);
+            Assert.That(motion.Hit, Is.True);
+            Assert.AreEqual(-Vector3.UnitZ, motion.TumbleAxis);
+            foreach (var next in new[] {new RunnerPose { Dive = .1f }, new RunnerPose { Ledge = .1f },
+                new RunnerPose { AirJumpUsed = true }, new RunnerPose { TrapTicks = 3 }, default })
+            {
+                var copy = motion;
+                copy.Step(next, Dt, Stride);
+                Assert.AreEqual(0, copy.Tuck + copy.TumbleAngle + copy.Bounce);
+            }
+        }
+
+        [Test]
+        public void FirstContactAfterKnockbackCompressesBeforeOneRebound()
+        {
+            var motion = new RunnerMotion();
+            var hit = Air(3);
+            hit.Velocity.Z = -18;
+            hit.Stun = .12f;
+            motion.Step(hit, Dt, Stride);
+            motion.Step(Air(-11), Dt, Stride);
+            motion.Step(Ground(), Dt, Stride);
+            Assert.AreEqual(0, motion.Bounce);
+            Assert.That(motion.Landing, Is.Positive);
+            for (int n = 0; n < 8; ++n) motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.Bounce, Is.InRange(.9f, 1f));
+            for (int n = 0; n < 30; ++n) motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.Bounce + motion.TumbleAngle, Is.Zero);
+            motion.Step(Air(-11), Dt, Stride);
+            for (int n = 0; n < 15; ++n)
+            {
+                motion.Step(Ground(), Dt, Stride);
+                Assert.That(motion.Bounce, Is.Zero);
+            }
+        }
+
+        [Test]
         public void SpawnPortalAndCountdownDiscardPriorStunAndFall()
         {
             var motion = new RunnerMotion();

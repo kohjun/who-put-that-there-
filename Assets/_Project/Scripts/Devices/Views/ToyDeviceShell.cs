@@ -39,7 +39,8 @@ namespace WhoPutThatThere
 
             foreach (var filter in root.GetComponentsInChildren<MeshFilter>(true))
             {
-                if (!IsFactoryPart(filter, out _)) continue;
+                if (!IsFactoryPart(filter, out var paint)) continue;
+                ToySurface.Coat(filter, paint);
                 switch (filter.sharedMesh.name)
                 {
                     case "Cube":
@@ -99,7 +100,7 @@ namespace WhoPutThatThere
             string name = paint.name;
             if (!string.IsNullOrEmpty(name) && !name.StartsWith("Toy_", System.StringComparison.Ordinal)) return false;
             string shape = filter.sharedMesh.name;
-            return shape == "Cube" || shape == "Cylinder";
+            return shape == "Cube" || shape == "Cylinder" || shape == "Sphere";
         }
 
         private static string Anchor(DeviceKind kind)

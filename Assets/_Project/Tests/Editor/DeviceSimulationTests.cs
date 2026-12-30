@@ -101,6 +101,34 @@ namespace WhoPutThatThere.Tests
             Assert.That(effects.LastActivationTick, Is.EqualTo(-1));
         }
 
+        [Test]
+        public void ContinuousFieldsCompressOnlyOnEntryAndRearmWhenClear()
+        {
+            var effects = Start(3, () =>
+            {
+                host.Place(DeviceKind.Conveyor, 0, 20, 1, 0, 0);
+                guest.Place(DeviceKind.Fan, 0, 17, 0, 0, 0);
+            });
+            void Through(int tick, int slot)
+            {
+                var end = Standing(.1f);
+                effects.Resolve(tick, slot, Standing(0), ref end, out _);
+            }
+            Through(1, 0);
+            Through(1, 1);
+            Through(2, 0);
+            host.Publish(2);
+            Until(() => guest.SnapshotTick == 2);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(1));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(1));
+            Through(4, 1);
+            host.Publish(4);
+            Until(() => guest.SnapshotTick == 4);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(4));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(4));
+            Assert.That(effects.LastActivationTick, Is.EqualTo(-1), "연속 장치는 정규 전송에 포함한다.");
+        }
+
         [TestCase(DeviceKind.JumpPad)]
         [TestCase(DeviceKind.TeleportPortal)]
         public void FirstCrossingWinsEvenIfItWasInstalledSecond(DeviceKind kind)
@@ -155,6 +183,30 @@ namespace WhoPutThatThere.Tests
             Assert.That(effects.Resolve(2, 0, ref pose, out _), Is.False);
             Assert.That(effects.LastActivationTick, Is.EqualTo(1));
             Assert.That(host.Players[0].LastDeviceTick, Is.EqualTo(1));
+        }
+
+        [Test]
+        public void BothHitsSurviveOnePacketAndExpireWithoutLosingAttribution()
+        {
+            const DeviceKind hammer = DeviceKind.RotatingHammer;
+            var effects = Start(37, () =>
+            {
+                host.Place(hammer, 1, 18, 0, 0, 0);
+                guest.Place(hammer, -1, 18, 0, 0, 0);
+            });
+            var pose = Standing(1, 20.5f);
+            Assert.That(effects.Resolve(1, 0, Standing(-1, 20.5f), ref pose, out _), Is.True);
+            effects.Resolve(2, 0, ref pose, out _); // 재사용 제한 중인 타격은 처음부터 다시 재생하지 않는다.
+            host.Publish(RoomSession.ReboundTicks);
+            Until(() => guest.SnapshotTick == RoomSession.ReboundTicks);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(1));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(1));
+            host.Publish(RoomSession.ReboundTicks + 1);
+            Until(() => guest.SnapshotTick == RoomSession.ReboundTicks + 1);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(-1));
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(-1));
+            Assert.That(guest.Players[0].LastDevice, Is.Zero);
+            Assert.That(guest.Players[0].LastDeviceTick, Is.EqualTo(1));
         }
 
         [TestCase(true)]

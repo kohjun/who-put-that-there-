@@ -38,6 +38,10 @@ namespace WhoPutThatThere
         [SerializeField] private float keyDegreesPerMetre = 54f;
         [SerializeField, Range(0, 1.5f)] private float impactResponse = 1f;
         [SerializeField, Range(0, 80)] private float knockdownAngle = 62f;
+        [Tooltip("전신 구르기를 일으키는 수평 속도 변화(m/s). 0이면 구르기만 끈다.")]
+        [SerializeField, Range(0, 30)] private float tumbleSpeed = 10f;
+        [Tooltip("피격 뒤 첫 착지에서 인형이 되튀는 최대 높이(m)")]
+        [SerializeField, Range(0, .22f)] private float reboundHeight = .14f;
         [SerializeField, Range(0, 50)] private float fallFlail = 31f;
         [SerializeField, Range(0, 40)] private float heavyLandingBend = 29f;
 
@@ -61,6 +65,7 @@ namespace WhoPutThatThere
         private float keyAngle, footOffset, breathPhase;
         private float hitAge, hitCompression;
         private RunnerMotion motion;
+        private Quaternion balance, spin;
         private Hinge torso, recoil, neck, arms, knees;
         private Hinge winding, mastPitch, mastRoll;
         private RunnerSignal signal;
@@ -255,9 +260,11 @@ namespace WhoPutThatThere
             // 캡슐이나 호스트가 확정한 결승 위치를 수정하지 않는다.
             if (gesture == RobotGesture.Victory && pose.Velocity == System.Numerics.Vector3.Zero)
                 pose.Grounded = true;
-            bool reset = motion.Step(pose, dt, strideLength);
+            float threshold = tumbleSpeed > 0 && impactResponse > 0 ? tumbleSpeed : float.PositiveInfinity;
+            bool reset = motion.Step(pose, dt, strideLength, threshold);
             if (reset)
             {
+                balance = spin = Quaternion.identity;
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 headPitch = default;
@@ -464,7 +471,24 @@ namespace WhoPutThatThere
                 pitch += (pushing ? 18f : -13f) * reachWeight;
                 hip -= (pushing ? 18f : -13f) * reachWeight;
             }
-            Pose(transform, pitch, roll, blend, twist);
+            // 회전은 절대각으로 한 번만 더한다. 중간에 다른 장치에 맞아 축이 바뀌거나
+            // 다이빙으로 벗어날 때도 방금 본 자세에서 다음 자세까지 짧게 잇는다.
+            float tuckWeight = motion.Tuck;
+            if (tuckWeight > 0)
+            {
+                pitch *= 1 - .9f * tuckWeight;
+                roll *= 1 - .9f * tuckWeight;
+                hip = Mathf.Lerp(hip, -49, tuckWeight);
+                kick *= 1 - .72f * tuckWeight;
+                arm = Mathf.Lerp(arm, -71, tuckWeight);
+                spread = Mathf.Lerp(spread, 28, tuckWeight);
+                squash += .052f * tuckWeight;
+            }
+            var target = motion.TumbleAngle > 0 ?
+                Quaternion.AngleAxis(motion.TumbleAngle, PlayerMotor.ToUnity(motion.TumbleAxis)) : Quaternion.identity;
+            spin = Quaternion.RotateTowards(spin, target, dt * 1650f);
+            balance = Quaternion.Slerp(balance, Quaternion.Euler(pitch, twist, roll), blend);
+            transform.localRotation = spin * balance;
             Pose(head, -pitch * .43f + breath * 2f + act.Nodding + headPitch.Step(dt, 330, 17), -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
                 blend, turn * 12f - twist + act.Look);
             Pose(leftArm, arm + armSwing + act.LeftPitch, -spread - act.Left, blend);
@@ -480,6 +504,7 @@ namespace WhoPutThatThere
             if (RagdollActive)
             {
                 // 손·발까지 기본 자세를 계산한 뒤 물리를 섞는다. 고개부터 차례로 자세를 되찾는다.
+                if (dt > 0) impact.Drive(transform.localRotation);
                 impact.Blend(1f - Mathf.Exp(-36f * dt), pose.Stun);
             }
             float open = Blink(time + breathPhase) * (1 - act.Face);
@@ -490,7 +515,11 @@ namespace WhoPutThatThere
 
             float lift = stepping ? crossing * crossing * pace * strideLift * (1 + .48f * sprint) : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);
-            AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f, blend);
+            // 뒤집힌 동안에는 머리가 발 대신 바닥에 닿는다. 착지 반동은 표시 모델에만 적용한다.
+            lift += motion.Bounce * reboundHeight * Mathf.Min(1, impactResponse);
+            if (spin != Quaternion.identity)
+                lift += .35f * Mathf.Max(0, -(transform.localRotation * Vector3.up).y);
+            AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f && tuckWeight < .1f, blend);
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
             float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
             float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f;
@@ -565,7 +594,7 @@ namespace WhoPutThatThere
                     impact = null;
                 }
                 impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg, detail);
-                impact.Begin(hit);
+                impact.Begin(hit, transform.localRotation);
             }
             // 진행 방향의 충격은 앞뒤, 측면 충격은 좌우로 전달한다. 위로만 뜨면 좌우로 꺾이지 않는다.
             ornament.Hit(-19f * hit.z + 14f * hit.y);

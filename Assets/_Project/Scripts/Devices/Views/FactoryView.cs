@@ -41,7 +41,14 @@ namespace WhoPutThatThere
                     SetIndicator(solid, armed);
                     if (!solid)
                     {
-                        height = 2.8f + .21f * Mathf.SmoothStep(0, 1, windup);
+                        // 판정이 끝나면 머리 위로 비킨 뒤 남은 행정을 끝낸다. 타격 직전에는
+                        // 살짝 들어 올렸다 내려오되 마지막 안전 틱까지 통과 높이를 남긴다.
+                        int duration = DeviceEffects.Ticks(settings.Delay);
+                        int rest = DeviceEffects.Ticks(settings.Restore);
+                        int off = tick % (duration + rest) - duration;
+                        float rise = Mathf.SmoothStep(2.34f, 2.8f, off / (float)Mathf.Min(rest, 6));
+                        float drop = Mathf.SmoothStep(0, 1, (windup - .74f) / .26f);
+                        height = rise + .26f * Mathf.SmoothStep(0, 1, windup) - .52f * drop;
                     }
                     actuator.localPosition = Vector3.up * height;
                     break;

@@ -24,6 +24,11 @@ namespace WhoPutThatThere
         public float StrikeAge { get; private set; }
         public float StrikeForce { get; private set; }
         public float StrikeSide => impactAxis.X;
+        public Vector3 TumbleAxis { get; private set; }
+        public float TumbleAngle { get; private set; }
+        public float Tuck { get; private set; }
+        public float Bounce { get; private set; }
+        private float turnTime, turnDuration, rebound, reboundAge;
         public float FallSpeed { get; private set; }
         public Vector3 KnockTilt { get; private set; }
         public bool Hanging { get; private set; }
@@ -64,7 +69,7 @@ namespace WhoPutThatThere
 
         // 리스폰, 포털 및 카운트다운의 정지 자세는 지면 판정 전에도 바로 세운다.
         // 반환값이 참이면 보간하던 이전 뼈대도 초기화한다.
-        public bool Step(in RunnerPose pose, float dt, float strideLength)
+        public bool Step(in RunnerPose pose, float dt, float strideLength, float tumbleSpeed = 10f)
         {
             bool waiting = !pose.Grounded && pose.Ledge == 0 && !pose.AirJumpUsed && pose.Velocity == Vector3.Zero &&
                 pose.Vertical == 0 && pose.Planar == Vector3.Zero && pose.Dive <= 0 &&
@@ -129,8 +134,8 @@ namespace WhoPutThatThere
             // 기절이 공중에서 먼저 풀리면 첫 착지까지 버티는 동작을 보류한다.
             // 공중 점프·매달리기 등으로 스스로 빠져나왔거나 새 충격을 받으면 취소한다.
             if (wasStunned && !Stunned) riseOnLanding = true;
-            if (Stunned || Diving || Hanging || (pose.AirJumpUsed && !usedAirJump) || pose.TrapTicks > 0)
-                riseOnLanding = false;
+            bool interrupt = Diving || Hanging || (pose.AirJumpUsed && !usedAirJump) || pose.TrapTicks > 0;
+            if (Stunned || interrupt) riseOnLanding = false;
             usedAirJump = pose.AirJumpUsed;
             Launch = Pulse(ref launchTime, .19f, takeoff, !Grounded && !Diving && !Hanging && !Stunned, dt);
             GetUp = Pulse(ref standTime, RiseDuration, riseOnLanding && stepping, stepping && pose.TrapTicks == 0, dt);
@@ -197,7 +202,60 @@ namespace WhoPutThatThere
                 Landing = landingAge < .27f && landingStrength > 0 ?
                     landingStrength * 2.17f * (float)(Math.Exp(-14 * landingAge) * Math.Sin(23 * landingAge)) : 0;
             }
+            Roll(dt, tumbleSpeed, interrupt || (takeoff && !Stunned), previousContact);
             return reset;
+        }
+
+        // 발 쪽으로 전달된 수평 충격의 토크를 한 바퀴 연출로 제한한다.
+        // 몸통만 돌리며 발판 판정, 조작 방향, 호스트 캡슐에는 쓰지 않는다.
+        private void Roll(float dt, float threshold, bool cancel, bool previousContact)
+        {
+            if (Hit || cancel)
+            {
+                turnDuration = turnTime = rebound = 0;
+                TumbleAxis = Vector3.Zero;
+                if (Hit && !cancel)
+                {
+                    Vector3 torque = Vector3.Cross(-Vector3.UnitY, Impact);
+                    float impulse = torque.Length();
+                    if (impulse >= Math.Max(1, threshold))
+                    {
+                        TumbleAxis = torque / impulse;
+                        // 강한 범퍼에 튕기면 짧게, 망치에 걸리면 조금 더 느리게 회전한다.
+                        turnDuration = .39f + .16f * Math.Clamp((18f - impulse) / 8f, 0, 1);
+                    }
+                }
+            }
+            TumbleAngle = Tuck = Bounce = 0;
+            if (turnDuration > 0)
+            {
+                turnTime += dt;
+                float t = Math.Min(1, turnTime / turnDuration);
+                // 각속도의 지수 감쇠를 해석적으로 적분한 뒤, 마지막의 잔여 속도를 0으로 만든다.
+                float u = (1 - (float)Math.Exp(-.85f * t)) / (1 - (float)Math.Exp(-.85f));
+                float phase = u + u * u * (1 - u);
+                TumbleAngle = 360f * phase;
+                Tuck = 4 * phase * (1 - phase);
+                if (t >= 1)
+                {
+                    turnDuration = TumbleAngle = Tuck = 0;
+                    TumbleAxis = Vector3.Zero;
+                }
+            }
+            if (!Grounded) rebound = 0;
+            else if (!previousContact && !cancel && (turnDuration > 0 || GetUp > 0 || Stunned))
+            {
+                // 첫 접지 압축이 풀리는 시점부터 작은 포물선을 그린다. 같은 스냅샷에서는 다시 뛰지 않는다.
+                reboundAge = -.06f;
+                rebound = Math.Min(1f, (float)Math.Sqrt(ContactForce) * 1.55f) * StrikeForce;
+            }
+            if (rebound > 0)
+            {
+                reboundAge += dt;
+                float t = Math.Clamp(reboundAge / .19f, 0, 1);
+                Bounce = rebound * 4f * t * (1 - t);
+                if (t >= 1) rebound = 0;
+            }
         }
     }
 }

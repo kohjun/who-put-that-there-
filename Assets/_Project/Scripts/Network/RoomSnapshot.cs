@@ -22,6 +22,8 @@ namespace WhoPutThatThere
             Ledge = 1, AirJumpUsed = 2, Trap = 4, TrapCooldown = 8, Pushed = 16, Contact = 32, ActionCooldown = 64
         }
 
+        internal const int ReboundTicks = TickRate * 3 / 5;
+
         private void WriteSnapshot()
         {
             // 장치 8개당 1바이트. 발동한 장치만 틱을 덧붙인다.
@@ -31,7 +33,16 @@ namespace WhoPutThatThere
                 int count = Math.Min(8, devices.Count - start);
                 int mask = 0;
                 for (int j = 0; j < count; ++j)
-                    if (TriggerTicks[start + j] >= 0) mask |= 1 << j;
+                {
+                    int index = start + j;
+                    int at = TriggerTicks[index];
+                    if (at < 0) continue;
+                    // 판정·소리·복귀에 쓰는 세 종류는 유지한다. 외장 반동이 끝난 틱은 더 보내지 않는다.
+                    if (SnapshotTick - at >= ReboundTicks &&
+                        devices[index].Kind is not (DeviceKind.Mine or DeviceKind.FakeFloor or DeviceKind.Lava))
+                        TriggerTicks[index] = -1;
+                    else mask |= 1 << j;
+                }
                 writer.Write((byte)mask);
                 for (int j = 0; j < count; ++j)
                     if ((mask & (1 << j)) != 0) writer.Write(TriggerTicks[start + j]);

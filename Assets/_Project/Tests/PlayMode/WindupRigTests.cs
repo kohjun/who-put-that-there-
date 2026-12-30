@@ -93,6 +93,39 @@ namespace WhoPutThatThere.Tests
             finally { impact.Dispose(); }
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator TurningAnchorPullsTheJointsAndCanBeStruckAgain()
+        {
+            var bones = rig.ImpactBones();
+            model.enabled = false;
+            var impact = new ImpactRig(bones[0], bones[1], bones[2], bones[3], bones[4], rig);
+            try
+            {
+                var before = runner.CapturePose();
+                impact.Begin(Vector3.right * 12);
+                var anchor = impact.Root.Find("Anchor").GetComponent<Rigidbody>();
+                var hand = impact.Root.Find(bones[7].name).GetComponent<Rigidbody>();
+                for (int n = 1; n <= 6; ++n)
+                {
+                    impact.Drive(Quaternion.AngleAxis(n * 18, Vector3.forward));
+                    yield return new WaitForFixedUpdate();
+                }
+                Assert.That(Quaternion.Angle(anchor.rotation, Quaternion.identity), Is.GreaterThan(70));
+                Assert.That(hand.angularVelocity.sqrMagnitude, Is.Positive);
+                impact.Begin(Vector3.left * 12, anchor.rotation);
+                yield return new WaitForFixedUpdate();
+                impact.Touchdown(.8f);
+                impact.Blend(1);
+                Assert.That(hand.angularVelocity.magnitude, Is.InRange(.001f, hand.maxAngularVelocity + .01f));
+                var elbow = hand.GetComponent<CharacterJoint>().connectedBody;
+                var relative = Quaternion.Inverse(elbow.transform.rotation) * hand.transform.rotation;
+                Assert.That(Quaternion.Angle(relative, bones[7].localRotation), Is.LessThan(.1f));
+                Assert.AreEqual(before, runner.CapturePose());
+                Assert.IsEmpty(impact.Root.GetComponentsInChildren<Collider>());
+            }
+            finally { impact.Dispose(); }
+        }
+
         [Test]
         public void SimpleImpactUsesOnlyFiveJointsAndCanRestartAfterRecovery()
         {
@@ -286,6 +319,52 @@ namespace WhoPutThatThere.Tests
             Draw(4, RobotMood.Squeeze);
             Draw(9, RobotMood.Wide);
             Draw(15, RobotMood.Outfit);
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void ImpactTurnIsSharedByLocalAndRemoteBodiesWithoutRotatingTheirControllers(bool economy)
+        {
+            using var quality = new VisualBudget();
+            quality.Apply(economy);
+            Assert.That(VisualBudget.Economy, Is.EqualTo(economy));
+            var other = Object.Instantiate(runner);
+            try
+            {
+                var remote = other.GetComponentInChildren<RunnerVisual>();
+                other.GetComponent<CharacterController>().enabled = false;
+                var pose = new RunnerPose { Position = new Vec(500, 50, 500), Grounded = true };
+                void Draw()
+                {
+                    runner.RestorePose(pose);
+                    other.DisplayPose(pose);
+                    model.Animate(Step);
+                    remote.Animate(Step);
+                    Assert.That(Quaternion.Angle(model.transform.localRotation, remote.transform.localRotation),
+                        Is.LessThan(.12f));
+                    Assert.That(Quaternion.Angle(runner.transform.rotation, Quaternion.identity), Is.LessThan(.1f));
+                    Assert.AreEqual(pose.Velocity, other.CapturePose().Velocity);
+                    Assert.AreEqual(pose.Velocity, runner.CapturePose().Velocity);
+                }
+                Draw();
+                pose.Grounded = false;
+                pose.Velocity = new Vec(13, 4, 0);
+                pose.Stun = .35f;
+                float lowest = 1;
+                var sparks = model.transform.Find("StunSparks");
+                for (int i = 0; i < 16; ++i)
+                {
+                    Draw();
+                    lowest = Mathf.Min(lowest, model.transform.up.y);
+                    Assert.That(sparks.position.y - model.transform.position.y, Is.GreaterThan(.55f));
+                }
+                Assert.That(lowest, Is.LessThan(-.75f));
+                pose = new RunnerPose { Position = pose.Position };
+                Draw();
+                Assert.IsFalse(model.RagdollActive || remote.RagdollActive);
+                Assert.That(model.transform.up.y, Is.GreaterThan(.98f));
+            }
+            finally { Object.Destroy(other.gameObject); }
         }
 
         [Test]

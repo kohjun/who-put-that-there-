@@ -81,6 +81,84 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [Test]
+        public void ContactMotionsReachAllMachinesAndNeverDeformThePlacementGhost()
+        {
+            for (int i = 0; i < DeviceSpec.Count; ++i)
+            {
+                var kind = (DeviceKind)i;
+                var placed = Spawn(kind);
+                var ghost = Spawn(kind, true);
+                var parts = placed.GetComponentsInChildren<Transform>(true);
+                var previews = ghost.GetComponentsInChildren<Transform>(true);
+                var initial = System.Array.ConvertAll(parts, p => p.localScale);
+                var silhouettes = System.Array.ConvertAll(previews, p => p.localScale);
+                placed.React(1, .25f, 1);
+                ghost.React(1, .25f, 1);
+                bool changed = false;
+                for (int j = 0; j < parts.Length; ++j)
+                {
+                    Vector3 actual = parts[j].localScale;
+                    if (actual == initial[j]) continue;
+                    Assert.That(actual.x > 0 && actual.y > 0 && actual.z > 0, Is.True, kind.ToString());
+                    changed = true;
+                }
+                Assert.That(changed, Is.True, kind.ToString());
+                for (int j = 0; j < previews.Length; ++j)
+                    Assert.That(previews[j].localScale, Is.EqualTo(silhouettes[j]), kind.ToString());
+                Assert.That(placed.transform.localScale, Is.EqualTo(Vector3.one));
+                Assert.That(placed.transform.position, Is.EqualTo(Vector3.up * 200));
+            }
+        }
+
+        [Test]
+        public void BumperCompressesThenOvershootsAndCanRewindTheSameContact()
+        {
+            var pad = Spawn(DeviceKind.Bumper);
+            var body = pad.transform.Find("Body");
+            var initial = body.localScale;
+            pad.React(10, .5f, 10);
+            var compressed = body.localScale;
+            Assert.That(compressed.z, Is.LessThan(initial.z * .8f));
+            Assert.That(compressed.y, Is.GreaterThan(initial.y));
+            pad.React(14, .5f, 10);
+            Assert.That(body.localScale.z, Is.GreaterThan(initial.z));
+            pad.React(10, .5f, 10);
+            Assert.That(body.localScale, Is.EqualTo(compressed));
+            pad.React(9, .5f, 10);
+            Assert.That(body.localScale, Is.EqualTo(initial));
+            pad.React(11, .5f, 10);
+            pad.React(10 + RoomSession.ReboundTicks, 0, 10);
+            Assert.That(body.localScale, Is.EqualTo(initial));
+        }
+
+        [Test]
+        public void SpringDeckNeverMovesItsPhysicsAndRecoilNeverMovesTheShot()
+        {
+            var deck = Spawn(DeviceKind.MovingPlatform);
+            var surface = deck.GetComponent<BoxCollider>();
+            Physics.SyncTransforms();
+            var bounds = surface.bounds;
+            deck.React(4, .6f, 4);
+            Physics.SyncTransforms();
+            Assert.That(surface.bounds, Is.EqualTo(bounds));
+            Assert.That(deck.transform.Find("Body").localScale.y, Is.LessThan(1f));
+            var cannon = Spawn(DeviceKind.Cannon);
+            var barrel = cannon.transform.Find("Body/Barrel");
+            var ball = cannon.transform.Find("FoamBall");
+            var origin = barrel.localPosition;
+            var aim = ball.position;
+            CannonLogic.Shot(DeviceSpec.Default(DeviceKind.Cannon), 0, out _, out int cycle);
+            cannon.React(cycle - 1, 0, -1);
+            Assert.That(barrel.localPosition.z, Is.LessThan(origin.z));
+            var prepared = barrel.localPosition;
+            cannon.React(cycle, .5f, -1);
+            Assert.That(barrel.localPosition.z, Is.LessThan(prepared.z));
+            Assert.That(ball.position, Is.EqualTo(aim));
+            cannon.React(cycle + RoomSession.ReboundTicks, 0, -1);
+            Assert.That(barrel.localPosition, Is.EqualTo(origin));
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void PaddedBodyKeepsTheOriginalExtentsAndClosedBevels(bool drum)

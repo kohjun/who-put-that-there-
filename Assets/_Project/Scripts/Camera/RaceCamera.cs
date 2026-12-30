@@ -23,13 +23,23 @@ namespace WhoPutThatThere
 
         [Tooltip("착지·충격에 대한 이동 반응. 0이면 시점을 흔들지 않습니다.")]
         [SerializeField, Range(0, 1)] private float reaction = .8f;
+        [Tooltip("전력 질주와 가속 발판에서 넓어지는 최대 세로 시야각(도)")]
+        [SerializeField, Range(0, 10)] private float speedField = 6f;
+        [Tooltip("착지와 피격 순간 줄어드는 최대 세로 시야각(도)")]
+        [SerializeField, Range(0, 4)] private float impactField = 2.4f;
+        private float normalField, appliedField;
+        private bool ownsField;
         private PlayerMotor followed;
         private CameraReaction response;
 
         public float Reaction
         {
             get => reaction;
-            set => reaction = float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
+            set
+            {
+                reaction = float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
+                if (reaction == 0) RestoreField();
+            }
         }
 
         public float Yaw { get; private set; }
@@ -54,15 +64,41 @@ namespace WhoPutThatThere
 
         public void Configure(Transform followTarget)
         {
+            RestoreField();
             target = followTarget;
             initialized = false;
         }
 
         private void OnEnable() => Snap();
+        private void OnDisable() => RestoreField();
+
+        // 설치 카메라나 외부 연출에서 직접 바꾼 값은 덮어쓰지 않는다.
+        private void RestoreField()
+        {
+            if (ownsField && lens && Mathf.Approximately(lens.fieldOfView, appliedField))
+                lens.fieldOfView = normalField;
+            ownsField = false;
+        }
+
+        private void AdjustField()
+        {
+            float offset = reaction * (speedField * response.SpeedBlend - impactField * response.ImpactBlend);
+            if (Mathf.Abs(offset) < .001f || lens.orthographic || lens.usePhysicalProperties)
+            {
+                RestoreField();
+                return;
+            }
+            if (!ownsField || !Mathf.Approximately(lens.fieldOfView, appliedField))
+                normalField = lens.fieldOfView;
+            lens.fieldOfView = Mathf.Clamp(normalField + offset, 1, 179);
+            appliedField = lens.fieldOfView;
+            ownsField = true;
+        }
 
         /// <summary>리스폰 때 이전 위치에서 맵을 가로지르는 카메라 이동을 막는다.</summary>
         public void Snap()
         {
+            RestoreField();
             if (!target) return;
             if (!lens) lens = GetComponent<Camera>();
             followed = target.GetComponentInParent<PlayerMotor>();
@@ -88,7 +124,11 @@ namespace WhoPutThatThere
 
         private void LateUpdate()
         {
-            if (!target) return;
+            if (!target)
+            {
+                RestoreField();
+                return;
+            }
             if (!initialized)
             {
                 Snap();
@@ -104,6 +144,15 @@ namespace WhoPutThatThere
             if (dt > 0f)
                 pivot = Vector3.SmoothDamp(pivot, focus, ref pivotVelocity, followTime,
                     Mathf.Infinity, dt);
+
+            // 시야가 넓어지는 프레임부터 확장된 근평면으로 충돌을 검사한다.
+            Vector3 shift = Vector3.zero;
+            if (followed && dt > 0)
+            {
+                shift = response.Step(followed.CapturePose(), dt) * reaction;
+                AdjustField();
+            }
+            else RestoreField();
 
             // 근평면의 네 귀퉁이까지 포함하는 구를 사용해 화면 가장자리가 벽을 뚫지 않게 한다.
             float halfHeight = lens.nearClipPlane * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
@@ -123,20 +172,16 @@ namespace WhoPutThatThere
 
             // 반응 변위는 지속 추적점에 누적하지 않는다. 카메라 이동 전·후의 두 구간을 모두 검사한다.
             Vector3 eye = pivot;
-            if (followed && dt > 0)
+            if (shift.sqrMagnitude > .000001f)
             {
-                var shift = response.Step(followed.CapturePose(), dt) * reaction;
-                if (shift.sqrMagnitude > .000001f)
-                {
-                    Vector3 candidate = focus + Vector3.ClampMagnitude(pivot + shift - focus, maxFollowLag);
-                    Vector3 path = candidate - pivot;
-                    // 출발 구체가 이미 벽에 걸렸을 때도 반동으로 벽 안에 더 들어가지는 않는다.
-                    if (path.sqrMagnitude > .000001f &&
-                        !Physics.CheckSphere(candidate, radius, obstacleLayers, QueryTriggerInteraction.Ignore) &&
-                        !Physics.SphereCast(pivot, radius, path.normalized, out _, path.magnitude,
-                            obstacleLayers, QueryTriggerInteraction.Ignore))
-                        eye = candidate;
-                }
+                Vector3 candidate = focus + Vector3.ClampMagnitude(pivot + shift - focus, maxFollowLag);
+                Vector3 path = candidate - pivot;
+                // 출발 구체가 이미 벽에 걸렸을 때도 반동으로 벽 안에 더 들어가지는 않는다.
+                if (path.sqrMagnitude > .000001f &&
+                    !Physics.CheckSphere(candidate, radius, obstacleLayers, QueryTriggerInteraction.Ignore) &&
+                    !Physics.SphereCast(pivot, radius, path.normalized, out _, path.magnitude,
+                        obstacleLayers, QueryTriggerInteraction.Ignore))
+                    eye = candidate;
             }
             Quaternion rotation = Quaternion.Euler(pitch, Yaw, 0f);
             Vector3 back = rotation * Vector3.back;

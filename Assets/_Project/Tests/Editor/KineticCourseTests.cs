@@ -33,6 +33,62 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ElevatedShuttleReachesBothEdgesOfTheSideStations()
+        {
+            var map = CourseCodec.Decode(CourseCodec.Encode(KineticCourses.Create(0)));
+            var train = map.Tiles.Single(t => t.Kind == TileKind.Train);
+            Assert.That(train.Height, Is.EqualTo(6));
+            var boarding = map.Tiles.Single(t => t.X == train.X && t.Z == 44);
+            var exit = map.Tiles.Single(t => t.X == -2 && t.Z == 99);
+            float Center(int tick) => train.Z + new KineticMotion(train.MotionKind, train.Rotation, tick).Travel;
+            Assert.That(Center(0) - 9, Is.EqualTo(boarding.Z + boarding.Depth / 2));
+            Assert.That(Center(KineticMotion.TrainPeriod / 2) + 9, Is.EqualTo(exit.Z - exit.Depth / 2));
+            Assert.That(exit.Height, Is.EqualTo(train.Height));
+            Assert.That(boarding.Height, Is.EqualTo(train.Height));
+        }
+
+        [TestCase(120)]
+        [TestCase(360)]
+        public void OpposedBridgeEndsMeetWithTheSameTangent(int tick)
+        {
+            var map = CourseCodec.Decode(CourseCodec.Encode(KineticCourses.Create(1)));
+            var pair = map.Tiles.Where(t => t.Kind == TileKind.Rotor && t.Height == 6).OrderBy(t => t.X).ToArray();
+            Assert.That(pair.Length, Is.EqualTo(2));
+            float Angle(CourseTile t, int frame) =>
+                (90 * t.Rotation + new KineticMotion(t.MotionKind, t.Rotation, frame).Yaw) * (MathF.PI / 180);
+            float Distance(CourseTile t) => 15 * MathF.Abs(MathF.Sin(Angle(t, tick)));
+            float Drift(CourseTile t) => MathF.Sign(MathF.Sin(Angle(t, tick))) *
+                (MathF.Cos(Angle(t, tick + 1)) - MathF.Cos(Angle(t, tick - 1)));
+            Assert.That(pair[1].X - pair[0].X - Distance(pair[0]) - Distance(pair[1]), Is.EqualTo(2f).Within(.001f));
+            Assert.That(pair[0].Z, Is.EqualTo(pair[1].Z));
+            // 오른쪽 다리는 -X 쪽 끝을 사용하므로 방금 계산한 접선의 부호를 뒤집는다.
+            Assert.That(Drift(pair[0]), Is.EqualTo(-Drift(pair[1])).Within(.0001f));
+        }
+
+        [Test]
+        public void RooftopWalkKeepsTheTwoDifferentCyclesAfterSharing()
+        {
+            var map = CourseCodec.Decode(CourseCodec.Encode(KineticCourses.Create(2)));
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(map, out string why), Is.True, why);
+            DeviceEffects Bridge(DeviceKind kind)
+            {
+                var p = room.Devices.Single(d => d.Kind == kind);
+                Assert.That(p.Owner, Is.EqualTo(-1));
+                Assert.That(p.Position.Y, Is.EqualTo(6f));
+                Assert.That(p.Position.X, Is.EqualTo(-28f));
+                return new DeviceEffects(p, DeviceSpec.Default(kind));
+            }
+            var moving = Bridge(DeviceKind.MovingPlatform);
+            var blink = Bridge(DeviceKind.BlinkPlatform);
+            Assert.That(moving.At(36).Position.Z, Is.EqualTo(14f));
+            Assert.That(moving.At(72).Position, Is.EqualTo(moving.At(0).Position));
+            Assert.That(blink.At(71).Shaking, Is.True);
+            Assert.That(blink.At(72).Solid, Is.False);
+            Assert.That(blink.At(102).Solid, Is.True);
+        }
+
+        [Test]
         public void ReservedTravelAreaAndMaximumCountApplyToEditsAndNetworkData()
         {
             var map = CourseLayout.Empty();

@@ -124,7 +124,12 @@ namespace WhoPutThatThere
             if (!visible) return;
             if (dizzy)
             {
-                sparks.SetPositionAndRotation(head.position + Vector3.up * (.58f + .05f * Mathf.Sin(time * 11f)),
+                // 뒤집힌 인형의 머리를 따라 별이 몸통 속으로 들어가지 않게 한다.
+                var anchor = head.position;
+                var center = sparks.parent.position;
+                float turnover = Mathf.InverseLerp(.18f, -.15f, anchor.y - center.y);
+                anchor = Vector3.Lerp(anchor, center + Vector3.up * .38f, turnover);
+                sparks.SetPositionAndRotation(anchor + Vector3.up * (.58f + .05f * Mathf.Sin(time * 11f)),
                     Quaternion.Euler(8, time * 295f, -8));
             }
 

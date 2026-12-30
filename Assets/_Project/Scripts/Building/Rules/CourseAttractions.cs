@@ -232,6 +232,20 @@ namespace WhoPutThatThere
             // 움직이는 구간의 고정 환승 광장 위에 둔다.
             m.Tiles.Add(CourseTile.At(TileKind.Vortex, 24, 29, 0));
             m.Tiles.Add(CourseTile.At(TileKind.Vortex, 51, 52, 0, 2));
+
+            // 첫 광장 왼쪽의 좁은 진입로에서 태엽을 감아 올라간다. 열차는
+            // 옥상 다섯 곳이 무너지는 동안에도 6m 위에서 다음 착륙장까지 왕복한다.
+            Floor(m, 17, 38, 0, 2, 12, 3, TileKind.Bridge);
+            m.Tiles.Add(CourseTile.At(TileKind.Spiral, 8, 48, 0, 3, 3));
+            Floor(m, -4, 44, 6, 8, 10, 7);
+            Sign(m, -7, 42, 6, 0);
+            m.Tiles.Add(CourseTile.At(TileKind.Train, -4, 72, 6));
+            Floor(m, -2, 99, 6, 12, 8, 7, TileKind.Truss, 1);
+            Sign(m, -6, 101, 6, 1);
+            // 낮은 쪽에서 서쪽으로 향하도록 만들어 동쪽으로 달리는 주자가 내려간다.
+            Floor(m, 7, 99, 4, 6, 6, 3, TileKind.Stairs, 3);
+            Floor(m, 13, 99, 2, 6, 6, 7, TileKind.Ramp, 3);
+            Floor(m, 18, 97, 0, 4, 6, 3, turn: 1);
         }
 
         // 하늘 환승역 — 횡단 열차를 놓친 플레이어가 회전교를 타고 상행 열차 옆문으로 환승한다.
@@ -248,6 +262,18 @@ namespace WhoPutThatThere
 
             m.Tiles.Add(CourseTile.At(TileKind.Switch, 0, 67, 0, 1));
             m.Tiles.Add(CourseTile.At(TileKind.Switch, 66, 120, 0, 3));
+
+            // 급행 환승로. 30m 회전교 두 대가 서로 반대로 돌아 만나는 순간
+            // 두 끝은 같은 방향으로 움직인다. 4초와 12초에 폭 2m의 틈을 건넌다.
+            m.Tiles.Add(CourseTile.At(TileKind.Spiral, 16, -1, 0, 1, 1));
+            Floor(m, 28, 4, 6, 8, 8, 3);
+            Sign(m, 31, 1, 6, 0);
+            m.Tiles.Add(CourseTile.At(TileKind.Rotor, 28, 24, 6, 2));
+            m.Tiles.Add(CourseTile.At(TileKind.Rotor, 60, 24, 6, 0));
+            // 전환기를 건드리지 않고 두 번째 역으로 합류하는 계단식 하차장.
+            Floor(m, 60, 43, 4, 8, 6, 1, TileKind.Step);
+            Floor(m, 60, 49, 2, 6, 6, 3, TileKind.Step);
+            Floor(m, 60, 53, 0, 8, 2, 7);
         }
 
         // 와르르 빌딩숲 — 타워 붕괴를 기다리지 않고 계단식 옥상을 타는 고가 횡단로.
@@ -270,6 +296,20 @@ namespace WhoPutThatThere
 
             m.Tiles.Add(CourseTile.At(TileKind.Wreck, -3, 50, 0, 1));
             m.Tiles.Add(CourseTile.At(TileKind.Wreck, 3, 112, 0, 3));
+
+            // 본선 빌딩 12채의 타이밍은 유지한다. 첫 붕괴를 피하려면 왼쪽으로
+            // 올라가 6m 높이에서 수평 왕복 발판과 점멸 발판의 서로 다른 주기를 읽는다.
+            for (int i = 0; i < 3; ++i)
+                Floor(m, -9 - i * 6, 4, i * 2, 6, 6, i % 2 == 0 ? 2 : 6, TileKind.Stairs, 3);
+            Floor(m, -28, 4, 6, 8, 8, 6);
+            Sign(m, -25, 1, 6, 0);
+            Put(m, DeviceKind.MovingPlatform, -28, 11, 6);
+            Floor(m, -28, 21, 6, 8, 8, 2, TileKind.Truss);
+            m.Tiles.Add(CourseTile.At(TileKind.Curve, -28, 33, 6, 0, 6));
+            Put(m, DeviceKind.BlinkPlatform, -28, 44, 6);
+            Floor(m, -28, 54, 6, 8, 14, 6, TileKind.Truss, 1);
+            Sign(m, -31, 50, 6, 1);
+            m.Tiles.Add(CourseTile.At(TileKind.Curve, -16, 54, 4, 1, 2));
         }
     }
 }

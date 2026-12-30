@@ -95,6 +95,7 @@ namespace WhoPutThatThere.Tests
             for (int tick = 2; tick <= 7; ++tick) authority.Simulate(default, false);
             Until(() => guest.SnapshotTick == 7);
             Assert.That(replicaEffects.Motion(0, 7).Solid, Is.False);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(1), "지뢰 폭발은 최초 발동 틱을 유지한다.");
             for (int slot = 0; slot < 2; ++slot)
             {
                 Assert.That(guest.Players[slot].Pose.Vertical, Is.EqualTo(11).Within(.001f));
@@ -137,7 +138,10 @@ namespace WhoPutThatThere.Tests
             Assert.That(host.SnapshotTick, Is.EqualTo(1), "정규 전송 직전의 타격");
             Until(() => guest.SnapshotTick == 1);
             replica.Synchronize();
+            authority.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
             replica.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
+            Assert.That(guest.TriggerTicks[0], Is.EqualTo(1), "망치");
+            Assert.That(guest.TriggerTicks[1], Is.EqualTo(1), "같은 틱에 먼저 밟은 점프 발판");
             for (int i = 0; i < 2; i++)
             {
                 Assert.That(guest.Players[i].LastDevice, Is.Zero);

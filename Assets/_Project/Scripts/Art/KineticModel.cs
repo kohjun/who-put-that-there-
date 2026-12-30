@@ -60,6 +60,7 @@ namespace WhoPutThatThere
         private readonly KineticKind kind;
         private readonly Transform root;
         private readonly Transform gear, coach, rods, caution, dial, hand;
+        private readonly Transform alignment, front, rear;
         private readonly Transform[] wheels, steam, jets, roofs, walls, dust, shards;
         private bool disposed, panelsStill;
 
@@ -75,9 +76,19 @@ namespace WhoPutThatThere
                 case KineticKind.Rotor:
                     Part("SwingBridge", Bridge);
                     gear = Part("Flywheel", Flywheel);
+                    alignment = Part("BridgeAlignment", BridgeMarks, false);
                     break;
                 case KineticKind.Train:
                     coach = Part("Skyliner", Engine);
+                    // 표시 이름은 서로 달라도 양쪽이 공유하는 금형은 같다.
+                    front = Part("Coupler", CoachMark, false);
+                    rear = Part("Coupler", CoachMark, false);
+                    front.name = "FrontCoupler";
+                    rear.name = "RearCoupler";
+                    front.SetParent(coach, false);
+                    rear.SetParent(coach, false);
+                    front.localPosition = Vector3.forward * 8.57f;
+                    rear.localPosition = Vector3.back * 8.57f;
                     wheels = new Transform[4];
                     for (int i = 0; i < wheels.Length; ++i)
                     {
@@ -134,6 +145,9 @@ namespace WhoPutThatThere
             {
                 case KineticKind.Rotor:
                     gear.localRotation = Quaternion.Euler(0, -phase * 720, 0);
+                    // 두 회전교 끝의 정렬 시점은 이동 방향이 반대여도 같다.
+                    float angle = Mathf.DeltaAngle(0, phase * 1440f) * .25f * Mathf.Deg2Rad;
+                    Gauge(alignment, Mathf.Abs(Mathf.Sin(angle)) * 15f);
                     break;
                 case KineticKind.Train:
                     TrainPose(phase);
@@ -144,11 +158,21 @@ namespace WhoPutThatThere
             }
         }
 
+        // 정렬까지 남은 가로 거리 또는 역까지 남은 선로 길이에 비례해 띠가 넓어진다.
+        // 틱을 건너뛰거나 되감아도 서서히 따라가는 잔상이 없다.
+        private static void Gauge(Transform mark, float distance)
+        {
+            float width = Mathf.SmoothStep(1f, .14f, Mathf.Clamp01(distance / 4f));
+            mark.localScale = new Vector3(width, 1, 1);
+        }
+
         private void TrainPose(float phase)
         {
             // 차륜의 각도는 실제 주행 거리 / 반지름. 왕복 끝에서는 바퀴와 연결봉도 감속·반전한다.
             float turn = phase * 2 * Mathf.PI;
             float travel = -KineticMotion.TrainTravel * Mathf.Cos(turn);
+            Gauge(front, KineticMotion.TrainTravel - travel);
+            Gauge(rear, KineticMotion.TrainTravel + travel);
             var spin = Quaternion.Euler(travel / WheelRadius * Mathf.Rad2Deg, 0, 0);
             foreach (var wheel in wheels) wheel.localRotation = spin;
             rods.localPosition = Vector3.up * AxleY + spin * (Vector3.up * PinRadius);
@@ -250,6 +274,9 @@ namespace WhoPutThatThere
             float t = Mathf.Clamp01((phase - .52f) / .14f);
             float tremor = warning ? Mathf.Sin(t * 10 * Mathf.PI) * t : 0;
             caution.localScale = new Vector3(1 + .025f * tremor, 1, 1 + .025f * tremor);
+            // 경고 마지막에 바깥 유리창만 번갈아 들썩인다. 밟을 수 있는 옥상은
+            // 움직이지 않으므로 고정된 물리 상판과 화면이 어긋나지 않는다.
+            float rattle = warning ? tremor * t : 0;
             float burst = Mathf.Sqrt(Mathf.Max(0, failure));
             for (int i = 0; i < roofs.Length; ++i)
             {
@@ -264,8 +291,9 @@ namespace WhoPutThatThere
                     float dir = j == 0 ? -1 : 1;
                     float scatter = 2.2f + .7f * j + .35f * i;
                     wall.localPosition = facing * new Vector3(dir * (1.98f + burst),
-                        -5.9f - (2.29f - i * .22f + j * .28f) * failure, 4.16f + burst * scatter + .12f * tremor * dir);
-                    wall.localRotation = facing * Quaternion.Euler(-19 * burst * scatter,
+                        -5.9f - (2.29f - i * .22f + j * .28f) * failure + .23f * rattle * dir,
+                        4.16f + burst * scatter + .12f * tremor * dir);
+                    wall.localRotation = facing * Quaternion.Euler(-19 * burst * scatter - 4f * rattle * sign,
                         36 * dir * burst, sign * dir * 29 * burst);
                 }
             }

@@ -110,6 +110,22 @@ namespace WhoPutThatThere
             m.Ring(Brass, Vector3.down * 17, 3, 0, .98f);
         }
 
+        // 양쪽 날개에 붙은 같은 금형을 한 번에 그린다. 중심선에서 자라는 민트 띠가
+        // 90도 정렬을 알리지만 상판 가장자리나 탑승 판정은 늘어나지 않는다.
+        internal static void BridgeMarks(ToyMould m)
+        {
+            DockBar(m, 14.53f, 4.73f);
+            DockBar(m, -14.53f, 4.73f);
+        }
+
+        internal static void CoachMark(ToyMould m) => DockBar(m, 0, 5.24f);
+
+        private static void DockBar(ToyMould m, float end, float width)
+        {
+            m.Box(Ink, new Vector3(0, .014f, end), new Vector3(width, .026f, .56f));
+            m.Box(Mint, new Vector3(0, .028f, end), new Vector3(width - .21f, .018f, .35f));
+        }
+
         internal static void Flywheel(ToyMould m)
         {
             m.Ring(Brass, Vector3.down * 4.18f, 5.54f, 4.41f, 1.88f, sides: 48);
