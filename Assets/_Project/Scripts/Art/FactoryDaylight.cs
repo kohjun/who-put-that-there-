@@ -83,8 +83,10 @@ namespace WhoPutThatThere
             // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
             bool night = theme == CourseTheme.Midnight;
             bool factory = theme == CourseTheme.Sky;
-            sun.intensity = night ? .74f : .43f;
-            sun.shadowStrength = .76f;
+            // 큰 흰 면은 직사광과 환경광 양쪽의 영향을 받는다. 따뜻한 상판과 파란 그림자를 분리한다.
+            bool sugar = theme == CourseTheme.Candy;
+            sun.intensity = night ? .79f : sugar ? .465f : factory ? .54f : .52f;
+            sun.shadowStrength = night ? .69f : .72f;
             // 용광로와 만의 반사색은 아래쪽 조명으로만 넣어 상판 식별색과 그림자를 유지한다.
             Color bounce = theme switch
             {
@@ -93,20 +95,20 @@ namespace WhoPutThatThere
                 _ => Read(reflected)
             };
             bool liquid = theme == CourseTheme.Scrap || theme == CourseTheme.Bubble;
-            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, bounce, night || liquid ? .82f : .66f);
-            Color ambient = factory ? new Color32(185, 220, 255, 255) :
-                Color.Lerp(Read(mid), Color.white, .38f);
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .41f : night ? .82f : .39f);
-            Color fill = factory ? new Color32(149, 188, 232, 255) :
-                Color.Lerp(Read(horizon), Read(top), .43f);
-            RenderSettings.ambientEquatorColor = Color.Lerp(Color.black, fill, night ? .92f : .76f);
+            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, bounce, night || liquid ? .85f : .77f);
+            Color ambient = factory ? new Color32(211, 236, 255, 255) :
+                Color.Lerp(Read(mid), Color.white, night ? .31f : .54f);
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .526f : night ? .85f : sugar ? .485f : .51f);
+            Color fill = factory ? new Color32(183, 218, 255, 255) :
+                Color.Lerp(Read(horizon), Read(top), .32f);
+            RenderSettings.ambientEquatorColor = Color.Lerp(Color.black, fill, night ? .94f : .82f);
             // 긴 내리막과 밝은 하늘에서는 원거리까지 다음 발판과 배경이 섞이지 않게 한다.
             bool bright = theme == CourseTheme.Candy || theme == CourseTheme.Scrap ||
                 theme == CourseTheme.Bubble || theme == CourseTheme.Express;
             RenderSettings.fogColor = factory ? new Color32(174, 235, 250, 255) :
                 bright ? Color.Lerp(Read(horizon), Read(top), .18f) : Read(horizon);
-            RenderSettings.fogStartDistance = factory ? 36 : bright ? 72 : 40;
-            RenderSettings.fogEndDistance = factory ? 212 : bright ? 340 : 250;
+            RenderSettings.fogStartDistance = factory ? 46 : bright ? 78 : 49;
+            RenderSettings.fogEndDistance = factory ? 236 : bright ? 350 : 270;
         }
 
         public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)

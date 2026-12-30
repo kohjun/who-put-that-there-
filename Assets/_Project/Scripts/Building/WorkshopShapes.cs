@@ -5,12 +5,13 @@ namespace WhoPutThatThere
     // 메시와 상판의 기준은 모두 회전하기 전 +Z다. 새 조각도 네 가지 공용 재질을 쓴다.
     internal sealed partial class CourseTileMesh
     {
-        private void Incline(CourseTile tile)
+        private void Incline(CourseTile tile, CourseProfile profile)
         {
             float w = tile.Width, d = tile.Depth;
             int first = points.Count;
-            Block(Rim, 0, -.23f, 0, w - .04f, d, .38f, .1f);
+            Block(Rim, 0, -.23f, 0, w - .04f, d - .04f, .38f, .1f);
             Block(Ink, 0, -.61f, 0, w - .26f, d - .1f, .15f, .12f);
+            SkyFrame(w, d, profile, true);
             if (tile.Kind == TileKind.Ramp)
             {
                 Block(Top, 0, 0, 0, w, d, .24f, .13f);

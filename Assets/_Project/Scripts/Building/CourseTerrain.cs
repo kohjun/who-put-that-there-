@@ -138,8 +138,9 @@ namespace WhoPutThatThere
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
         private CourseTheme theme;
-        private readonly Dictionary<(CourseTheme, TileKind, byte), Mesh> meshes = new();
-        private readonly Dictionary<(CourseTheme, int), Material[]> themedPaint = new();
+        private CourseProfile profile;
+        private readonly Dictionary<(CourseTheme, CourseProfile, TileKind, byte), Mesh> meshes = new();
+        private readonly Dictionary<(CourseTheme, CourseProfile, int), Material[]> themedPaint = new();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
         private readonly DeckCoating coating = new DeckCoating();
@@ -185,8 +186,10 @@ namespace WhoPutThatThere
             spinners.Clear();
             machines.Clear();
             traps.Clear();
-            bool reskin = theme != layout.Theme;
+            var next = ProfileFor(layout);
+            bool reskin = theme != layout.Theme || profile != next;
             theme = layout.Theme;
+            profile = next;
             if (reskin) previewValid = null;
             bool changed = activeCount != layout.Tiles.Count;
             for (int i = 0; i < layout.Tiles.Count; i++)
@@ -397,15 +400,36 @@ namespace WhoPutThatThere
             blocked = new[] { bad, bad, bad, bad };
         }
 
+        // 저장 이름이나 슬롯 번호와 무관하게 코스의 높이차와 실제 기계로 조형을 고른다.
+        // 별도 바이트를 보내지 않아도 복사한 맵과 클라이언트의 장식이 같다.
+        internal static CourseProfile ProfileFor(CourseLayout layout)
+        {
+            // 해당 테마에 다른 금형이 있을 때에만 교체한다. 무관한 장식을 놓아도 기존 조각은 유지한다.
+            if (layout.Theme is CourseTheme.Clockwork or CourseTheme.Express or CourseTheme.Midnight)
+                foreach (var tile in layout.Tiles)
+                    if (tile.IsKinetic) return CourseProfile.Transit;
+            if (layout.Tiles.Count < 2) return CourseProfile.Standard;
+            var start = layout.Tiles[0];
+            var end = layout.Tiles[1];
+            int climb = end.Height - start.Height;
+            int high = layout.Theme == CourseTheme.Sky ? 12 : 64;
+            if (climb >= high && layout.Theme is CourseTheme.Sky or CourseTheme.Clockwork) return CourseProfile.Ascent;
+            if (climb <= -high && layout.Theme is CourseTheme.Sky or CourseTheme.Scrap) return CourseProfile.Descent;
+            if (layout.Theme == CourseTheme.Candy &&
+                Math.Max(Math.Abs(start.X - end.X), Math.Abs(start.Z - end.Z)) >= 192) return CourseProfile.Sprint;
+            return CourseProfile.Standard;
+        }
+
         private Mesh MeshFor(CourseTile tile)
         {
             // 로컬 모양이 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
             var style = tile.IsProp ? CourseTheme.Sky : theme;
-            var key = (style, tile.Kind, tile.SizeCode);
+            var trim = tile.IsProp || tile.IsKinetic ? CourseProfile.Standard : profile;
+            var key = (style, trim, tile.Kind, tile.SizeCode);
             if (!meshes.TryGetValue(key, out var mesh))
             {
                 tile.Rotation = tile.X = tile.Z = tile.Height = 0;
-                meshes[key] = mesh = new CourseTileMesh().Make(tile, style);
+                meshes[key] = mesh = new CourseTileMesh().Make(tile, style, trim);
             }
             return mesh;
         }
@@ -414,17 +438,17 @@ namespace WhoPutThatThere
         private Material[] PaletteFor(CourseTile tile)
         {
             var source = BasePalette(tile);
-            return tile.IsProp || tile.IsKinetic ? source : coating.Stamp(theme, source);
+            return tile.IsProp || tile.IsKinetic ? source : coating.Stamp(theme, source, profile);
         }
 
         private Material[] BasePalette(CourseTile tile)
         {
             if (theme == CourseTheme.Sky || tile.IsProp)
                 return tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint];
-            var key = (theme, tile.Tint);
+            var key = (theme, profile, tile.Tint);
             if (themedPaint.TryGetValue(key, out var materials)) return materials;
-            if (!themedPaint.TryGetValue((theme, 0), out var basePaint))
-                themedPaint[(theme, 0)] = basePaint = CreatePalette();
+            if (!themedPaint.TryGetValue((theme, profile, 0), out var basePaint))
+                themedPaint[(theme, profile, 0)] = basePaint = CreatePalette();
             if (tile.Tint == 0) return basePaint;
             // 색상 도구로 칠하는 윗판과 배경 고유의 구조재를 분리한다.
             return themedPaint[key] = new[] { tint[tile.Tint][0], basePaint[1], basePaint[2], basePaint[3] };
@@ -434,15 +458,22 @@ namespace WhoPutThatThere
         {
             var (top, rim, frame, mark) = theme switch
             {
-                CourseTheme.Candy     => (0xFFCE82, 0xF24A80, 0x904237, 0xFFF3DB),
-                CourseTheme.Clockwork => (0xF8CE6A, 0xE38B28, 0x28385C, 0xFFF6CA),
-                CourseTheme.Bubble    => (0x87F6E6, 0xFF6B58, 0x165590, 0xFCFFED),
-                CourseTheme.Midnight  => (0x6563AD, 0xFF55BA, 0x1E2052, 0x52FFF5),
-                CourseTheme.Express   => (0xBDE4F5, 0x2864CF, 0x10284A, 0xFFD044),
-                _                     => (0x90A4AE, 0xCA552E, 0x332B3E, 0xFFCB37)
+                CourseTheme.Candy when profile == CourseProfile.Sprint => (0xFFECCA, 0xCB3F88, 0x5B295A, 0xFFE138),
+                CourseTheme.Candy     => (0xFFD594, 0xEE427C, 0x823F37, 0xFFFAE5),
+                CourseTheme.Clockwork when profile == CourseProfile.Ascent => (0xFFF4CD, 0xE98865, 0x55346B, 0xFFDE62),
+                CourseTheme.Clockwork when profile == CourseProfile.Transit => (0xFFDC90, 0x118E91, 0x133953, 0xFFEA83),
+                CourseTheme.Clockwork => (0xF8D17A, 0xDD831C, 0x293757, 0xFFF5CD),
+                CourseTheme.Bubble    => (0x8AF6E7, 0xFF725F, 0x125789, 0xFEFFF3),
+                CourseTheme.Midnight when profile == CourseProfile.Transit => (0x91BAFA, 0xFF7758, 0x283270, 0xFFE64B),
+                CourseTheme.Midnight  => (0x9A8DDE, 0xF958C9, 0x25245D, 0x65FFEB),
+                CourseTheme.Express when profile == CourseProfile.Transit => (0xDAF5FF, 0xE65245, 0x234273, 0xFFC433),
+                CourseTheme.Express   => (0xC7EDFF, 0x2465D0, 0x193266, 0xFFDA48),
+                CourseTheme.Scrap when profile == CourseProfile.Descent => (0xFEBD72, 0xEA4923, 0x5A263B, 0xFFE854),
+                _                     => (0xB5CDCF, 0xDC662B, 0x383351, 0xFFD43B)
             };
             bool night = theme == CourseTheme.Midnight;
-            var edge = Coat(rim, night);
+            bool furnace = theme == CourseTheme.Scrap && profile == CourseProfile.Descent;
+            var edge = Coat(rim, night || furnace);
             var body = Coat(frame);
             if (theme == CourseTheme.Clockwork || theme == CourseTheme.Scrap)
             {

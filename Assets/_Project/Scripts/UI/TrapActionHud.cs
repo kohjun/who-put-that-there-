@@ -61,7 +61,7 @@ namespace WhoPutThatThere
                 var player = room.Players[target];
                 var kind = player.Pose.Trap;
                 bool pushed = player.Pose.TrapPushed;
-                Panel(Left, top, Width, Height, Paper, 18);
+                ToyUi.Gauge(Left, top, Width, Height, Paper, 18);
                 MatchHud.RunnerDot(40, top + 13, 16, player.Color);
                 ui.Text(66, top + 5, 146, 30, ui.RosterName(target, player.Name), 18, Ink, true);
                 ui.Text(218, top + 5, 114, 30, MapTrapText.Name(kind), 16, Muted, right: true);
@@ -82,7 +82,7 @@ namespace WhoPutThatThere
                 var effect = room.Players[id].Contact;
                 var color = effect.Shove ? Danger : Teal;
                 string action = effect.Shove ? MapTrapText.Shove(effect.Trap) : MapTrapText.Rescue(effect.Trap);
-                Panel(Left, top, Width, Height, Cloud, 18);
+                ToyUi.Gauge(Left, top, Width, Height, Cloud, 18);
                 Action(ui, top + 4, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
                 Action(ui, top + 33, Muted, UiLanguage.T("행동한 사람", "By"), room.Players[effect.Actor].Name);
                 Action(ui, top + 62, Muted, UiLanguage.T("대상", "Target"), room.Players[id].Name);

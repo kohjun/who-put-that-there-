@@ -15,6 +15,12 @@ namespace WhoPutThatThere
         [SerializeField, Range(0, 55)] private float elbowCurl = 34;
         [SerializeField, Range(0, 1.5f)] private float followThrough = 1;
 
+        private static readonly Vector3 EyeOrigin = new Vector3(0, -.0363f, .44814f);
+        private Mesh chosenEyes, shownEyes;
+        private RobotMood expression;
+        private bool checkedVisor, stockVisor;
+        private float shift;
+
         public WindupSkin Skin => skin;
         internal Transform LeftSole => leftSole;
         internal Transform RightSole => rightSole;
@@ -64,7 +70,7 @@ namespace WhoPutThatThere
             rig.Part(bones[1], "Visor", data.visor);
             rig.Part(bones[1], "Mark", data.mark);
             rig.eyes = rig.Part(bones[1], "Eyes", data.eyes[0]);
-            rig.eyes.transform.localPosition = new Vector3(0, -.0363f, .44814f);
+            rig.eyes.transform.localPosition = EyeOrigin;
             rig.hat = rig.Part(bones[1], "Headgear", null);
             rig.patch = rig.Part(bones[0], "Patch", null);
             visual.Configure(motor, bones[1], rig.eyes.transform, bones[2], bones[3], bones[4], bones[5],
@@ -150,9 +156,43 @@ namespace WhoPutThatThere
 
         internal void Dress(byte style)
         {
-            eyes.sharedMesh = WindupWardrobe.Eyes(skin, RoomOutfit.Eyes(style));
+            if (!checkedVisor)
+            {
+                var visor = joints[1].Find("Visor");
+                stockVisor = visor && visor.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh == skin.visor;
+                checkedVisor = true;
+            }
+            chosenEyes = WindupWardrobe.Eyes(skin, RoomOutfit.Eyes(style));
+            eyes.sharedMesh = shownEyes = chosenEyes;
+            expression = RobotMood.Outfit;
+            shift = 0;
+            if (stockVisor) eyes.transform.localPosition = EyeOrigin;
             SetPart(hat, WindupWardrobe.Head(skin, RoomOutfit.Head(style)));
             SetPart(patch, WindupWardrobe.Suit(skin, RoomOutfit.Suit(style)));
+        }
+
+        // 모자나 작업복을 바꾸지 않고 눈만 교체한다. 플레이 중 별도로 바꾼 눈에는 덮어쓰지 않는다.
+        internal bool ShowFace(RobotMood mood, float glance)
+        {
+            if (!stockVisor) return false;
+            if (expression != mood)
+            {
+                if (eyes.sharedMesh != shownEyes)
+                {
+                    stockVisor = false;
+                    return false;
+                }
+                shownEyes = mood == RobotMood.Outfit ? chosenEyes : WindupFace.Get(mood);
+                eyes.sharedMesh = shownEyes;
+                expression = mood;
+            }
+            float offset = mood == RobotMood.Outfit ? .024f * Mathf.Clamp(glance, -1, 1) : 0;
+            if (shift != offset)
+            {
+                shift = offset;
+                eyes.transform.localPosition = EyeOrigin + Vector3.right * shift;
+            }
+            return mood != RobotMood.Outfit;
         }
 
         private static void SetPart(MeshFilter part, Mesh mesh)
@@ -167,11 +207,16 @@ namespace WhoPutThatThere
                 hat.transform.localRotation = Quaternion.Euler(Mathf.Clamp(lag, -10, 10), 0, Mathf.Clamp(lean, -12, 12));
         }
 
-        internal void PreviewHands(in RobotAct pose)
+        internal void PreviewLimbs(in RobotAct pose)
         {
-            joints[7].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
-            joints[8].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
-            joints[10].localRotation = Quaternion.Euler(0, 0, pose.Wrist);
+            for (int i = 0; i < 2; i++)
+            {
+                float knee = Mathf.Max(0, i == 0 ? pose.Step : -pose.Step) * 1.55f;
+                joints[7 + i].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
+                joints[9 + i].localRotation = Quaternion.Euler(0, 0, i == 0 ? pose.LeftWrist : pose.Wrist);
+                joints[11 + i].localRotation = Quaternion.Euler(knee, 0, 0);
+                joints[13 + i].localRotation = Quaternion.Euler(-.35f * knee, 0, 0);
+            }
         }
 
         internal void ResetPose()
@@ -183,6 +228,7 @@ namespace WhoPutThatThere
             }
             joints[3].localRotation = Quaternion.Euler(-8, 0, -13);
             joints[4].localRotation = Quaternion.Euler(-8, 0, 13);
+            ShowFace(RobotMood.Outfit, 0);
             eyes.transform.localScale = Vector3.one;
             hat.transform.localRotation = Quaternion.identity;
         }
@@ -202,7 +248,8 @@ namespace WhoPutThatThere
                 float knee, elbow, boot;
                 if (run)
                 {
-                    knee = kneeLift * Mathf.Max(0, side * flight) + 25 * bend + 28 * load;
+                    knee = kneeLift * Mathf.Max(0, side * flight) + 25 * bend + 28 * load +
+                        1.55f * Mathf.Max(0, side * pose.Step);
                     elbow = 9 + elbowCurl * (pace - side * swing) * .5f + 18 * load;
                     boot = Mathf.Clamp(side * kick - knee * .66f - motion.Grade * 21, -31, 28);
                 }
@@ -228,7 +275,8 @@ namespace WhoPutThatThere
                     boot = Mathf.Lerp(boot, -18f, prepare);
                 }
                 Turn(joints[7 + i], -Mathf.Clamp(elbow + lag + pose.Curl, 0, 82), 0, blend);
-                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag) + (i == 1 ? pose.Wrist : 0), blend);
+                float wrist = i == 0 ? pose.LeftWrist : pose.Wrist;
+                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag) + wrist, blend);
                 Turn(joints[11 + i], Mathf.Clamp(knee - lag * .7f, 0, 79), 0, blend);
                 Turn(joints[13 + i], boot + lag * .58f, -motion.Slip * 11, blend);
             }

@@ -20,13 +20,18 @@ namespace WhoPutThatThere
             if (id <= 3) Helmet(mould, id);
             else if (id <= 5) Expression(mould, id);
             else Jacket(mould, id);
-            var mesh = mould.Finish("WindupPart_" + id);
+            return Extras[id] = Finish(mould, "WindupPart_" + id);
+        }
+
+        internal static Mesh Finish(ToyMould mould, string name)
+        {
+            var mesh = mould.Finish(name);
             // 장치 팔레트 UV를 로봇의 16색 팔레트로 변환한다.
             var uv = mesh.uv;
             for (int i = 0; i < uv.Length; i++) uv[i].x *= .5f;
             mesh.uv = uv;
             mesh.hideFlags = HideFlags.DontSaveInEditor | HideFlags.DontSaveInBuild;
-            return Extras[id] = mesh;
+            return mesh;
         }
 
         private static void Helmet(ToyMould m, int kind)

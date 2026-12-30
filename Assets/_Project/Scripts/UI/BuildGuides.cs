@@ -44,14 +44,14 @@ namespace WhoPutThatThere
             if (build.Lab != null) return;
             if (build.Room.Layout?.IsCustom == true)
             {
-                Box(w / 2 - 246, 97, 492, 36, Paper, 14);
+                ToyUi.Gauge(w / 2 - 246, 97, 492, 36, Paper, 14);
                 string mode = build.SingleLayer ? UiLanguage.T("현재 층만", "Current floor") :
                     float.IsInfinity(build.Ceiling) ? UiLanguage.T("전체 층", "All floors") : UiLanguage.T("위층 숨김", "Overhead off");
                 Text(w / 2 - 246, 97, 130, 36, mode, 16, Teal);
                 Text(w / 2 - 116, 97, 192, 36, UiLanguage.T("H 위층    J 현재 층", "H Above    J Floor"), 16, Ink);
                 Text(w / 2 + 76, 97, 170, 36, $"PgUp PgDn   {build.LayerHeight} m", 16, Ink);
             }
-            Box(24, 97, 302, tracks ? 64 : 36, Paper, 16);
+            ToyUi.Gauge(24, 97, 302, tracks ? 64 : 36, Paper, 16);
             // 글자색을 판독하지 않아도 실제 설치 격자와 이동 범위를 대조할 수 있게 한다.
             Dot(new Vector2(52, 115), 6, Ink);
             Dot(new Vector2(52, 115), 4, Mint);

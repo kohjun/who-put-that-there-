@@ -64,7 +64,7 @@ namespace WhoPutThatThere
         {
             float x = (w - RoomLayout.Width) / 2, y = h / 2 - 333;
             Panel(0, 0, w, h, Shade, 0);
-            Panel(x, y, RoomLayout.Width, 666, Cloud, 22);
+            ToyUi.Window(x, y, RoomLayout.Width, 666);
             x += 36;
             ui.Text(x, y + 10, 226, 52, Title, 32, Ink, true);
             ui.Text(x + 234, y + 10, 350, 52, summary, 20, Teal, true);

@@ -75,6 +75,113 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LaunchAndFinishShareTheirCourseSymbolAndKeepTheViewOpen()
+        {
+            var badges = new List<Vector3[]>();
+            for (int i = 0; i < OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count; i++)
+            {
+                int j = i - OfficialCourses.Count;
+                var map = j < 0 ? OfficialCourses.Create((CourseTheme)(i + 1)) :
+                    j < ChallengeCourses.Count ? ChallengeCourses.Create(j) : KineticCourses.Create(j - ChallengeCourses.Count);
+                var profile = CourseTerrain.ProfileFor(map);
+                map.Name = "My copy";
+                Assert.That(CourseTerrain.ProfileFor(map), Is.EqualTo(profile));
+                var launch = new CourseTileMesh().Make(CourseTile.At(TileKind.Start, 0, 0), map.Theme, profile);
+                var goal = new CourseTileMesh().Make(CourseTile.At(TileKind.Finish, 0, 0), map.Theme, profile);
+                try
+                {
+                    foreach (var mesh in new[] { launch, goal })
+                    {
+                        Assert.That(mesh.vertexCount, Is.LessThan(8000));
+                        Assert.That(mesh.subMeshCount, Is.EqualTo(4));
+                        Assert.That(mesh.bounds.min.y, Is.GreaterThanOrEqualTo(-1.001f));
+                        Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount));
+                        Assert.That(mesh.tangents.Length, Is.EqualTo(mesh.vertexCount));
+                        Assert.That(mesh.triangles.Distinct().Count(), Is.EqualTo(mesh.vertexCount));
+                    }
+                    Assert.That(launch.bounds.max.y, Is.LessThan(.05f));
+                    Assert.That(goal.bounds.max.y, Is.LessThan(7f));
+                    Assert.IsFalse(goal.vertices.Any(p => Mathf.Abs(p.x) < 7.5f && p.y > .05f && p.y < 4.5f));
+                    // 표장 맨 앞의 도안만 비교해 팔레트나 좌우 지지대만 바뀌면 실패하게 한다.
+                    var icon = goal.vertices.Where(p => p.z < -.72f && p.y > 4.5f && Mathf.Abs(p.x) < 1).ToArray();
+                    Assert.That(icon.Length, Is.GreaterThan(10));
+                    Assert.IsFalse(badges.Any(previous => previous.SequenceEqual(icon)), $"{map.Theme} {profile}");
+                    badges.Add(icon);
+                }
+                finally
+                {
+                    Object.Destroy(launch);
+                    Object.Destroy(goal);
+                }
+            }
+        }
+
+        [Test]
+        public void ShuttleRailKeepsTheWheelContactAndClearance()
+        {
+            var train = CourseTile.At(TileKind.Train, 0, 0);
+            var mesh = new CourseTileMesh().Make(train, CourseTheme.Express);
+            try
+            {
+                Assert.AreEqual(4, mesh.subMeshCount);
+                Assert.Less(mesh.vertexCount, 8000);
+                Assert.AreEqual(-7f, mesh.bounds.max.y, .001f);
+                Assert.That(mesh.bounds.min.y, Is.GreaterThanOrEqualTo(-train.Underhang));
+                Assert.That(mesh.bounds.size.x, Is.LessThanOrEqualTo(train.Breadth));
+                Assert.That(mesh.bounds.size.z, Is.EqualTo(train.Length).Within(.001f));
+            }
+            finally { Object.Destroy(mesh); }
+        }
+
+        [Test]
+        public void ReskinningTheSameThemePreservesPaintAndCollisionAndRecoversCachedGeometry()
+        {
+            var root = new GameObject("CourseProfileFixture");
+            var course = root.AddComponent<RaceCourse>();
+            var original = new GameObject("Original");
+            original.transform.SetParent(root.transform, false);
+            course.Configure(original.transform, original.AddComponent<BoxCollider>());
+            using var terrain = new CourseTerrain(course);
+            try
+            {
+                var map = CourseLayout.Empty();
+                map.Theme = CourseTheme.Clockwork;
+                var tile = CourseTile.At(TileKind.Deck, 0, 24, tint: 5);
+                map.Tiles.Add(tile);
+                terrain.Apply(map);
+                var part = root.transform.Find("CourseWorkshop").Cast<Transform>()
+                    .Single(t => t.name == "Tile" && t.localPosition.z == tile.Z);
+                var floor = part.GetComponentInChildren<BoxCollider>();
+                var renderer = part.GetComponent<MeshRenderer>();
+                var filter = part.GetComponent<MeshFilter>();
+                var firstMesh = filter.sharedMesh;
+                var firstInk = renderer.sharedMaterials;
+                var size = floor.size;
+                var goal = map.Tiles[1];
+                map.Tiles[1] = CourseTile.At(TileKind.Finish, goal.X, goal.Z, 96);
+                terrain.Apply(map);
+                Assert.AreEqual(CourseProfile.Ascent, CourseTerrain.ProfileFor(map));
+                Assert.AreNotSame(firstMesh, filter.sharedMesh);
+                Assert.AreNotSame(firstInk[1], renderer.sharedMaterials[1]);
+                Assert.AreEqual(firstInk[0].GetColor("_BaseColor"), renderer.sharedMaterials[0].GetColor("_BaseColor"));
+                Assert.AreSame(floor, part.GetComponentInChildren<BoxCollider>());
+                Assert.AreEqual(size, floor.size);
+                terrain.Preview(tile, false);
+                Assert.AreSame(filter.sharedMesh, root.transform.Find("CourseWorkshop/Preview").GetComponent<MeshFilter>().sharedMesh);
+                map.Tiles[1] = goal;
+                terrain.Apply(map);
+                Assert.AreSame(firstMesh, filter.sharedMesh);
+                Assert.AreSame(firstInk[0], renderer.sharedMaterial);
+            }
+            finally
+            {
+                terrain.Restore();
+                root.SetActive(false);
+                Object.Destroy(root);
+            }
+        }
+
+        [Test]
         public void SwitchingOnlyThemeReplacesPreviewAndPaintButPreservesTheSurface()
         {
             var root = new GameObject("DistrictFixture");

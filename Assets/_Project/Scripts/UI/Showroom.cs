@@ -78,7 +78,7 @@ namespace WhoPutThatThere
             light.shadows = LightShadows.None;
             light.color = new Color32(255, 249, 239, 255);
             light.range = lineup ? 7.5f : 4.4f;
-            light.intensity = lineup ? 5.9f : 2.4f;
+            light.intensity = lineup ? 5.9f : 3.15f;
             light.spotAngle = lineup ? 92f : 76f;
             light.innerSpotAngle = lineup ? 70f : 46f;
         }
@@ -91,6 +91,8 @@ namespace WhoPutThatThere
         private readonly RunnerVisual[] cast = new RunnerVisual[4];
         private readonly int[] paint = new int[4];
         private readonly int[] outfits = new int[4];
+        private float podiumStart;
+        private RoomState lastScene;
         private readonly Camera camera;
         private readonly RenderTexture image;
 
@@ -141,6 +143,9 @@ namespace WhoPutThatThere
         private void Arrange(RoomSession room, Rect bounds, int[] places, int first)
         {
             bool result = places != null;
+            // 시상대에 들어온 때부터 예비 동작과 도약을 보여 준다. 이전 방의 재생 위치를 이어받지 않는다.
+            if (result && room.State != lastScene) podiumStart = Time.unscaledTime;
+            lastScene = room.State;
             int count = result ? Mathf.Min(3, places.Length) : Mathf.Min(4, room.Count - first);
             if (count <= 0) return;
             int n = 0, seen = 0;
@@ -182,8 +187,9 @@ namespace WhoPutThatThere
                 var gesture = room.Gesture(slot, out float age);
                 if (result)
                 {
-                    age = rank == 0 ? Time.unscaledTime
-                        : Mathf.Repeat(Time.unscaledTime + rank * .23f, RoomSession.GestureDuration + .45f);
+                    float elapsed = Time.unscaledTime - podiumStart;
+                    age = rank == 0 ? elapsed
+                        : Mathf.Repeat(Mathf.Max(0, elapsed - rank * .21f), RoomSession.GestureDuration + .45f);
                     gesture = rank == 0 ? RobotGesture.Victory : RobotGesture.Cheer;
                 }
                 // 대기 동작의 시점만 나눈다. 실제 손짓과 순위 연출은 정해진 시계를 따른다.

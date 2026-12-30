@@ -25,11 +25,11 @@ namespace WhoPutThatThere
         internal static Rect Lineup(bool paged) => paged
             ? new Rect(40, 270, 472, 208) : new Rect(40, 226, 472, 252);
 
-        internal static Rect StageName(int column, float stand)
+        internal static Rect StageName(int column, float stand, bool compact = false)
         {
-            float width = Mathf.Max(148, stand - 8);
+            float width = compact ? stand - 8 : Mathf.Max(148, stand - 8);
             float x = Mathf.Clamp(40 + stand * (column + .5f) - width * .5f, 40, 512 - width);
-            return new Rect(x, stand < 148 ? 483 + column % 2 * 23 : 492, width, 23);
+            return new Rect(x, !compact && stand < 148 ? 483 + column % 2 * 23 : 492, width, 23);
         }
 
         internal static Rect Official(int index) =>

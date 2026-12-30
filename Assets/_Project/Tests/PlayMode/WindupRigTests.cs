@@ -134,6 +134,82 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ExpressionMeshesStayOnTheVisorAndAreSharedAcrossAllFiveEyeStyles()
+        {
+            var seen = new System.Collections.Generic.HashSet<Mesh>();
+            foreach (RobotMood mood in System.Enum.GetValues(typeof(RobotMood)))
+            {
+                if (mood == RobotMood.Outfit) continue;
+                var mesh = WindupFace.Get(mood);
+                Assert.IsTrue(seen.Add(mesh));
+                Assert.AreSame(mesh, WindupFace.Get(mood));
+                Assert.That(mesh.triangles.Length / 3, Is.InRange(1, 440));
+                Assert.That(mesh.bounds.min.x, Is.AtLeast(-.27f));
+                Assert.That(mesh.bounds.max.x, Is.AtMost(.27f));
+                Assert.That(mesh.bounds.min.y, Is.AtLeast(-.11f));
+                Assert.That(mesh.bounds.max.y, Is.AtMost(.11f));
+                Assert.That(System.Array.TrueForAll(mesh.uv, uv => uv.x > 0 && uv.x < .75f), Is.True);
+            }
+            Assert.AreEqual(8, seen.Count);
+            var before = runner.CapturePose();
+            model.PreparePreview();
+            var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
+            var paint = eyes.GetComponent<MeshRenderer>().sharedMaterial;
+            int rendererCount = rig.GetComponentsInChildren<Renderer>(true).Length;
+            for (int i = 0; i < RoomOutfit.EyeCount; i++)
+            {
+                model.SetOutfit(RoomOutfit.Encode(7, i, 5));
+                model.PreviewPose(RobotGesture.Victory, .52f);
+                Assert.AreSame(WindupFace.Get(RobotMood.Star), eyes.sharedMesh);
+                Assert.Greater(model.transform.localPosition.y, .97f);
+                model.PreviewPose(RobotGesture.Idle, 0);
+                Assert.AreSame(WindupWardrobe.Eyes(rig.Skin, i), eyes.sharedMesh);
+                Assert.AreSame(paint, eyes.GetComponent<MeshRenderer>().sharedMaterial);
+            }
+            Assert.AreEqual(rendererCount, rig.GetComponentsInChildren<Renderer>(true).Length);
+            Assert.AreEqual(before, runner.CapturePose());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void BubbleShoveAndReleaseRestoreTheSelectedEyesOnBothRunners(bool remote)
+        {
+            var body = runner.GetComponent<CharacterController>();
+            body.enabled = !remote;
+            model.SetOutfit(RoomOutfit.Encode(1, 4, 1));
+            var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
+            var pose = new RunnerPose
+            {
+                Position = new Vec(500, 20, 500), Trap = TileKind.Bubble, TrapTicks = 19
+            };
+            void Check(RobotMood mood)
+            {
+                if (remote) runner.DisplayPose(pose);
+                else runner.RestorePose(pose);
+                var before = runner.CapturePose();
+                model.Animate(Step);
+                var expected = mood == RobotMood.Outfit ? WindupWardrobe.Eyes(rig.Skin, 4) : WindupFace.Get(mood);
+                Assert.AreSame(expected, eyes.sharedMesh);
+                Assert.AreEqual(before, runner.CapturePose());
+                Assert.AreEqual(!remote, body.enabled);
+            }
+            Check(RobotMood.Wide);
+            pose.TrapPushed = true;
+            Check(RobotMood.Squeeze);
+            pose = new RunnerPose { Position = pose.Position, Grounded = true };
+            Check(RobotMood.Outfit);
+        }
+
+        [Test]
+        public void UserReplacedEyesAreNotOverwrittenByTheNextEmote()
+        {
+            var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
+            eyes.sharedMesh = rig.Skin.mark;
+            Assert.IsFalse(rig.ShowFace(RobotMood.Wink, 1));
+            Assert.AreSame(rig.Skin.mark, eyes.sharedMesh);
+        }
+
+        [Test]
         public void AllOutfitsSwapOnlyTheIntendedPartsAndPreserveBothTints()
         {
             var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();

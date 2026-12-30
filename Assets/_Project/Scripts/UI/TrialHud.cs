@@ -116,12 +116,12 @@ namespace WhoPutThatThere
                 lastPercent = progress;
                 percent = progress + "%";
             }
-            Panel(24, 24, 248, 76, Cloud, 21);
+            ToyUi.Gauge(24, 24, 248, 76, Cloud, 21);
             Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Ink);
             Text(24, 64, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Teal);
 
             float x = w / 2 - 190;
-            Panel(x, 24, 380, 76, Paper, 21);
+            ToyUi.Gauge(x, 24, 380, 76, Paper, 21);
             Text(x + 10, 31, 60, 31, UiLanguage.T(TrialText.Start, "Start"), 16, Muted);
             Text(x + 100, 27, 180, 38, percent, 24, Ink);
             Text(x + 310, 31, 60, 31, UiLanguage.T(TrialText.Goal, "Finish"), 16, Muted);
@@ -132,7 +132,7 @@ namespace WhoPutThatThere
             Panel(x + 25 + filled, 67, 18, 18, Ink, 9);
             Panel(x + 28 + filled, 70, 12, 12, Gold, 6);
 
-            Panel(w - 330, 24, 306, 76, Cloud, 21);
+            ToyUi.Gauge(w - 330, 24, 306, 76, Cloud, 21);
             Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Ink, true);
             Text(w - 322, 67, 130, 26, falls, 16, Muted, true);
             Panel(w - 176, 40, 2, 44, Well, 1);
@@ -153,8 +153,9 @@ namespace WhoPutThatThere
             if (finishAt < 0) finishAt = Time.unscaledTime;
             float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .3f);
             float y = h * .44f - 144 + 18 * (1 - t) * (1 - t);
-            Panel(24, y, 400, 288, Cloud, 22);
-            Text(44, y + 18, 360, 36, improved ? UiLanguage.T("이번 연습 신기록!", "New session best!") :
+            ToyUi.Gauge(24, y, 400, 288, Cloud, 22);
+            ToyMarks.Trophy(new Rect(50, y + 15, 42, 42));
+            Text(96, y + 18, 256, 36, improved ? UiLanguage.T("이번 연습 신기록!", "New session best!") :
                 UiLanguage.T(TrialText.Finish, "Finish!"), 24, improved ? Honey : Teal);
             Text(44, y + 56, 360, 68, time, 48, Ink);
             Text(44, y + 126, 232, 34, best, 18, Muted);
@@ -165,7 +166,7 @@ namespace WhoPutThatThere
 
         private void Banner(float x, float y, float width, string message, bool action = false)
         {
-            Panel(x - width / 2, y, width, 44, action ? Gold : Paper, 12);
+            ToyUi.Gauge(x - width / 2, y, width, 44, action ? Gold : Paper, 12);
             Text(x - width / 2, y, width, 44, message, 18, Ink);
         }
 

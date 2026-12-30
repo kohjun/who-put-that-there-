@@ -6,7 +6,7 @@ namespace WhoPutThatThere
     // 규격과 무관하게 가장자리까지 걸을 수 있다. 상판에는 얇은 무늬만 두고 솟은 부품은 아래로 내린다.
     internal sealed partial class CourseTileMesh
     {
-        private void DistrictFloor(CourseTile tile, CourseTheme theme)
+        private void DistrictFloor(CourseTile tile, CourseTheme theme, CourseProfile profile)
         {
             float w = tile.Breadth, d = tile.Length;
             bool stairs = tile.Kind == TileKind.Stairs;
@@ -33,44 +33,19 @@ namespace WhoPutThatThere
                 Mould(edge, w, d, -.023f, .177f, .105f);
                 Mould(Top, w - gap * 2, d - gap * 2, 0, .11f, Mathf.Min(.51f, cut + .08f));
             }
-            switch (theme)
-            {
-                case CourseTheme.Candy:
-                    Block(Ink, 0, -.2f, 0, w - .26f, d - .26f, .18f, .16f);
-                    Block(Mark, 0, -.38f, 0, w - .18f, d - .18f, .23f, .16f);
-                    Block(Rim, 0, -.61f, 0, w - .24f, d - .24f, .12f, .13f);
-                    Block(Top, 0, -.73f, 0, w - .07f, d - .07f, .25f, .18f);
-                    break;
-                case CourseTheme.Clockwork:
-                    Block(Ink, 0, -.2f, 0, w - .42f, d - .42f, .72f, .22f);
-                    Block(Rim, 0, -.92f, 0, w - .3f, d - .3f, .072f, .23f);
-                    break;
-                case CourseTheme.Bubble:
-                    Block(Ink, 0, -.2f, 0, w - .58f, d - .58f, .65f, .31f);
-                    Block(Top, 0, -.85f, 0, w - .7f, d - .7f, .13f, .27f);
-                    break;
-                case CourseTheme.Midnight:
-                    Block(Rim, 0, -.2f, 0, w - .025f, d - .025f, .07f, .06f);
-                    Block(Ink, 0, -.27f, 0, w - .28f, d - .28f, .56f, .08f);
-                    Block(Top, 0, -.83f, 0, w - .39f, d - .39f, .155f, .065f);
-                    break;
-                case CourseTheme.Express:
-                    Block(Rim, 0, -.2f, 0, w - .13f, d - .13f, .45f, .15f);
-                    Block(Mark, 0, -.65f, 0, w - .16f, d - .16f, .054f, .13f);
-                    Block(Ink, 0, -.704f, 0, w - .54f, d - .54f, .169f, .13f);
-                    break;
-                case CourseTheme.Scrap:
-                    Block(Ink, 0, -.2f, 0, w - .42f, d - .42f, .14f, .12f);
-                    Block(Rim, 0, -.873f, 0, w - .065f, d - .065f, .116f, .065f);
-                    break;
-            }
-
+            Chassis(theme, profile, w, d);
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 Facade(theme, forward * sign, d, w);
                 Facade(theme, right * sign, w, d);
             }
-            if (!stairs && !tile.IsGate) DeckPrint(theme, tile.Kind, w, d);
+            if (!stairs)
+            {
+                // 금형 인쇄의 큰 시계가 경사로마다 겹치지 않도록 입체 시계는 광장과 착지점에만 둔다.
+                bool dial = theme == CourseTheme.Clockwork && tile.Kind != TileKind.Plaza && tile.Kind != TileKind.Step;
+                if (!tile.IsGate && !dial) DeckInsignia(theme, tile.Kind, w, d);
+                DistrictTrim(tile, theme, profile);
+            }
             if (tile.Kind == TileKind.Step && w >= 3 && d >= 3)
             {
                 // 어느 쪽에서 접근해도 착지 가능한 모서리를 읽을 수 있는 네 개의 꺾쇠.
@@ -133,10 +108,10 @@ namespace WhoPutThatThere
             }
             if (tile.Kind == TileKind.Piston) Piston();
             if (tile.Kind == TileKind.Truss) Truss(tile, true);
-            if (tile.Kind == TileKind.Finish) Arch();
+            if (tile.Kind == TileKind.Finish) Arch(theme, profile);
             if (tile.Kind == TileKind.Start)
             {
-                Stripe(Ink, 0, 2.5f, w - .8f, .3f);
+                Stripe(Ink, 0, 2.5f, 8.48f, .3f);
                 for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j)
                     Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, 1.42f, .16f);
@@ -167,20 +142,20 @@ namespace WhoPutThatThere
             var normal = Cross(u, v) * thickness;
             int center = points.Count;
             points.Add(origin);
-            Vector3 last = origin + u * radius;
-            for (int i = 1; i <= count; i++)
+            // 윗면은 한 바퀴의 정점만 공유한다. 측면은 따로 두어 톱니의 날을 살린다.
+            for (int i = 0; i < count; ++i)
             {
                 float a = i * (Mathf.PI * 2 / count);
                 float r = gear && i % 4 >= 2 ? radius * .76f : radius;
-                var next = origin + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * r;
-                int index = points.Count;
-                points.Add(last);
-                points.Add(next);
+                points.Add(origin + (u * Mathf.Cos(a) + v * Mathf.Sin(a)) * r);
+            }
+            for (int i = 0; i < count; ++i)
+            {
+                int a = center + 1 + i, b = center + 1 + (i + 1) % count;
                 faces[paint].Add(center);
-                faces[paint].Add(index);
-                faces[paint].Add(index + 1);
-                if (thickness > 0) Quad(paint, last, last - normal, next - normal, next);
-                last = next;
+                faces[paint].Add(a);
+                faces[paint].Add(b);
+                if (thickness > 0) Quad(paint, points[a], points[a] - normal, points[b] - normal, points[b]);
             }
         }
 
@@ -188,7 +163,7 @@ namespace WhoPutThatThere
         {
             var x = Cross(up, n);
             Vector3 edge = n * (depth * .5f);
-            int bays = Mathf.Clamp(Mathf.RoundToInt((width - .42f) / 1.4f), 1, 8);
+            int bays = Mathf.Clamp(Mathf.RoundToInt((width - .42f) / 1.4f), 1, theme == CourseTheme.Clockwork ? 6 : 8);
             float pitch = (width - .42f) / bays;
             switch (theme)
             {
@@ -286,7 +261,7 @@ namespace WhoPutThatThere
             }
         }
 
-        private void DeckPrint(CourseTheme theme, TileKind kind, float w, float d)
+        private void DeckInsignia(CourseTheme theme, TileKind kind, float w, float d)
         {
             var center = up * .018f;
             float r = Mathf.Min(w, d) * (kind == TileKind.Step ? .23f : kind == TileKind.Plaza ? .16f : .26f);

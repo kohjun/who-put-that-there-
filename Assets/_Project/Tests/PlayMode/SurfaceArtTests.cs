@@ -34,13 +34,23 @@ namespace WhoPutThatThere.Tests
                 Assert.That(panel.tangents.Length, Is.EqualTo(panel.vertexCount));
                 Assert.That(panel.normals.Any(n => n.y > .01f && n.y < .99f), Is.True);
                 Assert.That(paint.sharedMaterial.GetTexture("_BaseMap").name, Is.EqualTo("SkyImprint"));
+                var rail = course.transform.Find("01_Launch/DeckDetails/DispatchLine");
+                Assert.IsTrue(rail);
+                var line = rail.GetComponent<MeshFilter>().sharedMesh;
+                Assert.That(line.vertexCount, Is.InRange(1000, 32000));
+                Assert.That(line.bounds.max.y, Is.GreaterThan(3.7f));
+                Assert.That(line.bounds.min.y, Is.LessThan(-2));
+                Assert.IsEmpty(rail.GetComponentsInChildren<Collider>(true));
+                Assert.That(rail.gameObject.layer, Is.EqualTo(LayerMask.NameToLayer("Ignore Raycast")));
                 Assert.That(deck.GetComponent<BoxCollider>().size, Is.EqualTo(size));
                 motion.Tick(1, true);
                 Assert.That(filter.sharedMesh, Is.SameAs(panel));
+                Assert.IsFalse(rail.gameObject.activeInHierarchy);
                 motion.Tick(2, false, CourseLayout.Empty());
                 Assert.That(filter.sharedMesh, Is.SameAs(oldMesh));
                 Assert.That(paint.sharedMaterial, Is.SameAs(oldColor));
                 motion.Tick(3, false);
+                Assert.IsTrue(rail.gameObject.activeInHierarchy);
                 Assert.That(filter.sharedMesh, Is.SameAs(panel));
                 motion.Restore();
                 CollectionAssert.AreEqual(boxes, course.GetComponentsInChildren<Collider>(true));
@@ -94,6 +104,57 @@ namespace WhoPutThatThere.Tests
                 Object.Destroy(source);
                 Object.Destroy(second);
             }
+        }
+
+        [Test]
+        public void ThirteenCoursesHaveDistinctPaintAndStampedHeight()
+        {
+            // 각 테마의 일반 코스와 같은 테마를 공유하는 도전·기계 코스를 실제 구성에서 읽는다.
+            var samples = new System.Collections.Generic.List<Color32[]>();
+            for (int i = 0; i <= OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count; i++)
+            {
+                int extra = i - OfficialCourses.Count - 1;
+                var map = extra < 0 ? OfficialCourses.Create((CourseTheme)i) :
+                    extra < ChallengeCourses.Count ? ChallengeCourses.Create(extra) :
+                    KineticCourses.Create(extra - ChallengeCourses.Count);
+                var profile = CourseTerrain.ProfileFor(map);
+                var pixels = new Color32[128 * 128];
+                var levels = new System.Collections.Generic.HashSet<byte>();
+                for (int j = 0; j < pixels.Length; j++)
+                {
+                    pixels[j] = DeckPrint.Sample(map.Theme, profile, j & 127, j / 128, out byte height);
+                    levels.Add(height);
+                }
+                Assert.That(levels.Count, Is.GreaterThanOrEqualTo(3), map.Name);
+                Assert.That(pixels.All(c => c.a == 255), Is.True);
+                Assert.That(pixels.Count(c => c.b != c.r), Is.GreaterThan(pixels.Length / 8), map.Name);
+                Assert.IsFalse(samples.Any(old => old.SequenceEqual(pixels)), map.Name);
+                samples.Add(pixels);
+            }
+            Assert.AreEqual(13, samples.Count);
+        }
+
+        [Test]
+        public void ChangingCourseProfileReusesOnlyMatchingPrints()
+        {
+            var source = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            try
+            {
+                using var cache = new DeckCoating();
+                Material Dial(CourseProfile profile) => cache.Stamp(CourseTheme.Clockwork, source, profile);
+                var regular = Dial(CourseProfile.Standard);
+                var lift = Dial(CourseProfile.Ascent);
+                var rotor = Dial(CourseProfile.Transit);
+                Assert.AreSame(regular, Dial(CourseProfile.Standard));
+                foreach (var property in new[] { "_BaseMap", "_BumpMap" })
+                {
+                    Assert.AreNotSame(regular.GetTexture(property), lift.GetTexture(property));
+                    Assert.AreNotSame(lift.GetTexture(property), rotor.GetTexture(property));
+                }
+                Assert.That(source.GetTextureScale("_BaseMap"), Is.EqualTo(Vector2.one));
+                Assert.That(lift.GetTextureScale("_BaseMap").x, Is.LessThan(1));
+            }
+            finally { Object.Destroy(source); }
         }
 
         [Test]

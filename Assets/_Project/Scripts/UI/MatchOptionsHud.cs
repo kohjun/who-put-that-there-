@@ -92,7 +92,7 @@ namespace WhoPutThatThere
         private int Step(float x, float y, string title, int n, int min, int max, int delta,
             bool time = false, bool enabled = true)
         {
-            Panel(x, y, 470, 60, Well, 16);
+            ToyUi.Gauge(x, y, 470, 60, Well, 16);
             ui.Text(x + 19, y, 204, 60, title, 18, enabled ? Ink : Muted, true);
             ui.Text(x + 284, y, 94, 60, !enabled ? Copy.None : time ? Copy.Remaining(n) : n.ToString(),
                 20, enabled ? Ink : Muted, right: true);

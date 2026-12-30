@@ -48,10 +48,7 @@ namespace WhoPutThatThere
             bool active = true, int size = 18, bool sound = true)
         {
             var rect = new Rect(x, y, width, height);
-            bool hover = active && rect.Contains(Event.current.mousePosition);
-            Color fill = ControlFill(color, active, hover, GUIUtility.hotControl != 0);
-            float radius = Mathf.Min(14, height * .28f);
-            Box(x, y, width, height, fill, radius);
+            buttonArt.Button(rect, color, active);
             if (!string.IsNullOrEmpty(text))
                 Text(x, y, width, height, text, size, active ? Ink : Muted);
             // 비활성 도구도 ID를 소비해야 편집 상태가 바뀐 프레임에 탭 클릭이 이웃 버튼으로 넘어가지 않는다.
@@ -83,7 +80,7 @@ namespace WhoPutThatThere
             }
 
             // 1280 × 720 기준의 편집 화면. 좌측 도구함과 상하단 버튼을 월드 클릭에서 제외한다.
-            Box(16, 16, 216, h - 32, Cloud, 22);
+            ToyUi.Gauge(16, 16, 216, h - 32, Cloud, 22);
             Text(28, 19, layout.IsCustom ? 96 : 192, 35, layout.IsCustom ? Copy.Editor : Copy.Lab, 18, Ink,
                 TextAnchor.MiddleLeft);
             if (layout.IsCustom && Chip(128, 21, 94, 29, lab.SnapEnabled ? UiLanguage.T("연결 켬  G", "Snap on  G") : UiLanguage.T("연결 끔  G", "Snap off  G"),
@@ -140,7 +137,7 @@ namespace WhoPutThatThere
             bool overview = Chip(128, 641, 94, 46, UiLanguage.T("전체 보기", "Overview"), Well);
 
             float bar = w - 646;
-            Box(248, 16, w - 264, 70, Cloud, 20);
+            ToyUi.Gauge(248, 16, w - 264, 70, Cloud, 20);
             Text(268, 20, bar - 286, 34, layout.Name, 20, Ink, TextAnchor.MiddleLeft);
             Text(268, 51, bar - 286, 26, Copy.MapSummary(layout, lab.Edits.Dirty), 16, Muted, TextAnchor.MiddleLeft);
             bool create = Chip(bar, 27, 88, 48, UiLanguage.T("새 맵", "New"), Well);
@@ -183,7 +180,7 @@ namespace WhoPutThatThere
             else if (build.SingleLayer && !lab.CurrentLevel.Used && lab.Hint == null && !lab.Transforming)
                 status = UiLanguage.English ? $"No pieces at {lab.Height} m. Place a piece or press [ ] to change floors.    J   All floors" :
                 $"{lab.Height}m는 빈 층입니다. 조각을 놓거나 [ ] 키로 다른 층을 찾아보세요.    J 전체 층";
-            Box(248, h - 100, w - 264, 84, Paper, 20);
+            ToyUi.Gauge(248, h - 100, w - 264, 84, Paper, 20);
             bool invalid = (build.HasTarget && !build.Valid) || (lab.Transforming && lab.Hint != null && !lab.PreviewValid);
             bool notice = Time.unscaledTime < denialUntil;
             Text(268, h - 94, w - 304, 36, notice ? denial : status, 18,
@@ -235,9 +232,7 @@ namespace WhoPutThatThere
             int key = i - lab.FirstTool;
             Rect area = ToolRow(key, lab.TerrainTab);
             bool chosen = lab.Tool == i;
-            bool hover = area.Contains(Event.current.mousePosition);
-            var tint = ControlFill(chosen ? Mint : Paper, true, hover, GUIUtility.hotControl != 0);
-            Box(area.x, area.y, area.width, area.height, tint, 10);
+            buttonArt.Button(area, chosen ? Mint : Paper, row: true);
             float center = area.center.y;
             if (lab.TerrainTab) Box(30, center - 17, 42, 34, Well, 8);
             var tile = new CourseTile { Kind = lab.TileAt(i) };
@@ -260,9 +255,9 @@ namespace WhoPutThatThere
             }
             string name = lab.TerrainTab ? Copy.TileLabel(tile) : BuildText.Names[i];
             // 이름과 단축키를 별도 열에 두어 도구마다 시작 위치가 달라지지 않는다.
-            Text(76, center - 19, 128, 20, name, 16, Ink, TextAnchor.MiddleLeft);
-            Text(205, center - 19, 12, 20, Copy.Keys[key], 14, chosen ? Ink : Muted, TextAnchor.MiddleRight);
-            Text(76, center + 1, 140, 18, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
+            Text(76, center - 18, 128, 19, name, 16, Ink, TextAnchor.MiddleLeft);
+            Text(205, center - 18, 12, 19, Copy.Keys[key], 14, chosen ? Ink : Muted, TextAnchor.MiddleRight);
+            Text(76, center, 140, 18, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
                 14, chosen ? Ink : Muted, TextAnchor.MiddleLeft);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
@@ -354,7 +349,7 @@ namespace WhoPutThatThere
             const float height = 614;
             float x = (w - RoomLayout.Width) * .5f, y = (h - height) * .5f;
             float footer = y + height - 82;
-            Box(x, y, RoomLayout.Width, height, Cloud, 22);
+            ToyUi.Window(x, y, RoomLayout.Width, height);
             bool saving = dialog == Dialog.Save;
             string title = dialog switch
             {
@@ -447,8 +442,7 @@ namespace WhoPutThatThere
             if (saving)
             {
                 const string fieldId = "courseName";
-                if (GUI.GetNameOfFocusedControl() == fieldId) Box(x + 194, y + 66, 828, 46, Teal, 12);
-                Box(x + 196, y + 68, 824, 42, Paper, 10);
+                ToyUi.Field(new Rect(x + 196, y + 68, 824, 42), GUI.GetNameOfFocusedControl() == fieldId);
                 nameField ??= new GUIStyle
                 {
                     font = font, fontSize = 18, richText = false, alignment = TextAnchor.MiddleLeft,

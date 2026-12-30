@@ -7,6 +7,7 @@ namespace WhoPutThatThere
     internal sealed partial class BuildHud
     {
         private readonly BuildController build;
+        private readonly ToyControls buttonArt = new ToyControls();
         private readonly Font font;
         private GUIStyle label;
         private bool english;
@@ -105,17 +106,16 @@ namespace WhoPutThatThere
                 progress = BuildText.Progress(lastDone, lastCount, lastRound);
             }
             if (editing && room.CreditBuild && build.Choosing) return DrawShopHeader(seconds);
-            Box(24, 20, 302, 69, Paper, 19);
+            ToyUi.Gauge(24, 20, 302, 69, Paper, 19);
             Text(24, 23, 302, 34, progress, 20, Ink);
             Text(24, 55, 302, 27, room.IsHost ? BuildText.Host : BuildText.Guest, 16, Muted);
-            Box(w - 321, 20, 108, 64, seconds <= 5 ? Coral : Paper, 19);
+            ToyUi.Gauge(w - 321, 20, 108, 64, seconds <= 5 ? Coral : Paper, 19);
             Text(w - 321, 20, 108, 64, timer, 24, Ink);
             if (!editing) return false;
             if (room.CreditBuild && Chip(w - 321, 97, 297, 43, BuildText.OpenShop, Well) && Application.isFocused)
                 build.ClearPreview();
             var skip = new Rect(w - 201, 20, 177, 64);
-            bool hover = skip.Contains(Event.current.mousePosition);
-            Box(skip.x, skip.y, skip.width, skip.height, ControlFill(room.CreditBuild ? Gold : Well, true, hover, GUIUtility.hotControl != 0), 19);
+            buttonArt.Button(skip, room.CreditBuild ? Gold : Well);
             Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, Ink);
             return GUI.Button(skip, GUIContent.none, GUIStyle.none);
         }
@@ -125,7 +125,7 @@ namespace WhoPutThatThere
             Box(0, 0, w, h, Shade, 0);
             float top = h / 2 - 125;
             float left = (w - RoomLayout.Width) * .5f;
-            Box(left, top - 88, RoomLayout.Width, 462, Cloud, 22);
+            ToyUi.Window(left, top - 88, RoomLayout.Width, 462);
             Text(left + 36, top - 80, RoomLayout.Width - 72, 72, BuildText.Pick, 32, Ink);
             Text(left + 36, top + 302, RoomLayout.Width - 72, 66, BuildText.Tip, 18, Muted);
             int chosen = -1;
@@ -134,10 +134,10 @@ namespace WhoPutThatThere
             {
                 DeviceKind kind = cards[i];
                 var rect = new Rect(left + 36 + i * 332, top, 320, 298);
-                bool hover = rect.Contains(Event.current.mousePosition);
                 float x = rect.x, y = rect.y;
                 bool gap = DeviceShelf.NeedsGap(kind);
-                Box(x, y, 320, 298, ControlFill(Paper, true, hover, GUIUtility.hotControl != 0), 18);
+                buttonArt.Button(rect, Paper);
+                ToyUi.Paint(new Rect(x + 96, y + 12, 128, 128), ShelfColor(kind), 20);
                 Text(x + 12, y + 12, 36, 36, BuildText.Keys[i], 18, Muted);
                 DeviceIcons.Draw(new Rect(x + 96, y + 12, 128, 128), kind);
                 Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Ink);
@@ -150,7 +150,7 @@ namespace WhoPutThatThere
 
         private void DrawStatus(bool editing)
         {
-            Box(w / 2 - 294, 20, 588, 69, Paper, 19);
+            ToyUi.Gauge(w / 2 - 294, 20, 588, 69, Paper, 19);
             if (!editing)
             {
                 string notice = build.Room.BuildPending ? BuildText.Pending :
@@ -171,7 +171,7 @@ namespace WhoPutThatThere
             Text(w / 2 - 223, 55, 508, 27, rejected ? denial : status, 16,
                 rejected || build.HasTarget && !build.Valid ? Danger : Muted);
             float left = (w - RoomLayout.Width) * .5f;
-            Box(left, h - 69, RoomLayout.Width, 49, Paper, 22);
+            ToyUi.Gauge(left, h - 69, RoomLayout.Width, 49, Paper, 22);
             Text(left + 12, h - 69, RoomLayout.Width - 24, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Ink);
         }
 

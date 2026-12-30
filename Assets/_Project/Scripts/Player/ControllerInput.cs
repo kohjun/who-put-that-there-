@@ -72,15 +72,15 @@ namespace WhoPutThatThere
             }
         }
 
+        internal bool IsFocused(Rect rect) => active && rect == focused;
+
         internal bool Visit(Rect rect, bool enabled)
         {
             if (!enabled || Event.current.type != EventType.Repaint) return false;
             // 앞쪽의 이전·감소 버튼이 활성화되어도 포커스가 다른 동작으로 옮겨 가지 않는다.
             if (count == buttons.Length) System.Array.Resize(ref buttons, count * 2);
             buttons[count++] = rect;
-            if (!active || rect != focused) return false;
-            MultiplayerHud.Panel(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6, MultiplayerHud.Ink, 12);
-            return select;
+            return IsFocused(rect) && select;
         }
     }
 }

@@ -24,6 +24,7 @@ namespace WhoPutThatThere
         private Page page;
         private OutfitMenu outfit;
         private OutfitPreview turntable;
+        private readonly ToyControls buttonArt = new ToyControls();
         private readonly MenuFocus focus = new MenuFocus();
         private bool language;
         private int focusCycle;
@@ -176,7 +177,7 @@ namespace WhoPutThatThere
                     return;
                 }
                 // 확인과 설정은 현재 메뉴를 교체한다. 배경과 입력 영역을 하나씩만 유지한다.
-                Panel(0, 0, Width, height, Cloud, 22);
+                ToyUi.Window(0, 0, Width, height);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
                 else DrawConfirm();
@@ -195,9 +196,14 @@ namespace WhoPutThatThere
             if (title)
             {
                 var stage = RoomLayout.TitleStage;
-                if (turntable?.Texture) turntable.Draw(stage, 18);
+                ToyUi.Bezel(stage, 18);
+                if (turntable?.Texture)
+                {
+                    turntable.Draw(stage, 18);
+                    ToyMarks.Skyline(stage);
+                }
                 else WindupBadge.Draw(stage);
-                Text(stage.x, 56, stage.width, 58, UiLanguage.T(TrialText.Title, Copy.Title), 40, Ink);
+                Text(stage.x, 56, stage.width, 58, UiLanguage.T(TrialText.Title, Copy.Title), 44, Ink);
                 Text(stage.x, 114, stage.width, 32, UiLanguage.T(TrialText.Motto, Copy.Motto), 18, Ink);
 
                 // 제목 옆의 첫째 행을 패드와 키보드에서도 먼저 선택한다.
@@ -369,8 +375,8 @@ namespace WhoPutThatThere
         private int Stepper(float y, string caption, string value, bool active)
         {
             const float half = 292;
-            bool less = Control(new Rect(Option, y, half, 46), Well, active);
-            bool more = Control(new Rect(Option + half, y, half, 46), Well, active);
+            bool less = Control(new Rect(Option, y, half, 46), Well, active, -3);
+            bool more = Control(new Rect(Option + half, y, half, 46), Well, active, 3);
             var color = active ? Ink : Muted;
             Text(Option, y, 52, 46, "−", 24, color);
             Text(Option + 58, y, 222, 46, caption, 18, color, true);
@@ -396,7 +402,8 @@ namespace WhoPutThatThere
             var row = RoomLayout.TitleMode(index);
             bool primary = index == 0;
             bool pressed = Control(row, primary ? Gold : Well, true);
-            float x = row.x + 24, width = row.width - 48;
+            ToyMarks.Mode(row, index);
+            float x = row.x + 106, width = row.width - 124;
             Text(x, row.y + (primary ? 12 : 8), width, primary ? 44 : 36, caption, primary ? 32 : 24, Ink, true);
             Text(x, row.y + (primary ? 58 : 44), width, 30, description, primary ? 18 : 16,
                 primary ? Ink : Muted, true);
@@ -410,13 +417,11 @@ namespace WhoPutThatThere
             return pressed;
         }
 
-        // 선택 테두리는 공용 MenuFocus가 그린다. 마우스 반응은 명도만 바꿔 포인터 아래의 위치를 유지한다.
-        private bool Control(Rect rect, Color color, bool active)
+        // 버튼을 누를 때도 클릭 영역과 글자 위치는 유지한다.
+        private bool Control(Rect rect, Color color, bool active, float seam = 0)
         {
             bool selected = focus.Visit(rect, active);
-            bool hover = active && rect.Contains(Event.current.mousePosition);
-            Color fill = ControlFill(color, active, hover, GUIUtility.hotControl != 0);
-            Panel(rect.x, rect.y, rect.width, rect.height, fill, rect.height >= 65 ? 15 : 11);
+            buttonArt.Button(rect, color, active, focus.IsFocused(rect), selected, seam: seam);
             if (!active || (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected)) return false;
             solo.GetComponent<RaceAudio>()?.Select();
             return true;

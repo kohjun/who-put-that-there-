@@ -86,7 +86,7 @@ namespace WhoPutThatThere
             signal?.ResetPose();
         }
         private RobotGesture gesture;
-        private float gestureStart;
+        private float gestureStart, restingTime;
         private float reachUntil, reachTurn;
         private bool pushing;
 
@@ -106,6 +106,12 @@ namespace WhoPutThatThere
 
         internal void Perform(RobotGesture value, float age = 0)
         {
+            // 완주 후 네트워크가 같은 결과를 매 프레임 전달해도 첫 도약을 다시 시작하지 않는다.
+            if (value == RobotGesture.Victory || value == RobotGesture.Defeat)
+            {
+                if (gesture == value) return;
+                age = 0;
+            }
             gesture = value;
             gestureStart = Time.time - age;
         }
@@ -119,15 +125,24 @@ namespace WhoPutThatThere
             float squash = act.Crouch - .007f * breath;
             transform.localPosition = Vector3.up * (.84f * (1 - squash) + act.Lift);
             transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
-            transform.localRotation = Quaternion.Euler(act.Forward, 0, act.Tilt * .32f);
-            head.localRotation = Quaternion.Euler(act.Nodding + breath * 2f, act.Look, act.Tilt);
-            leftLeg.localRotation = rightLeg.localRotation = Quaternion.Euler(-act.Forward, 0, -act.Tilt * .32f);
-            leftArm.localRotation = Quaternion.Euler(-8, 0, -13 - breath * 3f - act.Left);
-            rightArm.localRotation = Quaternion.Euler(-8, 0, 13 + breath * 3f + act.Right);
-            key.localRotation = Quaternion.Euler(0, 0, elapsed * 32f + act.Nodding);
-            eyes.localScale = new Vector3(1, Blink(elapsed) * (1 - act.Face), 1);
-            rig.PreviewHands(act);
+            transform.localRotation = Quaternion.Euler(act.Forward, act.Twist, act.Tilt * .32f);
+            head.localRotation = Quaternion.Euler(act.Nodding + breath * 2f, act.Look - act.Twist, act.Tilt);
+            leftLeg.localRotation = Quaternion.Euler(-act.Forward - Mathf.Max(0, act.Step), 0, -act.Tilt * .32f);
+            rightLeg.localRotation = Quaternion.Euler(-act.Forward - Mathf.Max(0, -act.Step), 0, -act.Tilt * .32f);
+            leftArm.localRotation = Quaternion.Euler(-8 + act.LeftPitch, 0, -13 - breath * 3f - act.Left);
+            rightArm.localRotation = Quaternion.Euler(-8 + act.RightPitch, 0, 13 + breath * 3f + act.Right);
+            key.localRotation = Quaternion.Euler(0, 0, elapsed * 32f + act.Nodding + act.Lift * 260);
+            Express(act.Mood, Blink(elapsed) * (1 - act.Face), act.Glance);
+            rig.PreviewLimbs(act);
             rig.Accessory(-act.Nodding * .42f, breath * 2f - act.Tilt * .5f);
+        }
+
+        private void Express(RobotMood mood, float openness, float glance)
+        {
+            // 짧게 보이는 윙크·별눈을 깜박임이 가리지 않게 한다. 사용자 모델에는 기존 스케일만 적용한다.
+            if (rig && rig.ShowFace(mood, glance))
+                openness = mood == RobotMood.Sad ? .77f : mood == RobotMood.Dizzy ? .84f : 1;
+            eyes.localScale = new Vector3(1, openness, 1);
         }
 
         private static float Blink(float time) =>
@@ -231,13 +246,17 @@ namespace WhoPutThatThere
             var pose = motor.CapturePose();
             // 호스트의 원격 캐릭터는 캡슐과 모델 사이에 보간용 부모가 있다.
             if (transform.parent) pose.Yaw = transform.parent.eulerAngles.y;
+            // 결승선을 공중에서 지난 뒤에도 정지된 표시 모델은 승리 자세를 취한다.
+            // 캡슐이나 호스트가 확정한 결승 위치를 수정하지 않는다.
+            if (gesture == RobotGesture.Victory && pose.Velocity == System.Numerics.Vector3.Zero)
+                pose.Grounded = true;
             bool reset = motion.Step(pose, dt, strideLength);
             if (reset)
             {
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 headPitch = default;
-                footOffset = keyAngle = 0;
+                restingTime = footOffset = keyAngle = 0;
                 reachUntil = 0;
                 ornament = default;
                 if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
@@ -362,10 +381,23 @@ namespace WhoPutThatThere
             float elapsed = time - gestureStart;
             if (elapsed >= RoomSession.GestureDuration && gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
                 gesture = RobotGesture.Idle;
-            var act = stepping && motion.Recovery <= 0 && landing <= 0 && (speed < .45f || gesture == RobotGesture.Wave)
-                ? RobotAct.Sample(gesture, gesture == RobotGesture.Idle ? time + breathPhase : elapsed) : default;
+            bool reaching = time < reachUntil && !motion.Stunned && !motion.Hanging && !motion.Diving && pose.TrapTicks == 0;
+            bool free = stepping && motion.Recovery <= 0 && landing <= 0 && !reaching && pose.TrapTicks == 0;
+            bool still = free && speed < .45f;
+            restingTime = still && gesture == RobotGesture.Idle ? restingTime + dt : 0;
+            // 순간이동과 착지 직후에는 먼저 중립 자세를 복원한 뒤 대기 동작으로 넘어간다.
+            RobotAct act = default;
+            if (pose.TrapTicks > 0 && !motion.Stunned && !motion.Diving && !motion.Hanging)
+                act = RobotAct.Trapped(pose);
+            else if (gesture == RobotGesture.Idle)
+            {
+                if (restingTime > .5f) act = RobotAct.Sample(gesture, restingTime - .5f + breathPhase);
+            }
+            else if (still || free && gesture == RobotGesture.Wave) act = RobotAct.Sample(gesture, elapsed);
             pitch += act.Forward;
             hip -= act.Forward;
+            roll += act.Tilt * .32f;
+            twist += act.Twist;
             squash += act.Crouch;
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
@@ -377,10 +409,15 @@ namespace WhoPutThatThere
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);
             kick += knees.Step(dt, 245, 38);
-            if (time < reachUntil && !motion.Stunned && !motion.Hanging && !motion.Diving && pose.TrapTicks == 0)
+            if (reaching)
             {
                 float age = 1 - (reachUntil - time) * RoomSession.TickRate / TrapInteraction.SignalTicks;
                 float reachWeight = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.18f, .78f, age));
+                // 구조는 양팔을 당겨 접고, 밀기는 손바닥을 펼친 뒤 손목만 짧게 튕긴다.
+                float follow = Mathf.Sin(Mathf.Clamp01((age - .12f) / .69f) * Mathf.PI);
+                act.Curl = (pushing ? 8 : 43) * follow;
+                act.Wrist = (pushing ? 23 : -12) * follow;
+                act.LeftWrist = -act.Wrist;
                 twist = Mathf.Lerp(twist, reachTurn, reachWeight);
                 arm = Mathf.Lerp(arm, pushing ? -100f : -74f, reachWeight);
                 armSwing *= 1 - reachWeight;
@@ -391,10 +428,10 @@ namespace WhoPutThatThere
             Pose(transform, pitch, roll, blend, twist);
             Pose(head, -pitch * .43f + breath * 2f + act.Nodding + headPitch.Step(dt, 330, 17), -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
                 blend, turn * 12f - twist + act.Look);
-            Pose(leftArm, arm + armSwing, -spread - act.Left, blend);
-            Pose(rightArm, arm - armSwing, spread + act.Right, blend);
-            Pose(leftLeg, hip - kick, 0, blend);
-            Pose(rightLeg, hip + kick, 0, blend);
+            Pose(leftArm, arm + armSwing + act.LeftPitch, -spread - act.Left, blend);
+            Pose(rightArm, arm - armSwing + act.RightPitch, spread + act.Right, blend);
+            Pose(leftLeg, hip - kick - Mathf.Max(0, act.Step), 0, blend);
+            Pose(rightLeg, hip + kick - Mathf.Max(0, -act.Step), 0, blend);
             var reach = new Vector3(1, motion.Hanging ? 1.23f : 1, 1);
             leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, reach), blend);
             rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, reach), blend);
@@ -408,7 +445,9 @@ namespace WhoPutThatThere
                     wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
             float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
-            eyes.localScale = new Vector3(1, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f), 1);
+            var mood = RobotAct.Reaction(motion, pose, act.Mood, reaching, pushing);
+            Express(mood, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f),
+                act.Glance + turn * .6f);
 
             float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);

@@ -25,6 +25,7 @@ namespace WhoPutThatThere
         private readonly OutfitPreview preview;
         private readonly System.Random random = new System.Random();
         private byte draft;
+        private readonly ToyControls buttonArt = new ToyControls();
         private readonly MenuFocus focus = new MenuFocus();
         private string id;
         private RobotGesture gesture;
@@ -48,8 +49,8 @@ namespace WhoPutThatThere
         internal bool Draw()
         {
             focus.Begin(0);
-            Panel(0, 0, Width, Height, Cloud, 22);
-            Panel(Inset, Inset, 384, Height - 2 * Inset, Paper, 20);
+            ToyUi.Window(0, 0, Width, Height);
+            ToyUi.Gauge(Inset, Inset, 384, Height - 2 * Inset, Paper, 20);
             Text(Inset, 43, 384, id, 16, Muted);
             if (preview.Texture)
             {
@@ -57,7 +58,9 @@ namespace WhoPutThatThere
                 if (elapsed >= RoomSession.GestureDuration) gesture = RobotGesture.Idle;
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
-                preview.Draw(new Rect(54, 96, 348, 372), 14);
+                var area = new Rect(54, 96, 348, 372);
+                ToyUi.Bezel(area, 14, 2);
+                preview.Draw(area, 14);
                 if (Button(54, 488, 108, T("왼쪽", "Left"), Well)) preview.Turn(-45);
                 if (Button(174, 488, 108, T("정면", "Front"), Well)) preview.Front();
                 if (Button(294, 488, 108, T("오른쪽", "Right"), Well)) preview.Turn(45);
@@ -116,16 +119,8 @@ namespace WhoPutThatThere
         private bool Button(int x, int y, int width, string caption, Color color)
         {
             var rect = new Rect(x, y, width, 50);
-            bool hover = rect.Contains(Event.current.mousePosition);
             bool selected = focus.Visit(rect, true);
-            // 옷의 선택은 안쪽 테두리로도 구분한다. 키보드 포커스는 기존처럼 버튼 바깥에 있다.
-            var fill = ControlFill(color, true, hover, GUIUtility.hotControl != 0);
-            if (color == Mint)
-            {
-                Panel(x, y, width, 50, Teal, 11);
-                Panel(x + 2, y + 2, width - 4, 46, fill, 9);
-            }
-            else Panel(x, y, width, 50, fill, 11);
+            buttonArt.Button(rect, color, true, focus.IsFocused(rect), selected);
             Text(x, y, width, caption, width < 100 ? 16 : 18, Ink);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected) return false;
             practice.GetComponent<RaceAudio>()?.Select();

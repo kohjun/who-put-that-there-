@@ -3,6 +3,8 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
+    internal enum CourseProfile : byte { Standard, Ascent, Descent, Sprint, Transit }
+
     // 같은 모양은 메시를 공유한다. 윗판, 테두리, 기계, 표식의 네 색을 한 렌더러로 묶는다.
     internal sealed partial class CourseTileMesh
     {
@@ -10,7 +12,8 @@ namespace WhoPutThatThere
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
-        public Mesh Make(CourseTile tile, CourseTheme theme = CourseTheme.Sky)
+        public Mesh Make(CourseTile tile, CourseTheme theme = CourseTheme.Sky,
+            CourseProfile profile = CourseProfile.Standard)
         {
             var kind = tile.Kind;
             if (tile.IsKinetic) Guideway(tile);
@@ -19,13 +22,13 @@ namespace WhoPutThatThere
             else if (tile.IsDecoration) Decoration(kind);
             else if (theme != CourseTheme.Sky)
             {
-                DistrictFloor(tile, theme);
+                DistrictFloor(tile, theme, profile);
                 return Finish("Workshop" + theme + kind);
             }
-            else if (tile.IsIncline) Incline(tile);
+            else if (tile.IsIncline) Incline(tile, profile);
             else
             {
-                Flat(tile);
+                Flat(tile, profile);
                 if (kind == TileKind.Truss) Truss(tile);
                 if (kind == TileKind.Piston) Piston();
             }
@@ -80,17 +83,30 @@ namespace WhoPutThatThere
             {
                 Block(Rim, side * 2.85f, -7, 0, .48f, 46, .34f, .08f);
                 Block(Top, side * 2.85f, -7.66f, 0, .69f, 46, .31f, .1f);
+                // 열차 바퀴가 구르는 -7m 접선 아래에만 침목 볼트와 대각 브레이스를 넣는다.
+                for (int tie = -11; tie <= 11; ++tie)
+                {
+                    var bolt = new Vector3(side * 3.432f, -7.25f, tie * 2);
+                    Disc(Top, bolt, Vector3.right, Vector3.back, .144f, 6, .075f);
+                    Disc(Ink, bolt + Vector3.up * .006f, Vector3.right, Vector3.back, .064f, 6);
+                    if (tie == 11) break;
+                    var beam = new Vector3(side * 2.96f, -7.5f, tie * 2 + 1);
+                    Rail(tie % 2 == 0 ? Rim : Mark, beam,
+                        new Vector3(0, tie % 2 == 0 ? .204f : -.204f, .987f), Vector3.up * .069f, .19f);
+                }
             }
         }
 
-        private void Flat(CourseTile tile)
+        private void Flat(CourseTile tile, CourseProfile profile)
         {
             var kind = tile.Kind;
             float w = tile.Width, d = tile.Depth;
-            Mould(Top, w, d, 0, .54f, .255f);
-            Mould(Rim, w - .08f, d - .08f, -.54f, .24f, .24f);
-            Block(Ink, 0, -.78f, 0, w - .4f, d - .4f, .24f, .22f);
-            if (kind == TileKind.Finish) Arch();
+            Mould(Top, w - .076f, d - .076f, 0, .54f, .255f);
+            Mould(Rim, w, d, -.526f, .254f, .24f);
+            Block(Ink, 0, -.78f, 0, w - .4f, d - .4f, .205f, .22f);
+            SkyFrame(w, d, profile);
+            DistrictTrim(tile, CourseTheme.Sky, profile);
+            if (kind == TileKind.Finish) Arch(CourseTheme.Sky, profile);
             else
             {
                 float size = tile.Width == 2 ? .65f : 1;
@@ -120,7 +136,7 @@ namespace WhoPutThatThere
             return mesh;
         }
 
-        private void Arch()
+        private void Arch(CourseTheme theme, CourseProfile profile)
         {
             for (int i = 0; i < 16; i++)
             {
@@ -138,6 +154,7 @@ namespace WhoPutThatThere
                 Chevron(side * 3.6f, -4, 1);
             }
             Block(Rim, 0, 5.8f, 0, 16, .82f, 1.18f, .14f);
+            FinishCrest(theme, profile);
             for (int i = -5; i <= 5; ++i)
                 Block(i % 2 == 0 ? Mark : Ink, i * 1.36f, 5.34f, -.43f, 1.1f, .2f, .4f, .04f);
         }

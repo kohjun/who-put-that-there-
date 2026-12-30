@@ -257,6 +257,21 @@ namespace WhoPutThatThere.Tests
                     t.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
                     lens.fieldOfView = 59;
                     Save($"{40+i:D2}_Course");
+                    if (i == 0 || i == 2)
+                    {
+                        // F6·F7에 연결된 실제 주자의 동작을 해당 시점으로 재생한다.
+                        // 메뉴용 모델을 올리지 않고 주행 중인 주자의 앞에서 촬영한다.
+                        var actor = trial.Runner.GetComponentInChildren<RunnerVisual>();
+                        Assert.IsTrue(actor);
+                        actor.Perform(i == 0 ? RobotGesture.Wave : RobotGesture.Cheer, i == 0 ? .58f : .41f);
+                        actor.Animate(.1f);
+                        var feet = trial.Runner.transform;
+                        var aim = feet.position + Vector3.up * 1.01f;
+                        var offset = feet.forward * 3.37f + feet.right * (i == 0 ? .14f : -.48f) + Vector3.up * .39f;
+                        t.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset));
+                        lens.fieldOfView = 47;
+                        Save(i == 0 ? "14_Wave" : "15_Cheer");
+                    }
                 }
                 finally
                 {

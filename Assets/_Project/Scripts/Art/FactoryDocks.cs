@@ -5,13 +5,13 @@ using UnityEngine.Rendering;
 namespace WhoPutThatThere
 {
     // 판정용 맵은 읽기만 한다. 공장 외곽과 코스 표식에는 Collider, Rigidbody, 독립 Update가 없다.
-    internal sealed class FactoryDocks : System.IDisposable
+    internal sealed partial class FactoryDocks : System.IDisposable
     {
         private const int Ink = 0, Blue = 1, Mint = 2, Gold = 3, Orange = 4, Ivory = 5, Ice = 6, Aqua = 7;
         // GameObject.layer는 비트마스크가 아니라 레이어 인덱스를 받는다.
         private static readonly int SceneryLayer = LayerMask.NameToLayer("Ignore Raycast");
         private readonly Transform port, trim;
-        private readonly Mesh hull, markings;
+        private readonly Mesh hull, markings, dispatch;
         private readonly Texture2D palette;
         private readonly Material enamel, atlas;
         private readonly List<(Transform node, Vector3 rest)> islands = new List<(Transform, Vector3)>();
@@ -53,6 +53,8 @@ namespace WhoPutThatThere
             port = Node(horizon, "Harbour");
             markings = MakeTrim(launch.parent);
             trim = Draw(launch, "DeckDetails", markings);
+            dispatch = DispatchLine(launch.parent);
+            if (dispatch) Draw(trim, "DispatchLine", dispatch);
             Dock(23, -5, 19, 32, .87f);
             Dock(-36, -4, 43, -26, 1.03f);
             Dock(34, -3, 69, 28, 1.14f);
@@ -146,6 +148,7 @@ namespace WhoPutThatThere
             if (trim) Object.Destroy(trim.gameObject);
             Object.Destroy(hull);
             Object.Destroy(markings);
+            if (dispatch) Object.Destroy(dispatch);
             Object.Destroy(palette);
             Object.Destroy(enamel);
             Object.Destroy(atlas);

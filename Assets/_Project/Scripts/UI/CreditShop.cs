@@ -55,6 +55,7 @@ namespace WhoPutThatThere
 
         private void DrawWallet(float x, float y)
         {
+            ToyMarks.Coin(x - 21, y + 15, 13);
             Text(x, y, 190, 30, Balance(), 18, Ink, TextAnchor.MiddleLeft);
             if (lastPreview != previewPrice)
             {
@@ -68,7 +69,7 @@ namespace WhoPutThatThere
             // 장치별 작은 잔액 막대 대신 지갑에서 현재 수량과 설치할 때 쓰는 수량을 함께 보여 준다.
             float pitch = 350f / allowance;
             for (int i = 0; i < allowance; ++i)
-                Box(x + i * pitch, y + 38, pitch - 6, 10,
+                ToyUi.Gauge(x + i * pitch, y + 38, pitch - 6, 11,
                     i >= credits ? Well : i < credits - previewPrice ? Mint : Gold, 5);
         }
 
@@ -79,7 +80,8 @@ namespace WhoPutThatThere
             Text(x + 36, y + 10, 250, 42, BuildText.Shop, 32, Ink, TextAnchor.MiddleLeft);
             Text(x + 36, y + 52, 250, 26, progress, 16, Muted, TextAnchor.MiddleLeft);
             DrawWallet(x + 315, y + 20);
-            Text(x + 687, y + 21, 137, 52, timer, 24, seconds <= 5 ? Danger : Ink, TextAnchor.MiddleRight);
+            ToyMarks.Timer(new Rect(x + 689, y + 27, 39, 39));
+            Text(x + 730, y + 21, 94, 52, timer, 24, seconds <= 5 ? Danger : Ink, TextAnchor.MiddleRight);
             var done = layout.Done;
             return Chip(done.x, done.y, done.width, done.height, BuildText.Done, Gold, true, 20);
         }
@@ -88,7 +90,7 @@ namespace WhoPutThatThere
         {
             var layout = new ShopLayout(w, h);
             Box(0, 0, w, h, Shade, 0);
-            Box(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height, Cloud, 22);
+            ToyUi.Window(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height);
             var shelf = build.Shelf;
             // 카테고리 변경과 페이지 이동의 소리는 단축키와 같은 BuildController에서 한 번만 낸다.
             bool Action(Rect r, string name, bool selected = false, bool active = true) =>
@@ -131,6 +133,14 @@ namespace WhoPutThatThere
             return choice;
         }
 
+        // 이동, 바닥, 공격 장치를 아이콘 배경색으로도 구분한다.
+        private static Color ShelfColor(DeviceKind kind) => DeviceShelf.GroupOf(kind) switch
+        {
+            ShopGroup.Travel => new Color32(201, 255, 240, 255),
+            ShopGroup.Floor => new Color32(229, 224, 255, 255),
+            _ => new Color32(255, 225, 211, 255)
+        };
+
         private bool DrawProduct(Rect rect, int slot, DeviceKind kind)
         {
             int price = RoomSession.DeviceCost(kind);
@@ -138,14 +148,17 @@ namespace WhoPutThatThere
             bool hover = rect.Contains(Event.current.mousePosition);
             if (hover) previewPrice = price;
             float x = rect.x, y = rect.y;
-            Box(x, y, rect.width, rect.height, ControlFill(Paper, enabled, hover, GUIUtility.hotControl != 0), 16);
-            DeviceIcons.Draw(new Rect(x + 15, y + 6, 80, 80), kind, enabled);
+            buttonArt.Button(rect, Paper, enabled);
+            var icon = new Rect(x + 15, y + 10, 72, 72);
+            ToyUi.Paint(icon, enabled ? ShelfColor(kind) : Cloud, 14);
+            DeviceIcons.Draw(icon, kind, enabled);
             Text(x + 106, y + 14, 166, 31, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
             Text(x + 276, y + 14, 26, 31, BuildText.ShopKeys[slot], 16, Muted, TextAnchor.MiddleRight);
             priceTags[(int)kind] ??= english ? $"{price} coins" : $"{price}코인";
-            Text(x + 106, y + 47, 70, 27, priceTags[(int)kind], 18, enabled ? Teal : Danger, TextAnchor.MiddleLeft);
-            Text(x + 184, y + 47, 120, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 16, Muted);
-            Text(x + 12, y + 86, 296, 44, BuildText.Descriptions[(int)kind], 16, enabled ? Ink : Muted);
+            ToyMarks.Coin(x + 110, y + 60, 10);
+            Text(x + 124, y + 47, 68, 27, priceTags[(int)kind], 18, enabled ? Teal : Danger, TextAnchor.MiddleLeft);
+            Text(x + 195, y + 47, 109, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 16, Muted);
+            Text(x + 12, y + 82, 296, 44, BuildText.Descriptions[(int)kind], 16, enabled ? Ink : Muted);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
             if (!enabled) ShowNotice(BuildText.TooExpensive);
             return enabled;

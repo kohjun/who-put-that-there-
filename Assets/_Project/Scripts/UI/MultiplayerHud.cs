@@ -48,7 +48,9 @@ namespace WhoPutThatThere
         private MatchHud match;
         private Showroom stage;
         private int first;
+        private readonly bool[] compactLabels = new bool[RoomSession.Capacity];
         private readonly TrapActionHud trapAction = new TrapActionHud();
+        private readonly ToyControls buttonArt = new ToyControls();
         private readonly MenuFocus focus = new MenuFocus();
         private bool english;
 
@@ -237,7 +239,7 @@ namespace WhoPutThatThere
                 GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
                 try
                 {
-                    Panel(0, 0, width, height, Cloud, 22);
+                    ToyUi.Window(0, 0, width, height);
                     if (coursePicker != null) DrawCoursePicker(room);
                     else if (lobby && options != null)
                     {
@@ -281,6 +283,7 @@ namespace WhoPutThatThere
         private void DrawMenu()
         {
             var preview = RoomLayout.Robot;
+            ToyUi.Bezel(preview, 16);
             if (robot?.Texture) robot.Draw(preview, 16);
             else
             {
@@ -328,10 +331,16 @@ namespace WhoPutThatThere
                     colorIndex = i;
                     game.GetComponent<RaceAudio>()?.Select();
                 }
-                Panel(cell.x, 282, 44, 44, Paper, 12);
                 bool over = cell.Contains(Event.current.mousePosition);
+                bool chosen = i == colorIndex;
+                if (focus.IsFocused(cell)) Panel(cell.x, 282, 44, 44, Gold, 15);
+                Panel(cell.x + 2, 284, 40, 40, chosen || over ? Ink : ToyUi.Edge, 20);
                 Panel(cell.x + 4, 286, 36, 36, ControlFill(RunnerColors.Get(i), true, over, GUIUtility.hotControl != 0), 18);
-                if (i == colorIndex) Panel(cell.x + 16, 298, 12, 12, Ink, 6);
+                if (chosen)
+                {
+                    Panel(cell.x + 13, 295, 18, 18, Paper, 9);
+                    Panel(cell.x + 16, 298, 12, 12, Ink, 6);
+                }
             }
 
             bool validPort = int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
@@ -392,8 +401,7 @@ namespace WhoPutThatThere
         private string Field(float x, float width, string id, string value, int maxChars)
         {
             bool focused = GUI.GetNameOfFocusedControl() == id;
-            if (focused) Panel(x - 2, 160, width + 4, 60, Teal, 13);
-            Panel(x, 162, width, 56, Paper, 11);
+            ToyUi.Field(new Rect(x, 162, width, 56), focused);
             field.fontSize = id == "code" ? 18 : 20;
             GUI.SetNextControlName(id);
             return UiLabel.Field(new Rect(x, 162, width, 56), value, maxChars, field);
@@ -424,12 +432,29 @@ namespace WhoPutThatThere
             if (measuredNames[slot] == full) return rosterNames[slot];
             if (Event.current.type != EventType.Repaint) return full;
             measuredNames[slot] = full;
-            label.fontSize = 12;
             measure.text = full;
+            label.fontSize = 16;
+            compactLabels[slot] = label.CalcSize(measure).x <= 110;
+            label.fontSize = 12;
             int count = full.Length;
             while (count > 1 && label.CalcSize(measure).x > 146)
                 measure.text = full.Substring(0, --count) + "…";
             return rosterNames[slot] = measure.text;
+        }
+
+        // 네 이름이 모두 짧으면 한 줄에 맞춘다. 긴 이름이 있는 무대만 두 줄을 사용한다.
+        private bool CompactLineup(RoomSession room)
+        {
+            if (room.Count - first < 4 || Event.current.type != EventType.Repaint) return false;
+            int seen = 0;
+            for (int i = 0; i < room.Players.Length && seen < first + 4; i++)
+            {
+                var player = room.Players[i];
+                if (player == null || seen++ < first) continue;
+                RosterName(i, player.Name);
+                if (!compactLabels[i]) return false;
+            }
+            return true;
         }
 
         private void DrawLobby(RoomSession room)
@@ -480,6 +505,7 @@ namespace WhoPutThatThere
             // 명단은 16석을 유지하고 왼쪽 무대만 네 명씩 전환한다.
             first = Mathf.Min(first, Mathf.Max(0, (room.Count - 1) / 4 * 4));
             var area = RoomLayout.Stage;
+            ToyUi.Bezel(area, 14, 2);
             Panel(area.x, area.y, area.width, area.height, Paper, 14);
             bool paged = room.Count > 4;
             bool wide = room.Count <= 8;
@@ -492,6 +518,7 @@ namespace WhoPutThatThere
             Stage.Draw(room, RoomLayout.Lineup(paged), null, first);
             string stageHint = UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow");
             int filled = 0, nextPage = first;
+            bool compact = CompactLineup(room);
             float stand = 472f / Mathf.Clamp(room.Count - first, 1, 4);
             for (int i = 0; i < room.Players.Length; i++)
             {
@@ -508,14 +535,14 @@ namespace WhoPutThatThere
                 // 4인보다 많을 때 참가자 행 전체를 선택하면 그 로봇이 서 있는 무대로 넘어간다.
                 if (paged)
                 {
-                    if (Button(x, y, seat.width, seat.height, string.Empty, self ? Mint : Paper))
+                    if (Button(x, y, seat.width, seat.height, string.Empty, self ? Mint : Paper, row: true))
                         nextPage = (filled - 1) / 4 * 4;
                 }
-                else if (self) Panel(x, y, seat.width, seat.height, Mint, 9);
+                else Panel(x, y, seat.width, seat.height, self ? Mint : Paper, 9);
                 if (col >= 0 && col < 4)
                 {
                     // 네 명의 최대 길이 닉네임도 최소 12px로 표시한다. 이웃한 두 이름은 높이를 나눈다.
-                    Rect labelArea = RoomLayout.StageName(col, stand);
+                    Rect labelArea = RoomLayout.StageName(col, stand, compact);
                     Text(labelArea.x, labelArea.y, labelArea.width, labelArea.height,
                         labelArea.width >= 210 ? player.Name : displayName, 16, Ink);
                 }
@@ -684,14 +711,14 @@ namespace WhoPutThatThere
             if (!me.Done) match.DrawRecovery(w, h, me);
             if (room.IsLab)
             {
-                Panel(24, 24, 328, 72, Cloud, 20);
+                ToyUi.Gauge(24, 24, 328, 72, Cloud, 20);
                 Text(40, 30, 296, 32, room.Layout.Name, 20, Honey);
                 Text(40, 59, 296, 27, WorkshopText.Testing, 16, Teal);
-                Panel(w / 2 - 335, h - 80, 670, 54, Cloud, 20);
+                ToyUi.Gauge(w / 2 - 335, h - 80, 670, 54, Cloud, 20);
                 Text(w / 2 - 335, h - 80, 670, 54, WorkshopText.TestKeys, 18, Ink);
                 if (me.Done || !game.Captured)
                 {
-                    Panel(w / 2 - 220, 32, 440, 58, Gold, 21);
+                    ToyUi.Gauge(w / 2 - 220, 32, 440, 58, Gold, 21);
                     Text(w / 2 - 220, 32, 440, 58, me.Done ? WorkshopText.Complete : Copy.Resume, 20, Ink);
                 }
                 return;
@@ -707,24 +734,24 @@ namespace WhoPutThatThere
                 lastPlace = me.FinishPlace;
                 result = Copy.Finish(lastPlace);
             }
-            Panel(24, 24, 340, 72, Cloud, 20);
+            ToyUi.Gauge(24, 24, 340, 72, Cloud, 20);
             Panel(42, 45, 30, 30, RunnerColors.Get(me.Color), 15);
             Text(86, 29, 263, 34, me.Name, 20, Ink, true);
             Text(86, 62, 263, 26, MatchText.Practice, 16, Teal, true);
-            Panel(w - 266, 24, 242, 56, Cloud, 19);
+            ToyUi.Gauge(w - 266, 24, 242, 56, Cloud, 19);
             Text(w - 266, 24, 242, 56, runnerInfo, 18, Honey);
             if (lastPlace > 0)
             {
-                Panel(w / 2 - 140, 24, 280, 58, Gold, 24);
+                ToyUi.Gauge(w / 2 - 140, 24, 280, 58, Gold, 24);
                 Text(w / 2 - 140, 24, 280, 58, result, 24, Ink);
                 match.DrawSpectator(w, h, result);
             }
             if (!game.Captured && !me.Done)
             {
-                Panel(w / 2 - 240, 107, 480, 42, Gold, 21);
+                ToyUi.Gauge(w / 2 - 240, 107, 480, 42, Gold, 21);
                 Text(w / 2 - 240, 107, 480, 42, Copy.Resume, 18, Ink);
             }
-            Panel(w / 2 - 306, h - 72, 612, 48, Cloud, 20);
+            ToyUi.Gauge(w / 2 - 306, h - 72, 612, 48, Cloud, 20);
             string controls = me.Done ? room.IsHost ? Copy.HostFinishedControls : Copy.FinishedControls :
                 room.IsHost ? Copy.HostControls : Copy.Controls;
             Text(w / 2 - 306, h - 72, 612, 48, controls, 18, Ink);
@@ -760,14 +787,12 @@ namespace WhoPutThatThere
             }
         }
 
-        internal bool Button(float x, float y, float w, float h, string text, Color color, bool enabled = true)
+        internal bool Button(float x, float y, float w, float h, string text, Color color, bool enabled = true, bool row = false)
         {
             var rect = new Rect(x, y, w, h);
             bool selected = focus.Visit(rect, enabled);
-            bool hover = enabled && rect.Contains(Event.current.mousePosition);
             bool dark = color == Ink;
-            var fill = ControlFill(color, enabled, hover, GUIUtility.hotControl != 0);
-            Panel(x, y, w, h, fill, h >= 50 ? 14 : 9);
+            buttonArt.Button(rect, color, enabled, focus.IsFocused(rect), selected, row);
             Text(x, y, w, h, text, h > 50 ? 20 : 18, !enabled ? Muted : dark ? Paper : Ink);
             // 준비 상태나 코드 유효성이 바뀌어도 뒤따르는 입력란의 IMGUI ID를 보존한다.
             bool previous = GUI.enabled;
