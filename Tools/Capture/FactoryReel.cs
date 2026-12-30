@@ -338,10 +338,15 @@ namespace WhoPutThatThere.Tests
         private IEnumerator Explore()
         {
             using var terrain = new CourseTerrain(course);
-            for (int index = 1; index <= OfficialCourses.Count; ++index)
+            for (int index = 1; index <= OfficialCourses.Count + ChallengeCourses.Count; ++index)
             {
-                var theme = (CourseTheme)index;
-                var route = OfficialCourses.Create(theme);
+                int challenge = index - OfficialCourses.Count - 1;
+                var route = challenge < 0 ? OfficialCourses.Create((CourseTheme)index) : ChallengeCourses.Create(challenge);
+                var theme = route.Theme;
+                string key = challenge switch { 0 => "Spire", 1 => "Foundry", 2 => "Crossfire", _ => theme.ToString() };
+                string id = (index + 3).ToString("D2", CultureInfo.InvariantCulture) + "_" + key;
+                string detail = route.Name + "\t" + (challenge < 0
+                    ? OfficialCourses.EnglishName(theme) : ChallengeCourses.EnglishName(challenge));
                 using var lab = new RoomSession();
                 Assert.That(lab.StartLab(route, out var reason), Is.True, reason);
                 terrain.Apply(lab.Layout);
@@ -358,7 +363,13 @@ namespace WhoPutThatThere.Tests
                     sky.Tick(frame * Step, false, lab.Layout);
                     terrain.Animate(frame * Step);
                     var spawn = course.Spawn.position;
-                    if (theme == CourseTheme.Clockwork)
+                    if (challenge == 0)
+                        View(new Vector3(-69 + 21 * t, 80, -69), new Vector3(30, 47, 22), 56);
+                    else if (challenge == 1)
+                        View(new Vector3(-54 + 17 * t, 111, -10), new Vector3(2, 73, 43 + 17 * t), 58);
+                    else if (challenge == 2)
+                        View(new Vector3(-19 + 13 * t, 35, -17 + 9 * t), new Vector3(0, 0, 36 + 5 * t), 59);
+                    else if (theme == CourseTheme.Clockwork)
                         View(new Vector3(-34 + t * 10, 56, -39),
                             new Vector3(15, 31, 15), 56);
                     else if (theme == CourseTheme.Scrap)
@@ -368,8 +379,18 @@ namespace WhoPutThatThere.Tests
                         View(spawn + new Vector3(-18f + t * 12, 17 - t * 3, 3 + t * 8),
                             spawn + new Vector3(0, 1, 29 + t * 4), 56);
                     yield return null;
-                    Record("Tour", i == 11 ? "0" + (index + 3) + "_" + theme : null,
-                        OfficialCourses.Name(theme) + "\t" + OfficialCourses.EnglishName(theme));
+                    Record("Tour", i == 11 ? id : null, detail);
+                    if (challenge < 0 || i != 17) continue;
+                    // 전경 외에 같은 코스의 도약 지점, 낙차, 레인 선택 지점을 가까이서 담는다.
+                    if (challenge == 0)
+                        View(new Vector3(9, 15, 20), new Vector3(0, 8, 36), 57);
+                    else if (challenge == 1)
+                        View(new Vector3(-11, 104, 0), new Vector3(4, 85, 21), 64);
+                    else
+                        View(new Vector3(-3, 10, 4), new Vector3(1, 1, 31), 64);
+                    still.Save(lens, id + "Run");
+                    info.WriteLine(id + "Run\tTour\t" + detail);
+                    info.Flush();
                 }
             }
         }

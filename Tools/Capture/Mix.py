@@ -27,7 +27,8 @@ def mix(folder, lock, hit, finish):
               (46, "Whoosh", .45), (hit-5, "RotatingHammer", .48), (hit, "Impact", .77),
               (105, "Step2", .36), (109, "Step", .4), (113, "Step4", .36), (117, "Step", .37),
               (finish, "Finish", .66), (finish+8, "Score", .49), (156, "Whoosh", .39),
-              (163, "Spring", .28), (203, "JumpPad", .32), (243, "SpeedPad", .3)]
+              (163, "Spring", .28), (203, "JumpPad", .32), (243, "SpeedPad", .3),
+              (283, "Turntable", .25), (303, "Fall", .25), (323, "Start", .4)]
     args = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(folder / "FactoryReel.mp4")]
     graph = []
     for i, (frame, track, gain) in enumerate(events, 1):
@@ -36,12 +37,12 @@ def mix(folder, lock, hit, finish):
         graph.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
                      f"volume={gain},adelay={round(frame*1000/24)}:all=1[a{i}]")
     graph.append("".join(f"[a{i}]" for i in range(1, len(events)+1))
-                 + f"amix=inputs={len(events)}:normalize=0,atrim=end_sample=566000,"
-                   "afade=t=in:d=0.06,afade=t=out:st=11.03:d=0.76,"
+                 + f"amix=inputs={len(events)}:normalize=0,atrim=end_sample=686000,"
+                   "afade=t=in:d=0.06,afade=t=out:st=13.53:d=0.76,"
                    "alimiter=limit=0.82:level=0:latency=1[out]")
     subprocess.run([*args, "-filter_complex", ";".join(graph), "-map", "0:v:0", "-map", "[out]",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                    str(folder / "WhoPutThatThere027.mp4")], check=True)
+                    str(folder / "WhoPutThatThere028.mp4")], check=True)
 
 
 if __name__ == "__main__":

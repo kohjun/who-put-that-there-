@@ -1,6 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Diagnostics;
+using System.Threading;
 using NUnit.Framework;
 
 namespace WhoPutThatThere.Tests
@@ -33,6 +35,55 @@ namespace WhoPutThatThere.Tests
             Assert.That(CourseWorkshop.TryReadCode("WPTT4-" + Convert.ToBase64String(encoded), out _), Is.False);
             room.SetLabPlaying(true);
             Assert.That(room.Layout.Theme, Is.EqualTo(theme));
+        }
+
+        [TestCase(0, CourseTheme.Clockwork, 96, 5)]
+        [TestCase(1, CourseTheme.Scrap, -96, 3)]
+        [TestCase(2, CourseTheme.Candy, 0, 4)]
+        public void ChallengeSurvivesEditingAndReliableCourseTransfer(int index, CourseTheme theme,
+            int rise, int gates)
+        {
+            var map = ChallengeCourses.Create(index);
+            Assert.That(map.Name, Is.EqualTo(ChallengeCourses.Name(index)));
+            Assert.That(map.Theme, Is.EqualTo(theme));
+            Assert.That(map.Tiles[1].Height - map.Tiles[0].Height, Is.EqualTo(rise));
+            Assert.That(map.Tiles.Count(t => t.Kind == TileKind.Checkpoint), Is.EqualTo(gates));
+            Assert.That(map.Devices.Select(d => d.Kind).Distinct().Count(), Is.AtLeast(7));
+            Assert.That(map.Validate(out string reason), Is.True, reason);
+            var bytes = CourseCodec.Encode(map);
+            Assert.That(bytes[4], Is.EqualTo(5));
+            Assert.That(CourseWorkshop.TryReadCode("WPTT5-" + Convert.ToBase64String(bytes), out var copy), Is.True);
+            using var lab = new RoomSession();
+            Assert.That(lab.StartLab(copy, out reason), Is.True, reason);
+            // 지형 높이 보정 때문에 저장 후 발판의 위치가 달라지지 않아야 한다.
+            Assert.That(CourseCodec.Encode(lab.Layout), Is.EqualTo(bytes));
+
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            host.Host("방장", 0, 0);
+            guest.Join("도전자", 1, host.Port);
+            void Sync(Func<bool> ready)
+            {
+                var time = Stopwatch.StartNew();
+                while (!ready())
+                {
+                    host.Poll(0);
+                    guest.Poll(0);
+                    if (time.ElapsedMilliseconds > 5000) Assert.Fail("대기 시간 초과 " + guest.State);
+                    Thread.Sleep(1);
+                }
+            }
+            Sync(() => guest.State == RoomState.Lobby);
+            Assert.That(host.SelectCourse(map, out reason), Is.True, reason);
+            Sync(() => guest.RaceId == host.RaceId);
+            Assert.That(CourseCodec.Encode(guest.Layout), Is.EqualTo(bytes));
+            guest.ToggleReady();
+            Sync(() => host.CanStart);
+            host.StartMatch();
+            Sync(() => guest.State == RoomState.Building);
+            Assert.That(guest.Devices, Is.EqualTo(host.Devices));
+            Assert.That(guest.Devices.Count, Is.EqualTo(map.Devices.Count));
+            Assert.That(guest.Devices.All(d => d.Owner == -1 && d.Round == 0), Is.True);
         }
 
         [Test]

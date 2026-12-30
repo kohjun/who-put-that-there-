@@ -122,6 +122,146 @@ namespace WhoPutThatThere.Tests
             Assert.That(rendered.vertexCount, Is.EqualTo(4));
         }
 
+        private Mesh Draw(PlacedDevice device, DeviceSpec spec, int tick, int trigger = -1)
+        {
+            mesh ??= new SignalMesh(fixture.transform);
+            mesh.Begin(fixture.transform);
+            new DeviceStrokes(mesh).Device(device, spec, tick, trigger);
+            mesh.Submit();
+            return fixture.GetComponentInChildren<MeshFilter>().sharedMesh;
+        }
+
+        private Vector3 StartOfStroke(Mesh geometry, int index)
+        {
+            var v = geometry.vertices;
+            return fixture.transform.TransformPoint((v[index * 4] + v[index * 4 + 1]) * .5f);
+        }
+
+        [TestCase(DeviceKind.Crusher)]
+        [TestCase(DeviceKind.Laser)]
+        [TestCase(DeviceKind.ElectricFloor)]
+        public void CountdownEndsExactlyAtTheNextActiveTick(DeviceKind kind)
+        {
+            var device = new PlacedDevice { Kind = kind, Rotation = 1 };
+            var spec = DeviceSpec.Default(kind);
+            spec.Delay = .34f;
+            spec.Restore = 1.37f;
+            spec.Width = 2.2f;
+            spec.Depth = 3.6f;
+            int period = DeviceEffects.Ticks(spec.Delay) + DeviceEffects.Ticks(spec.Restore);
+            int first = period - DeviceStrokes.WarningTicks;
+            Draw(device, spec, first - 1);
+            Assert.That(mesh.Count, Is.Zero);
+            var model = Draw(device, spec, first);
+            var start = model.vertices;
+            Assert.That(mesh.Count, Is.Positive);
+            float side = kind == DeviceKind.Laser ? FactoryHazards.LaserHalfWidth : spec.Width * .5f;
+            Assert.That(StartOfStroke(model, 0).z, Is.EqualTo(side).Within(.001f));
+            Draw(device, spec, period - 1);
+            Assert.That(start.SequenceEqual(model.vertices), Is.False);
+            Assert.That(FactoryHazards.Active(spec, period - 1, out _), Is.False);
+            int hints = mesh.Count;
+            Draw(device, spec, period);
+            Assert.That(FactoryHazards.Active(spec, period, out _), Is.True);
+            Assert.That(mesh.Count, Is.Positive.And.Not.EqualTo(hints));
+            Draw(device, spec, first + period * 5);
+            Assert.That(start.SequenceEqual(model.vertices), Is.True, "관전 전환 후에도 같은 위상을 표시한다.");
+        }
+
+        [TestCase(145f)]
+        [TestCase(-145f)]
+        [TestCase(720f)]
+        public void HammerArrowLiesOnTheFutureArcForEitherDirection(float speed)
+        {
+            var d = new PlacedDevice { Kind = DeviceKind.RotatingHammer, Rotation = 3 };
+            var spec = DeviceSpec.Default(d.Kind);
+            spec.AngularSpeed = speed;
+            spec.ArmLength = 4;
+            const int tick = 147;
+            var geometry = Draw(d, spec, tick);
+            int steps = 2;
+            while (steps + 2 <= RoomSession.TickRate / 3 &&
+                (steps + 2) * Mathf.Abs(speed) <= 120 * RoomSession.TickRate) steps += 2;
+            float expected = RotatingHammerLogic.Yaw(270, speed, tick + steps);
+            var tip = StartOfStroke(geometry, steps / 2);
+            var target = SignalMesh.Radial(expected) * spec.ArmLength + Vector3.up * .14f;
+            Assert.That(Vector3.Distance(tip, target), Is.LessThan(.001f));
+        }
+
+        [TestCase(130f)]
+        [TestCase(-130f)]
+        public void SwingTrailStartsAtTheActualBobInBothDirections(float speed)
+        {
+            var d = new PlacedDevice { Kind = DeviceKind.Pendulum, Rotation = 1 };
+            var spec = DeviceSpec.Default(d.Kind);
+            spec.ArmLength = 5;
+            spec.AngularSpeed = speed;
+            const int tick = 14;
+            var geometry = Draw(d, spec, tick);
+            float angle = PendulumLogic.Swing(spec, tick) * Mathf.Deg2Rad;
+            var expected = Vector3.right * (spec.ArmLength * Mathf.Sin(angle)) +
+                Vector3.up * (PendulumLogic.Height + spec.ArmLength * (1 - Mathf.Cos(angle)));
+            Assert.That(Vector3.Distance(StartOfStroke(geometry, 0), expected), Is.LessThan(.001f));
+        }
+
+        [Test]
+        public void HeadOnBeamRetainsAreaWhenLookingDownItsAxis()
+        {
+            mesh = new SignalMesh(fixture.transform);
+            mesh.Begin(fixture.transform);
+            mesh.Stroke(Vector3.zero, fixture.transform.forward * 4, .08f, Color.red);
+            mesh.Submit();
+            var v = fixture.GetComponentInChildren<MeshFilter>().sharedMesh.vertices;
+            Assert.That(Vector3.Cross(v[1] - v[0], v[2] - v[0]).magnitude, Is.GreaterThan(.001f));
+        }
+
+        [Test]
+        public void ReturningPunchChangesToMintButWallStaysRed()
+        {
+            var d = new PlacedDevice { Kind = DeviceKind.Punch };
+            var spec = DeviceSpec.Default(d.Kind);
+            int far = DeviceEffects.Ticks(spec.Travel / spec.Speed);
+            bool Red(Mesh model) => model.colors32.Any(c => c.r > 245 && c.g < 70);
+            Assert.That(Red(Draw(d, spec, far)), Is.True);
+            Assert.That(Red(Draw(d, spec, far + 1)), Is.False);
+            d.Kind = DeviceKind.MovingWall;
+            Assert.That(Red(Draw(d, spec, far + 1)), Is.True);
+        }
+
+        [Test]
+        public void MineWarnsAtFullRadiusWhileItsFuseContracts()
+        {
+            var d = new PlacedDevice { Kind = DeviceKind.Mine };
+            var spec = DeviceSpec.Default(d.Kind);
+            const int trigger = 92;
+            int blast = trigger + DeviceEffects.Ticks(spec.Delay);
+            var early = Draw(d, spec, trigger, trigger);
+            float initial = StartOfStroke(early, 20).z;
+            Draw(d, spec, blast - 1, trigger);
+            Assert.That(StartOfStroke(early, 20).z, Is.LessThan(initial));
+            Assert.That(StartOfStroke(early, 0).z, Is.EqualTo(spec.ArmLength).Within(.001f));
+            Draw(d, spec, blast, trigger);
+            Assert.That(StartOfStroke(early, 0).z, Is.EqualTo(spec.ArmLength).Within(.001f));
+        }
+
+        [Test]
+        public void EveryDeviceFitsTheReservedBudgetAtEachPhase()
+        {
+            mesh = new SignalMesh(fixture.transform);
+            var strokes = new DeviceStrokes(mesh);
+            for (int i = 0; i < DeviceSpec.Count; i++)
+            {
+                var d = new PlacedDevice { Kind = (DeviceKind)i };
+                var spec = DeviceSpec.Default(d.Kind);
+                for (int tick = 0; tick <= RoomSession.TickRate * 4; tick++)
+                {
+                    mesh.Begin(fixture.transform);
+                    strokes.Device(d, spec, tick, 0);
+                    if (mesh.Count > 32) Assert.Fail($"{d.Kind} at {tick} exceeds the quad budget");
+                }
+            }
+        }
+
         [Test]
         public void MineAndFakeFloorReconstructTheirOwnTimeWindows()
         {

@@ -322,6 +322,75 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(DeviceKind.Bumper, .57f)]
+        [TestCase(DeviceKind.Punch, .73f)]
+        [TestCase(DeviceKind.MovingWall, .55f)]
+        public void CornerGapIsSafeButAnActualGlanceHits(DeviceKind kind, float depth)
+        {
+            var hazard = Device(kind);
+            int until = 0;
+            var runner = Standing(1.12f, depth);
+            Assert.That(hazard.Apply(0, 0, ref runner, ref until, true), Is.False);
+            runner = Standing(1f, depth);
+            Assert.That(hazard.Apply(0, 0, ref runner, ref until, true), Is.True);
+        }
+
+        [Test]
+        public void BumperCornerReflectsAtContactEvenWhenBothEndpointsMiss()
+        {
+            var device = new PlacedDevice { Kind = DeviceKind.Bumper };
+            var start = Standing(2, .5f);
+            var end = Standing(-2, .5f);
+            Assert.That(FactoryHazards.TryStrike(device, DeviceSpec.Default(device.Kind), 1, start, ref end,
+                out float time), Is.True);
+            // 0.25m 원호의 접점 (1.1, .5), 바깥쪽 법선 (.8, .6).
+            Assert.That(time, Is.EqualTo(.225f).Within(.00001f));
+            Assert.That(end.Planar.X, Is.EqualTo(9.6f).Within(.0001f));
+            Assert.That(end.Planar.Z, Is.EqualTo(7.2f).Within(.0001f));
+        }
+
+        [TestCase(0, 1f, 0f)]
+        [TestCase(1, 0f, -1f)]
+        [TestCase(2, -1f, 0f)]
+        [TestCase(3, 0f, 1f)]
+        public void BumperEndReflectsSidewaysAndPreservesFasterOutwardLaunch(int rotation, float x, float z)
+        {
+            var hazard = Device(DeviceKind.Bumper, rotation);
+            var outward = new Vector3(x, 0, z);
+            int until = 0;
+            for (int slot = 0; slot < 2; slot++)
+            {
+                var runner = Standing(x, z);
+                runner.Planar = outward * (slot == 0 ? -16 : 20);
+                Assert.That(hazard.Apply(0, slot, ref runner, ref until, true), Is.True);
+                Assert.That(runner.Planar, Is.EqualTo(outward * (slot == 0 ? 16 : 20)));
+                Assert.That(runner.Velocity, Is.EqualTo(runner.Planar + Vector3.UnitY * runner.Vertical));
+            }
+        }
+
+        [Test]
+        public void HeldBumperNeedsSeparationButOtherBumpersAndPlayersCanStillHit()
+        {
+            var first = Device(DeviceKind.Bumper);
+            var second = Device(DeviceKind.Bumper);
+            int until = 0;
+            for (int tick = 0; tick <= 24; ++tick)
+            {
+                var runner = Standing();
+                Assert.That(first.Apply(tick, 0, ref runner, ref until, true), Is.EqualTo(tick == 0));
+            }
+            var other = Standing();
+            Assert.That(first.Apply(24, 1, ref other, ref until, true), Is.True);
+            var combo = Standing();
+            Assert.That(second.Apply(24, 0, ref combo, ref until, true), Is.True);
+            var leaving = Standing(z: .7f);
+            leaving.Velocity = Vector3.UnitZ * 9;
+            Assert.That(first.Apply(25, 0, ref leaving, ref until, true), Is.False);
+            var returning = Standing(z: .5f);
+            returning.Velocity = -Vector3.UnitZ * 9;
+            Assert.That(first.Apply(26, 0, ref returning, ref until, true), Is.True);
+        }
+
         [Test]
         public void BlinkAndGravityAreIndependentOfPersonalContacts()
         {

@@ -18,12 +18,14 @@ namespace WhoPutThatThere
         private readonly float halfX, halfZ;
         private const float FloorTolerance = .15f;
         private readonly int[] nextHit = new int[RoomSession.Capacity];
+        private readonly int[] bumperContactUntil;
         public int TriggerTick { get; set; } = -1;
 
         public DeviceEffects(PlacedDevice placement, DeviceSpec spec)
         {
             this.placement = placement;
             this.spec = spec;
+            if (placement.Kind == DeviceKind.Bumper) bumperContactUntil = new int[RoomSession.Capacity];
             bool turned = (placement.Rotation & 1) != 0;
             halfX = (turned ? spec.Depth : spec.Width) * .5f;
             halfZ = (turned ? spec.Width : spec.Depth) * .5f;
@@ -108,15 +110,25 @@ namespace WhoPutThatThere
             ref int portalUntil, out float hitTime, bool? touchedGround = null)
         {
             hitTime = 0f;
-            if ((uint)slot >= RoomSession.Capacity || tick < nextHit[slot]) return false;
+            if ((uint)slot >= RoomSession.Capacity || (tick < nextHit[slot] && bumperContactUntil == null))
+                return false;
 
             switch (placement.Kind)
             {
+                case DeviceKind.Bumper:
+                    // 같은 범퍼에 끼인 동안은 쿨다운이 지나도 기절을 연장하지 않는다.
+                    // 떨어진 뒤 재진입하거나 다른 범퍼와 접촉하면 기존 재사용 시간 규칙을 쓴다.
+                    var bounce = pose;
+                    if (!FactoryHazards.TryStrike(placement, spec, tick, start, ref bounce, out hitTime)) return false;
+                    bool held = hitTime == 0 && bumperContactUntil[slot] != 0 && tick <= bumperContactUntil[slot];
+                    bumperContactUntil[slot] = tick + 1;
+                    if (held || tick < nextHit[slot]) return false;
+                    pose = bounce;
+                    break;
                 case DeviceKind.Punch:
                 case DeviceKind.Crusher:
                 case DeviceKind.Laser:
                 case DeviceKind.Saw:
-                case DeviceKind.Bumper:
                 case DeviceKind.MovingWall:
                     if (!FactoryHazards.TryStrike(placement, spec, tick, start, ref pose, out hitTime))
                         return false;

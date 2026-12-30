@@ -34,7 +34,17 @@ namespace WhoPutThatThere
                         Vector3.forward * MovingPlatformLogic.Offset(settings, tick);
                     break;
                 case DeviceKind.Crusher:
-                    actuator.localPosition = Vector3.up * (solid ? .34f : 2.8f);
+                    // 작동 직전에 살짝 들어 올려 힘을 모으고 판정 틱에만 바닥으로 내리친다.
+                    float height = .34f;
+                    if (!solid)
+                    {
+                        int pause = DeviceEffects.Ticks(settings.Restore);
+                        int period = pause + DeviceEffects.Ticks(settings.Delay);
+                        float windup = 1 - (period - tick % period) /
+                            (float)Mathf.Min(pause, DeviceStrokes.WarningTicks);
+                        height = 2.8f + .21f * Mathf.SmoothStep(0, 1, windup);
+                    }
+                    actuator.localPosition = Vector3.up * height;
                     break;
                 case DeviceKind.ElectricFloor:
                 case DeviceKind.Laser:

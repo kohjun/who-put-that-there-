@@ -72,7 +72,16 @@ namespace WhoPutThatThere
         {
             int start = vertices.Count;
             if (start >= MaxQuads * 4) return;
-            Vector3 axis = Vector3.Cross(b - a, look).normalized * (width * .5f);
+            Vector3 axis = Vector3.Cross(b - a, look);
+            if (axis.sqrMagnitude < 1e-10f)
+            {
+                // 정면으로 달려오는 광선·포탄은 선분의 투영 길이가 0이다. 끝점을 작은 정사각형으로 남긴다.
+                if ((b - a).sqrMagnitude < 1e-10f) return;
+                a = b - up * (width * .5f);
+                b += up * (width * .5f);
+                axis = right;
+            }
+            axis = axis.normalized * (width * .5f);
             vertices.Add(local.MultiplyPoint3x4(a - axis));
             vertices.Add(local.MultiplyPoint3x4(a + axis));
             vertices.Add(local.MultiplyPoint3x4(b + axis * taper));

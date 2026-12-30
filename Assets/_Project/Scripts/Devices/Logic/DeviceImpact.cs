@@ -40,6 +40,44 @@ namespace WhoPutThatThere
             return d < 0 ? float.PositiveInfinity : c / (-b + (float)Math.Sqrt(d));
         }
 
+        // 상자와 수직 구간의 교집합을 구한 뒤 호출한다. 면에서 들어왔으면 바로 확정하고
+        // 귀퉁이의 빈 공간에서 시작한 경우에만 원호와 이동 선분의 교차 시각을 다시 푼다.
+        public static bool RoundCorners(Vector3 from, Vector3 to, float halfX, float halfZ, float radius,
+            ref float entry, float leave, out Vector3 normal)
+        {
+            float x = halfX - radius, z = halfZ - radius;
+            Vector3 point = Vector3.Lerp(from, to, entry);
+            var center = new Vector3(Math.Clamp(point.X, -x, x), 0, Math.Clamp(point.Z, -z, z));
+            normal = new Vector3(point.X - center.X, 0, point.Z - center.Z);
+            float distance = normal.LengthSquared();
+            if (distance > radius * radius + .000001f)
+            {
+                Vector3 delta = to - from;
+                delta.Y = 0;
+                float advance = Entry(normal, delta, radius);
+                entry += advance;
+                if (entry > leave) return false;
+                normal += delta * advance;
+            }
+            else if (entry == 0)
+            {
+                float dx = Math.Max(0, Math.Abs(to.X) - x);
+                float dz = Math.Max(0, Math.Abs(to.Z) - z);
+                if (dx * dx + dz * dz > radius * radius + .000001f) return false;
+            }
+
+            if (normal.LengthSquared() > .000001f)
+                normal = Vector3.Normalize(normal);
+            else
+            {
+                // 초기 겹침은 가까운 면을 고른다. 정확한 중심에서는 설치 방향이 우선이다.
+                normal = x - Math.Abs(point.X) < z - Math.Abs(point.Z)
+                    ? Vector3.UnitX * (point.X < 0 ? -1 : 1)
+                    : Vector3.UnitZ * (point.Z < 0 ? -1 : 1);
+            }
+            return true;
+        }
+
         public static void Strike(Vector3 direction, in DeviceSpec spec, ref RunnerPose pose)
         {
             pose.Planar += direction * spec.Force;

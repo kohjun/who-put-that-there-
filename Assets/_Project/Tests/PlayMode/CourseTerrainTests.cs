@@ -351,6 +351,89 @@ namespace WhoPutThatThere.Tests
             Assert.That(course.ContainsGoal(runner.Center), Is.True, runner.transform.position.ToString());
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        public void ChallengeCourseCanFinishWithLiveNeutralDevices(int index)
+        {
+            // 활성 씬에 남아 있을 수 있는 원본 코스를 피한다. 지형과 장치를 같은 거리만큼 평행 이동한다.
+            const int offset = -128;
+            var map = ChallengeCourses.Create(index);
+            stage.transform.position = Vector3.zero;
+            for (int i = 0; i < map.Tiles.Count; ++i)
+            {
+                var tile = map.Tiles[i];
+                tile.X += offset;
+                map.Tiles[i] = tile;
+            }
+            for (int i = 0; i < map.Devices.Count; ++i)
+            {
+                var device = map.Devices[i];
+                device.Position.X += offset;
+                if (device.Kind == DeviceKind.TeleportPortal) device.Exit.X += offset;
+                map.Devices[i] = device;
+            }
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(map, out string reason), Is.True, reason);
+            terrain.Apply(room.Layout);
+            room.SetLabPlaying(true);
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            using var race = new NetworkRace(room, course, runner);
+            Physics.SyncTransforms();
+
+            // 목표점과 점프 입력만 지정한다. 낙하, 장치 효과와 결승 판정은 실제 실험실 주행 경로를 쓴다.
+            void Run(float x, float z, float jumpRemaining = 0)
+            {
+                var target = new Vector3(offset + x, 0, z);
+                for (int tick = 0; tick < 1100; ++tick)
+                {
+                    if (room.Players[0].FinishPlace > 0) return;
+                    var delta = target - runner.transform.position;
+                    delta.y = 0;
+                    if (delta.sqrMagnitude < .8f)
+                    {
+                        for (int stop = 0; stop < 8; ++stop) race.Simulate(default, false);
+                        return;
+                    }
+                    bool jump = delta.magnitude < jumpRemaining;
+                    if (jump) jumpRemaining = 0;
+                    race.Simulate(new PlayerCommand(delta.normalized, true, jump, false), false);
+                }
+                Assert.Fail(map.Name + " 도달 실패 " + target + " 현재 " + runner.transform.position);
+            }
+
+            if (index == 0)
+            {
+                // 모퉁이까지 21m 남았을 때 발판 유무와 관계없이 빈틈을 뛰어넘는다.
+                foreach (var tile in map.Tiles)
+                    if (tile.Kind == TileKind.Plaza) Run(tile.X - offset, tile.Z, 21);
+                Run(0, -8, 21);
+            }
+            else if (index == 1)
+            {
+                // 붉은 착지 지점 옆의 민트색 디딤돌을 거친다.
+                int x = 0;
+                for (int row = 0; row < 8; row++)
+                {
+                    int side = row % 4 == 0 || row % 4 == 3 ? 1 : -1;
+                    Run(x + side * 6, row * 28 + 4);
+                    Run(x + side * 6, row * 28 + 25);
+                    x += side * 8;
+                }
+                Run(0, 232);
+            }
+            else
+            {
+                Run(0, 6);
+                Run(21, 6);
+                Run(21, 206);
+                Run(0, 206);
+                Run(0, 220);
+            }
+            Assert.That(room.Players[0].FinishPlace, Is.EqualTo(1), map.Name);
+            Assert.That(room.Players[0].Respawns, Is.Zero);
+        }
+
         [Test]
         public void TowerRunnerClimbsToTwoHundredMetersWithoutTeleporting()
         {

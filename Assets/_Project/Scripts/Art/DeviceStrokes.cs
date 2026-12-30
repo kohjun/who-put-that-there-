@@ -5,7 +5,7 @@ using static WhoPutThatThere.SignalMesh;
 namespace WhoPutThatThere
 {
     // 장치의 작동 궤적과 주자에게 확정된 충격을 분리한다. 빗나간 망치는 별을 만들지 않는다.
-    internal sealed class DeviceStrokes
+    internal sealed partial class DeviceStrokes
     {
         private static readonly Color Cream = new Color32(255, 239, 204, 255);
         private static readonly Color Honey = new Color32(255, 183, 10, 255);
@@ -204,21 +204,11 @@ namespace WhoPutThatThere
                 case DeviceKind.MovingPlatform:
                 case DeviceKind.MovingWall:
                 case DeviceKind.Punch:
-                    float offset = MovingPlatformLogic.Offset(s, tick);
-                    bool returning = offset < MovingPlatformLogic.Offset(s, Mathf.Max(0, tick - 1));
-                    if (d.Kind == DeviceKind.Punch && returning) break;
-                    var push = returning ? -dir : dir;
-                    bool safe = d.Kind == DeviceKind.MovingPlatform;
-                    for (int i = -1; i <= 1; i += 2)
-                    {
-                        var tip = floor + dir * offset + side * i * (.5f * s.Width + .04f);
-                        if (d.Kind == DeviceKind.Punch) tip += up * .7f;
-                        mesh.Stroke(tip, tip - push * .96f, .06f, Fade(safe ? Mint : Honey, .68f), .02f);
-                        if (!safe) Arrow(tip + push * .84f, push, .23f, Red);
-                    }
+                    Slide(d.Kind, s, tick, floor, dir, side);
                     break;
                 case DeviceKind.RotatingHammer:
                     float yaw = RotatingHammerLogic.Yaw(d.Rotation * 90, s.AngularSpeed, tick);
+                    HammerGuide(floor, d.Rotation, s, tick);
                     float trail = Mathf.Clamp(-s.AngularSpeed * .27f, -100, 100);
                     mesh.Arc(pos + up * .85f, s.ArmLength, yaw, trail, .075f, Fade(Honey, .8f));
                     mesh.Arc(pos + up, s.ArmLength + .15f, yaw, trail * .7f, .035f, Fade(Cream, .65f));
@@ -263,18 +253,31 @@ namespace WhoPutThatThere
                         var ball = muzzle + dir * distance;
                         mesh.Stroke(ball, ball - dir * Mathf.Min(distance, 1.8f), .21f, Fade(Honey, .84f), .05f);
                     }
-                    else if (next - tick < 12)
-                        mesh.Arc(muzzle + dir * s.Depth * .55f, (next - tick) * .046f, 0, 360, .055f, Red, 12, true);
+                    else if (next - tick <= WarningTicks)
+                    {
+                        var start = floor + dir * (s.Depth * .5f);
+                        float charge = 1 - (next - tick) / (float)WarningTicks;
+                        Dashes(start, dir, s.Travel - s.Depth * .5f, Honey);
+                        Arrow(start + dir * (s.Travel - s.Depth * .5f) * charge, dir, .21f, Honey);
+                        mesh.Arc(muzzle + dir * s.Depth * .55f, .56f - .36f * charge, 0, 360, .055f, Red, 12, true);
+                    }
                     break;
                 case DeviceKind.Mine:
                     if (elapsed < 0) break;
                     int blast = elapsed - DeviceEffects.Ticks(s.Delay);
                     if (blast < 0)
-                        mesh.Arc(floor, s.ArmLength, 0, 360, .07f, Red, 20);
+                    {
+                        // 바깥선은 실제 폭발 반경, 안쪽 고리는 남은 도화선 시간이다.
+                        float fuse = -blast / (float)DeviceEffects.Ticks(s.Delay);
+                        mesh.Arc(floor, s.ArmLength, 0, 360, .105f, Red, 20);
+                        mesh.Arc(floor + up * .24f, s.ArmLength * (.22f + .62f * fuse),
+                            0, 360, .086f, Honey, 10);
+                    }
                     else if (blast < Mathf.Min(12, DeviceEffects.Ticks(s.Cooldown)))
                     {
                         float age = blast / 12f;
-                        mesh.Arc(floor, s.ArmLength * Mathf.Sqrt(age), 0, 360, .19f, Fade(Honey, 1 - age), 18);
+                        // 충격파의 바깥선은 판정 틱에 즉시 최대 반경에 닿는다.
+                        mesh.Arc(floor, s.ArmLength, 0, 360, .19f * (1 - age), Fade(Honey, 1 - age), 18);
                         Spray(floor, age, 2.5f, 11, Red);
                     }
                     break;
@@ -286,15 +289,7 @@ namespace WhoPutThatThere
                             rotation + i * 120, -Mathf.Sign(s.AngularSpeed) * 49f, .047f, d.Kind == DeviceKind.Saw ? Red : Honey, 4);
                     break;
                 case DeviceKind.Pendulum:
-                    var pivot = pos + up * (PendulumLogic.Height + s.ArmLength);
-                    var previous = pivot;
-                    for (int i = 0; i < 8; i++)
-                    {
-                        float theta = PendulumLogic.Swing(s, Mathf.Max(0, tick - i)) * Mathf.Deg2Rad;
-                        var at = pivot + s.ArmLength * (dir * Mathf.Sin(theta) - up * Mathf.Cos(theta));
-                        if (i > 0) mesh.Stroke(previous, at, .125f, Fade(Honey, 1f - i / 8f));
-                        previous = at;
-                    }
+                    SwingGuide(pos, dir, s, tick);
                     break;
                 case DeviceKind.Crusher:
                 case DeviceKind.BlinkPlatform:
@@ -319,54 +314,6 @@ namespace WhoPutThatThere
                     }
                     if (elapsed >= 0 && elapsed < 14) Spray(floor, elapsed / 14f, 3.15f, 10, Red);
                     break;
-            }
-        }
-
-        private void Timed(DeviceKind kind, in DeviceSpec s, int tick, Vector3 floor, Vector3 dir, Vector3 side)
-        {
-            bool active = FactoryHazards.Active(s, tick, out bool warning);
-            int period = DeviceEffects.Ticks(s.Delay) + DeviceEffects.Ticks(s.Restore);
-            int remaining = period - tick % period;
-            if (kind == DeviceKind.BlinkPlatform)
-            {
-                if (warning || (!active && remaining <= 9))
-                    for (int i = 0; i < 4; i++)
-                        mesh.Arc(floor, s.Width * .44f, i * 90f + 14, 62f, .052f, active ? Red : Mint, 4);
-                return;
-            }
-            if (!active && remaining > 12) return;
-            if (kind == DeviceKind.Laser)
-            {
-                // 열리기 직전에는 바닥에 점선을 긋는다. 실제 광선 높이와 구분한다.
-                if (active) mesh.Spark(floor + dir * s.Travel + up * .41f, .15f, Honey);
-                else
-                    for (int i = 0; i < 8; ++i)
-                        mesh.Stroke(floor + dir * s.Travel * (i / 8f), floor + dir * s.Travel * ((i + .55f) / 8f),
-                            .045f, Red);
-                return;
-            }
-            if (active)
-            {
-                if (kind == DeviceKind.Crusher)
-                {
-                    int age = tick % period;
-                    if (age < 9) Spray(floor, age / 9f, 1.2f, 10, Honey);
-                }
-                else
-                {
-                    var charge = floor + up * .18f;
-                    var kink = dir * (.32f * Mathf.Sin(tick * .81f)) + up * .19f;
-                    Bolt(charge - side * s.Width * .41f, charge + side * s.Width * .41f, kink, Cream);
-                }
-            }
-            else
-            {
-                float distance = s.Width * (.35f + remaining * .019f);
-                for (int i = 0; i < 4; i++)
-                {
-                    var ray = Radial(i * 90f);
-                    Arrow(floor + ray * distance, -ray, .2f, Honey);
-                }
             }
         }
     }

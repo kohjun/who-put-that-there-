@@ -15,7 +15,6 @@ namespace WhoPutThatThere
             public string Total, Change, HitChange, State, Cause;
         }
 
-        private static readonly Color Coral = new Color32(255, 145, 124, 255);
         private readonly MultiplayerHud ui;
         private readonly LocalMultiplayer game;
         private readonly RoomSession room;

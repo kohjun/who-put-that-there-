@@ -326,8 +326,9 @@ namespace WhoPutThatThere
         private void DrawDialog(WorkshopControls lab)
         {
             Box(0, 0, w, h, Shade, 0);
-            float x = w / 2 - 398, y = h / 2 - 251;
-            Box(x, y, 796, 502, Ink, 28);
+            float extra = dialog == Dialog.New ? 56 : 0;
+            float x = w / 2 - 398, y = h / 2 - 251 - extra * .5f;
+            Box(x, y, 796, 502 + extra, Ink, 28);
             bool saving = dialog == Dialog.Save;
             string title = dialog switch
             {
@@ -339,7 +340,7 @@ namespace WhoPutThatThere
                 _ => UiLanguage.T("내 맵 저장", "Save your map")
             };
             Text(x, y + 20, 796, 60, title, 28, Gold);
-            if (Chip(x + 300, y + 420, 196, 52, UiLanguage.T("취소   Esc", "Cancel   Esc"), Well)) { CloseDialog(); return; }
+            if (Chip(x + 300, y + 420 + extra, 196, 52, UiLanguage.T("취소   Esc", "Cancel   Esc"), Well)) { CloseDialog(); return; }
             if (dialog == Dialog.Exit || dialog == Dialog.Replace)
             {
                 bool exit = dialog == Dialog.Exit;
@@ -356,6 +357,14 @@ namespace WhoPutThatThere
             {
                 Text(x, y + 78, 796, 38, UiLanguage.T("새 코스도 원래대로 되돌릴 수 있어요. 저장 파일은 그대로 유지됩니다.",
                     "You can undo a course change. Saved files are kept."), 17, Paper);
+                // 첫 줄은 세 가지 도전 코스다. 원본 교체도 다른 코스처럼 실행 취소가 가능하다.
+                for (int i = 0; i < ChallengeCourses.Count; i++)
+                {
+                    if (!Chip(x + 47 + i * 238, y + 123, 226, 48, WorkshopText.Challenge(i), Coral)) continue;
+                    Replace(lab, ChallengeCourses.Create(i));
+                    return;
+                }
+                y += extra;
                 for (int i = 0; i < OfficialCourses.Count; i++)
                 {
                     var theme = (CourseTheme)(i + 1);

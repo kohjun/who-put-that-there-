@@ -6,6 +6,8 @@ namespace WhoPutThatThere
     // 시각 모델과 판정이 공통 틱에서 같은 주기와 위치를 얻는다.
     internal static class FactoryHazards
     {
+        internal const float LaserHalfWidth = .41f;
+        internal const float EdgeRadius = .25f;
         internal const float PunchRadius = .76f;
         public static bool Active(in DeviceSpec spec, int tick, out bool warning)
         {
@@ -68,7 +70,7 @@ namespace WhoPutThatThere
             var forward = DeviceEffects.Forward(device.Rotation);
             var from = Local(start.Position - device.Position, forward);
             var to = Local(pose.Position - device.Position, forward);
-            float halfX = spec.Width * .5f + .25f, halfZ = spec.Depth * .5f + .25f;
+            float halfX = spec.Width * .5f + EdgeRadius, halfZ = spec.Depth * .5f + EdgeRadius;
             float low = -.15f, top = 1.4f;
             time = 0;
             float end = 1;
@@ -94,15 +96,15 @@ namespace WhoPutThatThere
                     if (!Active(spec, tick, out _)) return false;
                     from.Z -= spec.Travel * .5f;
                     to.Z -= spec.Travel * .5f;
-                    halfX = .41f;
+                    halfX = LaserHalfWidth;
                     halfZ = spec.Travel * .5f;
                     top = .65f;
                     direction = Vector3.Cross(Vector3.UnitY, forward) * (from.X < 0 ? -1 : 1);
                     break;
                 case DeviceKind.Crusher:
                     if (!Active(spec, tick, out _)) return false;
-                    halfX -= .25f;
-                    halfZ -= .25f;
+                    halfX -= EdgeRadius;
+                    halfZ -= EdgeRadius;
                     top = 2.4f;
                     break;
                 case DeviceKind.Saw:
@@ -116,8 +118,6 @@ namespace WhoPutThatThere
                     DeviceImpact.Strike(direction, spec, ref pose);
                     return true;
                 case DeviceKind.Bumper:
-                    // 입사 방향의 수직 성분을 반사하고 벽과 평행한 성분은 유지한다.
-                    if (from.Z < 0) direction = -forward;
                     break;
                 default: return false;
             }
@@ -125,6 +125,16 @@ namespace WhoPutThatThere
             if (!DeviceEffects.Clip(from.X, to.X, -halfX, halfX, ref time, ref end) ||
                 !DeviceEffects.Clip(from.Z, to.Z, -halfZ, halfZ, ref time, ref end) ||
                 !DeviceEffects.Clip(from.Y, to.Y, low, top, ref time, ref end)) return false;
+            if (device.Kind is DeviceKind.Punch or DeviceKind.MovingWall or DeviceKind.Bumper)
+            {
+                // 기존 정면 여유 폭은 유지하고, 네 귀퉁이는 실제 접촉 원호만 남긴다.
+                if (!DeviceImpact.RoundCorners(from, to, halfX, halfZ, EdgeRadius, ref time, end, out var normal))
+                    return false;
+                if (device.Kind == DeviceKind.Bumper)
+                    direction = Vector3.Cross(Vector3.UnitY, forward) * normal.X + forward * normal.Z;
+            }
+            // 이미 접촉 중이던 주자가 경계 밖으로 빠져나간 틱에는 재타격하지 않는다.
+            if (time == 0 && end < 1) return false;
             if (device.Kind == DeviceKind.Crusher)
             {
                 pose.Planar = Vector3.Zero;
@@ -134,7 +144,8 @@ namespace WhoPutThatThere
             if (device.Kind == DeviceKind.Bumper)
             {
                 float normal = Vector3.Dot(pose.Planar, direction);
-                pose.Planar += direction * (Math.Max(spec.Force, -normal) - normal - spec.Force);
+                // 접선 속도와 다른 장치가 더 강하게 밀어낸 바깥쪽 속도는 보존한다.
+                pose.Planar += direction * (Math.Max(spec.Force, Math.Abs(normal)) - normal - spec.Force);
             }
             DeviceImpact.Strike(direction, spec, ref pose);
             return true;

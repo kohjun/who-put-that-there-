@@ -2,6 +2,16 @@ namespace WhoPutThatThere
 {
     internal static class WorkshopText
     {
+        private static readonly string[] ChallengesKo = {
+            "등반 96m  ·  " + ChallengeCourses.Name(0), "낙하 96m  ·  " + ChallengeCourses.Name(1),
+            "5레인  ·  " + ChallengeCourses.Name(2)
+        };
+        private static readonly string[] ChallengesEn = {
+            "Up 96m  /  " + ChallengeCourses.EnglishName(0), "Down 96m  /  " + ChallengeCourses.EnglishName(1),
+            "5 lanes  /  " + ChallengeCourses.EnglishName(2)
+        };
+        internal static string Challenge(int index) => (UiLanguage.English ? ChallengesEn : ChallengesKo)[index];
+
         internal static string[] Tints => UiLanguage.English ? TintsEn : TintsKo;
         private static readonly string[] TintsEn =
         {

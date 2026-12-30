@@ -20,7 +20,7 @@ namespace WhoPutThatThere
             if (solid != button.gameObject.activeSelf) button.gameObject.SetActive(solid);
             bool flash = !solid && shaking;
             if (flash != burst.gameObject.activeSelf) burst.gameObject.SetActive(flash);
-            if (solid) button.localScale = Vector3.one * (shaking ? 1.1f + .14f * Mathf.Sin(tick * 2f) : 1);
+            if (solid) button.localScale = Vector3.one * (shaking ? 1.17f : 1);
         }
     }
 }
