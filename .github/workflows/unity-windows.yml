@@ -211,6 +211,10 @@ jobs:
             print "::notice::UI views " n+0 " labels " total+0 " warnings " w+0 labels
             if (w) print "::warning::UI" detail
           }' "$audit"
+          for index in {20..31}; do
+            test -s "TestResults/UiCapture/${index}_Drive.png"
+            test -s "TestResults/UiCapture/$((index+20))_Course.png"
+          done
           for view in 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm; do
             test -s "TestResults/UiCapture/$view.png" || { echo "::error::게임 UI 누락 $view"; exit 1; }
           done
@@ -341,7 +345,7 @@ jobs:
             gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n "Game-UI-$GITHUB_RUN_ID" -D "$src"
             for f in "$src/"*.png; do
               name="${f##*/}"
-              [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm)(En|Full)?[.]png$ ]]
+              [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course)(En|Full)?[.]png$ ]]
               [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 15000000 && "$(file -b --mime-type "$f")" == image/png ]]
               cp "$f" "./$name"
             done

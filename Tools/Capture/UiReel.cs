@@ -200,6 +200,7 @@ namespace WhoPutThatThere.Tests
             var build = host.GetComponent<BuildController>();
             build.CenterView(new Vector3(-6, 8, 60), 31, -26);
             Both("04_Editor");
+            yield return RideCourses();
             host.Leave();
             yield return null;
             yield return PlayRound(false);
@@ -212,6 +213,60 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(target.height, viewportHeight);
             Assert.That(fontErrors, Is.Zero);
             Assert.That(missingPanels, Is.Zero, "Game View IMGUI");
+        }
+
+        // 편집기의 실제 F5 주행 경로로 진입한다. 추적 시점과 옆에서 본 같은 지점을
+        // 각각 기록해 상판, 높이 차와 옆면을 동일한 렌즈로 비교한다.
+        private IEnumerator RideCourses()
+        {
+            var build = host.GetComponent<BuildController>();
+            for (int i = 0; i < OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count; ++i)
+            {
+                int extra = i - OfficialCourses.Count;
+                var map = extra < 0 ? OfficialCourses.Create((CourseTheme)(i + 1)) :
+                    extra < ChallengeCourses.Count ? ChallengeCourses.Create(extra) :
+                    KineticCourses.Create(extra - ChallengeCourses.Count);
+                Assert.IsTrue(build.Lab.Replace(map, false), map.Name);
+                yield return null;
+                yield return null;
+                Assert.IsTrue(host.ToggleLabPlay(), map.Name);
+                for (int f = 0; f < 5; ++f) yield return null;
+                Assert.IsTrue(host.Runner(0), map.Name);
+                Assert.AreEqual(RoomState.Racing, host.Room.State);
+                Save($"{20+i:D2}_Drive");
+                var (eye, look) = i switch
+                {
+                    0 => (new Vector3(14, 12, 5), new Vector3(-3, 5, 32)),
+                    1 => (new Vector3(9, 35, 10), new Vector3(20, 29, 26)),
+                    2 => (new Vector3(26, 17, 3), new Vector3(14, 9, 32)),
+                    3 => (new Vector3(16, 9, 21), new Vector3(21, 1, 39)),
+                    4 => (new Vector3(-9, 10, 16), new Vector3(4, 0, 42)),
+                    5 => (new Vector3(11, 43, 12), new Vector3(-8, 24, 45)),
+                    6 => (new Vector3(9, 15, 20), new Vector3(0, 8, 36)),
+                    7 => (new Vector3(-14, 105, 15), new Vector3(2, 85, 16)),
+                    8 => (new Vector3(-3, 10, 4), new Vector3(1, 1, 31)),
+                    9 => (new Vector3(-15, 13, -2), new Vector3(0, -1, 20)),
+                    10 => (new Vector3(8, 7, -4), new Vector3(0, 0, 18)),
+                    _ => (new Vector3(-8, 6, 5), new Vector3(0, .2f, 16))
+                };
+                var t = lens.transform;
+                var backup = new Pose(t.position, t.rotation);
+                float fov = lens.fieldOfView;
+                try
+                {
+                    t.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
+                    lens.fieldOfView = 59;
+                    Save($"{40+i:D2}_Course");
+                }
+                finally
+                {
+                    t.SetPositionAndRotation(backup.position, backup.rotation);
+                    lens.fieldOfView = fov;
+                }
+                Assert.IsTrue(host.ToggleLabPlay(), map.Name);
+                yield return null;
+                yield return null;
+            }
         }
 
         private IEnumerator PlayRound(bool full)
