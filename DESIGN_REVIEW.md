@@ -1,5 +1,19 @@
 # Who Put That There? 화면 검토
 
+## 0.39.0 로봇과 시점
+
+[구름 위 장난감 공장](ART_DIRECTION.md#039-구름-위-장난감-공장)에서 먼저 읽혀야 할 대상은 내 로봇, 다음 착지점, 위험한 부품이다. [화면 가이드](Tools/Art/Direction/WPTT039Design.pdf) 2쪽에서 이전 외장과 새 외장을 비교한다. 두 버전에서 Unity 메인 메뉴의 같은 영역을 잘라 나란히 놓았다.
+
+| 확인할 장면 | 0.38 | 0.39 | 관찰할 부분 |
+|---|---|---|---|
+| 메인 | [이전 로봇](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/01_Menu.png) | [기본 로봇](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/01_Menu.png) | 안전모의 띠와 챙, 볼과 가슴 장식을 덜고 눈과 몸 색을 크게 남겼다. |
+| 대기실 | [이전 조합](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/02_Lobby.png) | [네 가지 조합](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/02_Lobby.png) | 날개, 별, 리본과 작업복은 고른 주자에게만 붙는다. |
+| 비눗방울 만 | [이전 뒷모습](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/22_Drive.png) | [새 뒷모습](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/22_Drive.png) | 뒤통수에서 주자 색을 확인하고 노란 쌍고리의 움직임을 읽는다. |
+
+[출발선](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/film/Look_003.png)에서 [오른쪽](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/film/Look_020.png)과 [왼쪽](https://github.com/kohjun/who-put-that-there-/blob/gallery/52713942335/film/Look_046.png)을 둘러보는 90프레임은 [주행 카메라](Tools/Capture/README.md#039-실제-주행-카메라)로 촬영한다. 로봇이 정지한 상태에서 에디터가 마우스 이동량을 입력한다. 지형을 보여 주는 `Run` 영상은 별도 연출 카메라를 사용한다.
+
+[0.39 촬영 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52713942335)은 `cc067fd`의 화면 48장과 영상용 PNG 466장이다. 한·영 67개 화면 상태에서 문구 1,853건을 실측해 영역 초과와 겹침 경고가 0건이었다. 1280×720 원본 48장에 `CheckOutlines.py`를 적용해 긴 남색 선이 대기실 두 장, 설정 한 장, 장치 상점 세 장에서만 검출됨을 확인했다. 이 실행의 구형 에셋 교체 오류와 이후 수정을 [검증 기록](KNOWN_ISSUES.md#0390-로봇과-시점)에 남겼다. 이후 코드 변경은 기존 에셋을 갱신하는 에디터 도구에만 적용했다.
+
 ## 0.38.0 지형 편집과 UI 윤곽선
 
 버튼 설정과 별도로 창, HUD, 입력란과 아이콘이 진한 선을 그렸다. 0.38에서는 대기실, 설정, 장치 상점만 윤곽선을 요청한다. 다른 화면에서는 누름과 포커스를 면의 색과 밝기로 나타낸다. 로봇 실루엣과 맵 선택 범위는 유지한다.

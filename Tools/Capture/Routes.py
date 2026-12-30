@@ -48,6 +48,12 @@ def compare(before, after, target, counts):
     encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
 
 
+def mouse_look(source, target):
+    directory = source / 'film'
+    if sorted(f.name for f in directory.glob('Look_*.png')) != [f'Look_{i:03}.png' for i in range(90)]:
+        raise ValueError('시점 회전 원본 Look_000.png부터 Look_089.png까지 확인하세요.')
+    encode(target, '-framerate', 15, '-i', directory / 'Look_%03d.png', '-an')
+
 
 def awards(source, target, sound=True):
     frames = sorted((source / 'film').glob('Frame*.png'))
@@ -73,14 +79,16 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039'], required=True)
     cli.add_argument('--previous', type=Path, help='0.38과 나란히 재생할 0.37 원본 폴더')
     args = cli.parse_args()
     if args.previous and args.release != '038':
         cli.error('--previous는 0.38 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90)}
+    counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90), '039': (132, 50, 90)}
+    if args.release == '039':
+        mouse_look(args.source, prefix.with_name(prefix.name + '_Mouse.mp4'))
     runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), counts[args.release])
     awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), args.release != '036')
     if args.previous:

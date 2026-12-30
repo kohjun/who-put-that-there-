@@ -11,6 +11,17 @@
 5. `TestResults/UiCapture`에는 한국어 PNG와 해당 실행의 문구 수, 글꼴, 영역 초과·겹침 기록이 남는다. 영문은 같은 게임 상태에서 언어를 전환해 측정한다. 글자 상자는 스타일 정렬과 실측 폭·높이 기준이다. 글자 윤곽이나 3D 오브젝트 가림은 직접 확인한다. 영역 초과는 폭 또는 높이가 1px 넘게 클 때, 겹침은 두 축 모두 2px보다 깊게 포개질 때 기록한다. 한글 입력기 조합창과 시스템 입력 커서는 이 측정에 들어가지 않는다. 텍스트 원문, 참가 코드나 외부 계정 데이터를 진단 기록에 쓰지 않는다.
 6. GitHub 작업 요약에서 `UI views`는 언어·인원·페이지별 측정 횟수, `labels`는 중복을 포함한 전체 문구 수, `warnings`는 위 기준을 넘긴 횟수다. 첫 상점 페이지 뒤의 카드들과 16석 레이스도 측정한다. 한국어 화면만 공개한다. 시상식 프레임은 문구 측정 횟수에서 제외한다. 글꼴 오류나 필수 화면 누락은 검사를 실패시킨다. 겹침 기록은 별도 경고이므로 통과 여부와 함께 확인한다.
 
+### 0.39 실제 주행 카메라
+
+게임 빌드 없이 `capture_ui`를 실행한다. [원본 보관](../../GITHUB_ACTIONS.md#곡면-코스-촬영) 브랜치의 PNG와 `film`을 `TestResults/after` 아래에 둔다. 저장소 루트에서 다음 명령으로 무음 영상 `WPTT039_Mouse.mp4`, 주행 영상과 시상식 영상을 만든다.
+
+```sh
+python3 -B Tools/Capture/Routes.py --release 039 TestResults/after TestResults/review
+```
+
+- `UiReel.RecordMouseLook`은 Sky Factory에서 정지한 로봇을 중심으로 오른쪽 60도, 왼쪽 60도, 정면, 위 16도, 아래 18도, 정면 순으로 돌린다. 실제 `LocalPlayerInput`에 에디터 전용 상대 이동값을 한 프레임씩 넣는다. 렌즈를 직접 배치하지 않고 `RaceCamera.LateUpdate`가 회전을 적용한 뒤 위치와 각도를 확인한다.
+- `Look_000.png`부터 `Look_089.png`까지 15fps로 기록한다. 마우스 하드웨어, OS 창 전환, 멀티플레이 지연은 수동 확인이 필요하다. `Run1`부터 `Run3`은 지형을 보이기 위한 별도의 촬영 시점이다.
+
 ### 0.38 지형 편집과 주행 비교
 
 0.37의 [원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52704545450)을 `TestResults/before`에, 0.38의 촬영 원본을 `TestResults/after`에 준비한다. 각 폴더에 PNG와 `film`이 있어야 한다. Python 3.10 이상과 Pillow, FFmpeg를 사용한다. 별도 윤곽선 검사는 NumPy가 필요하다.

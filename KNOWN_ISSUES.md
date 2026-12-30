@@ -1,5 +1,13 @@
 # Who Put That There? 검증과 제한
 
+## 0.39.0 로봇과 시점
+
+- [Unity #58](https://github.com/kohjun/who-put-that-there-/actions/runs/52711314378)에서 이전 외장의 자동 경계를 사용자 편집으로 잘못 판단했다. Unity에서 같은 생성기로 복원한 0.38 형상과 대조하고, 따로 조정한 가시 범위는 새 외장에 남긴다. 메시의 정점이나 UV 등이 다르면 자동 덮어쓰기를 중지한다. 사용자 변경을 확인하기 전 원본을 지우지 않는다.
+- 같은 실행에서 촬영 도중 180초 제한에 걸려 시상식 후 결과 화면이 빠졌다. 시점 회전 90프레임을 추가한 촬영 검사만 600초로 조정했다. 실제 라운드 시간은 그대로다.
+- [Unity #59](https://github.com/kohjun/who-put-that-there-/actions/runs/52713942335)에서 UI와 주행 촬영을 완료했다. 표준 모델 판별은 통과했으나 `EditorUtility.CopySerialized`를 호출한 뒤 몸체 메시 `Frame`이 새 데이터와 일치하지 않아 갱신 검사 4건이 실패했다. 교체와 복구 모두 정점과 스킨 데이터를 생성기 순서로 직접 옮기고 어떤 값이 다른지 보고하도록 바꿨다.
+- [Unity #60](https://github.com/kohjun/who-put-that-there-/actions/runs/52715990443)에서 컴파일, Setup Project, Validate Project, EditMode 565건과 PlayMode 386건이 통과했다. 0.38 기본 모델의 참조 유지와 사용자 재질, 가시 범위, 수정한 UV 보호, 최종 검사 실패 시 원상복구를 포함한다. 독립 Mono 검사 550건은 Unity 검사와 일부 중복된다. UI 촬영은 #59에서 완료해 #60에서 반복하지 않았다.
+- 자동 시점 검사는 에디터 전용 상대 이동값을 쓴다. 실제 기기의 감도, 운영체제 커서 복귀, 여러 모니터에서의 Alt+Tab은 [수동 확인](SETUP.md#로봇과-시점-확인하기)이 필요하다. 인터넷 Relay, 여러 PC에서의 시인성과 성능은 이 검사에서 다루지 않는다.
+
 ## 0.38.0 지형 편집
 
 - [Unity #57](https://github.com/kohjun/who-put-that-there-/actions/runs/52707958948)에서 EditMode 560건과 PlayMode 385건을 통과했다. `TcpCourseMatchTests`의 두 주자는 같은 에디터에서 로컬 TCP와 같은 물리 씬을 사용했다. 조절한 곡선 도로, 섬, 나선을 지나 11m 높이 결승점에 둘 다 추락 없이 도착하고 양쪽 순위가 일치했다. 별도 TCP 검사에서 최대 크기 맵 수신과 준비 해제, 세 번째 참가자의 늦은 입장을 확인했다.
