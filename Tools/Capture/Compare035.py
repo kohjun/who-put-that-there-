@@ -27,18 +27,21 @@ def shots(release="035"):
         ('08_LobbyFull', '16인 대기실'), ('09_ResultFull', '16인 결과'), ('10_Confirm', '종료 확인'),
     ):
         yield '메뉴와 결과', label, key, True
-    yield '로봇 표정', '윙크', '14_Wave', release in ('036', '037')
-    yield '로봇 표정', '환호', '15_Cheer', release in ('036', '037')
-    if release in ('036', '037'):
+    yield '로봇 표정', '윙크', '14_Wave', release in ('036', '037', '038')
+    yield '로봇 표정', '환호', '15_Cheer', release in ('036', '037', '038')
+    if release in ('036', '037', '038'):
         for key, label in (
             ('16_Lift', '시상대 등장'), ('17_Awards', '트로피 수여'),
             ('18_AwardsFull', '16인 시상식'), ('19_Combo', '연쇄 타격'),
             ('11_Shop', '장치 상점 2쪽'), ('12_Shop', '장치 상점 3쪽'),
         ):
-            yield '추가 장면', label, key, release == '037'
-    if release == '037':
+            yield '추가 장면', label, key, release in ('037', '038')
+    if release in ('037', '038'):
         for i, label in enumerate(('시계탑 나선', '방울 섬', '작업장 곡선'), start=1):
             yield '새 지형', label, f'6{i}_Route', True
+    if release == '038':
+        for i, label in enumerate(('나선 경사로', '원형 섬', '곡선 도로'), start=4):
+            yield '지형 편집', label, f'6{i}_Panel', False
 
 
 def encoded(file):
@@ -46,7 +49,7 @@ def encoded(file):
 
 
 def generate(before, after, directory, release='035'):
-    previous = {'035': '034', '036': '035', '037': '036'}[release]
+    previous = {'035': '034', '036': '035', '037': '036', '038': '037'}[release]
     # 원본은 편집하지 않고 목록에 있는 PNG만 검증해 묶는다.
     data = {}
     files = {}
@@ -67,7 +70,7 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '037':
+    if release in ('037', '038'):
         template = template.replace('22_Drive-1', '61_Route-1')
     page = template.replace('FONTB64', encoded(FONTS / 'Pretendard-Bold.ttf'))
     page = page.replace('FONTOFL', escape((FONTS / 'OFL.txt').read_text(encoding='utf-8')))
@@ -83,7 +86,7 @@ def generate(before, after, directory, release='035'):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--release', choices=('035', '036', '037'), default='035', help='비교할 새 버전')
+    parser.add_argument('--release', choices=('035', '036', '037', '038'), default='035', help='비교할 새 버전')
     parser.add_argument('before', type=Path, help='이전 버전 PNG 폴더')
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')

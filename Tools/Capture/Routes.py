@@ -13,7 +13,7 @@ def encode(output, *inputs):
     subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
 
 
-def runs(source, target, counts):
+def sequences(source, counts):
     inputs = []
     for i, count in enumerate(counts, 1):
         prefix = f'Run{i}_'
@@ -22,7 +22,31 @@ def runs(source, target, counts):
         if frames != [f'{prefix}{j:03}.png' for j in range(count)]:
             raise ValueError(f'{directory}의 {prefix} 시퀀스를 확인하세요.')
         inputs.extend(['-framerate', 15, '-i', directory / (prefix + '%03d.png')])
-    encode(target, *inputs, '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0', '-an')
+    return inputs
+
+
+def runs(source, target, counts):
+    encode(target, *sequences(source, counts), '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0', '-an')
+
+
+def compare(before, after, target, counts):
+    # 같은 코스의 첫 입력을 맞춘다. 주행 속도를 유지하고 짧은 쪽은 마지막 프레임을 유지한다.
+    inputs = sequences(before, counts['037']) + sequences(after, counts['038'])
+    labels = [('나선 경사로', '반지름 5m   상승 6m', '반지름 7m   상승 8m'),
+              ('원형 섬', '지름 8m', '가로 12m와 10m 교차 배치'),
+              ('곡선 도로', '굽이 6   평지', '굽이 −7   상승 3m')]
+    filters = []
+    font = 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
+    for i, (name, old, new) in enumerate(labels):
+        for channel, title, value in [(i, '변경 전', old), (i + 3, '변경 후', new)]:
+            filters.append(
+                f'[{channel}:v]scale=960:540:flags=lanczos,pad=960:604:0:64:color=0xDBF5FF,'
+                f"drawtext=fontfile={font}:fontsize=26:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
+                f"text='{title}    {name}    {value}'[side{channel}]")
+        filters.append(f'[side{i}][side{i+3}]hstack=inputs=2:shortest=0[pair{i}]')
+    filters.append('[pair0][pair1][pair2]concat=n=3:v=1:a=0')
+    encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
+
 
 
 def awards(source, target, sound=True):
@@ -49,10 +73,15 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038'], required=True)
+    cli.add_argument('--previous', type=Path, help='0.38과 나란히 재생할 0.37 원본 폴더')
     args = cli.parse_args()
+    if args.previous and args.release != '038':
+        cli.error('--previous는 0.38 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    old = args.release == '036'
-    runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), (43, 50, 43) if old else (104, 50, 80))
-    awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), not old)
+    counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90)}
+    runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), counts[args.release])
+    awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), args.release != '036')
+    if args.previous:
+        compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), counts)

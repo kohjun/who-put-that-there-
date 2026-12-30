@@ -1,5 +1,25 @@
 # Who Put That There? 화면 검토
 
+## 0.38.0 지형 편집과 UI 윤곽선
+
+버튼 설정과 별도로 창, HUD, 입력란과 아이콘이 진한 선을 그렸다. 0.38에서는 대기실, 설정, 장치 상점만 윤곽선을 요청한다. 다른 화면에서는 누름과 포커스를 면의 색과 밝기로 나타낸다. 로봇 실루엣과 맵 선택 범위는 유지한다.
+
+| 화면 | 변경 전 | 변경 후 |
+|---|---|---|
+| 메인 메뉴 | [창과 미리보기](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/01_Menu.png) | [테두리 없는 패널과 아이콘](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/01_Menu.png) |
+| 주행 HUD | [점수와 타이머](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/05_Race.png) | [단색 점수판과 타이머](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/05_Race.png) |
+| 최종 순위 | [결과 창](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/06_Result.png) | [결과 창](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/06_Result.png) |
+
+[0.38 원본 48장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52707958948)에서 `CheckOutlines.py`가 [대기실](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/02_Lobby.png) 2장, [설정](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/07_Settings.png) 1장, [장치 상점](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/03_Shop.png) 3장에서만 긴 남색 테두리를 검출했다. 1280×720에서 한영 67개 상태, 문구 1,853개의 영역 초과와 겹침 경고는 0건이다. 다른 해상도와 글자 입력 중의 조합은 별도 점검이 필요하다.
+
+| 코스 | 0.37 기본형 | 0.38 촬영용 사본 | 조절 화면 |
+|---|---|---|---|
+| 태엽 시계탑 | [반지름 5m, 상승 6m](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/61_Route.png) | [반지름 7m, 상승 8m](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/61_Route.png) | [나선 경사로](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/64_Panel.png) |
+| 비눗방울 만 | [지름 8m](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/62_Route.png) | [가로 12m와 10m 교차 배치](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/62_Route.png) | [원형 섬](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/65_Panel.png) |
+| 한밤의 작업장 | [곡률 6, 평지](https://github.com/kohjun/who-put-that-there-/blob/gallery/52704545450/63_Route.png) | [곡률 −7, 상승 3m](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/63_Route.png) | [곡선 도로](https://github.com/kohjun/who-put-that-there-/blob/gallery/52707958948/66_Panel.png) |
+
+[비교 도구](Tools/Capture/README.md#038-지형-편집과-주행-비교)로 같은 지점을 비교한다. 영상은 F5 주행 중 30Hz 입력을 보내고 촬영용 카메라로 15fps를 기록했다. 배치 시연은 각 조각의 설정이 보이는 정지 화면이다. 실제 마우스 조작이나 인터넷 대전 녹화는 포함하지 않는다.
+
 ## 0.37.0 주행 비교
 
 1280×720에서 같은 구성으로 두 버전을 측정했다. 한영 61개 상태에서 문구가 1,479개에서 1,503개로 늘었고 두 버전 모두 영역 경고가 없었다. 특별상 표시가 추가된 4인과 16인 연출도 포함한다. 다른 화면 비율의 실제 게임 UI는 이 측정 범위 밖이다.

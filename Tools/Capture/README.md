@@ -11,6 +11,23 @@
 5. `TestResults/UiCapture`에는 한국어 PNG와 해당 실행의 문구 수, 글꼴, 영역 초과·겹침 기록이 남는다. 영문은 같은 게임 상태에서 언어를 전환해 측정한다. 글자 상자는 스타일 정렬과 실측 폭·높이 기준이다. 글자 윤곽이나 3D 오브젝트 가림은 직접 확인한다. 영역 초과는 폭 또는 높이가 1px 넘게 클 때, 겹침은 두 축 모두 2px보다 깊게 포개질 때 기록한다. 한글 입력기 조합창과 시스템 입력 커서는 이 측정에 들어가지 않는다. 텍스트 원문, 참가 코드나 외부 계정 데이터를 진단 기록에 쓰지 않는다.
 6. GitHub 작업 요약에서 `UI views`는 언어·인원·페이지별 측정 횟수, `labels`는 중복을 포함한 전체 문구 수, `warnings`는 위 기준을 넘긴 횟수다. 첫 상점 페이지 뒤의 카드들과 16석 레이스도 측정한다. 한국어 화면만 공개한다. 시상식 프레임은 문구 측정 횟수에서 제외한다. 글꼴 오류나 필수 화면 누락은 검사를 실패시킨다. 겹침 기록은 별도 경고이므로 통과 여부와 함께 확인한다.
 
+### 0.38 지형 편집과 주행 비교
+
+0.37의 [원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52704545450)을 `TestResults/before`에, 0.38의 촬영 원본을 `TestResults/after`에 준비한다. 각 폴더에 PNG와 `film`이 있어야 한다. Python 3.10 이상과 Pillow, FFmpeg를 사용한다. 별도 윤곽선 검사는 NumPy가 필요하다.
+
+```sh
+python3 -B Tools/Capture/CheckOutlines.py TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 038 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 037 TestResults/before TestResults/review
+python3 -B Tools/Capture/Routes.py --release 038 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `CheckOutlines.py`는 게임 UI의 남색(#11294E) 중 두께 2~4px, 길이 60px 이상인 선을 센다. 대기실 2장, 설정 1장, 장치 상점 3장에만 해당 선이 있어야 한다. 짧거나 둥근 선과 다른 색은 이 검사로 판별할 수 없어 원본도 열어 확인한다.
+- `WhoPutThatThere038.html`에서 **새 지형**의 고정 시점 사진 3쌍과 **메뉴와 결과**의 윤곽선을 비교한다. **지형 편집**은 새 조절부가 보이는 최신 버전만 제공한다. ZIP은 45쌍과 편집 화면 3장으로 구성한다.
+- `UiReel.Tune`은 촬영용으로 복제한 세 코스의 조각을 편집하고 이어지는 길의 높이와 위치를 맞춘다. 기본 코스와 저장한 맵은 바꾸지 않는다. `64_Panel`에서 `66_Panel` 순으로 나선, 섬, 도로의 수치를 확인한다.
+- `WPTT038_Run.mp4`는 태엽 시계탑 132장, 비눗방울 만 50장, 한밤의 작업장 90장을 순서대로 15fps로 재생한다. 아래와 같이 F5 자동 주행과 촬영용 카메라를 사용한다. 목소리나 게임 소리는 녹음하지 않는다.
+- 저장소 루트에서 `--previous`를 주면 `WPTT038_Compare.mp4`도 만든다. 각 구간의 첫 입력을 동기화하고 먼저 끝난 영상은 마지막 화면에서 기다린다. 상단 자막은 게임 영역 바깥에 넣는다. FFmpeg에 `drawtext`가 필요하다.
+
 ### 0.37 주행 전후 비교
 
 - 0.36 촬영용 커밋 `d21a2e5`와 새 버전의 `capture_ui` 원본을 각각 `TestResults/before`, `TestResults/after`에 푼다. 두 폴더 모두 PNG와 `film`이 필요하다. 결과를 별도 폴더에 기록한다. 같은 이름의 파일은 덮어쓴다.

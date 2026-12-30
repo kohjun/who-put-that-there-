@@ -2,7 +2,7 @@
 
 ## 곡면 코스 촬영
 
-[게임 빌드 없이 테스트만 실행하기](#게임-빌드-없이-테스트만-실행하기)에서 `build_windows=false`와 `capture_ui=true`를 함께 지정한다. `capture=false`와 `test_relay=false`로 실행해도 시험 주행 세 곳과 시상식이 포함된다. `Run1_000.png` 등 코스별 프레임과 `Frame000_*.png`는 원본 브랜치의 `film` 아래에 저장한다. [비교 자료 제작](Tools/Capture/README.md#037-주행-전후-비교)에서 영상과 대조용 HTML을 만드는 명령을 확인한다.
+[게임 빌드 없이 테스트만 실행하기](#게임-빌드-없이-테스트만-실행하기)에서 `build_windows=false`와 `capture_ui=true`를 함께 지정한다. `capture=false`와 `test_relay=false`로 실행해도 시험 주행 세 곳과 시상식이 포함된다. `Run1_000.png` 등 코스별 프레임과 `Frame000_*.png`는 원본 브랜치의 `film` 아래에 저장한다. 0.38부터 `64_Panel.png`에서 `66_Panel.png`까지 세 편집 화면도 필수로 검사한다. [비교 자료 제작](Tools/Capture/README.md#038-지형-편집과-주행-비교)에서 영상과 대조용 HTML을 만드는 명령을 확인한다.
 
 ## 게임 빌드 없이 테스트만 실행하기
 
