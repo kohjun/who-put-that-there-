@@ -15,7 +15,7 @@
 
 `gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=true`로도 실행할 수 있다. Unity 6의 내장 Image Conversion 모듈과 그래픽 장치가 필요하다. 이 경로는 PlayMode에서 프레임을 저장하므로 `-nographics`를 쓰지 않는다.
 
-0.30 촬영에서는 883프레임과 사진 39장, 각각의 원본을 만든다. 음향이 포함된 `WhoPutThatThere030.mp4`와 무음 `FactoryReel.mp4`도 함께 올린다. 원본, 자막 있는 JPG, MP4는 **Actions → 실행 결과 → Artifacts → Factory-Reel-실행번호**에 14일간 보관한다. 이름의 번호는 URL 끝의 run ID다. 그 뒤 별도 작업이 Unity 시크릿과 체크아웃 없이 파일 이름과 형식, 크기를 확인하고 미디어만 독립된 `gallery/<run ID>` 브랜치로 올린다. main에는 결과물을 커밋하지 않는다. 같은 실행을 다시 시도하면 이미 게시한 브랜치를 강제로 덮어쓰지 않는다. 새 브랜치가 필요하면 새 Run workflow를 시작한다.
+0.31 촬영에서는 883프레임과 사진 51장, 각각의 원본 및 그래픽 품질 비교용 원본 6장을 만든다. 로그의 `WPTT Render` 6행은 [측정 조건](Tools/Capture/README.md#같은-시점의-렌더링-비용-비교)에 따른다. 음향이 포함된 `WhoPutThatThere031.mp4`와 무음 `FactoryReel.mp4`도 함께 올린다. 원본, 자막 있는 JPG, MP4는 **Actions → 실행 결과 → Artifacts → Factory-Reel-실행번호**에 14일간 보관한다. 이름의 번호는 URL 끝의 run ID다. 그 뒤 별도 작업이 Unity 시크릿과 체크아웃 없이 파일 이름과 형식, 크기를 확인하고 미디어만 독립된 `gallery/<run ID>` 브랜치로 올린다. main에는 결과물을 커밋하지 않는다. 같은 실행을 다시 시도하면 이미 게시한 브랜치를 강제로 덮어쓰지 않는다. 새 브랜치가 필요하면 새 Run workflow를 시작한다.
 
 ### 움직이는 코스의 방 검사
 
@@ -30,10 +30,10 @@
 일반 테스트와 PR은 Unity Gaming Services에 접속하지 않는다. 실제 인터넷 방을 시험할 때만 아래 옵션을 켠다. 연결한 프로젝트의 익명 인증과 Relay 트래픽 사용량이 발생한다.
 
 1. GitHub 저장소의 **Actions → Unity Windows → Run workflow → main**에서 **Unity 테스트 통과 후 Windows x64 빌드**를 해제한다.
-2. **실제 UGS 익명 인증 2명과 Relay 대전 검사**를 체크한다. 두 번의 별도 2인 대전을 실행한다. **공개 Unity Cloud Project ID**에는 소유자가 연결한 프로젝트의 UUID를 입력한다. 저장소의 **Settings → Secrets and variables → Actions → Variables**에 `UNITY_PROJECT_ID`가 있으면 입력란을 비워도 된다. API 키나 계정 토큰은 넣지 않는다.
+2. **실제 UGS 익명 인증과 2·3인 Relay 대전 검사**를 체크한다. 2인 검사 2개와 별도의 3인 검사를 실행한다. **공개 Unity Cloud Project ID**에는 소유자가 연결한 프로젝트의 UUID를 입력한다. 저장소의 **Settings → Secrets and variables → Actions → Variables**에 `UNITY_PROJECT_ID`가 있으면 입력란을 비워도 된다. API 키나 계정 토큰은 넣지 않는다.
 3. **Run workflow**를 누른다. CLI에서 저장소 변수를 사용한다면 `gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=true`를 실행한다. 요청한 프로젝트가 없거나 연결된 기존 ID와 다르면 실패한다.
-4. `cloud.py configure`는 이번 작업의 일회성 에디터 프로젝트에 ID를 적용한다. `LiveRelayTests.cs`는 이 실행에서만 PlayMode에 들어간다. 익명 인증 두 개, 방 만들기, 코드 참가, 준비, 설치·입력·상태 전송, 3라운드 정산, 재경기와 퇴장을 검사한다. 참가 코드는 메모리에서만 전달한다.
-5. **Relay 대전의 실제 실행 확인**에서 XML 내 `TwoProfilesCompleteRelayMatch`와 `DriveRelayWithDelayAndLoss` 통과 여부를 확인한다. **통과한 TCP 주행과 Relay 입력 확인 시간**에는 성공한 검사에서 읽은 주행 및 응답 시간이 표시된다. 첫 검사는 시험용 자세와 결승 판정으로 명령 왕복을 확인한다. 두 번째 검사는 양쪽 송신에 100ms 지연, 20ms 변동과 1% 손실을 설정하고 직선 조립장에서 실제 캐릭터 두 명이 입력으로 달린다. `TcpCourseMatchTests`는 외부 서비스 없이 네 코스의 모터와 충돌체를 확인한다. 서로 다른 PC에서 직접 조작한 결과와 구분한다.
+4. `cloud.py configure`는 이번 작업의 일회성 에디터 프로젝트에 ID를 적용한다. `LiveRelayTests.cs`는 이 실행에서만 PlayMode에 들어간다. 익명 인증, 방 만들기, 코드 참가, 준비, 설치·입력·상태 전송, 3라운드 정산, 재경기와 퇴장을 검사한다. 참가 코드는 메모리에서만 전달한다.
+5. **Relay 대전의 실제 실행 확인**에서 XML 내 `TwoProfilesCompleteRelayMatch`, `DriveRelayWithDelayAndLoss`, `ThreeProfilesRideSkyrail` 통과 여부를 확인한다. **통과한 TCP 주행과 Relay 입력 확인 시간**에는 성공한 검사에서 읽은 주행 및 응답 시간이 표시된다. 첫 검사는 시험용 자세와 결승 판정으로 명령 왕복을 확인한다. 두 번째 검사는 양쪽 송신에 100ms 지연, 20ms 변동과 1% 손실을 설정하고 직선 조립장에서 실제 캐릭터 두 명이 입력으로 달린다. 세 번째 검사는 한 에디터에서 세 프로필로 접속한다. 방장이 하늘 환승역을 선택한 뒤 마지막 참가자가 들어온다. 참가자 두 명이 얼음을 동시에 설치하면 세션마다 장치 목록을 대조한다. 레이스 시작 후 주자 셋을 열차 위로 한 번 옮긴다. 호스트 모터가 150틱 동안 운행한 뒤 두 참가자가 받은 탑승 위치와 한 명이 퇴장한 뒤의 경기 상태를 검사한다. `TcpCourseMatchTests`는 외부 서비스 없이 네 코스의 모터와 충돌체를 확인한다. 서로 다른 PC에서 직접 조작한 결과와 구분한다.
 6. 연결 단계에서 실패하면 **실패한 Unity 컴파일 및 테스트 진단**에서 실패 단계를 확인한다. 인증은 Unity Cloud의 프로젝트 및 Authentication, 방 개설·코드 참가는 Relay 설정과 사용량, DTLS 바인딩은 러너의 외부 UDP 통신을 확인한다. 일반 검사에서 서비스를 사용하지 않으려면 두 체크를 모두 해제한다.
 
 ## 게임 빌드가 허용된 경우

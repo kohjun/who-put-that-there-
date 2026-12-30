@@ -2,7 +2,7 @@
 
 [아트 디렉션](ART_DIRECTION.md) · [그림으로 보는 제작 가이드](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [출시 준비](STEAM_RELEASE.md)
 
-2026년 12월 29일 확인. 조사 기준은 게임 코드 `5f6a611`, Unity 6000.0.75f1, URP 17.0.4, 공개 GitHub 저장소와 유료 Steam 게임이다. 실제 사용 범위는 아래와 같다.
+최초 에셋 조사는 2026년 12월 29일 게임 코드 `5f6a611`, Unity 6000.0.75f1, URP 17.0.4를 기준으로 진행했다. 12월 30일에 [0.31.0 지형과 환경 그래픽](#0310-지형과-환경-그래픽)의 기술 출처와 적용 범위를 대조했다.
 
 - **0.24 게임에 사용**한 배경은 Kay Lousberg의 Space Base Bits 1.0 모델 4종과 공용 텍스처다. [KayKit 고지](Tools/Art/KayKitSpaceBaseLicense.txt)와 [해시와 출처](Tools/Art/Direction/Sources.tsv)를 보관한다. 효과음은 Kenney 16개와 SoundKit 4개를 편집·합성해 [게임용 51종](Tools/Audio/SFX/README.md)으로 만들었다. 가져온 자료에는 각각 CC0 1.0이 명시돼 있다. [게임 음악 4곡과 추가 리듬](Tools/Audio/README.md)은 프로젝트에서 작곡하고 합성했다. 아래 외부 음악 후보는 사용하지 않았다.
 - **0.21~0.23 게임에 사용**한 캐릭터는 프로젝트의 `WindupStudy.blend`를 직접 변환한 것이다. 장식, 장치 금형, 효과 메시와 셰이더도 직접 작성했다. 이번 런타임에 외부 캐릭터·효과 팩·음원을 추가하지 않았다. [검토용 이미지와 효과 영상](ART_DIRECTION.md#게임용-모델과-효과)은 개발 자료로만 둔다.
@@ -43,6 +43,27 @@ X와 Reddit부터 조사했다. 이 클라우드의 외부망 정책으로 원�
 | [Poly Haven](https://github.com/Poly-Haven/polyhaven.com/blob/0d6a4c754d5eac1da07f3b0b0cde42fd6a909686/public/locales/en/license.json) | **보류.** 재질을 같은 조명 아래 비교할 때만 HDRI를 검토한다. 실제 배경은 단순한 하늘과 구름으로 유지한다. | 공식 약관의 HDRI·텍스처·모델은 CC0. 사이트 UI나 로고는 해당하지 않는다. |
 
 **Quaternius 주의 사항.** [제작자 FAQ](https://github.com/Quaternius/quaternius.github.io/blob/554658aa3cac18bbb6523de03323d99c3c3ca262/faq.html)는 각 팩 상세와 압축 내부의 TXT를 확인하도록 안내한다. [QAL 1.0](https://github.com/Quaternius/quaternius.github.io/blob/554658aa3cac18bbb6523de03323d99c3c3ca262/license.html)은 완성 게임 내 사용·수정·상업 배포를 허용하지만 원본 및 수정본을 독립 에셋으로 재배포하는 것은 금지한다. 공개 GitHub의 원본 FBX·텍스처와 사용자가 내려받는 맵 재료에는 QAL 자료를 넣지 않는다. 표기가 서로 다르면 확인될 때까지 보류한다.
+
+## 0.31.0 지형과 환경 그래픽
+
+아래 네 저장소에서 기법을 조사하고 해당 커밋의 소스와 라이선스를 확인했다. 게임용 메시, 무늬, 흐름 데이터와 셰이더는 프로젝트에서 직접 작성했다. 외부 소스 파일, 라이브러리, 원본 텍스처는 추가하지 않았다.
+
+| 확인한 소스 | 라이선스 원문 | 게임에서 적용한 범위 |
+| --- | --- | --- |
+| [three.js · RoundedBoxGeometry](https://github.com/mrdoob/three.js/blob/33f7dedd58bd75e16e468e7c84cd7fa6a70ee888/examples/jsm/geometries/RoundedBoxGeometry.js) | [MIT · three.js 기여자](https://github.com/mrdoob/three.js/blob/33f7dedd58bd75e16e468e7c84cd7fa6a70ee888/LICENSE) | 모서리 반지름과 표면 좌표의 관계를 참고했다. `CourseMould`는 외곽선을 층별로 이어 곡면을 만들고 큐브의 배율을 적용하기 전 실제 길이로 UV를 계산한다. |
+| [Crest · Ocean.shader](https://github.com/wave-harmonic/crest/blob/03cad6837584918bfcc9c8cb54b8888b987178cc/crest/Assets/Crest/Crest/Shaders/Ocean.shader) | [MIT · Wave Harmonic과 기여자](https://github.com/wave-harmonic/crest/blob/03cad6837584918bfcc9c8cb54b8888b987178cc/LICENSE) | 물결의 기울기와 시선 각도에 따른 프레넬 반사를 참고했다. 비눗방울 만에서는 하늘색과 주광 방향으로 반사를 근사한다. 별도 반사 카메라나 주변 물체의 실시간 반사는 사용하지 않는다. |
+| [Roystan · ToonWater](https://github.com/IronWarrior/ToonWaterShader/blob/8fb92c3de358399b7d0144c93713b068524eadd7/Assets/Shaders/ToonWater.shader) | [Unlicense · 퍼블릭 도메인 선언](https://github.com/IronWarrior/ToonWaterShader/blob/8fb92c3de358399b7d0144c93713b068524eadd7/LICENSE) | 흐름에 따라 무늬를 휘고 포말의 경계를 부드럽게 만드는 기법을 참고했다. `DistrictSea.shader`는 화면 깊이를 읽지 않고 두 중심점까지의 거리 차와 픽셀 폭을 사용한다. |
+| [Stefan Gustavson·Ian McEwan · psrdnoise2](https://github.com/stegu/psrdnoise/blob/419175a270862ce7ae692038fafafb42ec0427e9/src/psrdnoise2.glsl) | [파일 내 MIT 고지](https://github.com/stegu/psrdnoise/blob/419175a270862ce7ae692038fafafb42ec0427e9/src/psrdnoise2.glsl#L5-L25) | 주기 경계와 기울기로 흐름을 만드는 원리를 참고했다. `DistrictSea`는 네 크기의 격자 높이를 합쳐 인접 표본의 차로 기울기를 구한다. 원본의 심플렉스 노이즈 함수는 포함하지 않았다. |
+
+[상판과 배경의 제작 기준](ART_DIRECTION.md#0310-장난감-표면과-하늘-아래-풍경)을 따른다. `DeckCoating`은 테마별 128×128 인쇄와 요철 지도를 공유한다. `DistrictSea`는 같은 크기의 흐름 지도 한 장에 기울기, 높이, 경계 값을 담는다. 외부 코드를 직접 도입하는 경우에는 해당 버전의 고지와 재배포 조건을 다시 확인한다.
+
+### 0.31.0 동작과 성능
+
+- [SuperTuxKart 경로 설계와 Celeste 64의 움직이는 블록](LEVEL_RESEARCH.md)은 지름길의 위험 대비, 탑승 지형 사이의 환승과 두 이동 주기의 조합에 참고했다. 자료별 라이선스와 각 코스 적용 사례를 연결했다.
+- [Kvant/Spray, Camera-Shake, jsfxr의 참고 위치](Tools/Audio/README.md#0310-동적-지형과-착지-효과음)는 파편을 다시 그리는 방법, 충격 방향과 반응 시간의 분리, 짧은 기계음의 합성에 활용했다. 새 파일 7개는 `Transit.py`에서 직접 합성한 파형이다.
+- [Godot Viewport의 3D 배율](https://github.com/godotengine/godot/blob/4c311cbee68c0b66ff8ebb8b0defdd9979dd2a41/doc/classes/Viewport.xml#L386-L391)과 [MIT 고지](https://github.com/godotengine/godot/blob/4c311cbee68c0b66ff8ebb8b0defdd9979dd2a41/LICENSE.txt)를 확인했다. 게임을 그리는 내부 해상도와 표시 해상도를 분리하는 원리를 `VisualBudget`에 적용했다. 3D 배율이 100%에서 75%로 바뀌면 목표 픽셀 수가 약 44% 줄어든다. 실행 시간은 기기와 장면에 따라 달라진다.
+- [Mesa 24.3.4의 소프트웨어 텍스처 샘플링](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-24.3.4/src/gallium/auxiliary/gallivm/lp_bld_sample_soa.c#L2189-L2497)과 [MIT 계열 파일 고지](https://github.com/chaotic-cx/mesa-mirror/blob/mesa-24.3.4/src/gallium/auxiliary/gallivm/lp_bld_sample_soa.c#L1-L22)를 확인했다. 화면 미분값으로 정한 타원 영역 안에서 여러 텍셀을 읽는 경로를 살펴봤다. 경사면에서 읽는 비용을 제한하기 위해 상판과 흐름 지도의 밉맵 보간은 유지하면서 개별 필터 설정을 시험했다. 러너에 설치된 드라이버 버전을 이 소스 버전으로 단정하지 않는다.
+- 엔진 구현은 [URP의 카메라 설정](https://github.com/Unity-Technologies/Graphics/blob/52dcb5726277b769559de8bf0155f7b021bea913/Packages/com.unity.render-pipelines.universal/Runtime/UniversalRenderPipeline.cs#L1415-L1432), 측정 순서는 [Unity 성능 테스트의 예열과 표본 분리](https://github.com/needle-mirror/com.unity.test-framework.performance/blob/1f3356ce2977d17e02feb92465dc74eee2997e16/Runtime/Measurements/MethodMeasurement.cs#L115-L160)를 대조했다. 이 두 자료에는 [Unity Companion License](https://unity.com/legal/licenses/unity-companion-license)가 적용된다. 측정 코드는 자체 작성했고 의존 패키지를 추가하지 않았다.
 
 ## 효과와 오픈소스
 

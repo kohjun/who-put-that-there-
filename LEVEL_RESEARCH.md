@@ -1,5 +1,26 @@
 # 누가 여기다 놨어? 코스 조사와 설계
 
+## 0.31.0 선택 경로의 설계 근거
+
+세 라운드 동안 같은 곳에 장치가 쌓이면 처음에 가장 빨랐던 길이 막힐 수 있다. [공식 코스 12곳](GAME_DESIGN.md#0310-선택-경로)마다 기존 길을 유지하고, 다른 타이밍이나 다른 조작으로 합류할 길을 하나씩 추가했다. 입구는 노란 화살표로 표시한다.
+
+| 직접 읽은 자료 | 적용한 판단 |
+| --- | --- |
+| SuperTuxKart 제작 지침의 [경로별 위험과 보상](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/making_tracks/Making_Tracks%3A_Advanced_Gameplay_Design.md#L64-L68) | 사탕 조립소의 가속 경사로, 천공 도약탑의 승강 포털, 용광로 급강하의 연속 낙하는 성공하면 긴 구간을 줄인다. 빈틈과 착지 위험이 있고 본선의 복귀점을 지나칠 수 있다. |
+| SuperTuxKart의 [점프와 시야 지침](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/making_tracks/Making_Tracks%3A_Gameplay_Fundamentals.md#L31-L65) | 태엽 시계탑은 좁은 직선과 진자가 있는 넓은 회랑으로 나눈다. 비눗방울 만에서는 다음 발판 옆의 열기구가 착지 방향을 알려 준다. 한밤의 작업장과 고철 산맥은 첫 체크포인트에서 옆길의 위험을 볼 수 있게 했다. |
+| Celeste 64의 [왕복 블록](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/MovingBlock.cs#L26-L35)과 [탑승자 이동 처리](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/Solid.cs#L122-L143) | 두 끝점 사이에서 방향을 바꾸는 동작과 탑승자에게 전달할 이동을 구분했다. 하늘 환승역에서는 기존 열차 옆으로 회전교를 연결한다. 공통 경기 틱으로 두 기구의 위치를 구해 열차가 오는 순간에만 갈아탈 수 있다. |
+
+구름 특급의 세 화차에서는 타격을 피한 뒤 가속하고, 사탕 교차전의 고가에서는 측면 포격을 피한 뒤 도약한다. 태엽 대회전에는 옥상 다섯 개를 2초 간격으로 무너지게 배치했다. 와르르 빌딩숲에서는 계단으로 12m를 올라가면 붕괴를 기다리는 대신 이동 벽 세 곳을 통과한다.
+
+**이용 조건**은 [SuperTuxKart 웹 저장소의 MIT 라이선스](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/LICENSE)와 [Celeste 64의 구분](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/ReadMe.md#L37-L42)을 확인했다. 후자의 `Source` 폴더는 별도 표시가 있는 부분을 제외하고 MIT다. `Content` 폴더에 대한 비상업용 팬 창작 허용은 이 게임의 상업 이용에 적용하지 않는다. 두 자료의 코드·지도·모델·음악을 복사하거나 패키지로 넣지 않았다.
+
+### 기존 배치 보존과 검증
+
+- [공식 코스 생성기](Assets/_Project/Scripts/Building/Rules/CourseAttractions.cs)는 새 코스를 만들 때만 기존 목록 뒤에 조각과 중립 장치를 추가한다. 기존 667조각과 장치 157개에 107조각과 장치 58개를 추가했다. 체크포인트와 기본 주행 경로를 유지했다.
+- [이전 버전](https://github.com/kohjun/who-put-that-there-/tree/4bfe62b5d46882d3d79c72fe229a454efb11e454)의 코스 12개와 새 코스 12개를 비교했다. 이전 조각과 장치가 같은 순서로 남아 있고, 24개 배치를 각각 로컬 TCP로 보낸 뒤 수신한 코스를 다시 인코딩해 송신 바이트와 일치하는지 확인했다. 움직이는 지형을 쓰는 세 코스는 `WPTT6-`, 나머지 아홉 코스는 `WPTT5-`를 유지한다.
+- [분기별 검사](Assets/_Project/Tests/Editor/CourseAttractionTests.cs)는 코스마다 실제 장치 한 곳의 높이와 효과를 확인한다. 별도로 다섯 옥상의 붕괴 순서와 세 코스의 출발대에 얼음 바닥 세 개를 놓을 공간이 있는지 검사한다.
+- 분기 진입점에서 합류점까지 발판 간격을 정적으로 대조했다. 이때 움직이는 발판은 전체 작동 범위로 계산했다. 실제 탑승 타이밍, 카메라 시야, 경로별 소요 시간과 다른 사람을 동반한 경기의 체감 난도는 추가 확인이 필요하다.
+
 ## 움직이는 코스에서 플레이어가 읽어야 할 것
 
 ### 경쟁 게임의 정보 전달

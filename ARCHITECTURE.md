@@ -7,6 +7,14 @@
 - `Editor/WhoPutThatThere.Editor.asmdef`는 런타임과 URP를 참조한다. 씬을 직접 생성하는 코드는 플레이어 빌드에 들어가지 않는다.
 - `Tests/Editor`와 `Tests/PlayMode`는 별도 테스트 어셈블리다. 실제 생성 프리팹을 읽는 PlayMode 검사는 에디터에서만 실행한다.
 
+## 0.31 코스와 화면 처리
+
+- 공식 코스 생성기는 본선 배치 후 `CourseAttractions`에서 경로를 확장한다. 지도 교환 때 `CourseCodec`으로 직렬화한 실제 지형과 장치를 보낸다. 수신자와 저장 파일에 분기를 다시 추가하지 않는다. 사용자 맵의 경로와 프로토콜을 유지한다.
+- `CourseMould`와 `CourseTileMesh`는 충돌체와 별도로 상판과 몰딩의 정점, 법선과 UV를 만든다. `DeckCoating`과 `FactoryPanels`가 테마의 표면을 입힌다. Setup이 `SurfaceVariants.Prepare`로 URP Lit의 `_NORMALMAP` 키워드가 켜진 기준 재질과 법선 텍스처를 준비한다. 이름이 같은 기존 생성물은 유지한다.
+- `FactorySky`와 `DistrictSea`는 방향광과 시간, 테마를 이용한다. 하늘빛이 비치는 효과는 셰이더에서 계산한다. 반사용 카메라와 네트워크 메시지를 더 만들지 않는다. `VisualBudget`은 성능 우선을 적용할 때만 URP 에셋을 복제하며 해제하면 원래 품질 설정으로 돌린다. `FrameMeter`의 180개 표본은 F9를 켠 동안에만 갱신한다.
+- `KineticMotion`이 제공하는 탑승면과 `KineticModel`이 만드는 차체 진동·먼지·파편을 분리했다. 렌더링 때 같은 틱에서 효과를 복원한다. `TransitSound`는 재예측한 틱에서 중복 재생을 막고 소리마다 가까운 발생 위치를 고른다. `RunnerMotion`이 낙하 속도와 충격 방향을 표시 동작에 전달한다. `CameraReaction`은 화면을 최대 12cm 옮기며 벽이나 급격한 위치 변경에 대응한다.
+- [접속과 성능 검사](GITHUB_ACTIONS.md)는 명시적으로 켠 경우에만 외부 서비스나 촬영을 사용한다. 열차 위의 서버 위치와 두 참가자에게 전달된 스냅샷은 동일한 150틱에서 대조한다.
+
 ## 생성 경로
 
 `ProjectSetup.Setup`이 필수 폴더, 한글 폰트, URP 렌더러와 파이프라인, Product Name을 준비한다. 기존 URP 설정이 있으면 존중하고 다른 파이프라인이라면 중단한다. 임시 추가 씬에서 캐릭터와 맵을 각각 조립해 프리팹으로 저장한다. `Art`는 색상별 Lit 머티리얼을 공유하고 기본 도형의 콜라이더를 제거한다. 실제 지면에만 BoxCollider를 다시 붙인다.
@@ -210,7 +218,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 - 타이틀의 `OutfitPreview`는 비정지 시간으로 움직인다. 미리보기를 사용할 수 없으면 `WindupBadge`를 그린다. `TrialHud`는 결승 판정까지 진행률을 99%로 제한하고 `RecoveryStatus`는 서버의 경기 번호와 참가자별 스냅샷에서 복귀 위치·높이·보호 시간을 구한다. 두 UI 모두 점수, 권한과 패킷 형식을 바꾸지 않는다.
 - `SkyFactoryMotion`은 충돌체가 없는 장식 그룹을 캐시한다. `RaceParticles`는 이동 48칸과 완주 색종이 80칸, 동적 메시를 재사용한다. `FactoryDocks`는 원본 코스에서만 KayKit 모델과 공용 선체, 상판 표식을 그린다. `FactoryDaylight`는 기본 카메라, 태양, 하늘 설정이 맞을 때만 하늘과 광원을 변경한다. 설치 중 안개를 끄고 해제 시 원래 설정을 복원한다.
 - `GameMusic`은 솔로 시계와 방 상태, `BoostActive`를 읽는다. 기본 5개 채널을 유지하고 `SelectTour`가 주행 채널의 클립을 `Resources/Tours/{CourseTheme}`에서 선택한다. 테마별 32마디 루프는 64마디 강화 타악기 한 주기에 두 번 돈다. 원본 하늘이나 클립이 없는 코스는 기본 주행곡으로 돌아간다. 전환 시 전력 합을 정규화하고 레이스·강화는 같은 DSP 시각으로 예약한다. 카운트다운, 주행 중 메뉴와 주요 알림에서는 음악 음량을 낮춘다. `GamePreferences`의 기존 Volume은 전체 음량이고 Music, Effects는 각 채널의 독립 배율이다.
-- `RaceAudio`는 `SfxBank`의 모노 WAV 51개와 기존 `EffectSamples` 대체 경로를 쓴다. `DeviceSound`는 호스트가 확정한 접촉과 발동 틱을 읽고, 접근 예고는 장치 주기로 계산한다. `SfxVoices`는 12개 채널에서 중요도와 70ms 이내의 중복을 비교한다. 관전 대상과 본인은 중앙, 주변 주자는 위치 기반으로 들리며 위험 예고는 10m, 다른 주자는 16m 안에서 시작한다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
+- `RaceAudio`는 `SfxBank`의 모노 WAV 58개와 기존 `EffectSamples` 대체 경로를 쓴다. `DeviceSound`는 호스트가 확정한 접촉과 발동 틱을 읽고, 접근 예고는 장치 주기로 계산한다. `SfxVoices`는 12개 채널에서 중요도와 70ms 이내의 중복을 비교한다. 관전 대상과 본인은 중앙, 주변 주자는 위치 기반으로 들리며 위험 예고는 10m, 다른 주자는 16m 안에서 시작한다. 렌더 프레임의 상태 변화를 기준으로 재생해 예측을 다시 계산할 때 효과음을 반복하지 않는다.
 
 ## Phase 8 · 패킷과 플랫폼
 
