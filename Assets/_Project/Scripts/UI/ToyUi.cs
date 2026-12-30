@@ -3,7 +3,7 @@ using static WhoPutThatThere.MultiplayerHud;
 
 namespace WhoPutThatThere
 {
-    // 창과 계기판은 배경에서 분리하고, 버튼의 외곽선은 해당 화면에서만 켠다.
+    // 화면별 설정을 전달하지 않은 창과 계기판은 단색 면만 그린다.
     internal static class ToyUi
     {
         internal static readonly Color Blue = new Color32(74, 165, 225, 255);
@@ -22,36 +22,35 @@ namespace WhoPutThatThere
             GUI.DrawTexture(r, Texture2D.whiteTexture, ScaleMode.StretchToFill, true, 0, tint, 0, radius);
         }
 
-        internal static void Window(float x, float y, float w, float h)
+        // 외곽선은 버튼과 같은 화면 인스턴스에서만 허용한다. HUD와 팝업은 기본값을 쓴다.
+        internal static float PanelStroke(ToyControls controls, float height, bool window = false) =>
+            controls?.Outlined == true ? (window ? 4 : height < 48 ? 2 : 3) : 0;
+
+        internal static void Window(float x, float y, float w, float h, ToyControls controls = null)
         {
             if (Event.current.type != EventType.Repaint) return;
+            float edge = PanelStroke(controls, h, true);
+            Panel(x, y, w, h, edge == 0 ? Cloud : Ink, 22);
+            if (edge == 0) return;
             var rect = new Rect(x, y, w, h);
-            Panel(x, y, w, h, Ink, 22);
-            Paint(Inset(rect, 4, 4, 4), Blue, 18);
-            Paint(Inset(rect, 4, 4, 9), Paper, 18);
-            Paint(Inset(rect, 7, 7, 9), Cloud, 16);
+            Paint(Inset(rect, edge, edge, edge), Blue, 18);
+            Paint(Inset(rect, edge, edge, edge + 5), Paper, 18);
+            Paint(Inset(rect, edge + 3, edge + 3, edge + 5), Cloud, 16);
         }
 
-        internal static void Gauge(float x, float y, float width, float height, Color color, float radius)
+        internal static void Gauge(float x, float y, float width, float height, Color color, float radius,
+            ToyControls controls = null)
         {
             if (Event.current.type != EventType.Repaint) return;
-            float stroke = height < 48 ? 2 : 3;
-            Panel(x, y, width, height, Ink, radius);
-            if (color == Ink) return;
+            float stroke = PanelStroke(controls, height);
+            Panel(x, y, width, height, stroke == 0 ? color : Ink, radius);
+            if (stroke == 0 || color == Ink) return;
             Paint(Inset(new Rect(x, y, width, height), stroke, stroke, stroke + 1), color, radius - stroke);
-        }
-
-        internal static void Bezel(Rect frame, float radius, float thickness = 3)
-        {
-            Paint(Inset(frame, -thickness, -thickness, -thickness), Ink, radius + thickness);
         }
 
         internal static void Field(Rect area, bool focused)
         {
-            if (focused) Paint(Inset(area, -3, -3, -3), Gold, 14);
-            Paint(area, focused ? Ink : Edge, 11);
-            Paint(Inset(area, 2, 2, 2), Well, 9);
-            Paint(Inset(area, 2, 5, 2), Paper, 9);
+            Paint(area, focused ? Color.Lerp(Paper, Mint, .38f) : Paper, 11);
         }
 
         internal static Color Rim(Color color)
@@ -144,13 +143,8 @@ namespace WhoPutThatThere
                     var focus = color == Ink ? Muted : color == Gold ? ToyUi.Apricot : Mint;
                     face = Color.Lerp(face, focus, .63f);
                 }
-                if (!row && enabled)
-                {
-                    var baseRect = area;
-                    baseRect.yMin += Mathf.Max(0, travel);
-                    ToyUi.Paint(baseRect, Color.Lerp(face, ToyUi.Rim(color), .56f), r);
-                    area = Face(area, 0, depth, travel);
-                }
+                // 받침을 덧칠하지 않고 한 면만 눌러 보인다.
+                if (!row && enabled) area = Face(area, 0, 1, travel);
                 ToyUi.Paint(area, face, r);
                 return;
             }

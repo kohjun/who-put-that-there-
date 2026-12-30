@@ -51,6 +51,7 @@ namespace WhoPutThatThere
         private readonly bool[] compactLabels = new bool[RoomSession.Capacity];
         private readonly TrapActionHud trapAction = new TrapActionHud();
         private readonly ToyControls buttonArt = new ToyControls();
+        internal ToyControls Controls => buttonArt;
         private readonly MenuFocus focus = new MenuFocus();
         private bool english;
 
@@ -178,7 +179,7 @@ namespace WhoPutThatThere
             if (outfit != null && (room.State != RoomState.Menu || game.Busy)) CloseOutfit();
             if (room.State != RoomState.Connecting && !game.Busy) connectingSince = -1f;
             if (room.State == RoomState.Building || game.MenuOpen) return;
-            buttonArt.Outlined = room.State == RoomState.Lobby;
+            buttonArt.Outlined = room.State == RoomState.Lobby && coursePicker == null;
             int page = match.ShowAwards ? 7 : match.InspectingReport ? 6 : coursePicker != null ? 1 : options != null ? 2 : outfit != null ? 3 : game.Busy ? 4 : online ? 5 : 0;
             // 방 참가 화면에서는 화살표와 Enter를 닉네임·참가 코드 입력기에서만 쓴다.
             focus.Begin((int)room.State * 10 + page, room.State != RoomState.Menu);
@@ -255,7 +256,7 @@ namespace WhoPutThatThere
                 GUI.BeginGroup(new Rect((w - width) / 2, (h - height) / 2, width, height));
                 try
                 {
-                    ToyUi.Window(0, 0, width, height);
+                    ToyUi.Window(0, 0, width, height, buttonArt);
                     if (coursePicker != null) DrawCoursePicker(room);
                     else if (lobby && options != null)
                     {
@@ -299,7 +300,6 @@ namespace WhoPutThatThere
         private void DrawMenu()
         {
             var preview = RoomLayout.Robot;
-            ToyUi.Bezel(preview, 16);
             if (robot?.Texture) robot.Draw(preview, 16);
             else
             {
@@ -353,11 +353,7 @@ namespace WhoPutThatThere
                 float radius = highlight ? 21 : chosen ? 19 : 17;
                 Panel(cell.center.x - radius, cell.center.y - radius, radius * 2, radius * 2,
                     ControlFill(RunnerColors.Get(i), true, highlight, GUIUtility.hotControl != 0), radius);
-                if (chosen)
-                {
-                    Panel(cell.x + 13, 295, 18, 18, Paper, 9);
-                    Panel(cell.x + 16, 298, 12, 12, Ink, 6);
-                }
+                if (chosen) Panel(cell.x + 16, 298, 12, 12, Ink, 6);
             }
 
             bool validPort = int.TryParse(portText, NumberStyles.None, CultureInfo.InvariantCulture, out int port)
@@ -522,8 +518,7 @@ namespace WhoPutThatThere
             // 명단은 16석을 유지하고 왼쪽 무대만 네 명씩 전환한다.
             first = Mathf.Min(first, Mathf.Max(0, (room.Count - 1) / 4 * 4));
             var area = RoomLayout.Stage;
-            ToyUi.Bezel(area, 14, 2);
-            Panel(area.x, area.y, area.width, area.height, Paper, 14);
+            ToyUi.Gauge(area.x - 2, area.y - 2, area.width + 4, area.height + 4, Paper, 16, buttonArt);
             bool paged = room.Count > 4;
             bool wide = room.Count <= 8;
             if (paged)
@@ -822,10 +817,9 @@ namespace WhoPutThatThere
                     box.yMax > h - (game.Spectating >= 0 ? 163 : 78)) continue;
                 box.x = Mathf.Clamp(box.x, 8, w - width - 8);
                 if (!nameplates.Place(ref box)) continue;
-                if (i == target) Panel(box.x - 2, box.y - 2, width + 4, 32, Gold, 15);
-                Panel(box.x, box.y, width, 28, Ink, 13);
+                Panel(box.x, box.y, width, 28, i == target ? Gold : Ink, 13);
                 Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
-                Text(box.x + 27, box.y, width - 32, 28, player.Name, 16, Paper, true);
+                Text(box.x + 27, box.y, width - 32, 28, player.Name, 16, i == target ? Ink : Paper, true);
             }
         }
 

@@ -18,7 +18,7 @@ namespace WhoPutThatThere.Tests
             cursor.Height = 8;
             Assert.AreEqual(cursor, snapped);
             Assert.IsTrue(map.Put(snapped, out var reason), reason);
-            Assert.IsFalse(stair.CanResize);
+            Assert.IsTrue(stair.CanResize);
             Assert.AreEqual(-1, map.IndexAt(stair.X, stair.Z));
         }
 
@@ -37,6 +37,62 @@ namespace WhoPutThatThere.Tests
             Assert.IsFalse(room.CanPlace(DeviceKind.JumpPad, emptyX, 40 + emptyZ, 0, 0, 0, out _, out _));
             Assert.IsFalse(map.CanPut(CourseTile.At(TileKind.Bubble, emptyX, 40 + emptyZ), out _));
             Assert.AreEqual(-1, map.IndexAt(emptyX, 40 + emptyZ));
+        }
+
+        [TestCase(0, -7, 57)]
+        [TestCase(1, 17, 47)]
+        [TestCase(2, 7, 23)]
+        [TestCase(3, -17, 33)]
+        public void MatchingTheActualPortWorksInEitherPlacementOrder(int turn, int x, int z)
+        {
+            var a = CourseTile.At(TileKind.Spiral, 0, 40, 2, turn).Shaped(20, 22, 7, 9);
+            var b = CourseTile.At(TileKind.RoundIsland, x, z, 11, turn).Shaped(8, 12, 3, 0);
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(a);
+            var cursor = b;
+            cursor.Height = 0;
+            cursor.X++;
+            cursor.Z++;
+            Assert.IsTrue(CourseConnection.TrySnap(map, cursor, out var island));
+            Assert.AreEqual(b, island);
+            map.Tiles[2] = b;
+            cursor = a;
+            cursor.Height = 0;
+            Assert.IsTrue(CourseConnection.TrySnap(map, cursor, out var spiral));
+            Assert.AreEqual(a, spiral);
+            Assert.IsTrue(map.CanPut(spiral, out var reason), reason);
+        }
+
+        [Test]
+        public void AlteredCurveReservesTheWholeSpanAndRejectsUnsupportedDevices()
+        {
+            var map = CourseLayout.Empty();
+            var bend = CourseTile.At(TileKind.Curve, 0, 40).Shaped(30, 24, -7, 4);
+            map.Tiles.Add(bend);
+            Assert.IsFalse(map.CanPut(CourseTile.At(TileKind.RoundIsland, 23, 40).Shaped(20, 10, -2, 0), out _));
+            Assert.IsFalse(map.CanPut(CourseTile.At(TileKind.Bubble, 0, 40, 2), out _));
+            var start = CourseTile.At(TileKind.Spiral, 6, 63).Shaped(22, 22, 6, 9);
+            Assert.IsTrue(CourseConnection.TrySnap(map, start, out var next));
+            Assert.AreEqual(4, next.Height);
+            Assert.AreEqual(63, next.Z);
+            Assert.AreEqual(6, next.X);
+            Assert.AreEqual(4, bend.SurfaceHeight(0, 52), .001f);
+            Assert.IsTrue(map.CanPut(next, out _));
+            Assert.IsFalse(CourseConnection.TrySnap(map, CourseTile.At(TileKind.Step, 17, 40), out _));
+        }
+
+        [TestCase(-7)]
+        [TestCase(0)]
+        [TestCase(7)]
+        public void IslandOutlineAndSupportAgreeAtEachQuarterTurn(int bend)
+        {
+            var tile = CourseTile.At(TileKind.RoundIsland, 0, 40).Shaped(22, 8, bend, 0);
+            for (int i = 0; i < CurvedPath.Sections; ++i)
+            {
+                var p = CurvedPath.Row(tile, i, 1);
+                Assert.IsTrue(CurvedPath.Covers(tile, p.x * .999f, p.z * .999f));
+                Assert.IsFalse(CurvedPath.Covers(tile, p.x * 1.001f, p.z * 1.001f));
+            }
         }
 
         [Test]

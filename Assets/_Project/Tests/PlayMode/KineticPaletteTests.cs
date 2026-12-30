@@ -33,12 +33,14 @@ namespace WhoPutThatThere.Tests
                     {
                         Assert.That(WorkshopText.TileHints[(int)kind], Does.Contain($"{tile.Breadth} × {tile.Length}"));
                         Assert.That(WorkshopText.Position(tile), Does.Contain(label));
-                        Assert.That(WorkshopText.ShapeDetail(kind), Is.Not.Empty);
-                        Assert.That(WorkshopText.ShapeRule(kind), Is.Not.Empty);
+                        Assert.That(WorkshopText.ShapeDetail(tile), Is.Not.Empty);
+                        Assert.That(WorkshopText.ShapeRule(tile), Is.Not.Empty);
+                        Assert.That(WorkshopText.ShapeKeys(tile), Does.Contain("K/L").And.Contain("PgUp/PgDn"));
+                        Assert.AreEqual(kind != TileKind.RoundIsland, WorkshopText.ShapeKeys(tile).Contains("U/I"));
                         if (kind == TileKind.Spiral)
                         {
-                            Assert.That(WorkshopText.ShapeDetail(kind), Does.Contain("6 m"));
-                            Assert.That(WorkshopText.ShapeRule(kind), Does.Contain(english ? "No devices" : "설치 불가"));
+                            Assert.That(WorkshopText.ShapeDetail(tile), Does.Contain("6 m"));
+                            Assert.That(WorkshopText.ShapeRule(tile), Does.Contain(english ? "No devices" : "설치 불가"));
                         }
                     }
                     if (!tile.IsKinetic) continue;
@@ -46,7 +48,7 @@ namespace WhoPutThatThere.Tests
                     Assert.That(WorkshopText.TileHints[(int)kind], Does.Contain($"{tile.Breadth} × {tile.Length}"));
                 }
                 Assert.That(WorkshopText.MotionAction(TileKind.Tower), Does.Contain(english ? "timing" : "시점"));
-                foreach (string prefix in new[] { "WPTT4-", "WPTT5-", "WPTT6-", "WPTT7-", "WPTT8-" })
+                foreach (string prefix in new[] { "WPTT4-", "WPTT5-", "WPTT6-", "WPTT7-", "WPTT8-", "WPTT9-" })
                     Assert.That(WorkshopText.InvalidCode, Does.Contain(prefix));
             }
             finally { UiLanguage.English = before; }
@@ -96,7 +98,7 @@ namespace WhoPutThatThere.Tests
         }
 
         [UnityTest]
-        public IEnumerator TerrainPagesKeepAllShortcutsAndAllowFixedShapePlacement()
+        public IEnumerator TerrainPagesKeepAllShortcutsAndAllowDefaultShapePlacement()
         {
             yield return OpenStudio();
             var lab = session.GetComponent<BuildController>().Lab;
@@ -113,7 +115,7 @@ namespace WhoPutThatThere.Tests
                 Assert.AreEqual(6, lab.FirstTool);
                 lab.Choose(lab.FirstTool + i);
                 Assert.AreEqual(kinds[i], lab.TileAt(lab.Tool));
-                Assert.IsFalse(lab.GetSizeTarget(out _));
+                Assert.IsTrue(lab.GetShape(out _));
                 lab.RotateBrush();
                 int x = (i - 1) * 36;
                 var pointer = new Ray(new Vector3(x, 40, 56), Vector3.down);
@@ -137,6 +139,92 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(0, lab.FirstTool);
             lab.Choose(1);
             Assert.IsTrue(lab.GetSizeTarget(out _));
+        }
+
+        [UnityTest]
+        public IEnumerator ShapedBrushAndSelectedTileKeepSettingsAcrossEditsAndHistory()
+        {
+            yield return OpenStudio();
+            var lab = session.GetComponent<BuildController>().Lab;
+            lab.SetTab(WorkshopControls.Palette.Ground);
+            for (int i = 0; i < 3; ++i)
+            {
+                lab.Choose(WorkshopControls.PageSize + i);
+                Assert.IsTrue(lab.GetShape(out var original));
+                lab.Resize(2, 4);
+                int bendStep = i == 2 ? 1 : -1;
+                lab.Bend(bendStep);
+                if (i > 0) lab.Lift(1);
+                lab.AdjustHeight(1);
+                lab.RotateBrush();
+                Assert.IsTrue(lab.GetShape(out var brush));
+                Assert.AreEqual(original.Breadth + 2, brush.Breadth);
+                Assert.AreEqual(original.Length + 4, brush.Length);
+                Assert.AreEqual(original.Bend + bendStep, brush.Bend);
+                Assert.AreEqual(original.Rise + (i == 0 ? 0 : 1), brush.Rise);
+                Assert.AreEqual(original.Height + 1, brush.Height);
+                Assert.AreEqual(1, brush.Rotation);
+                int x = (i - 1) * 42;
+                lab.PickTile(new Ray(new Vector3(x, 65, 52), Vector3.down), true);
+                brush.X = x;
+                brush.Z = 52;
+                int index = i + 2;
+                Assert.AreEqual(brush, session.Room.Layout.Tiles[index]);
+                yield return null;
+
+                lab.SelectTool();
+                Assert.IsTrue(lab.Group.ToggleTile(session.Room.Layout, index));
+                if (i > 0) lab.Lift(-1);
+                lab.Bend(-bendStep);
+                lab.Resize(2, 0);
+                lab.RotateSelection();
+                lab.ShiftHeight(1);
+                Assert.IsTrue(lab.GetShape(out var placed));
+                Assert.AreEqual(brush.Breadth + 2, placed.Breadth);
+                Assert.AreEqual(brush.Length, placed.Length);
+                Assert.AreEqual(original.Bend, placed.Bend);
+                Assert.AreEqual(original.Rise, placed.Rise);
+                Assert.AreEqual(2, placed.Rotation);
+                Assert.AreEqual(brush.Height + 1, placed.Height);
+                Assert.IsTrue(lab.Group.TryTransform(session.Room.Layout, true, 0, 64, 1, 0,
+                    out var copied, out var reason), reason);
+                var duplicate = copied.Tiles[index + 1];
+                Assert.AreEqual(placed.Breadth, duplicate.Breadth);
+                Assert.AreEqual(placed.Length, duplicate.Length);
+                Assert.AreEqual(placed.Bend, duplicate.Bend);
+                Assert.AreEqual(placed.Rise, duplicate.Rise);
+                Assert.AreEqual(3, duplicate.Rotation);
+
+                lab.ResetShape();
+                var reset = CourseTile.At(placed.Kind, placed.X, placed.Z, placed.Height, placed.Rotation, placed.Tint);
+                Assert.AreEqual(reset, session.Room.Layout.Tiles[index]);
+                lab.Undo();
+                Assert.AreEqual(placed, session.Room.Layout.Tiles[index]);
+                lab.Redo();
+                Assert.AreEqual(reset, session.Room.Layout.Tiles[index]);
+            }
+        }
+
+        [UnityTest]
+        public IEnumerator ShrinkingAnIslandCannotDropItsDeviceOrAddAnUndoStep()
+        {
+            yield return OpenStudio();
+            var lab = session.GetComponent<BuildController>().Lab;
+            var course = CourseLayout.Empty();
+            var island = CourseTile.At(TileKind.RoundIsland, 35, 65).Shaped(18, 18, 0, 0);
+            course.Tiles.Add(island);
+            course.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.JumpPad, Position = new System.Numerics.Vector3(40, 0, 65)
+            });
+            Assert.IsTrue(lab.Replace(course, false));
+            lab.SelectTool();
+            Assert.IsTrue(lab.Group.ToggleTile(session.Room.Layout, 2));
+            lab.Resize(-14, 0);
+            Assert.AreEqual(island, session.Room.Layout.Tiles[2]);
+            Assert.AreEqual(1, session.Room.Layout.Devices.Count);
+            lab.Undo();
+            Assert.AreEqual(2, session.Room.Layout.Tiles.Count);
         }
 
         [UnityTest]

@@ -124,7 +124,7 @@ namespace WhoPutThatThere
             {
                 bool lower = Chip(26, 584, 42, 42, "−", Well, lab.Height > lab.MinimumHeight, 20);
                 Text(70, 584, 108, 42, $"{UiLanguage.T("높이 ", "Height ")}{lab.Height} m", 16, Teal);
-                bool raise = Chip(180, 584, 42, 42, "+", Well, lab.Height < CourseLayout.MaxHeight, 20);
+                bool raise = Chip(180, 584, 42, 42, "+", Well, lab.Height < lab.MaximumHeight, 20);
                 if (lower || raise) lab.AdjustHeight(lower ? -1 : 1);
             }
             else if (Chip(26, 584, 196, 42, UiLanguage.T("장치 모두 지우기", "Clear all devices"), Well, layout.Devices.Count > 0))
@@ -186,7 +186,8 @@ namespace WhoPutThatThere
             bool notice = Time.unscaledTime < denialUntil;
             Text(268, h - 94, w - 304, 36, notice ? denial : status, 18,
                 notice ? Honey : invalid ? Danger : Ink, TextAnchor.MiddleLeft);
-            string keys = lab.Copying ? (lab.Group.TileCount == 0 ? Copy.DeviceCopyKeys : Copy.CopyKeys) :
+            string keys = lab.GetShape(out var tuned) ? Copy.ShapeKeys(tuned) :
+                lab.Copying ? (lab.Group.TileCount == 0 ? Copy.DeviceCopyKeys : Copy.CopyKeys) :
                 lab.Transforming ? Copy.TransformKeys : lab.Selecting ? Copy.SelectKeys :
                 lab.Tab == Palette.Kinetic ? Copy.MotionKeys : Copy.Camera + "       " + Copy.Place;
             Text(268, h - 58, w - 304, 30, keys, 16, Muted, TextAnchor.MiddleLeft);
@@ -237,6 +238,7 @@ namespace WhoPutThatThere
             float center = area.center.y;
             if (lab.TerrainTab) Box(30, center - 17, 42, 34, Well, 8);
             var tile = new CourseTile { Kind = lab.TileAt(i) };
+            if (chosen && lab.GetShape(out var tuned)) tile = tuned;
             if (Event.current.type == EventType.Repaint)
             {
                 if (lab.Tab == Palette.Kinetic)
@@ -260,7 +262,8 @@ namespace WhoPutThatThere
             // 이름과 단축키를 별도 열에 두어 도구마다 시작 위치가 달라지지 않는다.
             Text(76, center - 18, 128, 19, name, 16, Ink, TextAnchor.MiddleLeft);
             Text(205, center - 18, 12, 19, Copy.Keys[key], 14, chosen ? Ink : Muted, TextAnchor.MiddleRight);
-            Text(76, center, 140, 18, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
+            Text(76, center, 140, 18, lab.TerrainTab && tile.IsShaped && chosen ? Copy.ShapeDetail(tile) :
+                lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
                 14, chosen ? Ink : Muted, TextAnchor.MiddleLeft);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }

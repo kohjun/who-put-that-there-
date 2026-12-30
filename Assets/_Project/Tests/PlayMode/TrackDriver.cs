@@ -27,7 +27,7 @@ namespace WhoPutThatThere.Tests
             while (!Finished)
             {
                 int index = reverse ? CurvedPath.Count(tile.Kind) - step : step;
-                var p = CurvedPath.Row(tile.Kind, index, 0);
+                var p = CurvedPath.Row(tile, index, 0);
                 var delta = origin + orientation * new Vector3(p.x, 0, p.z) - feet;
                 delta.y = 0;
                 if (delta.magnitude > (sprint ? 1.45f : 1f))

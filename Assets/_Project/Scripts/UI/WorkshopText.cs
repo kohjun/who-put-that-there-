@@ -74,8 +74,8 @@ namespace WhoPutThatThere
             "1~3  조각 선택     좌클릭  배치     R  방향 또는 타이밍     우클릭  취소     F5  주행",
             "1–3   Pick     Click   Place     R   Direction or timing     Right click   Cancel     F5   Test");
         internal static string InvalidCode => UiLanguage.T(
-            "WPTT4-, WPTT5-, WPTT6-, WPTT7- 또는 WPTT8-로 시작하는 전체 맵 코드를 복사하세요.",
-            "Copy the entire WPTT4-, WPTT5-, WPTT6-, WPTT7- or WPTT8- map code.");
+            "WPTT4-, WPTT5-, WPTT6-, WPTT7-, WPTT8- 또는 WPTT9-로 시작하는 전체 맵 코드를 복사하세요.",
+            "Copy the entire WPTT4-, WPTT5-, WPTT6-, WPTT7-, WPTT8- or WPTT9- map code.");
         internal static string PlacementError(string reason) => !UiLanguage.English ? reason : reason switch
         {
             "움직이는 지형은 최대 12개까지 놓을 수 있습니다." => $"Up to {CourseLayout.MaxKineticTiles} moving tiles per map.",
@@ -84,23 +84,37 @@ namespace WhoPutThatThere
             "벽, 난간, 체크포인트는 한 상판에 높이와 길이를 맞춰 놓으세요." => "Place this piece on one fixed flat surface.",
             "코스 함정은 한 개의 평평한 고정 상판 위에 놓으세요." => "Place the trap on one flat, fixed deck.",
             "코스 함정과 장치의 작동 범위가 겹칩니다." => "The device overlaps a course trap.",
+            "다른 층으로 넘어가는 장치가 있습니다. 바닥과 장치를 함께 선택하세요." => "Select the deck and device together to keep them on the same floor.",
+            string detail when detail.StartsWith("기존 장치 ") => "A device no longer fits. Move it before changing the deck.",
             _ => reason
         };
         internal static string TrapHelp => UiLanguage.T(
             "평평한 상판에 놓으세요. 주황은 예고, 빨강은 발동, 민트색은 휴식입니다.",
             "Place on a flat deck. Orange warns, red triggers and mint is safe.");
         internal static string TerrainHelp => UiLanguage.T("Tab 키로 원형 섬, 곡선 도로, 나선 경사로 보기", "Press Tab for round islands, curved roads and spiral ramps.");
-        internal static string ShapeHelp => UiLanguage.T("크기가 고정된 지형입니다. 원형 섬과 곡선 도로는 장치가 상판 안에 들어와야 합니다.",
-            "These tiles have fixed sizes. Devices must fit entirely on an island or a curved road.");
-        internal static string ShapeDetail(TileKind kind) => kind switch
-        {
-            TileKind.RoundIsland => UiLanguage.T("지름 8 m", "8 m diameter"),
-            TileKind.Curve => UiLanguage.T("S자 도로 양끝 연결", "Connect at either end"),
-            _ => UiLanguage.T("한 바퀴 돌며 6 m 상승", "One turn rises 6 m")
-        };
-        internal static string ShapeRule(TileKind kind) => kind == TileKind.Spiral
+        internal static string ShapeHelp => UiLanguage.T("곡면 조각을 고르세요. 평평한 상판에만 장치를 놓을 수 있습니다.",
+            "Choose a shape. Devices need a flat deck.");
+        internal static string ShapeDetail(CourseTile tile) => tile.Rise > 0
+            ? $"{tile.Breadth} × {tile.Length} m    +{tile.Rise} m" : $"{tile.Breadth} × {tile.Length} m";
+        internal static string ShapeRule(CourseTile tile) => tile.Rise > 0
             ? UiLanguage.T("장치 설치 불가", "No devices on ramps")
             : UiLanguage.T("장치는 상판 안에", "Keep devices on deck");
+        private static string BendName(TileKind kind) => kind switch
+        {
+            TileKind.RoundIsland => UiLanguage.T("둥글기", "Roundness"),
+            TileKind.Curve => UiLanguage.T("곡률", "Bend"),
+            _ => UiLanguage.T("반지름", "Radius")
+        };
+        internal static string BendLabel(CourseTile tile) => $"{BendName(tile.Kind)}  {tile.Bend}" +
+            (tile.Kind == TileKind.Spiral ? " m" : "");
+        internal static string IslandForm(CourseTile tile) => tile.Bend > 0 ? UiLanguage.T("둥근 사각형", "Rounded rectangle") :
+            tile.Bend < 0 ? UiLanguage.T("마름모형", "Diamond") :
+            tile.Breadth == tile.Length ? UiLanguage.T("원형", "Circle") : UiLanguage.T("타원형", "Ellipse");
+        internal static string ShapeKeys(CourseTile tile) =>
+            UiLanguage.T("방향키 크기    K/L ", "Arrow keys resize    K/L ") + BendName(tile.Kind) +
+            (tile.Kind == TileKind.RoundIsland ? "" : UiLanguage.T("    U/I 상승", "    U/I rise")) +
+            UiLanguage.T("    PgUp/PgDn 높이    R 회전    Backspace 초기화    ", "    PgUp/PgDn height    R rotate    Backspace reset    ") +
+            ShapeRule(tile);
         internal static string StructureHelp => UiLanguage.T("경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.", "Ramps and stairs rise 2 m. Put walls on flat decks.");
         internal static string DecorHelp => UiLanguage.T("체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.", "Checkpoints need a flat deck. Decorations may float.");
         internal static string DeviceHelp => UiLanguage.T("설치할 장치를 선택하세요.", "Choose a device to place.");

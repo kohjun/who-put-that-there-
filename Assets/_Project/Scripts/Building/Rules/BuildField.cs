@@ -15,13 +15,14 @@ namespace WhoPutThatThere
         private readonly struct Rect
         {
             public readonly float Left, Right, Back, Front, Height;
-            public readonly int Rise, Underhang, Rotation;
+            public readonly int Rise, Underhang;
+            private readonly CourseTile deck;
             public readonly TileKind Kind;
 
             public Rect(float left, float right, float back, float front, float height = 0, int rise = 0,
-                int underhang = 1, TileKind kind = TileKind.Deck, int rotation = 0)
+                int underhang = 1, TileKind kind = TileKind.Deck, CourseTile tile = default)
             {
-                Rotation = rotation;
+                deck = tile;
                 Left = left; Right = right; Back = back; Front = front; Height = height;
                 Rise = rise; Underhang = underhang; Kind = kind;
             }
@@ -34,7 +35,7 @@ namespace WhoPutThatThere
 
             public bool Contains(Rect other) => other.Left >= Left - Tolerance && other.Right <= Right + Tolerance &&
                 other.Back >= Back - Tolerance && other.Front <= Front + Tolerance &&
-                CurvedPath.Supports(Kind, Rotation, (other.Left + other.Right - Left - Right) * .5f,
+                CurvedPath.Supports(deck, (other.Left + other.Right - Left - Right) * .5f,
                     (other.Front + other.Back - Front - Back) * .5f, (other.Right - other.Left) * .5f, (other.Front - other.Back) * .5f);
 
             // 반올림 오차로 경계에 딱 맞춘 두 장치의 승인 여부가 설치 순서에 따라 바뀌지 않게 한다.
@@ -63,8 +64,8 @@ namespace WhoPutThatThere
         }
 
         public void AddDeck(float left, float right, float back, float front, float height, int underhang = 1,
-            TileKind kind = TileKind.Deck, int rotation = 0) =>
-            decks.Add(new Rect(left, right, back, front, height, 0, underhang, kind, rotation));
+            CourseTile tile = default) =>
+            decks.Add(new Rect(left, right, back, front, height, 0, underhang, tile.Kind, tile));
 
         internal void Exclude(float left, float right, float back, float front, float height, int rise, TileKind kind, int underhang = 1) =>
             excluded.Add(new Rect(left, right, back, front, height, rise, underhang, kind));

@@ -94,7 +94,7 @@ namespace WhoPutThatThere
             float pitch = 350f / allowance;
             for (int i = 0; i < allowance; ++i)
                 ToyUi.Gauge(x + i * pitch, y + 38, pitch - 6, 11,
-                    i >= credits ? Well : i < credits - previewPrice ? Mint : Gold, 5);
+                    i >= credits ? Well : i < credits - previewPrice ? Mint : Gold, 5, buttonArt);
         }
 
         private bool DrawShopHeader(int seconds)
@@ -114,7 +114,7 @@ namespace WhoPutThatThere
         {
             var layout = new ShopLayout(w, h);
             Box(0, 0, w, h, Shade, 0);
-            ToyUi.Window(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height);
+            ToyUi.Window(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height, buttonArt);
             var shelf = build.Shelf;
             // 카테고리 변경과 페이지 이동의 소리는 단축키와 같은 BuildController에서 한 번만 낸다.
             bool Action(Rect r, string name, bool selected = false, bool active = true) =>

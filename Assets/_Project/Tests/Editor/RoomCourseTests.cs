@@ -216,6 +216,52 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LongestTunedMapAndAllPortalsFitOnePacketAndReachLateJoiners()
+        {
+            var map = CourseLayout.Empty();
+            map.Name = new string('섬', CourseLayout.MaxNameLength);
+            void Portal(int x, int z) => map.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.TeleportPortal, Owner = -1,
+                Position = new Vector3(x - 3, 0, z), Exit = new Vector3(x + 3, 0, z)
+            });
+            for (int i = 0; i < CourseLayout.MaxTiles - 2; ++i)
+            {
+                int x = -224 + i % 16 * 30, z = -236 + i / 16 * 24;
+                map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, x, z).Shaped(20, 20, 0, 0));
+                Portal(x, z - 3);
+                if (i < 2) Portal(x, z + 3);
+            }
+            var encoded = CourseCodec.Encode(map);
+            Assert.AreEqual(CourseCodec.MaxBytes, encoded.Length);
+            Assert.LessOrEqual(encoded.Length + 1, RoomOutbox.MaxPayload);
+            Assert.IsTrue(CourseWorkshop.TryReadCode("WPTT9-" + Convert.ToBase64String(encoded), out var copy));
+
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            using var late = new RoomSession();
+            host.Host("방장", 0, 0);
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby, host, guest);
+            Assert.IsTrue(host.SelectCourse(copy, out var reason), reason);
+            Until(() => guest.RaceId == host.RaceId, host, guest);
+            Assert.AreEqual(encoded, CourseCodec.Encode(guest.Layout));
+            guest.ToggleReady();
+            Until(() => host.CanStart, host, guest);
+            int raceId = host.RaceId;
+            // 장치와 좌표는 그대로 두고 곡률만 변경해도 맵을 다시 승인해야 한다.
+            map.Tiles[2] = map.Tiles[2].Shaped(20, 20, 3, 0);
+            Assert.IsTrue(host.SelectCourse(map, out reason), reason);
+            Assert.AreNotEqual(raceId, host.RaceId);
+            Assert.IsFalse(host.CanStart);
+            late.Join("추가", 2, host.Port);
+            Until(() => guest.RaceId == host.RaceId && late.State == RoomState.Lobby, host, guest, late);
+            var changed = CourseCodec.Encode(map);
+            Assert.AreEqual(changed, CourseCodec.Encode(guest.Layout));
+            Assert.AreEqual(changed, CourseCodec.Encode(late.Layout));
+        }
+
+        [Test]
         public void CourseReplacesReadinessOnceAndReachesLateJoinersBeforeRace()
         {
             using var host = new RoomSession();

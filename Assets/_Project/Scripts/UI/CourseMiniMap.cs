@@ -56,11 +56,7 @@ namespace WhoPutThatThere
                         var at = Point(tile.X, tile.Z);
                         GUI.color = Color.white;
                         if (tile.Kind == TileKind.RoundIsland)
-                        {
-                            float r = Mathf.Max(.5f, 4 * ratio);
-                            GUI.DrawTexture(new Rect(at.x - r, at.y - r, 2 * r, 2 * r), Texture2D.whiteTexture,
-                                ScaleMode.StretchToFill, true, 0, color, 0, r);
-                        }
+                            BuildHud.DrawIsland(tile, at, ratio, color);
                         else BuildHud.DrawRoad(tile, at, ratio, color, false);
                         continue;
                     }

@@ -21,12 +21,7 @@ namespace WhoPutThatThere
 
         // 클립보드 공유 전에 지금 지형과 장치로 직접 완주했는지 확인한다.
         // 이름을 바꿔 저장해도 통과 기록을 유지하고, 실행 취소로 같은 맵으로 돌아오면 다시 공유할 수 있다.
-        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-", MotionPrefix = "WPTT6-", TrapPrefix = "WPTT7-", ShapePrefix = "WPTT8-";
-        private static string Prefix(CourseLayout map) =>
-            map.Tiles.Exists(t => t.IsShaped) ? ShapePrefix :
-            map.Tiles.Exists(t => t.IsTrap) ? TrapPrefix :
-            map.Tiles.Exists(t => t.IsKinetic) ? MotionPrefix :
-            map.Theme == CourseTheme.Sky ? CodePrefix : ThemePrefix;
+        private const int PrefixLength = 6; // WPTT4-부터 WPTT9-까지
         private byte[] cleared;
 
         private byte[] Contents()
@@ -46,23 +41,23 @@ namespace WhoPutThatThere
         {
             code = null;
             if (!room.IsLab || cleared == null || !cleared.SequenceEqual(Contents())) return false;
-            code = Prefix(room.Layout) + Convert.ToBase64String(CourseCodec.Encode(room.Layout));
+            var bytes = CourseCodec.Encode(room.Layout);
+            code = CourseCodec.SharePrefix(bytes) + Convert.ToBase64String(bytes);
             return true;
         }
 
         public static bool TryReadCode(string text, out CourseLayout map)
         {
             map = null;
-            if (string.IsNullOrEmpty(text) || text.Length > CodePrefix.Length + (CourseCodec.MaxBytes + 2) / 3 * 4 + 8)
+            if (string.IsNullOrEmpty(text) || text.Length > PrefixLength + (CourseCodec.MaxBytes + 2) / 3 * 4 + 8)
                 return false;
             text = text.Trim();
-            if (text.Length <= CodePrefix.Length) return false;
-            string prefix = text.Substring(0, CodePrefix.Length);
-            if (prefix != CodePrefix && prefix != ThemePrefix && prefix != MotionPrefix && prefix != TrapPrefix && prefix != ShapePrefix) return false;
+            if (text.Length <= PrefixLength || !text.StartsWith("WPTT", StringComparison.Ordinal) || text[5] != '-') return false;
             try
             {
-                var decoded = CourseCodec.Decode(Convert.FromBase64String(text.Substring(CodePrefix.Length)));
-                if (prefix != Prefix(decoded)) return false;
+                var bytes = Convert.FromBase64String(text.Substring(PrefixLength));
+                if (!text.StartsWith(CourseCodec.SharePrefix(bytes), StringComparison.Ordinal)) return false;
+                var decoded = CourseCodec.Decode(bytes);
                 map = decoded;
                 return true;
             }

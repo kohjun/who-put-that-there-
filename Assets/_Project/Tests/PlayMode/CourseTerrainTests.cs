@@ -76,6 +76,42 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void EditingOnlyTheProfileReplacesTheRaycastAndKeepsTheOriginalCopy()
+        {
+            var map = CourseLayout.Empty();
+            var round = CourseTile.At(TileKind.RoundIsland, 0, 32, 1).Shaped(12, 8, -7, 0);
+            map.Tiles.Add(round);
+            map.Tiles.Add(round);
+            var other = round;
+            other.X = 24;
+            map.Tiles[3] = other;
+            terrain.Apply(map);
+            Assert.IsFalse(Hit(Down(4, 34)));
+            map.Tiles[2] = round.Shaped(12, 8, 7, 0);
+            terrain.Apply(map);
+            Assert.IsTrue(Hit(Down(4, 34)));
+            Assert.IsFalse(Hit(Down(28, 34)));
+            var curve = CourseTile.At(TileKind.Curve, 0, 32, 1).Shaped(12, 20, 6, 4);
+            map.Tiles[2] = curve;
+            terrain.Apply(map);
+            Assert.IsTrue(Physics.Raycast(Down(3, 27), out var contact, 12, 1));
+            Assert.AreEqual(2, contact.point.y, .04f);
+            curve = curve.Shaped(12, 20, -6, 6);
+            map.Tiles[2] = curve;
+            terrain.Apply(map);
+            Assert.IsFalse(Hit(Down(3, 27)));
+            Assert.IsTrue(Physics.Raycast(Down(-3, 27), out contact, 12, 1));
+            Assert.AreEqual(2.5f, contact.point.y, .04f);
+            var helix = CourseTile.At(TileKind.Spiral, 0, 32).Shaped(22, 22, 8, 8);
+            map.Tiles[2] = helix;
+            terrain.Apply(map);
+            Assert.AreEqual(2, terrain.Pick(Down(-8, 42), true));
+            Assert.IsTrue(Physics.Raycast(Down(-8, 42), out contact, 12, 1));
+            Assert.AreEqual(8, contact.point.y, .04f);
+            Assert.IsFalse(Hit(Down(0, 32)));
+        }
+
+        [Test]
         public void EditingTwiceAndRestoringDoesNotLeaveFloorOrPreviewCollision()
         {
             var start = course.Spawn;

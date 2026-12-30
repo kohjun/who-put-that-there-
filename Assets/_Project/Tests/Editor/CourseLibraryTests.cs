@@ -83,6 +83,36 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SettingsSurviveSlotCodeAndUndoAfterAnEdit()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Curve, 0, 32, 3, 1, 7).Shaped(18, 24, -5, 4));
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, 60, 12, 3).Shaped(16, 10, 5, 0));
+            map.Tiles.Add(CourseTile.At(TileKind.Spiral, 0, 84, 16, 2).Shaped(20, 22, 7, 9));
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, -40, 60));
+            using var room = new RoomSession();
+            Assert.IsTrue(room.StartLab(map, out var reason), reason);
+            var editor = new CourseWorkshop(room);
+            room.SetLabPlaying(true);
+            room.SetResult(0, default, false, false, true);
+            editor.RecordClear();
+            room.SetLabPlaying(false);
+            Assert.IsTrue(editor.Save(library, 2, "굽은 길", false, out reason), reason);
+            Assert.IsTrue(library.Read(2, out var saved, out reason), reason);
+            Assert.AreEqual(map.Tiles, saved.Tiles);
+            Assert.IsTrue(editor.TryExport(out var code));
+            StringAssert.StartsWith("WPTT9-", code);
+            Assert.IsTrue(CourseWorkshop.TryReadCode(code, out var copy));
+            Assert.AreEqual(saved.Tiles, copy.Tiles);
+            saved.Tiles[2] = saved.Tiles[2].Shaped(18, 24, 5, 4);
+            Assert.IsTrue(editor.Change(saved, out reason), reason);
+            Assert.IsFalse(editor.TryExport(out _));
+            Assert.IsTrue(editor.Undo(out reason), reason);
+            Assert.IsTrue(editor.TryExport(out var restored));
+            Assert.AreEqual(code, restored);
+        }
+
+        [Test]
         public void SavedReefTrapsSurviveRenamingAndLoadingIntoTheLab()
         {
             var reef = OfficialCourses.Create(CourseTheme.Bubble);

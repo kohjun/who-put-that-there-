@@ -9,10 +9,13 @@ namespace WhoPutThatThere
     public static class CourseCodec
     {
         public const int MaxDevices = 160;
-        public const int MaxBytes = 3600; // 형식 4는 한글 20자, 조각 160개, 포털 160쌍이 3589바이트다.
+        // 형식 9에서 한글 이름 20자, 광장 2개, 곡면 158개, 포털 160쌍의 상한은 3748바이트다.
+        // 방 전송에서는 여기에 패킷 종류 한 바이트만 더한다.
+        public const int MaxBytes = 10 + CourseLayout.MaxNameLength * 3 +
+            CourseLayout.MaxTiles * 8 + (CourseLayout.MaxTiles - 2) + MaxDevices * 14;
         private const uint Magic = 0x54545057; // WPTT
         private const byte LegacyFormat = 1, FestivalFormat = 2, SizeFormat = 3, Format = 4, ThemeFormat = 5,
-            MotionFormat = 6, TrapFormat = 7, ShapeFormat = 8;
+            MotionFormat = 6, TrapFormat = 7, ShapeFormat = 8, TunedFormat = 9;
         private static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         private static bool NeedsFormat3(CourseTile tile) => tile.Kind > TileKind.Balloon || tile.Resized ||
@@ -24,6 +27,23 @@ namespace WhoPutThatThere
         private static bool NeedsFormat4(PlacedDevice device) => device.Kind > DeviceKind.Pendulum ||
             !OldBounds(device.Position) || device.Kind == DeviceKind.TeleportPortal && !OldBounds(device.Exit);
 
+        // 저장과 클립보드가 같은 기준을 사용한다. 기본 규격으로 복원하면 다시 형식 8이 된다.
+        private static byte FormatFor(CourseLayout layout) =>
+            layout.Tiles.Exists(t => t.HasShapeSettings) ? TunedFormat :
+            layout.Tiles.Exists(t => t.IsShaped) ? ShapeFormat :
+            layout.Tiles.Exists(t => t.IsTrap) ? TrapFormat :
+            layout.Tiles.Exists(t => t.IsKinetic) ? MotionFormat : layout.Theme != CourseTheme.Sky ? ThemeFormat :
+            layout.RequiresVerticalFormat() || layout.Devices.Exists(NeedsFormat4) ? Format :
+            layout.Tiles.Exists(NeedsFormat3) || layout.Devices.Exists(d => d.Kind > DeviceKind.IceFloor) ? SizeFormat :
+            layout.Tiles.Exists(t => t.Kind > TileKind.Finish) ? FestivalFormat : LegacyFormat;
+
+        // 형식 1~4는 같은 접두사를 쓴다. 버전은 실제로 읽은 바이트와 통일한다.
+        internal static string SharePrefix(byte[] encoded)
+        {
+            if (encoded.Length < 5) throw new InvalidDataException("맵 코드가 너무 짧습니다.");
+            return $"WPTT{Math.Max(Format, encoded[4])}-";
+        }
+
         public static byte[] Encode(CourseLayout layout)
         {
             if (layout == null) throw new InvalidDataException("저장할 코스가 없습니다.");
@@ -33,13 +53,7 @@ namespace WhoPutThatThere
             using var stream = new MemoryStream();
             using var writer = new BinaryWriter(stream, Utf8, true);
             writer.Write(Magic);
-            // 새 조각이 없는 맵은 원래 형식과 바이트 단위로 호환되게 보관한다.
-            byte format = layout.Tiles.Exists(t => t.IsShaped) ? ShapeFormat :
-                layout.Tiles.Exists(t => t.IsTrap) ? TrapFormat :
-                layout.Tiles.Exists(t => t.IsKinetic) ? MotionFormat : layout.Theme != CourseTheme.Sky ? ThemeFormat :
-                layout.RequiresVerticalFormat() || layout.Devices.Exists(NeedsFormat4) ? Format :
-                layout.Tiles.Exists(NeedsFormat3) || layout.Devices.Exists(d => d.Kind > DeviceKind.IceFloor) ? SizeFormat :
-                layout.Tiles.Exists(t => t.Kind > TileKind.Finish) ? FestivalFormat : LegacyFormat;
+            byte format = FormatFor(layout);
             writer.Write(format);
             writer.Write(layout.IsCustom);
             if (format >= ThemeFormat) writer.Write((byte)layout.Theme);
@@ -65,6 +79,7 @@ namespace WhoPutThatThere
                     writer.Write((byte)tile.Rotation);
                 }
                 if (format >= SizeFormat) writer.Write(tile.SizeCode);
+                if (format >= TunedFormat && tile.IsShaped) writer.Write(tile.ShapeCode);
             }
             bool wide = format >= Format && layout.IsCustom;
             writer.Write((byte)layout.Devices.Count);
@@ -89,7 +104,7 @@ namespace WhoPutThatThere
                 using var reader = new BinaryReader(stream, Utf8);
                 uint magic = reader.ReadUInt32();
                 byte format = reader.ReadByte();
-                if (magic != Magic || format < LegacyFormat || format > ShapeFormat)
+                if (magic != Magic || format < LegacyFormat || format > TunedFormat)
                     throw new InvalidDataException("지원하지 않는 코스 형식입니다.");
                 byte custom = reader.ReadByte();
                 var theme = format >= ThemeFormat ? (CourseTheme)reader.ReadByte() : CourseTheme.Sky;
@@ -128,9 +143,16 @@ namespace WhoPutThatThere
                     }
                     else if (NeedsFormat3(tile) || format == LegacyFormat && tile.Kind > TileKind.Finish)
                         throw new InvalidDataException("이 코스 버전에서는 사용할 수 없는 조각입니다.");
+                    if (format >= TunedFormat && tile.IsShaped)
+                    {
+                        // UI 보정은 호출하지 않는다. 범위를 벗어난 설정을 양쪽에서 동일하게 거절한다.
+                        tile = tile.WithShapeCode(reader.ReadByte());
+                    }
                     layout.Tiles.Add(tile);
                 }
-                if ((format == ShapeFormat) != layout.Tiles.Exists(t => t.IsShaped))
+                if ((format == TunedFormat) != layout.Tiles.Exists(t => t.HasShapeSettings))
+                    throw new InvalidDataException("곡면 설정과 맵 버전이 일치하지 않습니다.");
+                if ((format >= ShapeFormat) != layout.Tiles.Exists(t => t.IsShaped))
                     throw new InvalidDataException("곡면 지형과 맵 버전이 일치하지 않습니다.");
                 if (format < ShapeFormat && (format == TrapFormat) != layout.Tiles.Exists(t => t.IsTrap))
                     throw new InvalidDataException("코스 형식과 코스 함정을 확인하세요.");

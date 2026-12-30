@@ -178,14 +178,22 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices[1].Owner, Is.EqualTo(1));
         }
 
-        [Test]
-        public void TwoDriversFinishACurveIslandAndSpiralOverTcpWithoutRespawning()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TwoDriversFinishACurveIslandAndSpiralOverTcpWithoutRespawning(bool tuned)
         {
             var map = CourseLayout.Empty();
             map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 56, 6);
             map.Tiles.Add(CourseTile.At(TileKind.Curve, 0, 16));
             map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, 28));
             map.Tiles.Add(CourseTile.At(TileKind.Spiral, 5, 40));
+            if (tuned)
+            {
+                map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 72, 11);
+                map.Tiles[2] = CourseTile.At(TileKind.Curve, 0, 20).Shaped(14, 24, -5, 3);
+                map.Tiles[3] = CourseTile.At(TileKind.RoundIsland, 0, 38, 3).Shaped(14, 12, 4, 0);
+                map.Tiles[4] = CourseTile.At(TileKind.Spiral, 7, 54, 3).Shaped(22, 20, 7, 8);
+            }
             Open(map, 1);
             WaitForShop(1);
             host.SkipBuild();
@@ -209,8 +217,10 @@ namespace WhoPutThatThere.Tests
             {
                 guest.Poll(NetworkRace.Step);
                 host.Poll(NetworkRace.Step);
+                bool driving = !guest.Players[1].Done;
                 client.Simulate(Move(1, client.Runner(1).transform.position), false);
-                Await(() => receivedInputs == tick);
+                // 먼저 완주한 게스트는 관전 상태라 추가 입력을 송신하지 않는다.
+                if (driving) Await(() => receivedInputs == tick);
                 server.Simulate(Move(0, server.Runner(0).transform.position), false);
                 if (host.SnapshotTick != tick) continue;
                 Await(() => guest.SnapshotTick == tick);
@@ -222,6 +232,7 @@ namespace WhoPutThatThere.Tests
             for (int i = 0; i < 2; ++i)
             {
                 Assert.IsTrue(turns[i].Finished && climbs[i].Finished);
+                Assert.That(server.Runner(i).transform.position.y, Is.EqualTo(tuned ? 11 : 6).Within(.3f));
                 Assert.AreEqual(0, guest.Players[i].Falls);
                 Assert.AreEqual(host.Players[i].FinishPlace, guest.Players[i].FinishPlace);
                 Assert.IsTrue(course.ContainsGoal(server.Runner(i).Center));

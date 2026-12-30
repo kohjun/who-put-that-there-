@@ -129,8 +129,7 @@ namespace WhoPutThatThere
             float filled = 312 * progress * .01f;
             if (filled > 0) Panel(x + 34, 72, filled, 8, Teal, 4);
             for (int i = 1; i < 4; ++i) Panel(x + 32 + 78 * i, 69, 4, 14, Paper, 2);
-            Panel(x + 25 + filled, 67, 18, 18, Ink, 9);
-            Panel(x + 28 + filled, 70, 12, 12, Gold, 6);
+            Panel(x + 25 + filled, 67, 18, 18, Gold, 9);
 
             ToyUi.Gauge(w - 330, 24, 306, 76, Cloud, 21);
             Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Ink, true);

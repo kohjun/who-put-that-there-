@@ -43,6 +43,28 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void WindowsAndGaugesAreFlatUnlessTheirOwnControlsOptIn()
+        {
+            var menu = new ToyControls();
+            var lobby = new ToyControls { Outlined = true };
+            // 같은 프레임 안에서도 다른 창의 외곽선 설정을 따라가지 않는다.
+            foreach (bool window in new[] { false, true })
+            {
+                foreach (float height in new[] { 11f, 48f, 690f })
+                {
+                    Assert.Greater(ToyUi.PanelStroke(lobby, height, window), 0);
+                    Assert.AreEqual(0, ToyUi.PanelStroke(null, height, window));
+                    Assert.AreEqual(0, ToyUi.PanelStroke(menu, height, window));
+                }
+            }
+
+            lobby.Outlined = false;
+            Assert.AreEqual(0, ToyUi.PanelStroke(lobby, 690, true));
+            Assert.AreEqual(0, ToyUi.PanelStroke(lobby, 68));
+            Assert.AreEqual(0, lobby.Stroke(68));
+        }
+
+        [Test]
         public void PressAndReleaseKeepTheSameHitAreaAndSettleOnce()
         {
             Assert.AreEqual(0f, ToyControls.Kick(0));

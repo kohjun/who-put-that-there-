@@ -178,7 +178,7 @@ namespace WhoPutThatThere
                 }
                 // 확인과 설정은 현재 메뉴를 교체한다. 배경과 입력 영역을 하나씩만 유지한다.
                 buttonArt.Outlined = page == Page.Settings;
-                ToyUi.Window(0, 0, Width, height);
+                ToyUi.Window(0, 0, Width, height, buttonArt);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
                 else DrawConfirm();
@@ -197,7 +197,6 @@ namespace WhoPutThatThere
             if (title)
             {
                 var stage = RoomLayout.TitleStage;
-                ToyUi.Bezel(stage, 18);
                 if (turntable?.Texture)
                 {
                     turntable.Draw(stage, 18);

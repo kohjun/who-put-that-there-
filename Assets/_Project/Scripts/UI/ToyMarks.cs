@@ -24,11 +24,9 @@ namespace WhoPutThatThere
 
         private void Robot(float x, float y, Color cap)
         {
-            Block(x + 15, y + 1, 6, 10, 2, Ink);
-            Dot(x + 18, y + 2, 5, Ink);
-            Dot(x + 18, y + 2, 2.6f, Gold);
-            Block(x, y + 7, 36, 29, 10, Ink);
-            Block(x + 3, y + 10, 30, 23, 7, cap);
+            Block(x + 15, y + 1, 6, 10, 2, Sea);
+            Dot(x + 18, y + 2, 5, Apricot);
+            Block(x, y + 7, 36, 29, 10, cap);
             Block(x + 5, y + 15, 26, 15, 5, Ink);
             Block(x + 11, y + 18, 4, 8, 2, Paper);
             Block(x + 21, y + 18, 4, 8, 2, Paper);
@@ -36,72 +34,52 @@ namespace WhoPutThatThere
 
         private void Clock()
         {
-            Block(25, 1, 14, 12, 3, Ink);
-            Block(20, 0, 24, 9, 4, Ink);
-            Block(23, 2, 18, 4, 2, Coral);
-            Dot(51, 17, 6, Ink);
-            Dot(51, 17, 3, Gold);
-            Dot(32, 36, 26, Ink);
-            Dot(32, 36, 23, Gold);
-            Dot(32, 36, 18, Ink);
-            Dot(32, 36, 15, Paper);
-            Block(30, 24, 4, 14, 2, Ink);
-            Block(30, 34, 13, 4, 2, Ink);
+            Block(25, 1, 14, 12, 3, Apricot);
+            Block(20, 0, 24, 9, 4, Coral);
+            Dot(51, 17, 6, Apricot);
+            Dot(32, 36, 26, Gold);
+            Block(30, 20, 4, 18, 2, Ink);
+            Block(30, 34, 16, 4, 2, Ink);
             Dot(32, 36, 4, Ink);
-            Dot(32, 36, 2, Coral);
         }
 
         // 공장용 스프링 압축기.
         private void Press()
         {
-            Block(25, 7, 14, 44, 3, Ink);
-            Block(28, 9, 8, 40, 3, Paper);
+            Block(26, 7, 12, 44, 3, Sea);
             for (int i = 0; i < 3; i++)
-            {
-                Block(17, 18 + i * 9, 30, 9, 4, Ink);
-                Block(20, 20 + i * 9, 24, 4, 2, Gold);
-            }
-            Block(8, 4, 48, 16, 6, Ink);
-            Block(11, 7, 42, 10, 4, Coral);
-            Block(4, 43, 56, 17, 6, Ink);
-            Block(7, 46, 50, 11, 4, Lilac);
-            Block(12, 49, 10, 4, 2, Paper);
-            Block(42, 49, 10, 4, 2, Paper);
+                Block(17, 20 + i * 9, 30, 6, 3, Gold);
+            Block(8, 3, 48, 14, 6, Coral);
+            Block(4, 46, 56, 14, 6, Blue);
+            Block(12, 50, 10, 4, 2, Paper);
+            Block(42, 50, 10, 4, 2, Paper);
         }
 
         private void Course()
         {
-            Block(41, 3, 5, 32, 2, Ink);
-            Block(42, 3, 20, 15, 4, Ink);
-            Block(45, 6, 14, 9, 2, Coral);
+            Block(41, 3, 5, 32, 2, Sea);
+            Block(42, 3, 20, 15, 4, Coral);
             for (int i = 0; i < 3; i++)
             {
-                float x = 3 + i * 18, y = 41 - i * 7;
-                Block(x, y, 22, 18 + i * 7, 5, Ink);
-                Block(x + 3, y + 3, 16, 12 + i * 7, 2, Blue);
-                Block(x + 3, y + 3, 16, 7, 2, i == 2 ? Gold : Mint);
+                float x = 3 + i * 20, y = 41 - i * 7;
+                Block(x, y, 17, 18 + i * 7, 4, Blue);
+                Block(x, y, 17, 7, 3, i == 2 ? Gold : Mint);
             }
         }
 
         private void Cup()
         {
-            Block(20, 51, 24, 10, 3, Ink);
-            Block(23, 54, 18, 4, 2, Gold);
-            Block(28, 34, 8, 20, 1, Ink);
-            Block(30, 37, 4, 14, 1, Apricot);
+            Block(28, 34, 8, 20, 1, Apricot);
+            Block(20, 51, 24, 10, 3, Gold);
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = 32 + side * 17;
-                Dot(x, 20, 12, Ink);
-                Dot(x, 20, 9, Gold);
-                Dot(x, 20, 5, Ink);
+                Dot(x, 20, 12, Apricot);
+                Dot(x, 20, 6, Paper);
             }
-            Block(14, 4, 36, 37, 15, Ink);
-            Block(17, 7, 30, 31, 13, Apricot);
-            Block(17, 7, 30, 25, 10, Gold);
-            Block(13, 4, 38, 9, 4, Ink);
-            Block(16, 6, 32, 4, 2, Paper);
-            Block(23, 16, 5, 11, 2, Paper);
+            Block(14, 4, 36, 37, 15, Gold);
+            Block(11, 3, 42, 8, 4, Apricot);
+            Block(22, 15, 5, 12, 2, Paper);
         }
 
         internal static Rect ModeArea(Rect row, bool primary)
@@ -137,17 +115,12 @@ namespace WhoPutThatThere
 
         private void Factory()
         {
-            Color steel = new Color32(56, 127, 183, 255);
-            Block(15, 4, 14, 34, 3, steel);
-            Block(18, 5, 8, 28, 2, Paper);
-            Block(18, 14, 8, 6, 1, Coral);
-            Block(12, 1, 20, 9, 4, steel);
-            Block(15, 3, 14, 4, 2, Mint);
-            Block(6, 25, 49, 27, 5, steel);
-            Block(9, 28, 43, 18, 3, Cloud);
+            Block(15, 4, 14, 34, 3, Paper);
+            Block(15, 14, 14, 6, 1, Coral);
+            Block(12, 1, 20, 9, 4, Sea);
+            Block(6, 25, 49, 27, 5, Cloud);
             for (int i = 0; i < 3; ++i) Block(14 + 12 * i, 32, 8, 10, 3, Blue);
-            Block(1, 44, 61, 14, 7, steel);
-            Block(4, 47, 55, 8, 4, Well);
+            Block(1, 44, 61, 14, 7, Well);
             for (int i = 0; i < 4; ++i) Dot(10 + 14 * i, 51, 3, Blue);
         }
 
@@ -199,8 +172,7 @@ namespace WhoPutThatThere
         internal static void Coin(float x, float y, float r)
         {
             if (Event.current.type != EventType.Repaint) return;
-            Paint(new Rect(x - r, y - r, r * 2, r * 2), Ink, r);
-            Paint(new Rect(x - r + 2, y - r + 2, r * 2 - 4, r * 2 - 4), Gold, r);
+            Paint(new Rect(x - r, y - r, r * 2, r * 2), Gold, r);
             Paint(new Rect(x - r * .17f, y - r * .47f, r * .34f, r * .94f), Honey, 2);
         }
     }

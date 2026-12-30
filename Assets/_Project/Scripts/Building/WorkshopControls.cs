@@ -102,7 +102,13 @@ namespace WhoPutThatThere
                     (uint)Group.FirstTile >= Room.Layout.Tiles.Count) return false;
                 tile = Room.Layout.Tiles[Group.FirstTile];
             }
-            else if (Tool >= 0 && TerrainTab) tile = brush;
+            else if (Tool >= 0 && TerrainTab)
+            {
+                tile = brush;
+                tile.Height = Height;
+                tile.Rotation = rotation;
+                tile.Tint = Tint;
+            }
             else return false;
             return tile.CanResize;
         }
@@ -110,16 +116,50 @@ namespace WhoPutThatThere
         internal void Resize(int dx, int dz)
         {
             if (!GetSizeTarget(out var tile)) return;
-            var resized = tile.Sized(tile.Breadth + dx, tile.Length + dz);
+            if (tile.IsShaped) SetShape(tile.Breadth + dx, tile.Length + dz, tile.Bend, tile.Rise);
+            else ApplySize(tile, tile.Sized(tile.Breadth + dx, tile.Length + dz));
+        }
+
+        internal bool GetShape(out CourseTile tile) => GetSizeTarget(out tile) && tile.IsShaped;
+
+        internal void Bend(int delta)
+        {
+            if (GetShape(out var tile)) SetShape(tile.Breadth, tile.Length, tile.Bend + delta, tile.Rise);
+        }
+
+        internal void Lift(int delta)
+        {
+            if (GetShape(out var tile)) SetShape(tile.Breadth, tile.Length, tile.Bend, tile.Rise + delta);
+        }
+
+        internal void ResetShape()
+        {
+            if (!GetShape(out var tile)) return;
+            var original = CourseTile.At(tile.Kind, tile.X, tile.Z, tile.Height, tile.Rotation, tile.Tint);
+            ApplySize(tile, original);
+        }
+
+        internal void SetShape(int breadth, int length, int bend, int rise)
+        {
+            if (GetShape(out var tile)) ApplySize(tile, tile.Shaped(breadth, length, bend, rise));
+        }
+
+        private void ApplySize(CourseTile tile, CourseTile resized)
+        {
             if (!resized.ValidSize || tile.Equals(resized)) return;
             hud.ClearNotice();
             HideCursor();
-            if (!Selecting) brush = resized;
+            if (!Selecting)
+            {
+                brush = resized;
+                if (Height > MaximumHeight) AdjustHeight(MaximumHeight - Height);
+            }
             else
             {
                 var next = Room.Layout.Clone();
+                // 변경 후에도 장치와 벽이 제 층의 실제 상판에 놓일 때만 편집 이력을 남긴다.
                 next.Tiles[Group.FirstTile] = resized;
-                if (!Edits.Change(next, out string reason)) hud.ShowNotice(reason);
+                if (!Edits.Change(next, out string reason)) hud.ShowNotice(WorkshopText.PlacementError(reason));
             }
         }
 
@@ -185,6 +225,7 @@ namespace WhoPutThatThere
                 return;
             }
             brush = new CourseTile { Kind = TileAt(index) };
+            if (Height > MaximumHeight) AdjustHeight(MaximumHeight - Height);
             build.GetComponent<RaceAudio>()?.Select();
             if (brush.IsGate)
             {
@@ -202,9 +243,11 @@ namespace WhoPutThatThere
         }
 
         internal int MinimumHeight => TerrainTab && Tool >= 0 && brush.IsGate ? 0 : CourseLayout.MinHeight;
+        internal int MaximumHeight => CourseLayout.MaxHeight -
+            (TerrainTab && Tool >= 0 && brush.IsShaped ? brush.Rise : 0);
         internal void AdjustHeight(int delta)
         {
-            Height = Mathf.Clamp(Height + delta, MinimumHeight, CourseLayout.MaxHeight);
+            Height = Mathf.Clamp(Height + delta, MinimumHeight, MaximumHeight);
             build.RefreshLayers();
         }
 
@@ -297,10 +340,18 @@ namespace WhoPutThatThere
             if (PageCount > 1 && Input.GetKeyDown(KeyCode.Tab)) { SwitchDevices(); return true; }
             if (GetSizeTarget(out var tile))
             {
+                if (tile.IsShaped)
+                {
+                    if (Input.GetKeyDown(KeyCode.K)) { Bend(-1); return true; }
+                    if (Input.GetKeyDown(KeyCode.L)) { Bend(1); return true; }
+                    if (Input.GetKeyDown(KeyCode.U)) { Lift(-1); return true; }
+                    if (Input.GetKeyDown(KeyCode.I)) { Lift(1); return true; }
+                    if (Input.GetKeyDown(KeyCode.Backspace)) { ResetShape(); return true; }
+                }
                 if (Input.GetKeyDown(KeyCode.UpArrow)) { Resize(0, 2); return true; }
                 if (Input.GetKeyDown(KeyCode.DownArrow) && tile.Length > tile.MinLength) { Resize(0, -2); return true; }
                 if (!tile.IsBarrier && Input.GetKeyDown(KeyCode.RightArrow)) { Resize(2, 0); return true; }
-                if (!tile.IsBarrier && Input.GetKeyDown(KeyCode.LeftArrow) && tile.Breadth > 2) { Resize(-2, 0); return true; }
+                if (!tile.IsBarrier && Input.GetKeyDown(KeyCode.LeftArrow) && tile.Breadth > tile.MinBreadth) { Resize(-2, 0); return true; }
             }
             if (Selecting && Group.Count > 0)
             {
@@ -366,8 +417,13 @@ namespace WhoPutThatThere
             float height = bottom + brush.Rise * .5f;
             if (height >= ray.origin.y) { HideCursor(); Hint = UiLanguage.T("배치 높이보다 위에서 내려다보세요.", "Look down from above the target height."); return; }
             var at = ray.GetPoint((height - ray.origin.y) / ray.direction.y);
-            var raw = CourseTile.At(brush.Kind, Mathf.RoundToInt(at.x), Mathf.RoundToInt(at.z), bottom, rotation, Tint)
-                .Sized(brush.Breadth, brush.Length);
+            // 크기만 복원하면 굽이와 상승량이 사라진다. 전체 조각을 복사한 후 위치만 맞춘다.
+            var raw = brush;
+            raw.X = Mathf.RoundToInt(at.x);
+            raw.Z = Mathf.RoundToInt(at.z);
+            raw.Height = bottom;
+            raw.Rotation = rotation;
+            raw.Tint = Tint;
             var tile = raw;
             bool snapped = SnapEnabled && CourseConnection.TrySnap(Room.Layout, raw, out tile, -1,
                 ray.direction.x / ray.direction.y, ray.direction.z / ray.direction.y, build.Ceiling, build.SingleLayer);

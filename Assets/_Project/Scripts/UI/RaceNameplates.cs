@@ -23,7 +23,7 @@ namespace WhoPutThatThere
             while (box.y >= minY)
             {
                 float next = box.y;
-                // 대상 테두리와 이웃한 이름표 사이에도 여백을 남긴다.
+                // 강조한 대상과 이웃한 이름표 사이에도 여백을 남긴다.
                 Rect padded = Rect.MinMaxRect(box.xMin - 4, box.yMin - 4, box.xMax + 4, box.yMax + 4);
                 for (int i = 0; i < used; i++)
                     if (padded.Overlaps(occupied[i]))

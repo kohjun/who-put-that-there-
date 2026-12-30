@@ -59,7 +59,6 @@ namespace WhoPutThatThere
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
                 var area = new Rect(54, 96, 348, 372);
-                ToyUi.Bezel(area, 14, 2);
                 preview.Draw(area, 14);
                 if (Button(54, 488, 108, T("왼쪽", "Left"), Well)) preview.Turn(-45);
                 if (Button(174, 488, 108, T("정면", "Front"), Well)) preview.Front();

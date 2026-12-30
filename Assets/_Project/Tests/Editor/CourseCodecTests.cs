@@ -52,6 +52,52 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void AChangedDimensionOrBendOrRiseRequiresVersionNine()
+        {
+            var map = CourseLayout.Empty();
+            var ramp = CourseTile.At(TileKind.Spiral, 0, 40);
+            map.Tiles.Add(ramp);
+            var basic = CourseCodec.Encode(map);
+            Assert.AreEqual(8, basic[4]);
+            foreach (var tile in new[] {
+                ramp.Shaped(20, 20, 5, 6),
+                ramp.Shaped(16, 16, 4, 6),
+                ramp.Shaped(16, 16, 5, 7)
+            })
+            {
+                map.Tiles[2] = tile;
+                var data = CourseCodec.Encode(map);
+                Assert.AreEqual(9, data[4]);
+                Assert.AreEqual(basic.Length + 1, data.Length);
+                Assert.AreEqual(tile, CourseCodec.Decode(data).Tiles[2]);
+                Assert.IsFalse(CourseWorkshop.TryReadCode("WPTT8-" + Convert.ToBase64String(data), out _));
+            }
+            map.Tiles[2] = ramp.Shaped(16, 16, 5, 6);
+            Assert.AreEqual(basic, CourseCodec.Encode(map));
+        }
+
+        [Test]
+        public void RejectsTunedBytesInAnOldSlotAndInvalidOrRedundantShapeSettings()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, 40));
+            var basic = CourseCodec.Encode(map);
+            // 형식 8의 곡면은 고정 크기였다. 조각 끝의 크기 바이트만 고쳐도 읽지 않는다.
+            basic[basic.Length - 2] = 0x66;
+            Assert.Throws<InvalidDataException>(() => CourseCodec.Decode(basic));
+            map.Tiles[2] = map.Tiles[2].Shaped(8, 8, 5, 0);
+            var edited = CourseCodec.Encode(map);
+            foreach (byte invalid in new byte[] { 0, 255 })
+            {
+                edited[edited.Length - 2] = invalid;
+                Assert.Throws<InvalidDataException>(() => CourseCodec.Decode(edited));
+                Assert.IsFalse(CourseWorkshop.TryReadCode("WPTT9-" + Convert.ToBase64String(edited), out _));
+            }
+            Array.Resize(ref edited, edited.Length - 2);
+            Assert.Throws<InvalidDataException>(() => CourseCodec.Decode(edited));
+        }
+
+        [Test]
         public void UnsupportedMalformedAndTruncatedCoursesUseOneFailurePath()
         {
             var map = CourseLayout.Empty();

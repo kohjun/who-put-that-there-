@@ -10,11 +10,12 @@ namespace WhoPutThatThere
         internal static readonly Color SelectedRow = Color.Lerp(Paper, Gold, .36f);
         private static readonly Color MyRow = Color.Lerp(Paper, Mint, .36f);
 
-        // 16번째 로봇의 크림색 안전모도 흰 바탕에서 알아볼 수 있도록 외곽을 남긴다.
+        // 흰 카드에서만 크림색 안전모 표식의 명도를 조금 낮춘다.
         internal static void RunnerDot(float x, float y, float size, int color)
         {
-            Panel(x - 1, y - 1, size + 2, size + 2, Ink, size * .5f + 1);
-            Panel(x, y, size, size, RunnerColors.Get(color), size * .5f);
+            var tint = RunnerColors.Get(color);
+            if (tint.r > .9f && tint.g > .9f && tint.b > .9f) tint = Color.Lerp(tint, Muted, .28f);
+            Panel(x, y, size, size, tint, size * .5f);
         }
 
         private sealed class Row
@@ -241,9 +242,8 @@ namespace WhoPutThatThere
                 float mid = w * .5f, y = h * .37f;
                 float pulse = 97 + 6 * Mathf.Repeat((float)room.Remaining, 1);
                 ToyUi.Gauge(mid - pulse, y - pulse, pulse * 2, pulse * 2, Gold, pulse);
-                Panel(mid - 90, y - 90, 180, 180, Paper, 90);
                 ui.Text(0, y - 81, w, 107, clock, 82, Ink);
-                ui.Text(0, y + 26, w, 32, Copy.Ready, 20, Teal);
+                ui.Text(0, y + 26, w, 32, Copy.Ready, 20, Ink);
                 ToyUi.Gauge(mid - 288, y + 104, 576, 40, Cloud, 17);
                 ui.Text(mid - 288, y + 104, 576, 40, countdownHint, 18, Ink);
             }
@@ -526,7 +526,6 @@ namespace WhoPutThatThere
             ui.Text(area.x, head - 8, area.width, 40, leader.Player.Name, 32, Honey);
 
             // 카메라와 명패가 같은 순서를 사용해야 세 명일 때 1등이 가운데 선다.
-            ToyUi.Bezel(scene, 14);
             ui.Stage.Draw(room, scene, order, 0);
             ToyMarks.Celebrate(scene, Time.unscaledTime - stageStart);
             float width = area.width / count;

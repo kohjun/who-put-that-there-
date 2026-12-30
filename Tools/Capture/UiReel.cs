@@ -284,6 +284,50 @@ namespace WhoPutThatThere.Tests
 
         // 편집기의 실제 F5 주행 경로로 진입한다. 추적 시점과 옆에서 본 같은 지점을
         // 각각 기록해 상판, 높이 차와 옆면을 동일한 렌즈로 비교한다.
+        // 에디터에서 시험할 사본에만 적용한다. 출발과 도착 높이에 이어지는 후속 구간과
+        // 장치는 같이 옮기되 실제 프리셋과 플레이어의 저장 슬롯은 변경하지 않는다.
+        private static CourseTile Tune(CourseLayout map, int i)
+        {
+            int rise = i == 1 ? 2 : i == 3 ? 3 : 0;
+            CourseTile sample = default;
+            if (rise != 0)
+                map.Tiles.RemoveAll(t => t.Kind == TileKind.Deck && t.X == 0 && t.Length == (i == 1 ? 4 : 2) &&
+                    t.Z == (i == 1 ? 18 : 17));
+            for (int index = 0; index < map.Tiles.Count; index++)
+            {
+                var t = map.Tiles[index];
+                if (t.Kind == TileKind.Start) continue;
+                if (t.Kind == TileKind.Spiral)
+                {
+                    t.X = 7;
+                    t.Z = 10;
+                    sample = t = t.Shaped(20, 20, 7, 8);
+                }
+                else if (i == 2 && t.Kind == TileKind.RoundIsland)
+                {
+                    bool round = t.Z == 31 || t.Z == 53;
+                    t = round ? t.Shaped(10, 10, -3, 0) : t.Shaped(12, 8, 6, 0);
+                    if (t.Z == 20) sample = t;
+                }
+                else if (t.Kind == TileKind.Curve)
+                {
+                    t.Z = 9;
+                    sample = t = t.Shaped(12, 18, -7, 3);
+                }
+                else t.Height += rise;
+                map.Tiles[index] = t;
+            }
+            for (int n = 0; n < map.Devices.Count && rise > 0; n++)
+            {
+                var device = map.Devices[n];
+                var lift = System.Numerics.Vector3.UnitY * rise;
+                device.Position += lift;
+                if (device.Kind == DeviceKind.TeleportPortal) device.Exit += lift;
+                map.Devices[n] = device;
+            }
+            return sample;
+        }
+
         private IEnumerator RideCourses()
         {
             var build = host.GetComponent<BuildController>();
@@ -293,7 +337,24 @@ namespace WhoPutThatThere.Tests
                 var map = extra < 0 ? OfficialCourses.Create((CourseTheme)(i + 1)) :
                     extra < ChallengeCourses.Count ? ChallengeCourses.Create(extra) :
                     KineticCourses.Create(extra - ChallengeCourses.Count);
-                Assert.IsTrue(build.Lab.Replace(map, false), map.Name);
+                var sample = i is >= 1 and <= 3 ? Tune(map, i) : default;
+                var lab = build.Lab;
+                Assert.IsTrue(lab.Replace(map, false), map.Name);
+                if (sample.IsShaped)
+                {
+                    lab.SetTab(WorkshopControls.Palette.Ground);
+                    lab.Choose(6 + (int)sample.Kind - (int)TileKind.RoundIsland);
+                    lab.SetShape(sample.Breadth, sample.Length, sample.Bend, sample.Rise);
+                    lab.AdjustHeight(sample.Height - lab.Height);
+                    Assert.IsTrue(lab.GetShape(out var brush));
+                    Assert.AreEqual(sample.ShapeCode, brush.ShapeCode);
+                    Assert.AreEqual(sample.SizeCode, brush.SizeCode);
+                    build.CenterView(new Vector3(sample.X, sample.Height, sample.Z), 20, -22);
+                    yield return null;
+                    yield return null;
+                    Both($"6{i+3}_Panel");
+                    lab.Deselect();
+                }
                 yield return null;
                 yield return null;
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
@@ -392,11 +453,11 @@ namespace WhoPutThatThere.Tests
                 lens.fieldOfView = 57;
                 Save($"6{i}_Route");
                 var drive = i == 2 ? null : new TrackDriver(host.Room.Layout.Tiles.Find(t => t.IsShaped));
-                int end = i == 1 ? 208 : i == 2 ? 100 : 160;
+                int end = i == 1 ? 264 : i == 2 ? 100 : 180;
                 for (int n = 0; n < end; ++n)
                 {
                     var p = motor.transform.position;
-                    var move = i != 2 && p.z > 19 ? Vector3.zero : Vector3.forward;
+                    var move = i != 2 && p.z > 22 ? Vector3.zero : Vector3.forward;
                     input.RecordMovement(drive != null && !drive.Finished
                         ? drive.Next(p) : new PlayerCommand(move, true, false, false));
                     yield return null;
@@ -406,7 +467,7 @@ namespace WhoPutThatThere.Tests
                     if (i == 1)
                     {
                         // 시계탑의 위쪽 도로가 하단 주자를 가리지 않도록 바깥에서 따라간다.
-                        float angle = Mathf.Clamp01((focus.y - .9f) / 6) * 360;
+                        float angle = Mathf.Clamp01((focus.y - .9f) / 8) * 360;
                         var arm = Quaternion.Euler(0, angle, 0) * new Vector3(-10, 5, -4);
                         eye = focus + arm;
                     }
@@ -422,7 +483,11 @@ namespace WhoPutThatThere.Tests
                     finally { RenderTexture.active = old; }
                 }
                 Assert.Greater(motor.transform.position.z, i == 2 ? 14 : 16, $"코스 {i} 주행");
-                if (i == 1) Assert.Greater(motor.transform.position.y, 5.8f);
+                if (i != 2)
+                {
+                    Assert.IsTrue(drive.Finished);
+                    Assert.Greater(motor.transform.position.y, i == 1 ? 7.8f : 2.8f);
+                }
             }
             finally
             {

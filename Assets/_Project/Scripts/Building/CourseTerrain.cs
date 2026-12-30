@@ -159,7 +159,7 @@ namespace WhoPutThatThere
         private CourseTheme theme;
         private CourseProfile profile;
         private readonly CourseSeams seams = new();
-        private readonly Dictionary<(CourseTheme, CourseProfile, TileKind, byte, byte), Mesh> meshes = new();
+        private readonly Dictionary<(CourseTheme, CourseProfile, TileKind, byte, byte, byte), Mesh> meshes = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, int), Material[]> themedPaint = new();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
@@ -446,15 +446,31 @@ namespace WhoPutThatThere
             return CourseProfile.Standard;
         }
 
+        // 드래그와 실행 취소로 조합이 계속 늘어도 풀과 미리보기가 참조하는 메시만 남긴다.
+        private void TrimCache()
+        {
+            var held = new HashSet<Mesh>();
+            foreach (var piece in pieces) held.Add(piece.Filter.sharedMesh);
+            if (preview != null) held.Add(preview.Filter.sharedMesh);
+            foreach (var key in new List<(CourseTheme, CourseProfile, TileKind, byte, byte, byte)>(meshes.Keys))
+            {
+                var entry = meshes[key];
+                if (held.Contains(entry)) continue;
+                meshes.Remove(key);
+                Object.Destroy(entry);
+            }
+        }
+
         private Mesh MeshFor(CourseTile tile, byte pattern)
         {
             // 이음 방향과 금형까지 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
             var style = tile.IsProp ? CourseTheme.Sky : theme;
             var trim = tile.IsProp || tile.IsKinetic ? CourseProfile.Standard : profile;
-            var key = (style, trim, tile.Kind, tile.SizeCode, pattern);
+            var key = (style, trim, tile.Kind, tile.SizeCode, tile.ShapeCode, tile.IsShaped ? (byte)0 : pattern);
             if (!meshes.TryGetValue(key, out var mesh))
             {
                 tile.Rotation = tile.X = tile.Z = tile.Height = 0;
+                if (meshes.Count >= 256) TrimCache();
                 meshes[key] = mesh = new CourseTileMesh().Make(tile, style, trim, pattern);
             }
             return mesh;

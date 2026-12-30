@@ -47,9 +47,15 @@ namespace WhoPutThatThere
                         if (floor.EndOnly && floor.Rotation % 2 != edge % 2 ||
                             source.EndOnly && source.Rotation % 2 != edge % 2) continue;
                         tangent += floor.PortOffset - source.PortOffset;
-                        if (floor.IsShaped) half = floor.Kind == TileKind.RoundIsland ? 1 : 2;
-                        if (source.IsShaped) span = source.Kind == TileKind.RoundIsland ? 1 : 2;
-                        if (Math.Abs(along - tangent) >= half + span) continue;
+                        // 섬은 네 극점, 나선은 실제 반지름에서 연결한다. 양쪽이 곡면이면
+                        // 중심선을 맞춰 빈 모서리끼리 붙여 버리는 스냅을 막는다.
+                        int gap = Math.Abs(along - tangent);
+                        if (floor.IsShaped && source.IsShaped && gap > 1) continue;
+                        float floorPort = floor.IsShaped ?
+                            (floor.Kind == TileKind.RoundIsland ? 0 : CurvedPath.LaneHalf(floor)) : half;
+                        float brushPort = source.IsShaped ?
+                            (source.Kind == TileKind.RoundIsland ? 0 : CurvedPath.LaneHalf(source)) : span;
+                        if (gap > 1 && gap >= floorPort + brushPort) continue;
                     }
 
                     int target = normal + sign * (reach + tip);
