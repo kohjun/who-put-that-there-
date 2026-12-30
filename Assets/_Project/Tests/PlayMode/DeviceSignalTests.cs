@@ -23,6 +23,9 @@ namespace WhoPutThatThere.Tests
         {
             signals?.Dispose();
             mesh?.Dispose();
+            // NUnit은 인스턴스를 재사용한다. 파괴된 Unity 렌더러를 감싼 객체가 남지 않도록 한다.
+            signals = null;
+            mesh = null;
             Object.Destroy(fixture);
         }
 

@@ -39,7 +39,7 @@ namespace WhoPutThatThere
             }
         }
 
-        private void Truss(CourseTile tile)
+        private void Truss(CourseTile tile, bool frameOnly = false)
         {
             float edge = tile.Width * .5f - .18f;
             for (int side = -1; side <= 1; side += 2)
@@ -56,6 +56,7 @@ namespace WhoPutThatThere
                     TransformFrom(start, new Vector3(side * edge, -1.5f, z),
                         Quaternion.Euler(j % 2 == 0 ? angle : -angle, 0, 0));
                 }
+                if (frameOnly) continue;
                 Stripe(Rim, side * (edge - .38f), 0, .1f, tile.Length - .75f);
                 if (tile.Length >= 6) Chevron(0, side * tile.Length * .28f, tile.Width == 2 ? .65f : .86f);
             }

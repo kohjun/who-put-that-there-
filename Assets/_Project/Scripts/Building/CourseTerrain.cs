@@ -111,7 +111,9 @@ namespace WhoPutThatThere
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
-        private readonly Dictionary<(TileKind, byte), Mesh> meshes = new Dictionary<(TileKind, byte), Mesh>();
+        private CourseTheme theme;
+        private readonly Dictionary<(CourseTheme, TileKind, byte), Mesh> meshes = new();
+        private readonly Dictionary<(CourseTheme, int), Material[]> themedPaint = new();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
         private Transform root, originalSpawn, spawn;
@@ -153,6 +155,9 @@ namespace WhoPutThatThere
 
             // 같은 프레임의 놓기와 되돌리기 사이에도 이전 콜라이더가 남지 않도록 풀을 재사용한다.
             spinners.Clear();
+            bool reskin = theme != layout.Theme;
+            theme = layout.Theme;
+            if (reskin) previewValid = null;
             bool changed = activeCount != layout.Tiles.Count;
             for (int i = 0; i < layout.Tiles.Count; i++)
             {
@@ -161,9 +166,9 @@ namespace WhoPutThatThere
                 var piece = pieces[i];
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(piece);
                 // 장치만 편집하거나 일부 조각만 바뀌었으면 나머지 메시와 물리 변환을 건드리지 않는다.
-                if (i < activeCount && piece.Tile.Equals(tile)) continue;
+                if (!reskin && i < activeCount && piece.Tile.Equals(tile)) continue;
                 changed = true;
-                piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint]);
+                piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), PaletteFor(tile));
                 if (!layers.Contains(tile.Height)) piece.Root.gameObject.SetActive(false);
                 if (tile.Kind == TileKind.Start)
                     spawn.SetLocalPositionAndRotation(new Vector3(tile.X, tile.Height + .12f, tile.Z),
@@ -314,13 +319,54 @@ namespace WhoPutThatThere
         private Mesh MeshFor(CourseTile tile)
         {
             // 로컬 모양이 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
-            var key = (tile.Kind, tile.SizeCode);
+            var style = tile.IsProp ? CourseTheme.Sky : theme;
+            var key = (style, tile.Kind, tile.SizeCode);
             if (!meshes.TryGetValue(key, out var mesh))
             {
                 tile.Rotation = tile.X = tile.Z = tile.Height = 0;
-                meshes[key] = mesh = new CourseTileMesh().Make(tile);
+                meshes[key] = mesh = new CourseTileMesh().Make(tile, style);
             }
             return mesh;
+        }
+
+        // 기본 배경과 표지판·체크포인트의 색상 규칙은 그대로 유지한다.
+        private Material[] PaletteFor(CourseTile tile)
+        {
+            if (theme == CourseTheme.Sky || tile.IsProp)
+                return tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint];
+            var key = (theme, tile.Tint);
+            if (themedPaint.TryGetValue(key, out var materials)) return materials;
+            if (!themedPaint.TryGetValue((theme, 0), out var basePaint))
+                themedPaint[(theme, 0)] = basePaint = CreatePalette();
+            if (tile.Tint == 0) return basePaint;
+            // 색상 도구로 칠하는 윗판과 배경 고유의 구조재를 분리한다.
+            return themedPaint[key] = new[] { tint[tile.Tint][0], basePaint[1], basePaint[2], basePaint[3] };
+        }
+
+        private Material[] CreatePalette()
+        {
+            var (top, rim, frame, mark) = theme switch
+            {
+                CourseTheme.Candy     => (0xFFCE82, 0xF24A80, 0x904237, 0xFFF3DB),
+                CourseTheme.Clockwork => (0xF8CE6A, 0xE38B28, 0x28385C, 0xFFF6CA),
+                CourseTheme.Bubble    => (0x87F6E6, 0xFF6B58, 0x165590, 0xFCFFED),
+                CourseTheme.Midnight  => (0x6563AD, 0xFF55BA, 0x1E2052, 0x52FFF5),
+                CourseTheme.Express   => (0xBDE4F5, 0x2864CF, 0x10284A, 0xFFD044),
+                _                     => (0x90A4AE, 0xCA552E, 0x332B3E, 0xFFCB37)
+            };
+            bool night = theme == CourseTheme.Midnight;
+            return new[] { Coat(top), Coat(rim, night), Coat(frame), Coat(mark, night) };
+        }
+
+        private Material Coat(int rgb, bool lit = false)
+        {
+            var material = Paint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+            if (lit)
+            {
+                material.EnableKeyword("_EMISSION");
+                material.SetColor("_EmissionColor", material.GetColor("_BaseColor") * .58f);
+            }
+            return material;
         }
 
         private Material Paint(byte r, byte g, byte b)

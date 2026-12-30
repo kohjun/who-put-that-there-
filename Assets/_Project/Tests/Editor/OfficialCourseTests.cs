@@ -86,6 +86,42 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices.All(d => d.Owner == -1 && d.Round == 0), Is.True);
         }
 
+        [TestCase(CourseTheme.Bubble, 4)]
+        [TestCase(CourseTheme.Clockwork, 1)]
+        public void RecoveryPortalsReturnFallenRunnersToTheUpperCourse(CourseTheme theme, int expected)
+        {
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(OfficialCourses.Create(theme), out string reason), Is.True, reason);
+            room.SetLabPlaying(true);
+            var simulation = new DeviceSimulation(room);
+            int count = 0;
+            foreach (var portal in room.Devices.Where(d => d.Kind == DeviceKind.TeleportPortal))
+            {
+                var pose = new RunnerPose { Position = portal.Position, Grounded = true };
+                Assert.That(simulation.Resolve(1 + 90 * count++, 0, ref pose, out bool warped), Is.True);
+                Assert.That(warped, Is.True);
+                Assert.That(pose.Position.Y, Is.GreaterThan(portal.Position.Y + 7));
+                Assert.That(pose.Position.X, Is.EqualTo(portal.Exit.X));
+                Assert.That(pose.Position.Z, Is.EqualTo(portal.Exit.Z));
+            }
+            Assert.That(count, Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void CrossingRoutesKeepDistinctWalkableSurfaces()
+        {
+            float[] Heights(CourseTheme theme, int x, int z) => OfficialCourses.Create(theme).Tiles
+                .Where(t => !t.IsProp && Math.Abs(x - t.X) < t.Width * .5f && Math.Abs(z - t.Z) < t.Depth * .5f)
+                .Select(t => t.SurfaceHeight(x, z)).OrderBy(h => h).ToArray();
+            Assert.That(Heights(CourseTheme.Candy, 0, 26), Is.EqualTo(new float[] { 0, 8 }));
+            Assert.That(Heights(CourseTheme.Midnight, 0, 58), Is.EqualTo(new float[] { 0, 8 }));
+            Assert.That(Heights(CourseTheme.Clockwork, 12, 26), Is.EqualTo(new float[] { 22, 30 }));
+            Assert.That(Heights(CourseTheme.Bubble, -6, 34), Is.EqualTo(new float[] { 0 }));
+            Assert.That(Heights(CourseTheme.Scrap, 7, 64), Is.EqualTo(new float[] { 6, 16 }));
+            Assert.That(Heights(CourseTheme.Express, 0, 56), Is.Empty);
+            Assert.That(Heights(CourseTheme.Express, 14, 56), Is.EqualTo(new float[] { 0 }));
+        }
+
         [Test]
         public void ClonedNamesDoNotSetThemeAndUnknownThemesAreRejected()
         {

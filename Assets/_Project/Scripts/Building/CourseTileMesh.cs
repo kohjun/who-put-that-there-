@@ -10,11 +10,16 @@ namespace WhoPutThatThere
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
-        public Mesh Make(CourseTile tile)
+        public Mesh Make(CourseTile tile, CourseTheme theme = CourseTheme.Sky)
         {
             var kind = tile.Kind;
             if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind);
+            else if (theme != CourseTheme.Sky)
+            {
+                DistrictFloor(tile, theme);
+                return Finish("Workshop" + theme + kind);
+            }
             else if (tile.IsIncline) Incline(tile);
             else
             {

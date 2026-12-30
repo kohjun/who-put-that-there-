@@ -72,34 +72,75 @@ namespace WhoPutThatThere
                 map.Tiles.Add(CourseTile.At(TileKind.Flag, X(-5, -5), Z(-5, -5), y, next, 3));
             }
             map.Tiles[1] = CourseTile.At(TileKind.Finish, x, z, y, 3);
+
+            // 한 바퀴마다 내측 톱니를 타면 두 모퉁이를 생략할 수 있다.
+            // 한 번에 1m씩 오르는 대신 체크포인트를 지나치며, 위층일수록 좁아진다.
+            for (int lap = 0; lap < 3; lap++)
+            {
+                for (int tooth = 0; tooth < 10; tooth++)
+                {
+                    int shift = (tooth + lap) % 4;
+                    int d = tooth == 0 || tooth == 9 ? 40 : 37 + (shift < 2 ? shift * 2 : (4-shift)*2);
+                    int width = lap == 2 && tooth % 3 == 1 ? 2 : 4;
+                    map.Tiles.Add(CourseTile.At(TileKind.Step, 8 + tooth * 5, d, 8 + lap * 32 + tooth,
+                        0, tooth % 2 == 0 ? 3 : 1).Sized(width, lap == 0 ? 6 : 4));
+                }
+            }
         }
 
-        // 직하강하면 위험한 중앙에 착지한다. 안쪽 반층을 경유하면 다음 길로 일찍 선회할 수 있다.
+        // 두 번 낙하한 뒤 다음 용광로 쪽으로 길이 꺾인다. 공중에서 다음 착지점을 고를 수 있다.
         private static void Foundry(CourseLayout map)
         {
             map.Theme = CourseTheme.Scrap;
             var fire = new[] { DeviceKind.Lava, DeviceKind.Mine, DeviceKind.Crusher, DeviceKind.Saw };
-            int x = 0, y = 96;
-            for (int i = 0; i < 8; ++i)
+            int[] drop = { 12, 12, 10, 14, 14, 10, 12, 12 };
+            int[] course = { 0, 1, 0, 3 };
+            int x = 0, y = 96, z = -8;
+            for (int bay = 0; bay < 4; bay++)
             {
-                int z = i * 28;
-                int side = i % 4 == 0 || i % 4 == 3 ? 1 : -1;
-                int inward = side == 1 ? 1 : 3;
-                map.Tiles.Add(CourseTile.At(TileKind.Deck, x, z + 4, y, 0, 3).Sized(16, 8));
-                map.Tiles.Add(CourseTile.At(TileKind.Sign, x + side * 7, z + 4, y, inward));
-                if (i > 0) Place(map, i % 2 == 0 ? DeviceKind.IceFloor : DeviceKind.Conveyor,
-                    x - side * 3, y, z + 4, inward);
-                map.Tiles.Add(CourseTile.At(TileKind.Step, x + side * 6, z + 13, y - 6, 0, 1).Sized(6, 6));
-                y -= 12;
-                map.Tiles.Add(CourseTile.At(TileKind.Plaza, x + side * 4, z + 20, y, 0, 4).Sized(16, 16));
-                Place(map, fire[i % 4], x, y, z + 17);
-                if (i % 2 == 0)
-                    Place(map, i % 4 == 0 ? DeviceKind.Fan : DeviceKind.Cannon, x + side * 4, y,
-                        z + 22, (inward + 2) % 4);
-                x += side * 8;
-                if (i % 2 == 1 && i < 7) map.Tiles.Add(CourseTile.At(TileKind.Checkpoint, x, z + 25, y));
+                int turn = course[bay], dx = turn == 3 ? -1 : turn, dz = turn == 0 ? 1 : 0;
+                int X(int offset, int forward) => x + offset * dz + forward * dx;
+                int Z(int offset, int forward) => z - offset * dx + forward * dz;
+                void Tile(TileKind kind, int offset, int forward, int h, int tint, int w, int depth) =>
+                    map.Tiles.Add(CourseTile.At(kind, X(offset, forward), Z(offset, forward), h, turn, tint).Sized(w, depth));
+
+                for (int step = 0; step < 2; ++step)
+                {
+                    int row = bay * 2 + step, d = 8 + step * 28;
+                    int side = (step == 0 ? 1 : -1) * (bay % 2 == 0 ? 1 : -1);
+                    int slot = step == 0 ? 0 : -side * 8;
+                    int across = (turn + (side > 0 ? 1 : 3)) % 4;
+                    Tile(TileKind.Deck, slot, d+4, y, 3, 16, 8);
+                    map.Tiles.Add(CourseTile.At(TileKind.Sign, X(slot+side*7, d+4), Z(slot+side*7, d+4), y, across));
+                    if (row > 0)
+                        Place(map, step == 0 ? DeviceKind.IceFloor : DeviceKind.Conveyor,
+                            X(slot-side*3, d+4), y, Z(slot-side*3, d+4), across);
+                    // 안쪽은 낮은 디딤돌, 반대쪽은 좁은 외팔보에서 중간 착지를 생략하는 길이다.
+                    int ledge = slot + side * 6;
+                    Tile(TileKind.Step, ledge, d+13, y - drop[row]/2, 1, row == 2 || row == 6 ? 4 : 6, 6);
+                    Tile(TileKind.Truss, slot-side*5, d+12, y, 7, 4, 8);
+                    y -= drop[row];
+                    Tile(TileKind.Plaza, slot+side*4, d+20, y, bay == 2 ? 6 : 4, 16, 16);
+                    Place(map, fire[row % 4], X(slot, d+17), y, Z(slot, d+17), turn);
+                    if (step == 0)
+                        Place(map, bay % 2 == 0 ? DeviceKind.Fan : DeviceKind.Cannon,
+                            X(slot+side*4, d+22), y, Z(slot+side*4, d+22), (across + 2) % 4);
+                    // 서로 다른 폭과 높이의 용광로 가장자리. 추락 중 옆으로 틀어 아래 발판을 밟을 수 있다.
+                    int arm = slot - side * 10;
+                    Tile(TileKind.Deck, arm, d+21, y, 5, 12, 8);
+                    if (bay == 1 || bay == 3)
+                        Tile(TileKind.Step, slot-side*13, d+12, y+3, 3, 6, 6);
+                }
+                x += dx * 72;
+                z += dz * 72;
+                if (bay < 3)
+                {
+                    Tile(TileKind.Plaza, 0, 0, y, 7, 16, 16);
+                    map.Tiles.Add(CourseTile.At(TileKind.Checkpoint, x, z, y, course[bay+1]));
+                    map.Tiles.Add(CourseTile.At(TileKind.Flag, X(6, 6), Z(6, 6), y, turn));
+                }
             }
-            map.Tiles[1] = CourseTile.At(TileKind.Finish, x, 232);
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, x, z, 0, 3);
         }
 
         // 44m 폭의 합류장에서 다섯 레인을 선택한다. 양팔의 다리 위치가 바뀌며 포털은 반대편으로 통한다.
@@ -157,6 +198,22 @@ namespace WhoPutThatThere
                     Place(map, DeviceKind.TeleportPortal, side * 19, 0, z + 15, 0,
                         new Vector3(-side * 19, 0, z + 37));
                 else Place(map, DeviceKind.Turntable, -side * 19, 0, z + 33);
+            }
+            // 사탕 리본은 바깥쪽에서 올라가 아래 레인 위를 가로지른다. 끝에서 원하는 길로 뛰어내린다.
+            for (int ribbon = 0; ribbon < 2; ++ribbon)
+            {
+                int z = ribbon == 0 ? 0 : 120, sign = ribbon == 0 ? 1 : -1;
+                Floor(sign*26, z+6, 8, 12, 1);
+                for (int n = 0; n < 4; n++)
+                    map.Tiles.Add(CourseTile.At(n == 1 ? TileKind.Stairs : TileKind.Ramp,
+                        sign*26, z+15+n*6, n*2, 0, n%2 == 0 ? 1 : 6).Sized(8, 6));
+                map.Tiles.Add(CourseTile.At(TileKind.Deck, sign*26, z+40, 8, 0, 1).Sized(8, 8));
+                for (int n = 0; n < 3; ++n)
+                    map.Tiles.Add(CourseTile.At(TileKind.Bridge, sign*(15-14*n), z+40, 8,
+                        sign > 0 ? 3 : 1, n == 1 ? 7 : 6).Sized(n == 1 ? 4 : 6, 14));
+                Place(map, DeviceKind.SpeedPad, sign*16, 8, z+40, sign > 0 ? 3 : 1);
+                map.Tiles.Add(CourseTile.At(TileKind.Step, -sign*19, z+47, 7, 0, 3).Sized(6, 6));
+                map.Tiles.Add(CourseTile.At(TileKind.Step, -sign*13, z+54, 6, 0, 1).Sized(6, 6));
             }
             map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 220);
         }

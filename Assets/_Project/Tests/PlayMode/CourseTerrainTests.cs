@@ -310,7 +310,12 @@ namespace WhoPutThatThere.Tests
                     if (p.y < course.FallY) Assert.Fail(theme + " 추락 " + p);
                     var delta = target - p;
                     delta.y = 0;
-                    if (delta.sqrMagnitude < .65f) return;
+                    if (delta.sqrMagnitude < .65f)
+                    {
+                        // 좁은 환승길에서도 다음 입력을 주기 전에 광장 중앙에서 제동한다.
+                        for (int pause = 0; pause < 16; ++pause) runner.Simulate(default, Dt);
+                        return;
+                    }
                     bool jump = p.z >= jumpAt;
                     if (jump) jumpAt = float.PositiveInfinity;
                     runner.Simulate(new PlayerCommand(delta.normalized, true, jump, false), Dt);
@@ -318,36 +323,22 @@ namespace WhoPutThatThere.Tests
                 Assert.Fail(theme + " 도달 실패 " + target + " 현재 " + runner.transform.position);
             }
 
-            if (theme == CourseTheme.Clockwork)
+            // 공식 경로의 광장은 통과 순서대로 저장된다. 지름길이나 구조용 발판은 건너뛴다.
+            int previousEdge = 0;
+            foreach (var tile in map.Tiles)
             {
-                foreach (var tile in map.Tiles)
-                    if (tile.Kind == TileKind.Plaza) RunTo(tile.X, tile.Z);
-            }
-            else if (theme == CourseTheme.Scrap)
-            {
-                for (int row = 0; row < 6; ++row)
+                if (tile.Kind != TileKind.Plaza) continue;
+                if (theme == CourseTheme.Midnight && tile.Z == 116)
                 {
-                    int x = row % 2 * 8;
-                    RunTo(x, row * 36 + 26);
-                    RunTo(8 - x, row * 36 + 33);
+                    RunTo(-4, 97);
+                    RunTo(-4, 111);
                 }
-            }
-            else if (theme == CourseTheme.Bubble)
-            {
-                for (int section = 0; section < 4; ++section)
-                {
-                    int x = section % 2 == 0 ? 5 : -5, z = section * 34;
-                    RunTo(x, z + 7);
-                    RunTo(x, z + 35, z + 16);
-                }
-            }
-            else if (theme != CourseTheme.Express)
-            {
-                RunTo(-4, 6);
-                RunTo(-4, 137);
+                RunTo(tile.X, tile.Z, theme == CourseTheme.Bubble ? previousEdge - 1 : float.PositiveInfinity);
+                Assert.That(runner.transform.position.y, Is.EqualTo(tile.Height).Within(.4f), tile.ToString());
+                previousEdge = tile.Z + tile.Length / 2;
             }
             var goal = map.Tiles[1];
-            RunTo(goal.X, goal.Z);
+            RunTo(goal.X, goal.Z, theme == CourseTheme.Bubble ? previousEdge - 1 : float.PositiveInfinity);
             Assert.That(course.ContainsGoal(runner.Center), Is.True, runner.transform.position.ToString());
         }
 
@@ -412,15 +403,21 @@ namespace WhoPutThatThere.Tests
             else if (index == 1)
             {
                 // 붉은 착지 지점 옆의 민트색 디딤돌을 거친다.
-                int x = 0;
-                for (int row = 0; row < 8; row++)
+                int x = 0, z = -8;
+                int[] headings = { 0, 1, 0, 3 };
+                for (int bay = 0; bay < 4; bay++)
                 {
-                    int side = row % 4 == 0 || row % 4 == 3 ? 1 : -1;
-                    Run(x + side * 6, row * 28 + 4);
-                    Run(x + side * 6, row * 28 + 25);
-                    x += side * 8;
+                    int turn = headings[bay], dx = turn == 3 ? -1 : turn, dz = turn == 0 ? 1 : 0;
+                    void Steer(int across, int along) => Run(x + across * dz + along * dx, z - across * dx + along * dz);
+                    int side = bay % 2 == 0 ? 1 : -1;
+                    Steer(side * 6, 9);
+                    Steer(side * 6, 33);
+                    Steer(side * 2, 40);
+                    Steer(side * 2, 61);
+                    x += dx * 72;
+                    z += dz * 72;
+                    Run(x, z);
                 }
-                Run(0, 232);
             }
             else
             {

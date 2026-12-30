@@ -17,6 +17,7 @@ namespace WhoPutThatThere
         private readonly Texture2D palette;
         private readonly CourseTheme theme;
         private CourseLayout positioned;
+        private ClockworkHeart heart;
         internal Transform Root { get; }
 
         private static Color32 Swatch(uint rgb) =>
@@ -117,6 +118,13 @@ namespace WhoPutThatThere
             if (Root.gameObject.activeSelf != visible) Root.gameObject.SetActive(visible);
             if (!visible) return;
             if (positioned != layout) Arrange(layout);
+            if (theme == CourseTheme.Clockwork)
+            {
+                // 편집한 조각이 같은 목록 안에서 바뀌어도 중심에 설치된 길은 가리지 않는다.
+                bool clear = ClockworkHeart.Fits(layout);
+                if (clear && heart == null) heart = new ClockworkHeart(Node(Root, "ClockworkHeart"), Part);
+                heart?.Tick(time, clear);
+            }
             for (int i = 0; i < Count; i++)
             {
                 var hand = movers[i];
@@ -151,6 +159,7 @@ namespace WhoPutThatThere
                 Root.gameObject.SetActive(false);
                 Object.Destroy(Root.gameObject);
             }
+            heart?.Dispose();
             Object.Destroy(body);
             Object.Destroy(detail);
             Object.Destroy(material);

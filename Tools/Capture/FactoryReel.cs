@@ -366,28 +366,41 @@ namespace WhoPutThatThere.Tests
                     if (challenge == 0)
                         View(new Vector3(-69 + 21 * t, 80, -69), new Vector3(30, 47, 22), 56);
                     else if (challenge == 1)
-                        View(new Vector3(-54 + 17 * t, 111, -10), new Vector3(2, 73, 43 + 17 * t), 58);
+                        View(new Vector3(-65 + 18 * t, 137, -4), new Vector3(24, 56, 58), 61);
                     else if (challenge == 2)
-                        View(new Vector3(-19 + 13 * t, 35, -17 + 9 * t), new Vector3(0, 0, 36 + 5 * t), 59);
+                        View(new Vector3(-35 + 18 * t, 48, -16 + 9 * t), new Vector3(0, 1, 43 + 5 * t), 59);
+                    else if (theme == CourseTheme.Candy)
+                        View(new Vector3(-88 + 18 * t, 72, -37), new Vector3(0, 8, 53), 60);
                     else if (theme == CourseTheme.Clockwork)
-                        View(new Vector3(-34 + t * 10, 56, -39),
-                            new Vector3(15, 31, 15), 56);
-                    else if (theme == CourseTheme.Scrap)
-                        View(new Vector3(-36 + t * 17, 56, -9),
-                            new Vector3(2, 22, 40), 57);
+                        View(new Vector3(-45 + 20 * t, 70, -57), new Vector3(15, 28, 10), 57);
+                    else if (theme == CourseTheme.Bubble)
+                        View(new Vector3(-49 + 18 * t, 48, -21), new Vector3(0, 5, 45), 57);
+                    else if (theme == CourseTheme.Midnight)
+                        View(new Vector3(-56 + 18 * t, 47, -6), new Vector3(0, 4, 52), 59);
+                    else if (theme == CourseTheme.Express)
+                        View(new Vector3(-63 + 18 * t, 53, -15), new Vector3(0, 3, 59), 56);
                     else
-                        View(spawn + new Vector3(-18f + t * 12, 17 - t * 3, 3 + t * 8),
-                            spawn + new Vector3(0, 1, 29 + t * 4), 56);
+                        View(new Vector3(-104 + 18 * t, 84, -26), new Vector3(-13, 15, 63), 63);
                     yield return null;
                     Record("Tour", i == 11 ? id : null, detail);
-                    if (challenge < 0 || i != 17) continue;
+                    if (i != 17) continue;
                     // 전경 외에 같은 코스의 도약 지점, 낙차, 레인 선택 지점을 가까이서 담는다.
                     if (challenge == 0)
                         View(new Vector3(9, 15, 20), new Vector3(0, 8, 36), 57);
                     else if (challenge == 1)
                         View(new Vector3(-11, 104, 0), new Vector3(4, 85, 21), 64);
-                    else
+                    else if (challenge == 2)
                         View(new Vector3(-3, 10, 4), new Vector3(1, 1, 31), 64);
+                    else if (theme == CourseTheme.Clockwork)
+                        View(new Vector3(9, 35, 10), new Vector3(20, 29, 26), 62);
+                    else if (theme == CourseTheme.Scrap)
+                        View(new Vector3(11, 43, 12), new Vector3(-8, 24, 45), 64);
+                    else if (theme == CourseTheme.Candy)
+                        View(new Vector3(14, 14, 5), new Vector3(-3, 5, 32), 62);
+                    else if (theme == CourseTheme.Express)
+                        View(new Vector3(-9, 10, 16), new Vector3(4, 0, 42), 63);
+                    else
+                        View(spawn + new Vector3(10, 10, 12), spawn + new Vector3(0, 1, 37), 63);
                     still.Save(lens, id + "Run");
                     info.WriteLine(id + "Run\tTour\t" + detail);
                     info.Flush();
