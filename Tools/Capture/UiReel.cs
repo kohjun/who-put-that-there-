@@ -362,9 +362,65 @@ namespace WhoPutThatThere.Tests
                     t.SetPositionAndRotation(backup.position, backup.rotation);
                     lens.fieldOfView = fov;
                 }
+                if (i >= 1 && i <= 3) yield return RecordRun(i);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
                 yield return null;
+            }
+        }
+
+        // 시작 위치만 맞춘 뒤 호스트의 실제 이동 입력과 충돌 판정으로 주행한다.
+        private IEnumerator RecordRun(int i)
+        {
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var previousPose = new Pose(lens.transform.position, lens.transform.rotation);
+            float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
+            try
+            {
+                input.enabled = camera.enabled = false;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                motor.Respawn(i == 2 ? new Vector3(14, 8.06f, 10) : new Vector3(0, .06f, -2), Quaternion.identity);
+                var (eye, look) = i switch
+                {
+                    1 => (new Vector3(-10, 15, -6), new Vector3(4, 2, 9)),
+                    2 => (new Vector3(26, 21, 8), new Vector3(13, 8, 28)),
+                    _ => (new Vector3(10, 13, -6), new Vector3(0, 0, 9))
+                };
+                lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
+                lens.fieldOfView = 57;
+                Save($"6{i}_Route");
+                for (int n = 0; n < (i == 2 ? 100 : 86); ++n)
+                {
+                    var p = motor.transform.position;
+                    var move = i != 2 && p.z > 19 ? Vector3.zero : Vector3.forward;
+                    input.RecordMovement(new PlayerCommand(move, true, false, false));
+                    yield return null;
+                    if (n % 2 == 0) continue;
+                    var focus = motor.transform.position + Vector3.up * .9f;
+                    eye = focus + (i == 1 ? new Vector3(-8, 7, -11) : new Vector3(5, 6, -9));
+                    lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus + Vector3.forward * 2 - eye));
+                    Draw();
+                    var old = RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active = target;
+                        image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                        File.WriteAllBytes($"{Folder}/Run{i}_{n/2:D3}.png", image.EncodeToPNG());
+                    }
+                    finally { RenderTexture.active = old; }
+                }
+                Assert.Greater(motor.transform.position.z, i == 2 ? 14 : 2, $"코스 {i} 주행");
+            }
+            finally
+            {
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+                input.ClearCommands();
+                input.enabled = camera.enabled = true;
+                lens.transform.SetPositionAndRotation(previousPose.position, previousPose.rotation);
+                lens.fieldOfView = fov;
             }
         }
 
