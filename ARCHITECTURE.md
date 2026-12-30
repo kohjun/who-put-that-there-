@@ -7,6 +7,23 @@
 - `Editor/WhoPutThatThere.Editor.asmdef`는 런타임과 URP를 참조한다. 씬을 직접 생성하는 코드는 플레이어 빌드에 들어가지 않는다.
 - `Tests/Editor`와 `Tests/PlayMode`는 별도 테스트 어셈블리다. 실제 생성 프리팹을 읽는 PlayMode 검사는 에디터에서만 실행한다.
 
+## 화면과 입력
+
+- `ProjectSetup.FontPath`는 [Pretendard Bold 원본](DESIGN_REVIEW.md#글꼴과-배포)을 참조한다. `TrialHud`가 같은 Font 참조를 로컬 입력, 메뉴, 대기실과 설치 HUD에 넘긴다. 메뉴에서 측정한 닉네임은 화면용으로만 보관한다. 기존 맵 파일 형식과 이름 전송은 변경하지 않는다.
+
+- `RoomLayout`이 1056 기준 폭과 대기실 영역을 정의한다. `RoomLayout.Choice`는 화면에 코스와 함정 이름만 준비하고 선택할 때만 지형을 생성한다. `RoomLayout.Placeholder`는 180ms 이상 걸리는 방 연결과 로봇 미리보기의 자리를 확보한다.
+- `MultiplayerHud.ControlFill`은 포인터 피드백에 쓸 색만 계산한다. `MenuFocus`는 직전 Repaint의 조작 가능한 사각형을 재사용한다. 이전 버튼이나 값 감소 버튼이 활성화돼도 사용자가 선택한 동작이 유지된다. `CourseShelf`는 두 화면의 번호와 미니맵, 슬롯 유효성을 공유한다.
+- `MultiplayerHud`가 멀티플레이 폼을 표시할 때 `OutfitPreview`의 로봇 한 대를 사용한다. 페인트를 바꾸면 모델의 속성만 갱신한다. 꾸미기, 연결, 대기실로 이동하거나 HUD가 비활성화되면 프리뷰와 카메라를 반환한다. 그래픽 장치를 쓸 수 없을 때는 `WindupBadge`가 태엽 로고를 표시한다.
+- `MatchHud.Inspect`는 호스트가 정산한 주자별 `ScoreBreakdown`을 표시한다. 결과에서 선택한 주자가 나가면 자기 내역으로 돌아간다. `ReportHud`는 표의 열과 언어만 바꾸며 내보내기 형식은 `RoomReport.ToTsv`가 유지한다.
+- 메뉴에서 돌아온 한 프레임에는 `LocalPlayerInput.RecordMovement`가 이동과 달리기만 보존한다. 대기실의 뒤로 가기는 주행 입력이 꺼져 있어도 `MultiplayerHud`가 처리한다.
+
+## 0.33 주자 간 상호작용
+
+- `LocalPlayerInput.CommandBuffer`에서 버튼을 누른 순간만 보관하고 `PlayerCommand`와 `MoveButtons.Rescue` 또는 `Shove`로 전달한다. 기존 입력 한 바이트의 32·64 비트를 사용한다. 클라이언트는 상대나 밀어낼 속도를 지정하지 않는다. 누락된 입력을 보완할 때 이동·달리기만 반복한다.
+- `NetworkRace.HostStep`에서 모든 주자의 해당 틱 이동·장치 충돌을 처리한다. 호스트의 `TrapInteraction.Record`는 행동 버튼을 최대 8틱 동안 보관한다. 복귀하거나 순간이동하면 해당 입력을 버린다. `Resolve`는 거리와 자격을 비교한 뒤 `NetworkRace.ClearPath`에서 몸통 사이의 지형 가림을 확인한다. 동시에 같은 주자를 선택한 경우 구조, 거리, 슬롯 순으로 결정한다. 한 틱의 후보를 확정한 뒤 속도를 바꿔 슬롯 처리 순서에 따른 연쇄를 막는다.
+- `MapTrapRules.React`는 주자의 상태와 속도를 정한다. 밀린 방울은 `RunnerPose.TrapPushed`와 수평 속도로 이동을 이어 간다. 기존 모터와 참가자 보정이 `Advance`를 사용한다. 확정한 입력을 재실행해도 상대를 다시 밀지 않는다. 첫 판정 틱에 스냅샷을 보낸다.
+- `RoomPlayer.Contact`에는 24틱 동안 누가 어떤 함정에 어떻게 개입했는지 남긴다. `TrapActionHud`, `DeviceSignals`, `RunnerVisual`과 `RaceAudio`가 이 상태를 읽는다. 주자가 퇴장해도 이미 바뀐 속도는 보존하고 연결선을 정리한다. `ActionCooldown`은 행동한 사람에게만 적용하며 함정 재진입 보호와 분리한다.
+
 ## 0.32 코스 함정
 
 1. `TileKind.Taffy`부터 `Wreck`까지의 조각을 고정된 상판 위에 배치한다. `CourseLayout`은 상판과 겹침을 확인하고 `BuildField`는 모델보다 넓은 발동 반경까지 장치 설치에서 제외한다. 코스 타일 160개 예산에 포함되며 플레이어 장치 번호나 소유권은 부여하지 않는다.
@@ -200,7 +217,7 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 ### 인터넷 전송
 
 - `IRoomTransport`는 Poll에서만 연결·수신·종료를 알리는 메시지 경계다. 로컬은 LoopbackTransport를 유지한다. 인터넷은 `RelayRoomAccess`에서 UGS 초기화와 익명 인증, 최대 15명이 추가되는 할당 생성 또는 코드 참가를 수행한다.
-- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 테마, 외형과 동작 패킷을 동일하게 해석하도록 프로토콜 0x57501600만 받는다.
+- `RelayRoomTransport`는 DTLS와 Unity Transport의 분할·신뢰 순서 파이프라인을 쓴다. Relay 바인딩 후 코드를 표시한다. 네트워크 준비가 끝나면 RoomSession.OpenOnline이 로컬과 같은 입장과 방 규칙을 적용한다. 테마, 외형과 동작 패킷을 동일하게 해석하도록 프로토콜 0x57501700만 받는다.
 - RoomConnection의 ConnectOnlineAsync는 요청마다 취소 토큰을 만든다. Poll에서 전체 45초, 드라이버에서 바인딩 15초를 제한한다. 취소된 호출이 늦게 끝나면 이전 연결만 폐기한다. 초기화와 익명 로그인은 진행 중인 작업을 공유한다.
 - Relay 바인딩을 확인한 첫 업데이트의 이벤트부터 읽는다. 전송 큐 포화 시 RoomOutbox가 연결당 최대 32KiB 또는 128개의 복사본을 순서대로 보관하고 Poll마다 최대 16개를 재시도한다. 큰 메시지의 모든 조각이 이미 신뢰 채널에 있으면 UTP 재전송에 맡긴다. 한도 초과나 복구 불가능한 전송 실패는 해당 연결에서 처리한다.
 - LocalPairLauncher.RunOnlinePair는 프로젝트 ID와 로컬 플랫폼을 확인하고 두 창의 인터넷 탭만 연다. WPTT_LOCAL_PLAYER 빌드의 -wpttOnlineGuest 옵션은 별도 익명 프로필로 시작한다. 참가 코드를 인자로 넘기지 않는다. CheckOnlineSetup은 프로젝트 연결 형식과 로컬 참조 검사만 수행한다.
@@ -229,8 +246,8 @@ FinishCount는 이번 경기에 확정된 완주자 수다. 마지막으로 전�
 
 ## Phase 8 · 패킷과 플랫폼
 
-- `RoomSnapshot`은 프로토콜 `0x57501600`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
-- 주자마다 타격 점수 2바이트, 체크포인트 순번+1(없으면 0) 1바이트, 복귀 보호 종료 틱 2바이트, 매달림·공중 도약·코스 함정 상태 비트 1바이트를 기록한다. 함정에 걸리면 조각 번호와 남은 틱 2바이트, 해제 직후에는 보호 시간 1바이트가 추가된다. 타이머가 0이 아닐 때만 실수 4바이트를 더 보낸다. 주자 1명당 28~103바이트다. 장치 560개가 전부 발동하고 모든 주자 필드를 넣은 보수적 크기는 13 + 70 + 560 × 4 + 16 × 103 = 3,971바이트다. 방 버전이 다른 상대는 최초 연결에서 거절한다.
+- `RoomSnapshot`은 프로토콜 `0x57501700`을 사용한다. 플레이어당 16비트로 기본값과 다른 필드를 표시한다. 장치 발동 틱은 8개마다 1바이트를 먼저 보내고 발동 기록이 있는 장치에만 값을 붙인다. 누락된 필드를 기본값으로 되돌리므로 직전 패킷이 없어도 현재 상태를 복원한다. 좌표는 32비트 정밀도를 유지하고 수신 스트림과 BinaryReader를 재사용한다.
+- 주자마다 타격 점수 2바이트, 체크포인트 순번+1(없으면 0) 1바이트, 복귀 보호 종료 틱 2바이트, 매달림·공중 도약·코스 함정 상태 비트 1바이트를 기록한다. 함정에 걸리면 조각 번호와 남은 틱 2바이트, 해제 직후에는 보호 시간 1바이트가 추가된다. 타이머가 0이 아닐 때만 실수 4바이트를 더 보낸다. 방울이 밀렸는지는 기존 상태 비트에 포함한다. 피격자에게 행동 주체와 방해 여부, 함정 종류, 남은 표시 시간 3바이트와 행동한 주자에게 재사용 대기 1바이트를 선택적으로 기록한다. 주자 1명당 28~107바이트다. 장치 560개가 전부 발동하고 모든 주자 필드를 넣은 보수적 크기는 13 + 70 + 560 × 4 + 16 × 107 = 4,035바이트다. 방 버전이 다른 상대는 최초 연결에서 거절한다.
 - `Platform/RoomInvite`가 공백을 정리하고 영문·숫자 1~16자 코드를 검사한다. `DesktopInvites`는 복사·붙여넣기를, `LocalMultiplayer.PresentInvite`는 연결 전 입력란 채우기만 담당한다. Steam 초대도 같은 메서드로 전달한다.
 - `Tools/RoomSmoke.cs`, `DeviceSmoke.cs`, `MatchSmoke.cs`, `CreditSmoke.cs`는 독립 Mono 프로세스 간 TCP로 장치·입력 승인·점수를 대조한다. `VerifyWindows.cmd`는 `Tools/VerifyWindows.ps1`를 호출해 에디터에서 생성과 검사를 반복하고 두 모드의 XML이 모두 통과한 경우에만 `WindowsBuild.Create`를 호출한다. 이 메서드는 SkyFactory 씬을 StrictMode로 빌드하고 실행 파일, UnityPlayer.dll과 데이터 폴더의 존재를 확인한다.
 

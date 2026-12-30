@@ -30,7 +30,7 @@ py -3 Tools/Steam/prepare.py verify $preview --app-id $app --depot-id $depot --p
 ```
 
 - `check`는 Windows x64 PE 헤더, Mono, 게임 어셈블리, 시작 씬, 기본 디버그 옵션과 사용 고지를 검사한다. `--project-id`를 지정하면 UGS 어셈블리와 `globalgamemanagers`의 공개 UUID도 확인한다. 로컬 ZIP의 파일 구조만 볼 때는 `py -3 Tools/Steam/prepare.py check $player --local`을 쓴다. 로컬 검사 결과로 인터넷 접속 여부를 판단할 수 없다.
-- `stage`는 임시 폴더에 복사하고 원본 대조를 통과한 경우에만 지정한 위치로 옮긴다. 원본에 없는 글꼴 사용 고지는 저장소의 [OFL.txt](../../Assets/_Project/Art/Fonts/OFL.txt)에서 복사한다. 기존 폴더를 덮어쓰지 않는다. 재실행은 다른 새 경로를 지정한다.
+- `stage`는 임시 폴더에 복사하고 원본 대조를 통과한 경우에만 지정한 위치로 옮긴다. 원본에 없는 `ThirdPartyNotices/Pretendard-OFL.txt`는 저장소의 [OFL.txt](../../Assets/_Project/Art/Fonts/OFL.txt)에서 복사한다. 구 버전의 Noto Sans KR 고지가 이미 있을 때에는 원본과 대조해 유지한다. 기존 폴더를 덮어쓰지 않는다. 재실행은 다른 새 경로를 지정한다.
 - `verify`는 앱·디포 번호와 미리보기 설정을 다시 생성해 비교하고 전체 대상 파일의 SHA-256과 이름을 `SHA256SUMS`와 대조한다. 검사 후 변경 여부를 확인하는 용도다. 플레이어 출처, 실행 성공 여부와 앱 소유권은 별도 확인해야 한다.
 
 ## 생성되는 폴더와 업로드 전 주의점

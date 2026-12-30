@@ -9,7 +9,7 @@
 
 ## 작업 순서
 
-1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, ART_DIRECTION.md, ASSET_RESEARCH.md, LEVEL_RESEARCH.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
+1. 이 문서와 GAME_DESIGN.md, ARCHITECTURE.md, DEVELOPMENT_PLAN.md, SETUP.md, GITHUB_ACTIONS.md, STEAM_RELEASE.md, ART_DIRECTION.md, DESIGN_REVIEW.md, ASSET_RESEARCH.md, LEVEL_RESEARCH.md, CHANGELOG.md, KNOWN_ISSUES.md를 읽고 현재 단계와 검증 범위를 확인한다.
 2. 저장소 루트가 Unity 프로젝트다. 기존 체크아웃과 사용자 변경 사항을 확인하고 별도 요청이 없는 한 worktree를 만들지 않는다. 대규모 삭제, 패키지 업그레이드, 렌더러나 입력 설정 교체는 영향부터 확인한다.
 3. 한 번에 플레이 가능한 한 단계씩 개발한다. 별도 요청 없이 다음 단계용 서비스나 인증을 필수 의존성으로 도입하지 않는다. 외부 캐릭터, 맵, UI, 음원 복제를 금지하고 에셋 출처와 라이선스를 남긴다.
 4. 에디터가 있으면 Setup Project, Validate Project, 테스트, 실제 플레이 순으로 확인한다. 에디터가 없으면 가능한 컴파일과 정적 검사를 실시한다. 실행한 테스트 수, 실패, 미실행 항목을 구분한다. 플레이 인원과 네트워크 성능을 추정으로 인증하지 않는다.
@@ -128,5 +128,17 @@
 ## 0.32 코스 함정
 
 - 코스에 저장하는 고유 함정과 설치 코인으로 사는 장치를 구별한다. 기존 `TileKind` 번호를 바꾸지 않는다. 함정은 `CourseAttractions`와 `MapTrapRules`, 에디터 아이콘·양언어 안내·입체 모형·피격 신호를 함께 확인한다.
-- 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 방 통신은 `0x57501600`이다.
+- 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
+
+## 화면 작업
+
+- 게임 화면과 새 촬영물에는 [프리텐다드 Bold](DESIGN_REVIEW.md#글꼴과-배포)를 쓴다. 폰트 변경 시 `.meta`의 참조, `SetupTests`, 캡처 도구, Steam 및 Windows 배포 고지를 함께 점검한다.
+- [화면 검토 기준](DESIGN_REVIEW.md)을 읽는다. 큰 메뉴의 폭은 `RoomLayout.Width`를 쓰고 입력란, 목록, 포커스와 버튼의 표시 위치를 고정한다. 메뉴당 우선 동작 하나를 정한다. 상태색은 키와 동작 이름을 함께 표시한다.
+- 새 페이지와 확인은 기존 페이지를 교체한다. 선택 가능한 행은 번호와 이름, 미리보기를 한 번에 누르게 한다. 읽기 전용 정보에는 버튼처럼 보이는 표시를 붙이지 않는다. 방을 떠날 때 메뉴의 렌더 대상과 입력 소유권을 반환한다.
+- 한글과 영문, 긴 닉네임, 연결과 취소, 2명과 16명, 슬롯 양 끝을 검사한다. `RoomLayoutTests`, `CourseShelfTests`, `OutfitPlayTests`, `LocalPlayerInputTests`와 `LocalPairPlayTests`를 확인한다.
+
+## 0.33 구조·방해
+
+- 같은 통신 버전 `0x57501700`을 사용한다. 기존 이동 버튼의 단발 처리, 주자별 재사용 대기와 방울 안의 수평 이동을 보존한다. 상대 선택, 거리·벽 판정과 순서 결정은 호스트가 맡는다. 함정 효과가 끝날 때 `TrapPushed`도 지운다.
+- `TrapReactionTests`와 `TrapInteractionTests`, `KineticRaceTests`의 벽·입력·동기화, `MapTrapFeedbackTests`를 확인한다. `bash Tools/CI/checks.sh`는 2인과 16인 TCP로 24개 행동을 검사한다. `CaptureTrapPairs`는 실제 캐릭터가 있는 두 세션을 붙여 촬영한다.

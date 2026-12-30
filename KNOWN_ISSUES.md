@@ -1,5 +1,18 @@
 # Who Put That There? 검증과 제한
 
+## 0.33.0 개발본 · 플레이어 간 구조·방해
+
+**최신 검증**은 [Unity #45](https://github.com/kohjun/who-put-that-there-/actions/runs/52684471344)의 `0838f7f`에서 진행했다. Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 524건과 PlayMode 300건이 통과했다. Pretendard Bold의 GUID, 동적 폰트 임포트와 한글·영문·숫자가 포함된 표본을 확인했다. 이 실행에서 Windows 빌드와 실제 Relay 검사는 건너뛰었다.
+
+- [Unity #42](https://github.com/kohjun/who-put-that-there-/actions/runs/52680622694)에서 게임 코드 `09ab6a7`의 Setup·Validate, EditMode 523건과 PlayMode 296건을 통과했다. [촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52680622694)은 공장·코스 883프레임, 함정 720프레임, 2인 상호작용 780프레임과 사진 원본 82장이다. 위치와 카메라, 입력 시점을 지정하고 실제 TCP 두 세션의 판정을 비교했다. 밀치기 이후 추락은 영상 구간 뒤에도 시뮬레이션해 두 세션에서 확인했다.
+- [Unity #43](https://github.com/kohjun/who-put-that-there-/actions/runs/52682454156)의 `4d5c2d2`는 Setup·Validate, EditMode 523건과 PlayMode 299건이 통과했다. 메뉴 닫기와 방해 입력 분리, 슬롯, 코스와 함정 매핑, 색상 대비 검사를 포함한다. 촬영용 검사는 이 실행에서 제외했다.
+- [Unity #44](https://github.com/kohjun/who-put-that-there-/actions/runs/52683493085)의 `7217ea7`에서 Setup·Validate, EditMode 523건과 PlayMode 300건이 통과했다. 로봇 프리뷰의 색 변경과 호스트 결과표에서 참가자별 점수 내역을 읽는 검사를 포함했다.
+- [메뉴 변경](DESIGN_REVIEW.md) 이후의 실제 IMGUI 화면, 한글 IME와 패드 조작, 16명 전체 명단 클릭, 실물 디스플레이의 대비는 수동 확인이 남았다. 촬영본은 UI 변경 전에 별도 카메라로 렌더링했다. 오프라인 가이드는 스크립트와 내장 미디어를 검사했고 브라우저별 재생·저장 동작은 미확인이다.
+
+- Mono와 .NET의 같은 독립 검사 각 514건, Python 검사 36건, 최종 UI 런타임 한글 528종(글꼴 누락 0종), 기존 30슬롯·포털 118쌍과 코인 조합 504가지 및 지형 음원 7개를 확인했다. 외부 Roslyn에서 Unity 6000.0.75f1의 에디터·테스트·온라인·로컬 조건과 선택한 Steam 어댑터를 컴파일했다.
+- `Tools/CI/KineticSmoke.cs`는 접촉 위치를 합성하고 각 참가자가 한 번씩 누른 버튼을 로컬 TCP로 보낸다. 24가지 구조·방해 직후, 3틱 뒤, 24틱 뒤에 수신한 주자별 효과·속도·재사용 대기를 비교했다. 2인 72건, 16인 8,640건이 일치했다. 한 프로세스의 세션 수로 인터넷 품질이나 렌더링 성능을 평가할 수 없다.
+- 이번 버전에서 서로 다른 PC의 UGS Relay 지연, 16명 실전, 패드 실물, 친구들이 조작할 때의 난도와 연속 방해 체감은 미확인이다. 입력을 보낸 사이에 대상이 범위를 벗어나거나 먼저 구출되면 실패할 수 있다. 여러 사람이 몰렸을 때는 호스트 기준 가장 가까운 대상 한 명을 확인한다. Windows 빌드는 보류 중이다.
+
 ## 0.32.0 개발본 · 코스 함정
 
 ### Unity 결과

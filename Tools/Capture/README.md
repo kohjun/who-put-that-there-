@@ -5,15 +5,43 @@ Unity Editor의 PlayMode 전용 촬영 도구다. 플레이어 빌드나 계정 
 ## 촬영 절차
 
 1. 저장소 루트의 SETUP.md에 따라 Sky Factory 씬과 프리팹을 생성하고 Validate Project를 통과한다.
-2. 이 폴더의 FactoryReel.cs를 Assets/_Project/Tests/PlayMode/에 임시 복사한다. Unity의 Window > General > Test Runner > PlayMode에서 `FactoryReel`의 세 검사를 실행한다. `CaptureProgrammedPlay`가 영상과 51장을, `CaptureCourseTraps`가 함정 영상과 12장을, `MeasureCameraCosts`가 성능 비교 사진 6장과 계측 로그를 남긴다. 각각 따로 실행할 수도 있다. Linux 무인 실행 시 Xvfb와 OpenGL Core를 지원하는 그래픽 드라이버가 필요하다. Unity 실행 옵션으로 `-force-glcore -screen-width 1280 -screen-height 720`을 사용한다. `-nographics`에서는 촬영할 수 없다.
+2. 이 폴더의 FactoryReel.cs를 Assets/_Project/Tests/PlayMode/에 임시 복사한다. Unity의 Window > General > Test Runner > PlayMode에서 `FactoryReel`의 네 검사를 실행한다. `CaptureProgrammedPlay`가 영상과 51장을, `CaptureCourseTraps`가 함정 영상과 12장을, `CaptureTrapPairs`가 2인 상호작용 영상과 13장을, `MeasureCameraCosts`가 성능 비교 사진 6장과 계측 로그를 남긴다. 각각 따로 실행할 수도 있다. Linux 무인 실행 시 Xvfb와 OpenGL Core를 지원하는 그래픽 드라이버가 필요하다. Unity 실행 옵션으로 `-force-glcore -screen-width 1280 -screen-height 720`을 사용한다. `-nographics`에서는 촬영할 수 없다.
 3. 완료 후 임시로 복사한 스크립트를 Unity Project 창에서 제거한다. 촬영 원본과 투영 좌표, 실제 순위 등은 저장소 루트 TestResults/Capture/raw와 frames.txt에 남는다. 재촬영하면 같은 이름의 파일은 덮어쓴다.
-4. Python 3.10 이상, Pillow 10 이상과 ffmpeg가 있는 환경에서 아래 명령을 저장소 루트 기준으로 실행한다. 첫 명령은 게임의 한글 폰트로 촬영용 표식을 입히며 원본을 유지한다. 두 번째 명령은 30Hz 주행을 초당 24프레임으로 재생하는 무음 영상이다. 세 번째 명령은 코스 함정만 30fps로 연결한다.
+4. Python 3.10 이상, Pillow 10 이상과 ffmpeg가 있는 환경에서 아래 명령을 저장소 루트 기준으로 실행한다. 첫 명령은 게임의 한글 폰트로 촬영용 표식을 입히며 원본을 유지한다. 두 번째 명령은 30Hz 주행을 초당 24프레임으로 재생하는 무음 영상이다. 세 번째와 네 번째 명령은 각각 코스 함정과 상호작용 촬영본을 30fps로 연결한다.
 
 ```sh
 python3 Tools/Capture/Caption.py TestResults/Capture
 ffmpeg -framerate 24 -start_number 0 -i TestResults/Capture/film/%04d.jpg -frames:v 883 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/FactoryReel.mp4
-ffmpeg -framerate 30 -i TestResults/Capture/raw/traps/%04d.jpg -frames:v 720 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/CourseTraps032.mp4
+ffmpeg -framerate 30 -i TestResults/Capture/raw/traps/%04d.jpg -frames:v 720 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/CourseTraps033.mp4
+ffmpeg -framerate 30 -i TestResults/Capture/raw/pairs/%04d.jpg -frames:v 780 -c:v libx264 -crf 16 -pix_fmt yuv420p -g 60 -sc_threshold 0 -movflags +faststart TestResults/Capture/TrapPairs033.mp4
 ```
+
+`CaptureTrapPairs`는 같은 로컬 TCP 방의 호스트가 각 공식 코스의 첫 함정에 걸리도록 배치한다. 참가자는 미리 정한 시점에 단발 입력 한 개를 소켓으로 보낸다. 호스트의 판정, 전송한 명령의 확인 번호와 참가자가 받은 결과를 대조한다. 60프레임씩 13컷이며 0부터 세어 18번째 프레임에 행동하도록 하고 22번째 프레임을 원본 사진으로 남긴다. 방울 밀치기는 촬영 후 양쪽의 실제 낙하 횟수도 비교한다.
+
+| 사진 | 구조·방해 촬영 순서 |
+| --- | --- |
+| 29~30 | 비눗방울 만에서 구조와 밀치기를 각각 한 번 보여 준다. |
+| 31~35 | 엿가락 새총, 시계 풀기, 옆 감전, 순풍, 자석 반발 순이다. |
+| 36~41 | 상승 기류, 추가 분출, 튕김 멈추기, 회전 던지기, 선로 되돌리기, 이중 타격 순이다. |
+
+
+한국어 편집본을 별도로 만들려면 저장소 루트에서 아래처럼 실행한다. ffmpeg에 drawtext와 libx264가 필요하다. `PairReel.py`는 원본 780프레임을 확인하고 같은 30fps로 유지한다. 각 컷에 눌러야 할 키를 표시하고 예정된 작동 시점에 색을 바꾼다. 소리는 게임의 함정별 음원과 구조·방해 효과음을 촬영 스크립트의 시각에 맞춰 후처리한다. 게임의 HUD와 실제 사운드 믹스는 직접 주행해서 비교한다.
+
+```sh
+python3 Tools/Capture/PairReel.py TestResults/Capture/TrapPairs033.mp4 TestResults/Capture/TrapPairs033-KO.mp4
+```
+
+### 오프라인 장면 가이드
+
+위 명령과 같은 원본 MP4와 `raw` 폴더의 29~41번 사진을 사용한다. Python 3과 ffmpeg, ffprobe가 필요하다. 게임 프로젝트는 이 도구에 의존하지 않는다.
+
+```sh
+python3 -B Tools/Capture/PairGuide.py TestResults/Capture TestResults/Capture/WhoPutThatTherePairGuide033.html
+```
+
+- [촬영 브랜치](https://github.com/kohjun/who-put-that-there-/tree/gallery/52680622694)에서 파일을 받아도 된다. 그 경우 첫 인수를 해당 폴더 경로로 지정한다. `PairGuide.py`는 60프레임마다 키 프레임이 있는 원본 영상에서 13개 구간을 재인코딩 없이 추출한다. 각 구간의 시작 시각, 길이와 해상도를 확인한다.
+- `PairGuide.html.in`에 영상, 사진과 [기획서의 구조·방해 설명](../../GAME_DESIGN.md#친구를-구하거나-방해하기), 게임과 동일한 Pretendard Bold 원본과 OFL 고지를 포함한다. 완성된 HTML 파일만 브라우저에서 열 수 있다.
+- **전체**, **구조**, **방해** 중 하나를 고르고 목록의 행을 누른다. 방향키로 이동하거나 **0.5배속 재생** 또는 **사진 보기**를 선택한다. 주소의 `#scene=BubbleShove&filter=push&view=slow`처럼 장면과 필터, 표시 형식을 기록한다. 브라우저가 동작 줄이기를 요청하면 기본으로 사진을 연다. 주소에 로컬 파일 경로가 들어가므로 다른 PC에서는 HTML 파일 자체를 복사한다.
 
 `CaptureCourseTraps`는 실험실에서 [코스별 첫 함정](../../LEVEL_RESEARCH.md#코스-함정-위치) 위로 한 명을 옮기고 2초씩 촬영한다. 원본 17~28번은 호스트가 해당 함정의 피격 효과를 기록한 순간이다. 하강 기류는 18틱에 뛰고, 방울 감옥은 39·43·47틱에 점프한다. HUD는 숨기며 게임 오디오를 녹음하지 않는다. 편집본과 별도로 위 명령으로 만든 무음 영상을 남긴다.
 
@@ -37,8 +65,8 @@ ffmpeg -framerate 30 -i TestResults/Capture/raw/traps/%04d.jpg -frames:v 720 -c:
 
 사진은 1600×900, 영상 프레임은 960×540이며 JPEG 품질은 97이다. 비어 있는 사진, 망치 미피격, 완주자 수 불일치, 접속 시간 초과는 테스트 실패로 기록한다. 촬영용 오버레이는 게임 HUD 검증을 대신하지 않는다.
 
-`CaptureProgrammedPlay`에서 CPU로 읽은 픽셀을 직접 JPEG로 변환한다. 텍스처를 다시 업로드하지 않는다. CI에서는 기존 영상 883프레임, 함정 720프레임과 원본 69장을 확인하고 구간별 파일 저장 간격을 남긴 후에만 편집을 진행한다. 이 간격에는 주행·렌더링·인코딩·저장이 모두 들어간다. 이전에 저장 시간이 길었던 `0709.jpg`와 3초 넘게 걸린 영상 프레임은 `WPTT JPG`로 카메라 렌더 호출, 픽셀 읽기와 동기화, JPEG 인코딩과 파일 쓰기를 각각 ms로 기록한다.
+`CaptureProgrammedPlay`에서 CPU로 읽은 픽셀을 직접 JPEG로 변환한다. 텍스처를 다시 업로드하지 않는다. CI에서는 기존 영상 883프레임, 함정 720프레임, 2인 780프레임과 원본 82장을 확인하고 구간별 파일 저장 간격을 남긴 후에만 편집을 진행한다. 이 간격에는 주행·렌더링·인코딩·저장이 모두 들어간다. 이전에 저장 시간이 길었던 `0709.jpg`와 3초 넘게 걸린 영상 프레임은 `WPTT JPG`로 카메라 렌더 호출, 픽셀 읽기와 동기화, JPEG 인코딩과 파일 쓰기를 각각 ms로 기록한다.
 
 ### 소리 넣기
 
-저장소 루트에서 `python3 Tools/Capture/Mix.py TestResults/Capture`를 실행한다. 이때 무음 MP4의 파일명은 `FactoryReel.mp4`로 맞춘다. frames.txt에서 설치 확정, 첫 피격과 첫 완주 프레임을 읽고 같은 프로젝트의 구름 특급 음악과 효과음을 입힌다. 소리 있는 사본은 WhoPutThatThere032.mp4에 기록한다. 영상·사진은 연출된 PlayMode 기록이며, UI 표식과 음향은 검토용 후처리다. 수동 Actions로 공개 촬영할 때는 [실행 안내](../../GITHUB_ACTIONS.md#playmode-영상과-스크린샷)를 따른다.
+저장소 루트에서 `python3 Tools/Capture/Mix.py TestResults/Capture`를 실행한다. 이때 무음 MP4의 파일명은 `FactoryReel.mp4`로 맞춘다. frames.txt에서 설치 확정, 첫 피격과 첫 완주 프레임을 읽고 같은 프로젝트의 구름 특급 음악과 효과음을 입힌다. 소리 있는 사본은 WhoPutThatThere033.mp4에 기록한다. 영상·사진은 연출된 PlayMode 기록이며, UI 표식과 음향은 검토용 후처리다. 수동 Actions로 공개 촬영할 때는 [실행 안내](../../GITHUB_ACTIONS.md#playmode-영상과-스크린샷)를 따른다.
