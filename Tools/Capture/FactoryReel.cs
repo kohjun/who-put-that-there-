@@ -59,7 +59,7 @@ namespace WhoPutThatThere.Tests
                     camera.Render();
                     RenderTexture.active = target;
                     image.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
-                    image.Apply(false, false);
+                    // JPEG와 GetPixel은 CPU 픽셀을 읽는다. ReadPixels 결과를 매 프레임 GPU에 다시 올리지 않는다.
                     var bytes = image.EncodeToJPG(97);
                     File.WriteAllBytes(Folder + "/raw/" + file + ".jpg", bytes);
                     if (width > 1000)
@@ -87,6 +87,8 @@ namespace WhoPutThatThere.Tests
             {
                 if (target) { target.Release(); Object.Destroy(target); }
                 if (image) Object.Destroy(image);
+                target = null;
+                image = null;
             }
         }
 
@@ -183,8 +185,7 @@ namespace WhoPutThatThere.Tests
             WaitFor(() => iris.State == RoomState.Building && mint.State == RoomState.Building);
         }
 
-        [UnityTest, NUnit.Framework.Timeout(900000)]
-        public IEnumerator CaptureProgrammedPlay()
+        private IEnumerator OpenStage()
         {
             Assert.That(SystemInfo.graphicsDeviceType, Is.Not.EqualTo(GraphicsDeviceType.Null),
                 "그래픽 장치를 제공하는 Unity 에디터에서 실행하세요.");
@@ -195,9 +196,17 @@ namespace WhoPutThatThere.Tests
             yield return SceneManager.LoadSceneAsync(PathInProject, LoadSceneMode.Additive);
             SceneManager.sceneLoaded -= OnLoaded;
             Assert.That(lens && runner && course, Is.True);
+            Directory.CreateDirectory(Folder + "/raw");
+            sky = new SkyFactoryMotion(course.transform, lens);
+        }
+
+        // 소프트웨어 렌더러에서도 전 프레임과 검증 조건을 유지한다. 측정 장면은 별도 테스트에서 연다.
+        [UnityTest, NUnit.Framework.Timeout(2400000)]
+        public IEnumerator CaptureProgrammedPlay()
+        {
+            yield return OpenStage();
             Directory.CreateDirectory(Folder + "/raw/film");
             info = new StreamWriter(Folder + "/frames.txt", false, new System.Text.UTF8Encoding(false));
-            sky = new SkyFactoryMotion(course.transform, lens);
             signals = new DeviceSignals(course.transform);
             particles = new RaceParticles(course.transform, course.GetComponentInChildren<MeshRenderer>().sharedMaterial);
             SetUpRoom();
@@ -512,7 +521,29 @@ namespace WhoPutThatThere.Tests
                 }
                 signals.Clear();
                 RoutePortrait(9 + index, id, detail);
-                yield return CompareRendering(index, lab.Layout, terrain, local.DeviceTick);
+            }
+            Assert.That(frame, Is.EqualTo(883));
+        }
+
+        [UnityTest, NUnit.Framework.Timeout(720000)]
+        public IEnumerator MeasureCameraCosts()
+        {
+            yield return OpenStage();
+            using var terrain = new CourseTerrain(course);
+            for (int index = 0; index < KineticCourses.Count; ++index)
+            {
+                var map = KineticCourses.Create(index);
+                using var lab = new RoomSession();
+                Assert.That(lab.StartLab(map, out var reason), Is.True, reason);
+                terrain.Apply(lab.Layout);
+                lab.SetLabPlaying(true);
+                using var local = new NetworkRace(lab, course, runner);
+                Physics.SyncTransforms();
+                const int sampleTick = 152;
+                sky.Tick(sampleTick * Step, false, lab.Layout);
+                terrain.Animate(sampleTick * Step);
+                yield return null;
+                yield return CompareRendering(index, lab.Layout, terrain, sampleTick);
             }
         }
 
@@ -538,7 +569,7 @@ namespace WhoPutThatThere.Tests
                     bool reduced = (index + pass) % 2 != 0;
                     budget.Apply(reduced);
                     terrain.PresentSurfaces(tick, 1f);
-                    sky.Tick(frame * Step, false, map);
+                    sky.Tick(tick * Step, false, map);
                     yield return null;
                     for (int k = -5; k < times.Length; k++)
                     {
@@ -585,6 +616,13 @@ namespace WhoPutThatThere.Tests
             signals?.Dispose();
             particles?.Dispose();
             sky?.Dispose();
+            info = null;
+            room = mint = iris = null;
+            race = null;
+            signals = null;
+            particles = null;
+            sky = null;
+            frame = 0;
             film.Dispose();
             still.Dispose();
             if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);

@@ -13,6 +13,9 @@ namespace WhoPutThatThere.Tools
         public static void Main()
         {
             foreach (int count in new[] { 8, 160, RoomSession.MaxDevices }) Measure(count);
+            for (int i = 1; i <= OfficialCourses.Count; i++) Course(OfficialCourses.Create((CourseTheme)i));
+            for (int i = 0; i < ChallengeCourses.Count; i++) Course(ChallengeCourses.Create(i));
+            for (int i = 0; i < KineticCourses.Count; i++) Course(KineticCourses.Create(i));
         }
 
         private static void Measure(int count)
@@ -63,10 +66,59 @@ namespace WhoPutThatThere.Tools
                 $" · 초기화 할당 {init[3]:N0}B · 검사 할당 {bytes[3]:N0}B · 결과 {expected:X8}");
         }
 
+        // 실제 프리셋 분포에서 중립 장치에 닿는 부하를 비교한다. 16명의 실제 경로는 재현하지 않는다.
+        private static void Course(CourseLayout layout)
+        {
+            const int samples = 7;
+            const int length = KineticMotion.RotorPeriod;
+            using var room = new RoomSession();
+            if (!room.StartLab(layout, out var reason)) throw new InvalidOperationException(reason);
+            for (int i = 1; i < RoomSession.Capacity; i++) room.Players[i] = new RoomPlayer();
+            if (layout.Devices.Count == 0)
+            {
+                Console.WriteLine($"{layout.Name} · 중립 장치 없음");
+                return;
+            }
+
+            var durations = new long[samples * length];
+            var heap = new long[samples];
+            int expected = 0;
+            // 한 주기를 예열한다. 초기화와 재설정 중의 할당 및 시간을 표본에서 제외한다.
+            for (int trial = -1; trial < samples; trial++)
+            {
+                room.SetLabPlaying(true);
+                foreach (var player in room.Players) player.Reset();
+                var sim = new DeviceSimulation(room);
+                int result = 0;
+                long before = GC.GetAllocatedBytesForCurrentThread();
+                for (int t = 0; t < length; t++)
+                {
+                    long start = Stopwatch.GetTimestamp();
+                    result = Step(room, sim, t + 1, result);
+                    long ticks = Stopwatch.GetTimestamp() - start;
+                    if (trial >= 0) durations[trial * length + t] = ticks;
+                }
+                if (trial < 0) { expected = result; continue; }
+                heap[trial] = GC.GetAllocatedBytesForCurrentThread() - before;
+                if (result != expected) throw new InvalidOperationException(layout.Name + " 장치 판정 불일치");
+            }
+            Array.Sort(durations);
+            Array.Sort(heap);
+            double Percentile(int rank) => durations[(rank * durations.Length - 1) / 100] * 1000000d / Stopwatch.Frequency;
+            Console.WriteLine($"{layout.Name} · 장치 {layout.Devices.Count}개 · {RoomSession.Capacity}슬롯 × {length}틱 × {samples}회" +
+                $" · 틱당 P50 {Percentile(50):F1} / P95 {Percentile(95):F1} μs · 회당 할당 중앙값 {heap[samples / 2]:N0}B · 결과 {expected:X8}");
+        }
+
         private static int Run(RoomSession room, DeviceSimulation sim)
         {
             int result = 0;
             for (int tick = 1; tick <= Ticks; tick++)
+                result = Step(room, sim, tick, result);
+            return result;
+        }
+
+        private static int Step(RoomSession room, DeviceSimulation sim, int tick, int result)
+        {
             for (int slot = 0; slot < RoomSession.Capacity; slot++)
             {
                 int id = (slot * 37 + tick / 12 * 17) % room.Devices.Count;

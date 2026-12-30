@@ -12,7 +12,7 @@ on:
         type: boolean
         default: true
       test_relay:
-        description: 실제 UGS 익명 인증 2명과 Relay 대전 검사 (서비스 사용량 발생)
+        description: 실제 UGS 익명 인증과 2·3인 Relay 대전 검사 (서비스 사용량 발생)
         type: boolean
         default: false
       capture:
@@ -201,6 +201,18 @@ jobs:
         if: "!cancelled() && inputs.capture && !inputs.build_windows && steps.tests.outcome != 'skipped'"
         run: |
           test -s TestResults/Capture/frames.txt || { echo "::error::촬영 데이터 없음. PlayMode 결과를 확인하세요."; exit 1; }
+          frames=$(find TestResults/Capture/raw/film -type f -name '*.jpg' | wc -l)
+          stills=$(find TestResults/Capture/raw -maxdepth 1 -type f -name '*.jpg' | wc -l)
+          echo "::notice::Unity 촬영 $frames/883 프레임, 원본 사진 $stills/57장"
+          python3 - <<'PY'
+          from pathlib import Path
+          root = Path("TestResults/Capture/raw/film")
+          for start, end in ((0,162), (163,342), (343,522), (523,702), (703,882)):
+              times = [f.stat().st_mtime for n in range(start, end+1) if (f := root / f"{n:04}.jpg").is_file()]
+              if len(times) > 1:
+                  print(f"::notice::촬영 {start}번부터 {len(times)} 프레임 저장 간격 합계 {times[-1]-times[0]:.1f}초")
+          PY
+          [[ "$frames" == 883 && "$stills" == 57 ]] || { echo "::error::미완료 촬영을 게시하지 않습니다."; exit 1; }
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
           sudo chown -R "$USER" TestResults/Capture

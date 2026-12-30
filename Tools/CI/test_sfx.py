@@ -44,6 +44,26 @@ class FactorySounds(unittest.TestCase):
         self.assertCountEqual((r['file'] for r in mix), (name+'.wav' for name in expected))
         self.assertEqual(len({row['wav_sha256'] for row in mix}), len(mix))
 
+    def test_transit_bank_matches_game_and_reel(self):
+        bank = BANK.parent / 'Transit'
+        expected = names('Audio/TransitSound.cs', 'TransitCue')
+        files = list(bank.glob('*.wav'))
+        self.assertCountEqual((f.stem for f in files), expected)
+        mix = (ROOT / 'Tools/Capture/Mix.py').read_text(encoding='utf-8')
+        self.assertLessEqual(set(re.findall(r'"Transit/(\w+)"', mix)), expected)
+        self.assertEqual(len({sha256(f.read_bytes()).digest() for f in files}), len(files))
+        for file in files:
+            with self.subTest(file=file.stem):
+                self.assertTrue(file.with_suffix('.wav.meta').is_file())
+                with wave.open(str(file), 'rb') as wav:
+                    self.assertEqual((wav.getframerate(), wav.getsampwidth(), wav.getnchannels()), (48000, 2, 1))
+                    frames = array('h', wav.readframes(wav.getnframes()))
+                if sys.byteorder != 'little':
+                    frames.byteswap()
+                self.assertTrue(0 < len(frames) < 2 * 48000)
+                self.assertEqual((frames[0], frames[-1]), (0, 0))
+                self.assertTrue(3200 < max(map(abs, frames)) < 16500)
+
     def test_waveforms(self):
         for row in table('Mix.tsv'):
             file = BANK / row['file']
