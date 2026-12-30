@@ -11,7 +11,7 @@ Unity Editor의 PlayMode 전용 촬영 도구다. 플레이어 빌드나 계정 
 
 ```sh
 python3 Tools/Capture/Caption.py TestResults/Capture
-ffmpeg -framerate 24 -start_number 0 -i TestResults/Capture/film/%04d.jpg -frames:v 343 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/FactoryReel.mp4
+ffmpeg -framerate 24 -start_number 0 -i TestResults/Capture/film/%04d.jpg -frames:v 883 -c:v libx264 -crf 16 -pix_fmt yuv420p -movflags +faststart TestResults/Capture/FactoryReel.mp4
 ```
 
 | 프레임 | 컷 | 대표 사진 |
@@ -21,9 +21,14 @@ ffmpeg -framerate 24 -start_number 0 -i TestResults/Capture/film/%04d.jpg -frame
 | 104–162 | 결승 지점 주행과 세 명의 순위, 승리 동작 | 03_Gate, 03_Sprint, 03_Leaders, 03_Cheer |
 | 163–282 | 추가 공식 코스 여섯 곳을 각 20프레임씩 촬영 | 04_Candy ~ 09_Scrap, 각 Run 버전 |
 | 283–342 | 도전 코스 3개, 전경과 근경 | 10_Spire ~ 12_Crossfire, 각 Run 버전 |
+| 343–522 | 태엽 대회전 승선과 첫 광장 | 13_Rotor |
+| 523–702 | 하늘 환승역 첫 열차 | 14_Train |
+| 703–882 | 와르르 빌딩숲 경고와 추락 | 15_Tower |
+
+마지막 세 컷은 실험실의 단독 주자다. 회전교와 열차는 완주 테스트와 같은 `KineticPilot`의 도입부를 찍는다. 빌딩에서는 첫 옥상에 머물러 붕괴를 기다린다. 각각 Board, 기본, Ride, Action의 네 장을 남긴다. 전체 영상은 약 36.79초, 사진은 원본 39장과 자막판 39장이다.
 
 사진은 1600×900, 영상 프레임은 960×540이며 JPEG 품질은 97이다. 비어 있는 사진, 망치 미피격, 완주자 수 불일치, 접속 시간 초과는 테스트 실패로 기록한다. 촬영용 오버레이는 게임 HUD 검증을 대신하지 않는다.
 
 ### 소리 넣기
 
-저장소 루트에서 `python3 Tools/Capture/Mix.py TestResults/Capture`를 실행한다. 이때 무음 MP4의 파일명은 `FactoryReel.mp4`로 맞춘다. frames.txt에서 설치 확정, 첫 피격과 첫 완주 프레임을 읽고 같은 프로젝트의 구름 특급 음악과 효과음을 입힌다. 소리 있는 사본은 WhoPutThatThere029.mp4에 기록한다. 영상·사진은 연출된 PlayMode 기록이며, UI 표식과 음향은 검토용 후처리다. 수동 Actions로 공개 촬영할 때는 [실행 안내](../../GITHUB_ACTIONS.md#playmode-영상과-스크린샷)를 따른다.
+저장소 루트에서 `python3 Tools/Capture/Mix.py TestResults/Capture`를 실행한다. 이때 무음 MP4의 파일명은 `FactoryReel.mp4`로 맞춘다. frames.txt에서 설치 확정, 첫 피격과 첫 완주 프레임을 읽고 같은 프로젝트의 구름 특급 음악과 효과음을 입힌다. 소리 있는 사본은 WhoPutThatThere030.mp4에 기록한다. 영상·사진은 연출된 PlayMode 기록이며, UI 표식과 음향은 검토용 후처리다. 수동 Actions로 공개 촬영할 때는 [실행 안내](../../GITHUB_ACTIONS.md#playmode-영상과-스크린샷)를 따른다.

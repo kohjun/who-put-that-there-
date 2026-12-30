@@ -1,5 +1,23 @@
 # 누가 여기다 놨어? 코스 조사와 설계
 
+## 움직이는 코스에서 플레이어가 읽어야 할 것
+
+### 경쟁 게임의 정보 전달
+
+- **Fall Guys**의 [Dizzy Heights](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/dizzy-heights.html#L29-L35)는 다음 원판의 방향을 보고 갈 길을 고른다. [Full Tilt](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/full-tilt.html#L29-L42)에서는 기울어진 발판 때문에 평소 느리던 경로가 유리해지며, [Tip Toe](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/_levels/tip-toe.html)에는 흔들림으로 위험을 알아보는 방법이 나온다. 커뮤니티 공략의 세 관찰을 태엽 대회전의 출발대와 우회 디딤돌, 하늘 환승역의 서로 반대쪽에서 출발하는 두 열차, 와르르 빌딩숲의 눈금과 균열로 옮겼다. 붕괴는 일정한 순서로 반복돼 한 번 보고 다음 타이밍을 짐작할 수 있다.
+- **Team Fortress 2**의 수레 밀기는 [서버](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/server/team_train_watcher.cpp#L133-L137)와 [클라이언트](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/client/c_team_train_watcher.cpp#L128-L187)가 이동 진행도, 속도 단계, 후진 시각을 구분하고 [HUD](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/src/game/client/tf/tf_hud_escort.cpp#L57-L109)가 경사 구간을 강조한다. 여기서는 주기적인 운행이라 공통 틱과 방향으로 상태를 재현하고, 도구함의 이동 예시와 지도에는 선로 전체를 보인다. [Source 1 SDK의 이용 조건](https://github.com/ValveSoftware/source-sdk-2013/blob/93cc9fd08e7fcf31c91429bedf205f4d369eadea/LICENSE#L5-L18)은 상업용 Unity 프로젝트에 이식할 수 있는 자유 라이선스가 아니다. 분석에만 사용했다.
+
+### 개발자가 공개한 구현과 제작 지침
+
+| 자료 | 설계에 적용한 내용 |
+| --- | --- |
+| SuperTuxKart의 [코스 시야](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/making_tracks/Making_Tracks%3A_Gameplay_Fundamentals.md#L31-L65), [대체 경로](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/making_tracks/Making_Tracks%3A_Advanced_Gameplay_Design.md#L48-L73), [모델 윤곽](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/3D_Model_Guidelines.md#L27-L35)과 [색상 대비](https://github.com/supertuxkart/stk-website/blob/848e09050b354527979abc6a652ed28ed81fc0eb/wiki_untranslated/Texture_Guidelines.md#L23-L27) | 고정 광장에서 다음 탑승점을 볼 수 있게 구간을 나눈다. 멀리서는 대형 랜드마크로 방향을 읽고 가까이서는 상판의 밝은 경계와 화살표를 따른다. |
+| EXOK의 Celeste 64 [ZGuide](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/Player.cs#L2197-L2205)와 [이동 물체](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/Solid.cs#L122-L143) | 로봇 밑 지면까지 점선과 링으로 거리를 보인다. 이동하는 면 위의 발 위치를 기준으로 주자를 운반하고 점프 시 속도를 전달한다. |
+| Unity의 [이동 플랫폼 예제](https://github.com/Unity-Technologies/CharacterControllerSamples/blob/08b0dc9289faf7456c042b39efbf2a9087295411/_Documentation/Tutorial/tutorial-movingplatforms.md#L6-L9), [네트워크 시각](https://github.com/Unity-Technologies/com.unity.netcode.gameobjects/blob/23b84337b2dfe1d0084dcb9de90ff1cad8101203/com.unity.netcode.gameobjects/Documentation~/advanced-topics/networktime-ticks.md#L143-L183), [Boss Room의 문](https://github.com/Unity-Technologies/com.unity.multiplayer.samples.coop/blob/1299ba4fc97d83b634e7d32a86c438ba668d7f9c/Assets/Scripts/Gameplay/GameplayObjects/SwitchedDoor.cs#L46-L101)과 Mirror의 [이동 발판](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Examples/CouchCoop/Scripts/MovingPlatform.cs#L22-L55) | 로컬 렌더링과 호스트의 충돌 판정을 분리하고 재수신한 틱에서 탑승 접점을 복원한다. 월드 좌표로 보간되는 사람이 열차보다 늦게 따라오는 문제는 같은 발판 안에서 상대 위치를 보간해 다룬다. |
+| [FallGuysStats의 통계 집계](https://github.com/ShootMe/FallGuysStats/blob/fef5e9797de623afb3eb0c6879f4fa0cc027b97a/Entities/LevelStats.cs#L2514-L2535) | 플레이테스트에서 완주자의 평균 시간과 전체 참가자의 복귀 횟수, 완주율을 따로 본다. 추후 실측할 항목이다. |
+
+Fall Guys 공략과 통계는 커뮤니티 기록이다. 공식 사이트와 강연 영상의 본문은 확인하지 못했다. Unity 샘플은 UCL, Mirror와 FallGuysStats는 MIT, Celeste 64는 일부 예외를 둔 소스 라이선스와 별도 콘텐츠 조건을 따른다. 이번 변경에 외부 코드·패키지·모델을 포함하지 않았다. 기존 모터와 TCP·Relay 계층에 맞춰 작성한 [동기화 방식](ARCHITECTURE.md#움직이는-지형과-재동기화)을 사용한다.
+
 ## 무엇이 다음 점프를 다르게 만드는가
 
 이번에 바꾼 것은 방향, 성공했을 때 아끼는 거리에 비해 실패했을 때 잃는 높이, 착지하기 전에 볼 수 있는 정보다. 특히 다른 사람이 설치한 장치가 다음 라운드에도 남는 게임이라 한 곳에 판정이 몰렸을 때 다른 길로 빠질 수 있게 했다. 아래는 커뮤니티 공략과 공개 기록을 읽고 정리한 설계 근거다. 원작의 스테이지 배치, 모델, 이미지, 코드, 음악은 게임에 사용하지 않았다.

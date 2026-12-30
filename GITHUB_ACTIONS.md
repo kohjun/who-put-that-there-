@@ -15,7 +15,11 @@
 
 `gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=true`로도 실행할 수 있다. Unity 6의 내장 Image Conversion 모듈과 그래픽 장치가 필요하다. 이 경로는 PlayMode에서 프레임을 저장하므로 `-nographics`를 쓰지 않는다.
 
-원본, 자막 있는 JPG, MP4는 **Actions → 실행 결과 → Artifacts → Factory-Reel-실행번호**에 14일간 보관한다. 이름의 번호는 URL 끝의 run ID다. 그 뒤 별도 작업이 Unity 시크릿과 체크아웃 없이 파일 이름과 형식, 크기를 확인하고 미디어만 독립된 `gallery/<run ID>` 브랜치로 올린다. main에는 결과물을 커밋하지 않는다. 같은 실행을 다시 시도하면 이미 게시한 브랜치를 강제로 덮어쓰지 않는다. 새 브랜치가 필요하면 새 Run workflow를 시작한다.
+0.30 촬영에서는 883프레임과 사진 39장, 각각의 원본을 만든다. 음향이 포함된 `WhoPutThatThere030.mp4`와 무음 `FactoryReel.mp4`도 함께 올린다. 원본, 자막 있는 JPG, MP4는 **Actions → 실행 결과 → Artifacts → Factory-Reel-실행번호**에 14일간 보관한다. 이름의 번호는 URL 끝의 run ID다. 그 뒤 별도 작업이 Unity 시크릿과 체크아웃 없이 파일 이름과 형식, 크기를 확인하고 미디어만 독립된 `gallery/<run ID>` 브랜치로 올린다. main에는 결과물을 커밋하지 않는다. 같은 실행을 다시 시도하면 이미 게시한 브랜치를 강제로 덮어쓰지 않는다. 새 브랜치가 필요하면 새 Run workflow를 시작한다.
+
+### 움직이는 코스의 방 검사
+
+저장소 루트의 `bash Tools/CI/checks.sh`는 `Tools/CI/KineticSmoke.cs`도 실행한다. 한 프로세스 안에서 실제 루프백 TCP로 방장 포함 2개와 16개의 세션을 연결한다. 코스 교체, 준비 초기화, 지형에 겹치는 설치 거절, 출발대의 설치 승인과 코인, 틱 수신, 3라운드 정산과 복귀를 검사한다. 단독 재실행은 .NET 8에서 `dotnet Tools/CI/bin/Release/net8.0/Checks.dll kinetic`을 사용한다. 시계와 결승 입력을 합성하므로 Unity 탑승 판정과 별개다. Unity의 **Window → General → Test Runner → PlayMode**에서는 `KineticRaceTests`로 주행과 탑승 동기화를 확인한다.
 
 ### Steam 검사 범위
 
