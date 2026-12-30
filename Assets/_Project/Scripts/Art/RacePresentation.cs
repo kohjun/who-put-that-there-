@@ -11,6 +11,7 @@ namespace WhoPutThatThere
         private SkyFactoryMotion factory;
         private RaceParticles particles;
         private DeviceSignals signals;
+        private RunnerShade shade;
         private bool racing, grounded;
         private RunnerPose previous;
         private int finishedMask;
@@ -25,6 +26,8 @@ namespace WhoPutThatThere
             if (view.practice) return;
             view.practice = trial;
             view.factory = new SkyFactoryMotion(trial.Course.transform, Camera.main);
+            if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
+                view.shade = new RunnerShade(view.transform);
             var surface = trial.Course.GetComponentInChildren<MeshRenderer>();
             if (surface && surface.sharedMaterial)
                 view.particles = new RaceParticles(view.transform, surface.sharedMaterial);
@@ -40,6 +43,9 @@ namespace WhoPutThatThere
             bool running = room != null ? room.State == RoomState.Racing
                 : practice.enabled && practice.Clock.State != TrialClock.Stage.Ready;
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
+            if (room == null ? practice.enabled : running || room.State == RoomState.Countdown)
+                shade?.Tick(practice.Runner, room, multiplayer);
+            else shade?.Hide();
             // 장치 연출은 전용 메시를 써서 16명이 한꺼번에 완주해도 가려지지 않는다.
             if (running && room != null && multiplayer.Lens)
             {
@@ -118,6 +124,7 @@ namespace WhoPutThatThere
         private void OnDisable()
         {
             factory?.Restore();
+            shade?.Hide();
             particles?.Clear();
             signals?.Clear();
         }
@@ -125,6 +132,7 @@ namespace WhoPutThatThere
         private void OnDestroy()
         {
             factory?.Dispose();
+            shade?.Dispose();
             particles?.Dispose();
             signals?.Dispose();
         }

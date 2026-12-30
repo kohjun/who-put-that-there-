@@ -23,6 +23,30 @@ namespace WhoPutThatThere
             internal Rect Done => new Rect(X + 844, Y + 21, 176, 52);
         }
 
+        private DeviceDisplay display;
+        private int hotModel = -1;
+
+        internal void PrepareDisplay()
+        {
+            display ??= new DeviceDisplay();
+            display.Prepare(build, hotModel, Time.unscaledTime);
+        }
+
+        internal void ReleaseDisplay()
+        {
+            display?.Dispose();
+            display = null;
+            hotModel = -1;
+        }
+
+        // 카메라 준비 전과 페이지 전환 프레임에는 원래 장치 그림을 사용한다.
+        private void Model(Rect rect, int slot, DeviceKind kind, bool enabled, bool hover)
+        {
+            if (hover) hotModel = slot;
+            ToyUi.Paint(rect, enabled ? ShelfColor(kind) : Cloud, 15);
+            if (display == null || !display.Draw(rect, slot, kind)) DeviceIcons.Draw(rect, kind, enabled);
+        }
+
         private readonly string[] priceTags = new string[DeviceSpec.Count];
         private int credits = -1, allowance, previewPrice, lastPreview = -1;
         private int pageNumber = -1, pages;
@@ -149,16 +173,17 @@ namespace WhoPutThatThere
             if (hover) previewPrice = price;
             float x = rect.x, y = rect.y;
             buttonArt.Button(rect, Paper, enabled);
-            var icon = new Rect(x + 15, y + 10, 72, 72);
-            ToyUi.Paint(icon, enabled ? ShelfColor(kind) : Cloud, 14);
-            DeviceIcons.Draw(icon, kind, enabled);
-            Text(x + 106, y + 14, 166, 31, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
-            Text(x + 276, y + 14, 26, 31, BuildText.ShopKeys[slot], 16, Muted, TextAnchor.MiddleRight);
+            Model(new Rect(x + 10, y + 12, 108, 108), slot, kind, enabled, hover);
+            Text(x + 128, y + 9, 150, 32, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
+            ToyUi.Paint(new Rect(x + 282, y + 11, 27, 27), hover && enabled ? Gold : Cloud, 7);
+            Text(x + 282, y + 11, 27, 27, BuildText.ShopKeys[slot], 16, Ink);
+            Text(x + 128, y + 42, 180, 44, BuildText.CardHints[(int)kind], 16,
+                enabled ? Ink : Muted, TextAnchor.MiddleLeft);
             priceTags[(int)kind] ??= english ? $"{price} coins" : $"{price}코인";
-            ToyMarks.Coin(x + 110, y + 60, 10);
-            Text(x + 124, y + 47, 68, 27, priceTags[(int)kind], 18, enabled ? Teal : Danger, TextAnchor.MiddleLeft);
-            Text(x + 195, y + 47, 109, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 16, Muted);
-            Text(x + 12, y + 82, 296, 44, BuildText.Descriptions[(int)kind], 16, enabled ? Ink : Muted);
+            ToyMarks.Coin(x + 139, y + 107, 11);
+            Text(x + 155, y + 92, 63, 29, priceTags[(int)kind], 18, enabled ? Teal : Danger, TextAnchor.MiddleLeft);
+            Text(x + 219, y + 92, 87, 29, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck,
+                16, Muted, TextAnchor.MiddleRight);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
             if (!enabled) ShowNotice(BuildText.TooExpensive);
             return enabled;

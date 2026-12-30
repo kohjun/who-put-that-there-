@@ -75,7 +75,7 @@ namespace WhoPutThatThere.Tests
                 foreach (var camera in Camera.allCameras)
                 {
                     if (camera == lens || !camera.targetTexture) continue;
-                    if (camera.targetTexture.name is "RobotLineup" or "OutfitPreview") camera.Render();
+                    if (camera.targetTexture.name is "RobotLineup" or "OutfitPreview" or "TrophyTheatre") camera.Render();
                 }
                 render.Invoke(null, new object[] { target, 0, new Vector2(-50, -50), false, true });
             }
@@ -201,6 +201,7 @@ namespace WhoPutThatThere.Tests
             build.CenterView(new Vector3(-6, 8, 60), 31, -26);
             Both("04_Editor");
             yield return RideCourses();
+            yield return CaptureChain();
             host.Leave();
             yield return null;
             yield return PlayRound(false);
@@ -213,6 +214,56 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(target.height, viewportHeight);
             Assert.That(fontErrors, Is.Zero);
             Assert.That(missingPanels, Is.Zero, "Game View IMGUI");
+        }
+
+        // 첫 발만 가속판에 둔다. 다음 장치까지의 이동, 범퍼 피격과 반동은 실험실 호스트가 계산한다.
+        private IEnumerator CaptureChain()
+        {
+            var track = CourseLayout.Template();
+            track.Name = "연쇄 실험실";
+            track.Theme = CourseTheme.Midnight;
+            track.Devices.Add(new PlacedDevice { Kind = DeviceKind.SpeedPad, Position = new System.Numerics.Vector3(0, 0, 12), Owner = -1 });
+            track.Devices.Add(new PlacedDevice { Kind = DeviceKind.Bumper, Position = new System.Numerics.Vector3(0, 0, 15), Owner = -1 });
+            Assert.IsTrue(host.GetComponent<BuildController>().Lab.Replace(track, false));
+            yield return null;
+            yield return null;
+            Assert.IsTrue(host.ToggleLabPlay());
+            for (int i = 0; i < 5; i++) yield return null;
+            var view = lens.GetComponent<RaceCamera>();
+            var at = new Pose(lens.transform.position, lens.transform.rotation);
+            float fov = lens.fieldOfView;
+            float dt = Time.captureDeltaTime;
+            try
+            {
+                // 카메라만 앞쪽으로 옮긴다. 눈과 로봇의 자세는 주행과 같은 LateUpdate에서 그린다.
+                Time.captureDeltaTime = 1f / 30f;
+                yield return null;
+                view.enabled = false;
+                var eye = new Vector3(4.3f, 2.6f, 16.6f);
+                lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(0, 1.06f, 13.7f) - eye));
+                lens.fieldOfView = 45;
+                trial.Runner.Respawn(new Vector3(0, .042f, 11.7f), Quaternion.identity);
+                var player = host.Room.Players[0];
+                for (int n = 0; n < 90 && player.LastDevice < 0; n++) yield return null;
+                Assert.AreEqual(0, player.LastDevice, "가속 발판");
+                int launch = player.LastDeviceTick;
+                for (int n = 0; n < 90 && player.LastDevice == 0; n++) yield return null;
+                Assert.AreEqual(1, player.LastDevice, "범퍼");
+                Assert.That(player.LastDeviceTick - launch, Is.InRange(1, RoomSession.TickRate));
+                yield return null;
+                yield return null;
+                Save("19_Combo");
+            }
+            finally
+            {
+                Time.captureDeltaTime = dt;
+                lens.fieldOfView = fov;
+                lens.transform.SetPositionAndRotation(at.position, at.rotation);
+                view.enabled = true;
+            }
+            Assert.IsTrue(host.ToggleLabPlay());
+            yield return null;
+            yield return null;
         }
 
         // 편집기의 실제 F5 주행 경로로 진입한다. 추적 시점과 옆에서 본 같은 지점을
@@ -332,12 +383,14 @@ namespace WhoPutThatThere.Tests
             if (!full)
             {
                 var build = host.GetComponent<BuildController>();
+                yield return Until(() => true);
                 Both("03_Shop");
                 // 마지막 구매 칸과 다음 페이지도 카드 번호와 금액을 실제로 그려 검사한다.
                 for (int i = 1; i < build.Shelf.PageCount; i++)
                 {
                     build.TurnPage(1);
-                    Save($"1{i}_Shop", false);
+                    yield return Until(() => true);
+                    Save($"1{i}_Shop");
                     UiLanguage.English = true;
                     Save($"1{i}_ShopEn", false);
                     UiLanguage.English = false;
@@ -358,7 +411,9 @@ namespace WhoPutThatThere.Tests
                 yield return Until(() => room.Players[i].Done);
             }
             yield return Until(() => room.State is RoomState.RoundResult or RoomState.FinalResult);
-            if (room.State == RoomState.RoundResult) Advance(RoomSession.ResultsDuration);
+            // 마지막 라운드는 실제 정산 시계를 끝까지 돌려 시상식과 결과창을 따로 기록한다.
+            Assert.AreEqual(RoomState.RoundResult, room.State);
+            yield return RecordAwards(room, full);
             yield return Until(() => room.State == RoomState.FinalResult);
             Draw();
             // 시상대에 입장한 첫 프레임은 준비 자세다. 우승자의 도약과 양옆의 환호를 기다린다.
@@ -371,6 +426,49 @@ namespace WhoPutThatThere.Tests
             yield return Until(() => true);
             if (full) Both("09_ResultFull");
             else Both("06_Result");
+        }
+
+        private IEnumerator RecordAwards(RoomSession room, bool full)
+        {
+            float previous = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 15;
+                bool opening = false, awarded = false;
+                int frame = 0;
+                double limit = Time.realtimeSinceStartupAsDouble + 150;
+                while (room.State == RoomState.RoundResult)
+                {
+                    Assert.Less(Time.realtimeSinceStartupAsDouble, limit, "시상식 종료");
+                    yield return Until(() => true);
+                    if (room.State != RoomState.RoundResult) break;
+                    float age = AwardShow.Age(room.Remaining);
+                    if (!full && !opening && age >= 1.96f)
+                    {
+                        Both("16_Lift");
+                        opening = true;
+                    }
+                    if (!awarded && age >= 3.25f)
+                    {
+                        Both(full ? "18_AwardsFull" : "17_Awards");
+                        awarded = true;
+                    }
+                    if (full || frame >= 140) continue;
+                    Draw();
+                    var old = RenderTexture.active;
+                    try
+                    {
+                        RenderTexture.active = target;
+                        image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                        int ms = Mathf.RoundToInt(age * 1000);
+                        File.WriteAllBytes($"{Folder}/Frame{frame:D3}_{ms:D4}.png", image.EncodeToPNG());
+                        frame++;
+                    }
+                    finally { RenderTexture.active = old; }
+                }
+                Assert.IsTrue(awarded && (full || opening), "시상식 촬영");
+            }
+            finally { Time.captureDeltaTime = previous; }
         }
 
         [UnityTearDown]

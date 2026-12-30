@@ -70,6 +70,7 @@ namespace WhoPutThatThere
                     DrawWorkshop(build.Lab);
                     return;
                 }
+                hotModel = -1;
                 int selection = -1;
                 bool editing = build.CanEdit;
                 if (editing && build.Choosing)
@@ -137,9 +138,8 @@ namespace WhoPutThatThere
                 float x = rect.x, y = rect.y;
                 bool gap = DeviceShelf.NeedsGap(kind);
                 buttonArt.Button(rect, Paper);
-                ToyUi.Paint(new Rect(x + 96, y + 12, 128, 128), ShelfColor(kind), 20);
+                Model(new Rect(x + 96, y + 12, 128, 128), i, kind, true, rect.Contains(Event.current.mousePosition));
                 Text(x + 12, y + 12, 36, 36, BuildText.Keys[i], 18, Muted);
-                DeviceIcons.Draw(new Rect(x + 96, y + 12, 128, 128), kind);
                 Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Ink);
                 Text(x + 12, y + 182, 296, 50, BuildText.Descriptions[(int)kind], 16, Ink);
                 Text(x + 78, y + 242, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 16, Muted);

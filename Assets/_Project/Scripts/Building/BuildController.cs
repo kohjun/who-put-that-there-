@@ -70,6 +70,7 @@ namespace WhoPutThatThere
 
         public void Configure(RoomSession room, Camera lens, Font font, CourseTerrain terrain = null)
         {
+            hud?.ReleaseDisplay();
             Room = room;
             Lens = lens;
             hud = new BuildHud(this, font);
@@ -337,6 +338,12 @@ namespace WhoPutThatThere
             return true;
         }
 
+        private void LateUpdate()
+        {
+            if (CanEdit && Choosing && Lab == null) hud?.PrepareDisplay();
+            else hud?.ReleaseDisplay();
+        }
+
         private void OnGUI()
         {
             if (Active) hud.Draw();
@@ -361,6 +368,7 @@ namespace WhoPutThatThere
 
         private void OnDisable()
         {
+            hud?.ReleaseDisplay();
             ClearPreview();
             Lab?.HideCursor();
             Lab = null;

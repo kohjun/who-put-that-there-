@@ -5,7 +5,7 @@ using Copy = WhoPutThatThere.MatchText;
 namespace WhoPutThatThere
 {
     // 호스트가 보낸 결과를 표시한다. 점수와 탈락 귀속을 화면에서 다시 계산하지 않는다.
-    internal sealed class MatchHud
+    internal sealed partial class MatchHud
     {
         internal static readonly Color SelectedRow = Color.Lerp(Paper, Gold, .36f);
         private static readonly Color MyRow = Color.Lerp(Paper, Mint, .36f);
@@ -402,7 +402,8 @@ namespace WhoPutThatThere
         {
             if (room.LocalSlot < 0 || room.Players[room.LocalSlot] == null) return;
             Refresh();
-            DrawBoard(w, h);
+            if (ShowAwards) DrawAwards(w, h);
+            else DrawBoard(w, h);
         }
 
         private string Connection()

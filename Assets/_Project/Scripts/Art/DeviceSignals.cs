@@ -16,6 +16,7 @@ namespace WhoPutThatThere
         private const int VisibleLimit = 48;
         private const float Radius = 28f;
         private const float Duration = .38f;
+        private readonly ImpactCascade[] bursts = new ImpactCascade[RoomSession.Capacity];
         private readonly Contact[] contacts = new Contact[RoomSession.Capacity * 2];
         private readonly int[] nearby = new int[VisibleLimit];
         private readonly float[] distances = new float[VisibleLimit];
@@ -39,6 +40,7 @@ namespace WhoPutThatThere
             if (current == null) return;
             current = null;
             ContactCount = 0;
+            System.Array.Clear(bursts, 0, bursts.Length);
             System.Array.Clear(contacts, 0, contacts.Length);
             System.Array.Clear(arms, 0, arms.Length);
             traps.Clear();
@@ -186,6 +188,9 @@ namespace WhoPutThatThere
             {
                 Observe(room, slot);
                 var runner = room.Players[slot];
+                DeviceKind? kind = runner != null && (uint)runner.LastDevice < room.Devices.Count
+                    ? room.Devices[runner.LastDevice].Kind : null;
+                bursts[slot].Observe(runner, room.SnapshotTick, kind, delta);
                 var visual = runner == null ? null : game ? game.Runner(slot) : preview?.DisplayRoot(slot);
                 if (runner != null && !runner.Done && runner.Contact.Ticks > 0)
                     Interaction(room, runner, visual, camera, game, preview);
@@ -216,6 +221,13 @@ namespace WhoPutThatThere
                 int frame = d.Kind is DeviceKind.Lava or DeviceKind.Mine or DeviceKind.FakeFloor
                     ? room.SnapshotTick : tick;
                 strokes.Device(d, room.Spec(d.Kind), frame, room.TriggerTicks[id]);
+            }
+            // 조작에 필요한 선과 함정 예고가 먼저다. 여유가 있는 만큼만 연쇄를 보탠다.
+            bool economy = VisualBudget.Economy;
+            for (int n = 0; n < bursts.Length && mesh.Count <= SignalMesh.MaxQuads - 36; ++n)
+            {
+                int slot = (Mathf.Max(0, room.LocalSlot) + n) % bursts.Length;
+                if (bursts[slot].Active) bursts[slot].Draw(mesh, camera, economy);
             }
             mesh.Submit();
         }

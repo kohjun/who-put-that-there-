@@ -1,0 +1,125 @@
+using System;
+using System.Collections.Generic;
+using UnityEngine;
+using UnityEngine.Rendering;
+using Object = UnityEngine.Object;
+
+namespace WhoPutThatThere
+{
+    // 직사광이 가려져도 발이 가까워지는 지점을 읽을 수 있게 한다. 최대 16명에 동적 메시 하나를 쓴다.
+    internal sealed class RunnerShade : IDisposable
+    {
+        private const int Segments = 16, Vertices = 1 + Segments * 2;
+        private readonly MeshRenderer display;
+        private readonly Mesh mesh;
+        private readonly Material paint;
+        private readonly List<Vector3> points = new(RoomSession.Capacity * Vertices);
+        private readonly List<Color32> colors = new(RoomSession.Capacity * Vertices);
+        private readonly List<int> indices = new(RoomSession.Capacity * Segments * 9);
+        private readonly Vector3[] circle = new Vector3[Segments];
+        private Matrix4x4 local;
+
+        internal RunnerShade(Transform parent)
+        {
+            var go = new GameObject("SoleShades");
+            go.transform.SetParent(parent, false);
+            mesh = new Mesh { name = "WPTT_SoleShades" };
+            mesh.MarkDynamic();
+            go.AddComponent<MeshFilter>().sharedMesh = mesh;
+            display = go.AddComponent<MeshRenderer>();
+            display.shadowCastingMode = ShadowCastingMode.Off;
+            display.receiveShadows = false;
+            display.enabled = false;
+            // 접지 그림자가 바닥의 경고선과 점프 예상 위치를 덮지 않게 먼저 그린다.
+            paint = new Material(Resources.Load<Shader>("VFX/DeviceSignals"))
+                { name = "SoleInk", renderQueue = (int)RenderQueue.Transparent - 30 };
+            display.sharedMaterial = paint;
+            for (int i = 0; i < Segments; ++i) circle[i] = SignalMesh.Radial(i * (360f / Segments));
+        }
+
+        internal void Tick(PlayerMotor localPlayer, RoomSession room, LocalMultiplayer game)
+        {
+            points.Clear();
+            colors.Clear();
+            indices.Clear();
+            local = display.transform.worldToLocalMatrix;
+            if (room == null) Stamp(localPlayer.transform, localPlayer.GroundMask);
+            else if (game && game.Lens)
+            {
+                Vector3 eye = game.Lens.transform.position;
+                int follow = game.Spectating < 0 ? room.LocalSlot : game.Spectating;
+                for (int slot = 0; slot < room.Players.Length; ++slot)
+                {
+                    if (room.Players[slot] == null || (VisualBudget.Economy && slot != follow)) continue;
+                    var runner = game.Runner(slot);
+                    if (runner && runner.gameObject.activeInHierarchy && (runner.position - eye).sqrMagnitude < 24 * 24)
+                        Stamp(runner, localPlayer.GroundMask);
+                }
+            }
+            display.enabled = points.Count > 0;
+            if (!display.enabled) return;
+            mesh.Clear();
+            mesh.SetVertices(points);
+            mesh.SetColors(colors);
+            mesh.SetTriangles(indices, 0);
+        }
+
+        private void Stamp(Transform runner, int layers)
+        {
+            if (!Physics.Raycast(runner.position + Vector3.up * .28f, Vector3.down, out var hit,
+                1.78f, layers, QueryTriggerInteraction.Ignore) || hit.normal.y < .6f ||
+                hit.collider is not BoxCollider box) return;
+
+            // 회전교·경사판의 로컬 상자 안으로 타원을 잘라 내면 절벽 너머에 떠 있는 잔상이 생기지 않는다.
+            var deck = box.transform;
+            var toBox = deck.worldToLocalMatrix;
+            var toMesh = local * deck.localToWorldMatrix;
+            var center = toBox.MultiplyPoint3x4(hit.point);
+            var half = box.size * .5f;
+            var low = box.center - half;
+            var high = box.center + half;
+            float lift = Mathf.Clamp01((hit.distance - .28f) / 1.5f);
+            float size = .61f + lift * .13f;
+            float alpha = 1 - Mathf.SmoothStep(0, 1, lift);
+            var forward = Vector3.ProjectOnPlane(runner.forward, hit.normal).normalized;
+            var right = Vector3.Cross(hit.normal, forward);
+            var x = toBox.MultiplyVector(right * size);
+            var z = toBox.MultiplyVector(forward * (.76f * size));
+            var bias = toBox.MultiplyVector(.018f * hit.normal);
+            int first = points.Count;
+            points.Add(toMesh.MultiplyPoint3x4(center + bias));
+            colors.Add(new Color32(13, 25, 56, (byte)(151 * alpha)));
+            for (int i = 0; i < Segments; ++i)
+            {
+                var radial = x * circle[i].x + z * circle[i].z;
+                points.Add(toMesh.MultiplyPoint3x4(Clip(center + radial * .51f, low, high) + bias));
+                colors.Add(new Color32(17, 34, 66, (byte)(111 * alpha)));
+                points.Add(toMesh.MultiplyPoint3x4(Clip(center + radial, low, high) + bias));
+                colors.Add(new Color32(18, 44, 82, 0));
+                int a = first + 1 + i * 2, b = first + 1 + (i + 1) % Segments * 2;
+                Face(first, a, b);
+                Face(a, a + 1, b);
+                Face(b, a + 1, b + 1);
+            }
+        }
+
+        private static Vector3 Clip(Vector3 point, Vector3 low, Vector3 high) =>
+            Vector3.Min(high, Vector3.Max(low, point));
+
+        private void Face(int a, int b, int c)
+        {
+            indices.Add(a);
+            indices.Add(b);
+            indices.Add(c);
+        }
+
+        internal void Hide() { if (display) display.enabled = false; }
+
+        public void Dispose()
+        {
+            if (display) Object.Destroy(display.gameObject);
+            if (mesh) Object.Destroy(mesh);
+            if (paint) Object.Destroy(paint);
+        }
+    }
+}

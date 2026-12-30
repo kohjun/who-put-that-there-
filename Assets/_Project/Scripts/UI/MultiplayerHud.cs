@@ -88,6 +88,21 @@ namespace WhoPutThatThere
                 robot.Animate(elapsed < RoomSession.GestureDuration ? RobotGesture.Wave : RobotGesture.Idle, elapsed);
             }
             else if (robot != null) ReleaseRobot();
+            // 먼저 무대를 준비한다. 점수창이 열리는 첫 프레임에 이전 시상식이 남지 않게 한다.
+            if (game && game.enabled && game.Room.State is RoomState.RoundResult or RoomState.FinalResult)
+            {
+                if (match.ShowAwards) Stage.PrepareAwards(game.Room, AwardShow.Age(game.Room.Remaining));
+                else
+                {
+                    Stage.FinishAwards();
+                    Stage.PrepareResults(game.Room);
+                }
+            }
+            else
+            {
+                stage?.FinishAwards();
+                match?.ResetAwards();
+            }
             if (game && game.enabled && game.Room.State == RoomState.Lobby && coursePicker == null && options == null)
             {
                 // 카메라가 그려지기 전 한 프레임 먼저 좌석과 옷을 맞춘다.
@@ -148,7 +163,7 @@ namespace WhoPutThatThere
             else coursePicker = null;
         }
 
-        private void OnDisable() { CloseOutfit(); ReleaseStage(); ReleaseRobot(); }
+        private void OnDisable() { match?.ResetAwards(); CloseOutfit(); ReleaseStage(); ReleaseRobot(); }
 
         private void OnGUI()
         {
@@ -163,7 +178,7 @@ namespace WhoPutThatThere
             if (outfit != null && (room.State != RoomState.Menu || game.Busy)) CloseOutfit();
             if (room.State != RoomState.Connecting && !game.Busy) connectingSince = -1f;
             if (room.State == RoomState.Building || game.MenuOpen) return;
-            int page = match.InspectingReport ? 6 : coursePicker != null ? 1 : options != null ? 2 : outfit != null ? 3 : game.Busy ? 4 : online ? 5 : 0;
+            int page = match.ShowAwards ? 7 : match.InspectingReport ? 6 : coursePicker != null ? 1 : options != null ? 2 : outfit != null ? 3 : game.Busy ? 4 : online ? 5 : 0;
             // 방 참가 화면에서는 화살표와 Enter를 닉네임·참가 코드 입력기에서만 쓴다.
             focus.Begin((int)room.State * 10 + page, room.State != RoomState.Menu);
             bool running = room.State == RoomState.Racing || room.State == RoomState.Countdown;

@@ -13,22 +13,25 @@ namespace WhoPutThatThere
         private readonly List<int>[] faces = { new List<int>(), new List<int>(), new List<int>(), new List<int>() };
 
         public Mesh Make(CourseTile tile, CourseTheme theme = CourseTheme.Sky,
-            CourseProfile profile = CourseProfile.Standard)
+            CourseProfile profile = CourseProfile.Standard, byte pattern = 0)
         {
             var kind = tile.Kind;
+            if (!tile.IsProp && !tile.IsKinetic)
+                PreparePrint(tile, theme, pattern);
             if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind);
             else if (theme != CourseTheme.Sky)
             {
-                DistrictFloor(tile, theme, profile);
+                DistrictFloor(tile, theme, profile, pattern);
                 return Finish("Workshop" + theme + kind);
             }
-            else if (tile.IsIncline) Incline(tile, profile);
+            else if (tile.IsIncline) Incline(tile, profile, pattern);
             else
             {
                 Flat(tile, profile);
+                Splices(tile, pattern);
                 if (kind == TileKind.Truss) Truss(tile);
                 if (kind == TileKind.Piston) Piston();
             }

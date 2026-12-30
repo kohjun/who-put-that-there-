@@ -60,7 +60,8 @@ namespace WhoPutThatThere
             }
             panorama = new DistrictPanorama(Root, style, Part);
             if (style == CourseTheme.Sky)
-                panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133));
+                panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133),
+                    Vector3.zero, CourseProfile.Standard);
         }
 
         private static Transform Node(Transform parent, string name)
@@ -96,7 +97,9 @@ namespace WhoPutThatThere
                 low = Mathf.Min(low, t.Height);
                 high = Mathf.Max(high, t.Height + t.Rise);
             }
-            panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1));
+            var start = layout.Tiles[0];
+            var berth = panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1),
+                new Vector3(start.X, start.Height, start.Z), CourseTerrain.ProfileFor(layout));
             for (int i = 0; i < Count; i++)
             {
                 int side = i % 2 == 0 ? 1 : -1;
@@ -109,7 +112,7 @@ namespace WhoPutThatThere
                 if (theme == CourseTheme.Scrap) progress = 1 - progress;
                 float h = Mathf.Lerp(low, high, progress);
                 var station = stations[i];
-                station.localPosition = new Vector3(x, h - 5 + i * 7 % 11, z);
+                station.localPosition = berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z));
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
                 station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
                 station.localScale = Vector3.one * (.78f + i * 3 % 5 * .13f);

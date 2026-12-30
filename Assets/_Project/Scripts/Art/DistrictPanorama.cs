@@ -3,11 +3,15 @@ using Object = UnityEngine.Object;
 
 namespace WhoPutThatThere
 {
-    // 조형물 12개와 운해 한 장을 공유한다. 비행선 경로는 항상 경계 밖에 둔다.
+    // 조형물 12개 중 한 자리는 코스 고유 기념물에 배정한다. 비행선 경로는 항상 경계 밖에 둔다.
     internal sealed class DistrictPanorama : System.IDisposable
     {
         private readonly Mesh city, basin, landmark, courier;
         private readonly DistrictSea sea;
+        private readonly CourseTheme theme;
+        private readonly MeshFilter front;
+        private CourseProfile profile;
+        private Mesh signature;
         private readonly bool liquid;
         private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
             monuments = new Transform[3], airships = new Transform[3];
@@ -15,6 +19,7 @@ namespace WhoPutThatThere
 
         internal DistrictPanorama(Transform root, CourseTheme theme, System.Func<Transform, Mesh, Transform> part)
         {
+            this.theme = theme;
             city = PanoramaModels.City(theme);
             basin = PanoramaModels.Basin(theme);
             landmark = PanoramaModels.Monument(theme);
@@ -26,6 +31,8 @@ namespace WhoPutThatThere
             Add(blocks, city);
             Add(clouds, basin);
             Add(monuments, landmark);
+            front = monuments[1].GetComponent<MeshFilter>();
+            front.name = "CourseLandmark";
             Add(airships, courier);
             liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
             sea = DistrictSea.Create(root, theme, part);
@@ -43,8 +50,17 @@ namespace WhoPutThatThere
                 if (airships[i]) airships[i].gameObject.SetActive(!economy);
         }
 
-        internal void Arrange(Vector3 min, Vector3 max)
+        internal LandmarkBerth Arrange(Vector3 min, Vector3 max, Vector3 start, CourseProfile style)
         {
+            if (!signature || profile != style)
+            {
+                profile = style;
+                var replacement = LandmarkMesh.Create(theme, profile);
+                front.sharedMesh = replacement;
+                if (signature) Object.Destroy(signature);
+                signature = replacement;
+            }
+            var berth = new LandmarkBerth(theme, style, min, max, start, signature.bounds);
             sea?.Arrange(min, max);
             var center = (min + max) * .5f;
             var size = max - min;
@@ -69,18 +85,28 @@ namespace WhoPutThatThere
             }
             for (int i = 0; i < 3; i++)
             {
-                var p = i == 0 ? new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f)) :
-                    i == 1 ? new Vector3(max.x + 39, min.y - 3, Mathf.Lerp(min.z, max.z, .79f)) :
-                    new Vector3(center.x, max.y + 8, max.z + 52);
-                monuments[i].localPosition = p;
-                monuments[i].localRotation = Quaternion.Euler(0, i == 0 ? 116 : i == 1 ? -64 : 193, 0);
-                monuments[i].localScale = Vector3.one * (i == 0 ? 1.27f : i == 1 ? .85f : 1.64f);
+                // 기존 상징물은 반대편과 결승 너머에 남긴다.
+                if (i == 1)
+                {
+                    monuments[i].SetLocalPositionAndRotation(berth.Position, berth.Rotation);
+                    monuments[i].localScale = Vector3.one * berth.Scale;
+                }
+                else
+                {
+                    var p = i == 2 ? new Vector3(center.x, max.y + 8, max.z + 52) :
+                        berth.Left ? new Vector3(max.x + 39, center.y + 4, Mathf.Lerp(min.z, max.z, .53f)) :
+                        new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f));
+                    monuments[i].localPosition = p;
+                    monuments[i].localRotation = Quaternion.Euler(0, i == 2 ? 193 : berth.Left ? -64 : 116, 0);
+                    monuments[i].localScale = Vector3.one * (i == 0 ? 1.27f : 1.64f);
+                }
                 // 좌우 큰 건물보다 안쪽의 비행로를 쓴다. 맵 폭을 넘지 않는 중심 궤도와 분리한다.
                 lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :
                     i == 1 ? new Vector3(max.x + 24, center.y + 19, center.z + 12) :
                     new Vector3(center.x, max.y + 20, min.z - 30);
                 airships[i].localScale = Vector3.one * (1.1f + i * .32f);
             }
+            return berth;
         }
 
         internal void Tick(float time)
@@ -104,6 +130,7 @@ namespace WhoPutThatThere
             Object.Destroy(city);
             Object.Destroy(basin);
             Object.Destroy(landmark);
+            Object.Destroy(signature);
             Object.Destroy(courier);
         }
     }

@@ -5,7 +5,7 @@ namespace WhoPutThatThere
 {
     internal sealed partial class CourseTileMesh
     {
-        // 평면과 곡면에서 텍셀의 크기를 미터 단위로 유지한다. 실제 판정 사각형은 바꾸지 않는다.
+        // 평면과 곡면에서 같은 조각의 인쇄 밀도를 유지한다. 실제 판정 사각형은 바꾸지 않는다.
         // 대형 발판은 모서리와 위·아래 어깨에만 분할을 추가한다.
         private void Mould(int color, float width, float depth, float y, float height, float radius)
         {
@@ -68,10 +68,20 @@ namespace WhoPutThatThere
             Cap(lip, height, true);
         }
 
-        // 기존 공장은 1m 기본 큐브에 배율을 썼다. 배율 역변환 전 UV를 계산해 조각마다 인쇄 크기가 같다.
+        // 기존 공장은 1m 기본 큐브에 배율을 썼다. 배율 역변환 전에 실제 폭으로 UV를 계산한다.
         internal Mesh FactoryPanel(Vector3 size)
         {
-            Mould(Top, size.x, size.z, size.y * .5f, size.y, Mathf.Min(.29f, size.y * .67f));
+            float span = Mathf.Min(size.x, size.z);
+            // 기본 공장의 넓은 판은 모서리 받침과 중앙 금형을 분리한다. 광장 리벳과
+            // 출발 위치는 원래 자리에 두고 아래 두 겹의 섀시도 금형을 따라 둥글게 깎는다.
+            if (Mathf.Approximately(size.y, .68f) && span >= 1.6f)
+            {
+                float top = size.y * .5f;
+                Mould(Top, size.x, size.z, top - .022f, .144f, .39f);
+                Mould(Top, size.x - .154f, size.z - .154f, top, size.y, span * .24f);
+                printX = printZ = 1 / (DeckCoating.PrintScale(CourseTheme.Sky) * Mathf.Clamp(span, 4, 8));
+            }
+            else Mould(Top, size.x, size.z, size.y * .5f, size.y, span * .23f);
             var uv = Projection();
             for (int i = 0; i < points.Count; ++i)
             {
@@ -85,12 +95,47 @@ namespace WhoPutThatThere
             return mesh;
         }
 
+        private float printX = .4f, printZ = .4f, offsetX, offsetZ, grade, rise;
+
+        // 한 조각에 시계면 하나를 가운데 맞춘다. 좁은 폭에 가로세로를 따로 압축하지
+        // 않고 길이에 맞춰 늘이며, 경사지에서도 같은 높이의 마디가 이어지도록 투영한다.
+        private void PreparePrint(CourseTile tile, CourseTheme theme, byte pattern)
+        {
+            grade = (float)tile.Rise / tile.Length;
+            rise = tile.Rise * .5f;
+            bool other = (pattern & CourseSeams.Alternate) != 0;
+            float widest = Mathf.Max(tile.Breadth, tile.Length);
+            float narrowest = Mathf.Min(tile.Breadth, tile.Length);
+            // 인쇄 재질의 _BaseMap 배율까지 반영한 1m당 인쇄 수다.
+            float scale = 1f / DeckCoating.PrintScale(theme);
+            if (theme == CourseTheme.Clockwork)
+            {
+                float diameter = Mathf.Max(widest * .52f, narrowest);
+                printX = printZ = scale / (diameter * (other ? 1.17f : .96f));
+                offsetX = offsetZ = scale * .5f;
+                return;
+            }
+            // 같은 웨하스와 파도도 조각이 넓을수록 크게 인쇄한다. 이웃한 섬에서
+            // 같은 표식이 반복되지 않도록 독립 섬의 두 번째 금형은 인쇄 원점도 옮긴다.
+            float span = Mathf.Clamp(narrowest * .74f, 3.7f, tile.IsGate ? 8.8f : 7.9f);
+            printX = printZ = scale / (span * (other ? 1.22f : 1));
+            if (other)
+            {
+                offsetX = scale * .28f;
+                offsetZ = scale * .14f;
+            }
+        }
+
         private List<Vector2> Projection()
         {
             // 상판은 XZ 평면 인쇄, 하부도 UV 면적을 갖도록 높이를 약간 비스듬히 투영한다.
             var uv = new List<Vector2>(points.Count);
             foreach (var p in points)
-                uv.Add(new Vector2((p.x + p.y * .63f) * .4f, (p.z + p.y * .79f) * .4f));
+            {
+                float height = p.y - rise - p.z * grade;
+                uv.Add(new Vector2((p.x + height * .63f) * printX + offsetX,
+                    (p.z + height * .79f) * printZ + offsetZ));
+            }
             return uv;
         }
 

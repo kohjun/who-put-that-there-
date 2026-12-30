@@ -82,6 +82,33 @@ namespace WhoPutThatThere
             "스프링 펀치", "압축기", "전기 바닥", "가속 발판", "바나나 껍질", "블랙홀", "용암",
             "점멸 발판", "레이저", "회전 톱날", "끈끈이 바닥", "탄성 벽", "이동 벽"
         };
+        // 상점의 좁은 본문에는 한 동작을 두 줄 이내로 적는다. 클래식과 상세 설명은 따로 둔다.
+        internal static string[] CardHints => UiLanguage.English ? HintsEn : HintsKo;
+        private static readonly string[] HintsKo =
+        {
+            "빈틈을 왕복해요.\n올라타면 건너가요.", "빙글빙글 돌면서\n주변을 쳐내요.", "입구와 출구 한 쌍.\n같은 층은 3m 이상.",
+            "밟으면 무너졌다가\n다시 돌아와요.", "화살표를 따라\n높이 뛰어올라요.", "멈추기 어렵고\n방향 전환이 느려요.",
+            "공중에서도 바람에\n밀려나요.", "발을 디디면 화살표를\n따라 움직여요.", "일정한 간격으로\n포탄을 쏴요.",
+            "밟으면 터져요.", "가장자리에 설수록\n크게 돌아요.", "추가 앞뒤로 흔들려\n길을 막아요.",
+            "갑자기 주먹이 나와\n앞으로 밀쳐요.", "내려찍어 잠시\n기절시켜요.", "전기가 흐를 때 밟으면\n잠깐 멈춰요.",
+            "화살표 방향으로\n빠르게 질주해요.", "몸이 반대로 돌고\n앞으로 미끄러져요.", "주변 로봇을 가운데로\n끌어당겨요.",
+            "닿으면 바로\n추락 처리돼요.", "주기적으로 사라져요.\n흔들릴 때 조심해요.", "빛에 닿으면\n옆으로 튕겨요.",
+            "닿으면 톱날의 회전\n방향으로 날아가요.", "발이 달라붙어\n느려져요.", "다가온 방향으로\n되돌아가요.",
+            "왕복하는 벽이\n진행 방향으로 밀어요."
+        };
+        private static readonly string[] HintsEn =
+        {
+            "Ride back and forth\nacross a gap.", "Sweeps runners\noff the deck.", "Place two ends. Keep\n3 m apart on one level.",
+            "Collapses underfoot,\nthen returns.", "Launch up and forward.", "Harder to stop or turn.",
+            "Pushes you even in\nmidair.", "Ride in the direction\nof the arrows.", "Fires at regular\nintervals.",
+            "Explodes underfoot.", "Spin around the hub.", "Swings across the path.",
+            "Throws a sudden jab.", "Slams down and stuns.", "Stuns while powered.",
+            "Dash along the arrows.", "Spin and slip forward.", "Pulls runners inward.",
+            "Counts as a fall.", "Disappears at intervals.", "The beam knocks you\nsideways.",
+            "Flings you with the spin.", "Slows you down.", "Bounces you back.",
+            "Pushes you as it slides."
+        };
+
         internal static string[] Descriptions => UiLanguage.English ? DescriptionsEn : DescriptionsKo;
         private static readonly string[] DescriptionsEn =
         {

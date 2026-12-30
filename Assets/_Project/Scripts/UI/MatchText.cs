@@ -2,6 +2,8 @@ namespace WhoPutThatThere
 {
     internal static class MatchText
     {
+        internal static string Scores => UiLanguage.T("순위 보기", "Show scores");
+        internal static string Awards => UiLanguage.T("시상식", "Awards");
         internal static string Menu => UiLanguage.T("멀티플레이", "Multiplayer");
         internal static string Local => UiLanguage.T("로컬", "Local");
         internal static string Internet => UiLanguage.T("인터넷", "Online");

@@ -5,7 +5,7 @@ namespace WhoPutThatThere
     // 메시와 상판의 기준은 모두 회전하기 전 +Z다. 새 조각도 네 가지 공용 재질을 쓴다.
     internal sealed partial class CourseTileMesh
     {
-        private void Incline(CourseTile tile, CourseProfile profile)
+        private void Incline(CourseTile tile, CourseProfile profile, byte pattern)
         {
             float w = tile.Width, d = tile.Depth;
             int first = points.Count;
@@ -14,6 +14,7 @@ namespace WhoPutThatThere
             SkyFrame(w, d, profile, true);
             if (tile.Kind == TileKind.Ramp)
             {
+                Splices(tile, pattern);
                 Block(Top, 0, 0, 0, w, d, .24f, .13f);
                 for (int i = -1; i <= 1; ++i) Chevron(0, i * d * .3f, w == 2 ? .65f : .92f);
                 for (int side = -1; side <= 1; side += 2)
@@ -28,6 +29,7 @@ namespace WhoPutThatThere
             if (tile.Kind != TileKind.Stairs) return;
 
             // 발이 걸리지 않도록 판정은 매끈한 경사다. 각 디딤판의 중앙은 판정 면에 맞춘다.
+            Splices(tile, pattern);
             const int steps = 10;
             float run = d / steps;
             for (int i = 0; i < steps; ++i)

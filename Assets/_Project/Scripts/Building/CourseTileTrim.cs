@@ -6,45 +6,36 @@ namespace WhoPutThatThere
     // 규격과 무관하게 가장자리까지 걸을 수 있다. 상판에는 얇은 무늬만 두고 솟은 부품은 아래로 내린다.
     internal sealed partial class CourseTileMesh
     {
-        private void DistrictFloor(CourseTile tile, CourseTheme theme, CourseProfile profile)
+        private void DistrictFloor(CourseTile tile, CourseTheme theme, CourseProfile profile, byte pattern)
         {
             float w = tile.Breadth, d = tile.Length;
             bool stairs = tile.Kind == TileKind.Stairs;
-            if (stairs)
-                Block(Top, 0, -.16f, 0, w, d, .04f, .052f);
-            else
+            // 교량과 경사판에는 연결 보를, 광장과 발판에는 각 코스 모양의 선체를 쓴다.
+            bool pier = tile.Kind is TileKind.Truss or TileKind.Bridge || tile.IsIncline;
+            if (pier)
             {
-                // 접촉 폭 전체를 받치는 받침 위에 과자·시계판·객차 지붕의 단면을 따로 올린다.
-                float gap = theme switch
+                if (stairs) Block(Top, 0, -.16f, 0, w, d, .04f, .052f);
+                else
                 {
-                    CourseTheme.Clockwork => .096f, CourseTheme.Bubble => .17f,
-                    CourseTheme.Midnight => .085f, CourseTheme.Scrap => .044f, _ => .054f
-                };
-                float cut = theme switch
+                    Mould(Ink, w, d, -.023f, .177f, .105f);
+                    Mould(Top, w - .18f, d - .18f, 0, .11f, .33f);
+                }
+                Chassis(theme, profile, w, d);
+                for (int sign = -1; sign <= 1; sign += 2)
                 {
-                    CourseTheme.Candy => .29f, CourseTheme.Clockwork => .47f,
-                    CourseTheme.Bubble => .53f, CourseTheme.Express => .18f, _ => .07f
-                };
-                int edge = theme switch
-                {
-                    CourseTheme.Candy => Rim, CourseTheme.Bubble => Mark,
-                    CourseTheme.Midnight => Mark, CourseTheme.Express => Rim, _ => Ink
-                };
-                Mould(edge, w, d, -.023f, .177f, .105f);
-                Mould(Top, w - gap * 2, d - gap * 2, 0, .11f, Mathf.Min(.51f, cut + .08f));
+                    Facade(theme, forward * sign, d, w);
+                    Facade(theme, right * sign, w, d);
+                }
             }
-            Chassis(theme, profile, w, d);
-            for (int sign = -1; sign <= 1; sign += 2)
-            {
-                Facade(theme, forward * sign, d, w);
-                Facade(theme, right * sign, w, d);
-            }
+            else Island(tile, theme, profile, pattern);
             if (!stairs)
             {
-                // 금형 인쇄의 큰 시계가 경사로마다 겹치지 않도록 입체 시계는 광장과 착지점에만 둔다.
-                bool dial = theme == CourseTheme.Clockwork && tile.Kind != TileKind.Plaza && tile.Kind != TileKind.Step;
-                if (!tile.IsGate && !dial) DeckInsignia(theme, tile.Kind, w, d);
-                DistrictTrim(tile, theme, profile);
+                // 새겨진 시계와 겹치는 큰 표식은 광장과 착지점에만 둔다.
+                if (!tile.IsGate && (pier && theme != CourseTheme.Clockwork || tile.Kind is TileKind.Plaza or TileKind.Step))
+                    DeckInsignia(theme, tile.Kind, w, d);
+                if (pier) DistrictTrim(tile, theme, profile);
+                else if (tile.Kind == TileKind.Start) LaunchDeck(theme, profile);
+                Splices(tile, pattern);
             }
             if (tile.Kind == TileKind.Step && w >= 3 && d >= 3)
             {
@@ -70,6 +61,7 @@ namespace WhoPutThatThere
                 }
             if (stairs)
             {
+                Splices(tile, pattern);
                 const int steps = 10;
                 for (int i = 0; i < steps; ++i)
                 {

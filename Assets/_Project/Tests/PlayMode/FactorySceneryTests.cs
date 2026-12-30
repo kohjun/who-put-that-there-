@@ -86,7 +86,9 @@ namespace WhoPutThatThere.Tests
                 var parts = district.GetComponentsInChildren<MeshFilter>(true).Where(p => p.name != "DistrictSea").ToArray();
                 Assert.That(parts.Length, Is.EqualTo(24));
                 Assert.That(parts.All(p => p.sharedMesh.vertexCount > 0), Is.True);
-                Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(6));
+                var icon = parts.Single(p => p.name == "CourseLandmark");
+                StringAssert.StartsWith("Landmark_" + theme, icon.sharedMesh.name);
+                Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(7));
                 Assert.That(parts.Sum(p => p.sharedMesh.vertexCount), Is.LessThan(100000));
                 Assert.That(parts.All(p => p.gameObject.layer == LayerMask.NameToLayer("Ignore Raycast")), Is.True);
                 Assert.That(parts.Select(p => p.GetComponent<MeshRenderer>().sharedMaterial).Distinct().Count(), Is.EqualTo(1));

@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     internal sealed class DeckCoating : System.IDisposable
     {
         private const int Size = 128;
+        internal static float PrintScale(CourseTheme theme) => theme == CourseTheme.Sky ? .5f : .625f;
         private readonly Dictionary<(CourseTheme, CourseProfile), (Texture2D print, Texture2D relief)> sheets = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material), Material> enamel = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material[]), Material[]> palettes = new();
@@ -40,7 +41,7 @@ namespace WhoPutThatThere
             var paint = new Material(source) { name = "Stamped" + theme + source.name };
             paint.SetTexture("_BaseMap", surface.print);
             // 2.5m마다 반복하던 판을 넓혀 원거리에서 선이 모여 회색으로 보이지 않게 한다.
-            float scale = theme == CourseTheme.Sky ? .5f : .625f;
+            float scale = PrintScale(theme);
             paint.SetTextureScale("_BaseMap", source.GetTextureScale("_BaseMap") * scale);
             paint.SetFloat("_Smoothness", theme switch
             {

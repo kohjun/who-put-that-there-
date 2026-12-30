@@ -55,6 +55,7 @@ namespace WhoPutThatThere
         private Vector3 rest, leftArmScale, rightArmScale;
         private Transform leftSole, rightSole;
         private float keyAngle, footOffset, breathPhase;
+        private float hitAge, hitCompression;
         private RunnerMotion motion;
         private Hinge torso, recoil, neck, arms, knees;
         private Hinge winding, mastPitch, mastRoll;
@@ -256,7 +257,7 @@ namespace WhoPutThatThere
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 headPitch = default;
-                restingTime = footOffset = keyAngle = 0;
+                restingTime = footOffset = keyAngle = hitAge = hitCompression = 0;
                 reachUntil = 0;
                 ornament = default;
                 if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
@@ -399,6 +400,13 @@ namespace WhoPutThatThere
             roll += act.Tilt * .32f;
             twist += act.Twist;
             squash += act.Crouch;
+            // 타격을 받은 인형만 잠깐 눌렸다가 펴진다. 추가 충격은 진폭을 합산하지 않고 새로 시작한다.
+            if (hitCompression > 0)
+            {
+                hitAge = Mathf.Clamp01(hitAge + dt / .24f);
+                squash += hitCompression * Mathf.Sin(2 * Mathf.PI * hitAge) * (1 - hitAge);
+                if (hitAge >= 1) hitCompression = 0;
+            }
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
             float down = Mathf.Clamp01(axis.Length() * impactResponse);
@@ -514,6 +522,8 @@ namespace WhoPutThatThere
         private void Strike()
         {
             Vector3 hit = Vector3.ClampMagnitude(PlayerMotor.ToUnity(motion.Impact), 16f) * impactResponse;
+            hitAge = 0;
+            hitCompression = .132f * Mathf.Clamp01(hit.magnitude / 14);
             if (Application.isPlaying)
             {
                 impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg);

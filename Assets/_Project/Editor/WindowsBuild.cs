@@ -8,7 +8,7 @@ namespace WhoPutThatThere.EditorTools
 {
     public static class WindowsBuild
     {
-        private const string Version = "0.35.0";
+        private const string Version = "0.36.0";
 
         [MenuItem("Tools/Who Put That There?/Build Windows x64", false, 7)]
         public static void Create()

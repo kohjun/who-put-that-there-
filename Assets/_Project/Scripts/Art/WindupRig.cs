@@ -20,6 +20,15 @@ namespace WhoPutThatThere
         private RobotMood expression;
         private bool checkedVisor, stockVisor;
         private float shift;
+        private WindupInk ink;
+
+        private void OnEnable() => ink ??= WindupInk.Attach(this);
+
+        private void OnDisable()
+        {
+            ink?.Dispose();
+            ink = null;
+        }
 
         public WindupSkin Skin => skin;
         internal Transform LeftSole => leftSole;
@@ -76,6 +85,8 @@ namespace WhoPutThatThere
             visual.Configure(motor, bones[1], rig.eyes.transform, bones[2], bones[3], bones[4], bones[5],
                 bones[6], new Renderer[] { suit, distantSuit });
             rig.Dress(visual.Outfit);
+            // 이전 버전의 인스턴스 업그레이드에서는 OnEnable이 뼈대 생성보다 먼저 호출된다.
+            rig.ink ??= WindupInk.Attach(rig);
             return rig;
         }
 

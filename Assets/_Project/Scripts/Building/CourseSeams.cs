@@ -1,0 +1,50 @@
+using System.Collections.Generic;
+
+namespace WhoPutThatThere
+{
+    // 조각 가장자리의 중심과 높이가 모두 맞아야 길로 연결한다. 경사로의 양옆과
+    // 움직이는 기계에는 이음 표식을 새기지 않는다. 원본 맵과 전송 데이터는 그대로 둔다.
+    internal sealed class CourseSeams
+    {
+        private readonly HashSet<(int, int, int, int)> ends = new();
+
+        // 타일 순서가 뒤집혀도 같은 결과가 나와야 하므로 등록과 조회를 분리한다.
+        internal void Index(CourseLayout map)
+        {
+            ends.Clear();
+            foreach (var tile in map.Tiles)
+            {
+                if (tile.IsProp || tile.IsKinetic) continue;
+                for (int local = 0; local < 4; local += tile.IsIncline ? 2 : 1)
+                    ends.Add(End(tile, local, false));
+            }
+        }
+
+        private static (int, int, int, int) End(CourseTile tile, int local, bool opposite)
+        {
+            int world = (local + tile.Rotation) & 3;
+            int span = ((local & 1) == 0 ? tile.Length : tile.Breadth) / 2;
+            int x = tile.X + (world == 1 ? span : world == 3 ? -span : 0);
+            int z = tile.Z + (world == 0 ? span : world == 2 ? -span : 0);
+            int height = tile.Height + (local == 0 ? tile.Rise : 0);
+            return (x, height, z, opposite ? world ^ 2 : world);
+        }
+
+        // 아래 네 비트는 +Z, +X, -Z, -X 순이다. 5번째 비트는 독립 섬의 두 번째 금형이다.
+        internal const byte Alternate = 16;
+        internal byte Pattern(CourseTile tile)
+        {
+            if (tile.IsProp || tile.IsKinetic) return 0;
+            byte result = 0;
+            for (int local = 0; local < 4; local += tile.IsIncline ? 2 : 1)
+                if (ends.Contains(End(tile, local, true))) result |= (byte)(1 << local);
+            if (result == 0 && tile.Kind is (TileKind.Plaza or TileKind.Step or TileKind.Deck))
+            {
+                // 이름, 실행 환경과 난수에 의존하지 않는 작은 좌표 해시다.
+                int seed = unchecked(tile.X * 73 + tile.Z * 23 + tile.Height * 109);
+                if (((seed ^ (seed >> 3) ^ (seed >> 5)) & 1) != 0) return Alternate;
+            }
+            return result;
+        }
+    }
+}

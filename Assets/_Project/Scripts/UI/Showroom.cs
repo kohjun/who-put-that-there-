@@ -91,6 +91,7 @@ namespace WhoPutThatThere
         private readonly RunnerVisual[] cast = new RunnerVisual[4];
         private readonly int[] paint = new int[4];
         private readonly int[] outfits = new int[4];
+        private TrophyStage theatre;
         private float podiumStart;
         private RoomState lastScene;
         private readonly Camera camera;
@@ -127,6 +128,38 @@ namespace WhoPutThatThere
             return col;
         }
 
+        internal void PrepareAwards(RoomSession room, float age)
+        {
+            if (!stage) return;
+            theatre ??= new TrophyStage(stage.transform);
+            camera.targetTexture = theatre.Screen;
+            int count = Mathf.Min(3, room.Standings.Length);
+            theatre.Pose(count, age);
+            Arrange(room, new Rect(0, 0, 1280, 720), room.Standings, 0, age);
+        }
+
+        internal void DrawAwards(Rect scene)
+        {
+            if (theatre != null && Event.current.type == EventType.Repaint)
+                GUI.DrawTexture(scene, theatre.Screen, ScaleMode.StretchToFill, false);
+        }
+
+        internal void FinishAwards()
+        {
+            if (theatre == null) return;
+            camera.targetTexture = image;
+            theatre.Dispose();
+            theatre = null;
+            lastScene = RoomState.Menu;
+        }
+
+        internal void PrepareResults(RoomSession room)
+        {
+            if (!stage) return;
+            var layout = new MatchHud.BoardLayout(1280, 720, room.Standings.Length, true);
+            Arrange(room, layout.Robots, room.Standings, 0);
+        }
+
         internal void PrepareLobby(RoomSession room, int first)
         {
             if (stage) Arrange(room, RoomLayout.Lineup(room.Count > 4), null, first);
@@ -140,8 +173,9 @@ namespace WhoPutThatThere
             GUI.DrawTexture(bounds, image, ScaleMode.StretchToFill, false, 0, Color.white, 0, 14);
         }
 
-        private void Arrange(RoomSession room, Rect bounds, int[] places, int first)
+        private void Arrange(RoomSession room, Rect bounds, int[] places, int first, float awardAge = -1)
         {
+            bool show = awardAge >= 0;
             bool result = places != null;
             // 시상대에 들어온 때부터 예비 동작과 도약을 보여 준다. 이전 방의 재생 위치를 이어받지 않는다.
             if (result && room.State != lastScene) podiumStart = Time.unscaledTime;
@@ -149,7 +183,7 @@ namespace WhoPutThatThere
             int count = result ? Mathf.Min(3, places.Length) : Mathf.Min(4, room.Count - first);
             if (count <= 0) return;
             int n = 0, seen = 0;
-            float span = Mathf.Max(5.3f, 1.65f * count);
+            float span = show ? 12.8f : Mathf.Max(5.3f, 1.65f * count);
             camera.orthographicSize = span * .5f * bounds.height / bounds.width;
             camera.aspect = bounds.width / bounds.height;
             for (int i = 0; i < room.Players.Length; ++i)
@@ -177,6 +211,19 @@ namespace WhoPutThatThere
                     bot.SetOutfit(player.Outfit);
                     outfits[n] = player.Outfit;
                 }
+                if (show)
+                {
+                    var position = AwardShow.Position(rank, count, awardAge);
+                    var stand = bot.transform.parent;
+                    stand.SetLocalPositionAndRotation(position, Quaternion.Euler(6, 0, 0) *
+                        Quaternion.Euler(0, 180 + position.x * 3, 0));
+                    stand.localScale = Vector3.one * (rank == 0 ? 1.01f : .94f);
+                    float poseTime = Mathf.Max(0, awardAge - (rank == 0 ? 1.36f : rank == 1 ? .85f : .4f));
+                    if (rank != 0) poseTime = Mathf.Repeat(poseTime, RoomSession.GestureDuration + .39f);
+                    bot.PreviewPose(rank == 0 ? RobotGesture.Victory : RobotGesture.Cheer, poseTime);
+                    n++;
+                    continue;
+                }
                 float x = (n + .5f - count * .5f) * span / count;
                 // 머리 장식과 승리 점프의 여백을 남기고 양옆 두 자리를 살짝 내린다.
                 float height = result && rank != 0 ? -.14f * camera.orthographicSize : 0;
@@ -203,6 +250,7 @@ namespace WhoPutThatThere
 
         public void Dispose()
         {
+            FinishAwards();
             if (berth >= 0)
             {
                 Occupied.Remove(berth);
