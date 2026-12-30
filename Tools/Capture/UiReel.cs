@@ -145,7 +145,8 @@ namespace WhoPutThatThere.Tests
             SceneManager.SetActiveScene(scene);
         }
 
-        [UnityTest]
+        // 소프트웨어 렌더러에서 3D 시상식과 90장 시점 검사를 포함한 전체 원본을 기록한다.
+        [UnityTest, Timeout(600000)]
         public IEnumerator CaptureGameViews()
         {
             oldLanguage = UiLanguage.English;

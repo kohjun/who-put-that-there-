@@ -1,7 +1,8 @@
 using System;
 using System.IO;
 using System.Linq;
-using System.Security.Cryptography;
+using System.Collections.Generic;
+using System.IO.Compression;
 using UnityEditor;
 using UnityEngine;
 using Object = UnityEngine.Object;
@@ -12,65 +13,59 @@ namespace WhoPutThatThere.EditorTools
 {
     internal static partial class WindupBaker
     {
-        // 0.38 Windup.bytes에서 바뀐 일곱 부품만 대상으로 한다. 임포터 의존성 해시는
-        // 프로젝트마다 다를 수 있으므로 실제 버텍스, UV, 스키닝과 인덱스를 대조한다.
-        private const string Stock038 = "069af4277238be2ef95fffe858f63feeb9dd07edb24e894d933cb6f8ec8004ad";
         private static Mesh[] Parts(WindupSkin s) =>
             new[] { s.eyes[0], s.frame, s.frameFar, s.mark, s.suit, s.suitFar, s.visor };
 
         private static InvalidDataException Modified(string name) =>
-            new InvalidDataException($"사용자 수정 또는 외부 참조가 있는 태엽 모델을 보존했습니다. {name}을 확인하세요. {Output}");
+            new InvalidDataException($"수정되었거나 외부에서 참조하는 로봇을 보존했습니다. 확인할 항목은 {name}입니다. {Output}");
 
-        private static string Geometry(Mesh[] parts, WindupSkin skin)
+        // 이전 모델도 같은 Unity 버전으로 조립한다. 스킨의 자동 경계는 단순한
+        // 정점 최솟값·최댓값과 달라서 원본 메시와 같은 방식으로 계산해야 한다.
+        internal static void ReadLegacy(WindupSkin skin, List<Object> assets)
         {
-            using var buffer = new MemoryStream();
-            using var writer = new BinaryWriter(buffer);
-            void Number(float value) => writer.Write(value == 0 ? 0f : value);
-            void Point(Vector3 value) { Number(value.x); Number(value.y); Number(value.z); }
+            using var stream = File.OpenRead(ProjectSetup.Root + "/Editor/Windup038Gzip.bytes");
+            using var gzip = new GZipStream(stream, CompressionMode.Decompress);
+            using var bytes = new MemoryStream();
+            gzip.CopyTo(bytes);
+            ReadGeometry(skin, assets, bytes.ToArray());
+        }
 
-            foreach (var mesh in parts)
+        private static bool SameGeometry(Mesh a, Mesh b)
+        {
+            if (!a.isReadable || a.name != b.name || a.vertexCount != b.vertexCount ||
+                a.subMeshCount != 1 || a.GetTopology(0) != MeshTopology.Triangles || a.blendShapeCount != 0 ||
+                a.vertexAttributeCount != b.vertexAttributeCount || a.bindposeCount != b.bindposeCount) return false;
+            return a.vertices.SequenceEqual(b.vertices) && a.normals.SequenceEqual(b.normals) &&
+                a.uv.SequenceEqual(b.uv) && a.triangles.SequenceEqual(b.triangles) &&
+                (b.bindposeCount == 0 || a.bindposes.SequenceEqual(b.bindposes) &&
+                    a.boneWeights.SequenceEqual(b.boneWeights));
+        }
+
+        // 사용자가 직접 지정한 가시 범위는 교체 후에도 유지한다.
+        private static bool[] CompareLegacy(Mesh[] meshes)
+        {
+            var assets = new List<Object>();
+            var legacy = ScriptableObject.CreateInstance<WindupSkin>();
+            try
             {
-                bool rigged = mesh == skin.frame || mesh == skin.frameFar || mesh == skin.suit || mesh == skin.suitFar;
-                if (!mesh.isReadable || mesh.subMeshCount != 1 || mesh.blendShapeCount != 0 ||
-                    mesh.GetTopology(0) != MeshTopology.Triangles || mesh.vertexCount > ushort.MaxValue ||
-                    mesh.vertexAttributeCount != (rigged ? 5 : 3) || mesh.bindposeCount != (rigged ? 15 : 0))
-                    throw Modified($"{mesh.name} 구조 (속성 {mesh.vertexAttributeCount}, 바인드 {mesh.bindposeCount}, 서브메시 {mesh.subMeshCount})");
-                var points = mesh.vertices;
-                var normals = mesh.normals;
-                var uv = mesh.uv;
-                var indices = mesh.triangles;
-                var weights = rigged ? mesh.boneWeights : null;
-                var poses = mesh.bindposes;
-                if (points.Length == 0 || normals.Length != points.Length || uv.Length != points.Length ||
-                    rigged && weights.Length != points.Length) throw Modified(mesh.name);
-                for (int i = 0; i < poses.Length; ++i)
-                    if (!poses[i].Equals(Matrix4x4.Translate(-skin.pivots[i]))) throw Modified(mesh.name + " 관절 " + i);
-
-                writer.Write(System.Text.Encoding.ASCII.GetBytes(mesh.name.PadRight(16, '\0')));
-                writer.Write(points.Length);
-                writer.Write(indices.Length);
-                var min = points[0];
-                var max = min;
-                for (int i = 0; i < points.Length; i++)
+                ReadLegacy(legacy, assets);
+                var reference = Parts(legacy);
+                var customBounds = new bool[meshes.Length];
+                for (int i = 0; i < meshes.Length; ++i)
                 {
-                    min = Vector3.Min(min, points[i]);
-                    max = Vector3.Max(max, points[i]);
-                    Point(points[i]);
-                    Point(normals[i]);
-                    Number(uv[i].x);
-                    Number(uv[i].y);
-                    if (!rigged) continue;
-                    var weight = weights[i];
-                    if (weight.weight0 != 1 || weight.weight1 != 0 || weight.weight2 != 0 || weight.weight3 != 0 ||
-                        (uint)weight.boneIndex0 >= poses.Length) throw Modified(mesh.name);
-                    writer.Write((byte)weight.boneIndex0);
+                    var mesh = meshes[i];
+                    var stock = reference[i];
+                    if (!SameGeometry(mesh, stock)) throw Modified(mesh.name);
+                    customBounds[i] = mesh.bounds.center != stock.bounds.center ||
+                        mesh.bounds.extents != stock.bounds.extents;
                 }
-                if (min != mesh.bounds.min || max != mesh.bounds.max) throw Modified(mesh.name + " 경계");
-
-                foreach (int index in indices) writer.Write(checked((ushort)index));
+                return customBounds;
             }
-            using var sha = SHA256.Create();
-            return BitConverter.ToString(sha.ComputeHash(buffer.ToArray())).Replace("-", "").ToLowerInvariant();
+            finally
+            {
+                foreach (var part in assets) Object.DestroyImmediate(part);
+                Object.DestroyImmediate(legacy);
+            }
         }
 
         internal static void Upgrade(WindupSkin current, WindupSkin incoming)
@@ -84,9 +79,8 @@ namespace WhoPutThatThere.EditorTools
                 if (previous[i].name != replacements[i].name || AssetDatabase.GetAssetPath(previous[i]) != path ||
                     !AssetDatabase.IsSubAsset(previous[i])) throw Modified(previous[i].name);
 
-            string original = Geometry(previous, current);
-            string updated = Geometry(replacements, incoming);
-            if (original != Stock038 && original != updated) throw Modified("메시 지문 " + original);
+            bool replace = !previous.Zip(replacements, SameGeometry).All(same => same);
+            bool[] customBounds = replace ? CompareLegacy(previous) : null;
             var enamel = current.enamel;
             bool changeFinish = AssetDatabase.GetAssetPath(enamel) == path && enamel.name == "Suit" &&
                 enamel.shader == Shader.Find("Universal Render Pipeline/Lit") && enamel.GetFloat("_Smoothness") == .64f;
@@ -95,16 +89,17 @@ namespace WhoPutThatThere.EditorTools
             var backups = new Mesh[previous.Length];
             try
             {
-                if (original != updated)
+                if (replace)
                 {
                     for (int i = 0; i < previous.Length; i++)
                     {
                         backups[i] = Object.Instantiate(previous[i]);
                         backups[i].name = previous[i].name;
                         EditorUtility.CopySerialized(replacements[i], previous[i]);
+                        if (customBounds[i]) previous[i].bounds = backups[i].bounds;
+                        if (!SameGeometry(previous[i], replacements[i])) throw Modified(previous[i].name + " 복사");
                         EditorUtility.SetDirty(previous[i]);
                     }
-                    if (Geometry(previous, current) != updated) throw Modified("메시 복사");
                 }
                 if (changeFinish) enamel.SetFloat("_Smoothness", SuitFinish);
                 current.sourceHash = incoming.sourceHash;

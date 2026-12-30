@@ -1,7 +1,6 @@
 #if UNITY_EDITOR
 using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
@@ -20,14 +19,10 @@ namespace WhoPutThatThere.Tests
         public void CreateLegacyCopy()
         {
             // d5e15b6의 Windup.bytes를 gzip으로 보관했다. 실제 Resources와 프리팹은 수정하지 않는다.
-            using var stream = File.OpenRead(ProjectSetup.Root + "/Tests/Editor/Windup038Gzip.bytes");
-            using var gzip = new GZipStream(stream, CompressionMode.Decompress);
-            using var bytes = new MemoryStream();
-            gzip.CopyTo(bytes);
             var assets = new List<Object>();
             original = ScriptableObject.CreateInstance<WindupSkin>();
             original.sourceHash = "0.38";
-            WindupBaker.ReadGeometry(original, assets, bytes.ToArray());
+            WindupBaker.ReadLegacy(original, assets);
             WindupBaker.CreatePaint(original, assets);
             original.enamel.SetFloat("_Smoothness", .64f);
             original.ink.SetFloat("_Smoothness", .17f);
@@ -70,6 +65,16 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(expected, skin.enamel.GetFloat("_Smoothness"));
             Assert.AreEqual(.17f, skin.ink.GetFloat("_Smoothness"));
             CollectionAssert.AreEqual(identifiers, Identifiers());
+        }
+
+        [Test]
+        public void UserDefinedVisibilityBoundsSurviveModelChange()
+        {
+            var custom = new Bounds(new Vector3(1, 2, 3), Vector3.one * 12);
+            original.frame.bounds = custom;
+            var upgraded = WindupBaker.Ensure(output);
+            Assert.AreEqual(custom, upgraded.frame.bounds);
+            Assert.AreNotEqual(5175, upgraded.frame.vertexCount);
         }
 
         [Test]
