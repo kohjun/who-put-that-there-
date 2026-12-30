@@ -3,10 +3,12 @@ using Object = UnityEngine.Object;
 
 namespace WhoPutThatThere
 {
-    // 12렌더러 안에 상·중·하층을 배치한다. 비행선 경로는 항상 경계 밖에 둔다.
+    // 조형물 12개와 운해 한 장을 공유한다. 비행선 경로는 항상 경계 밖에 둔다.
     internal sealed class DistrictPanorama : System.IDisposable
     {
         private readonly Mesh city, basin, landmark, courier;
+        private readonly DistrictSea sea;
+        private readonly bool liquid;
         private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
             monuments = new Transform[3], airships = new Transform[3];
         private readonly Vector3[] lanes = new Vector3[3];
@@ -25,10 +27,25 @@ namespace WhoPutThatThere
             Add(clouds, basin);
             Add(monuments, landmark);
             Add(airships, courier);
+            liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
+            sea = DistrictSea.Create(root, theme, part);
+            Quality(VisualBudget.Economy);
+            VisualBudget.Changed += Quality;
+        }
+
+        private void Quality(bool economy)
+        {
+            sea?.Quality(economy);
+            if (blocks[3]) blocks[3].gameObject.SetActive(!economy);
+            foreach (var cloud in clouds)
+                if (cloud) cloud.gameObject.SetActive(!economy || sea == null);
+            for (int i = 1; i < airships.Length; ++i)
+                if (airships[i]) airships[i].gameObject.SetActive(!economy);
         }
 
         internal void Arrange(Vector3 min, Vector3 max)
         {
+            sea?.Arrange(min, max);
             var center = (min + max) * .5f;
             var size = max - min;
             for (int i = 0; i < 4; ++i)
@@ -46,7 +63,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < 2; i++)
             {
                 float half = (size.z + 90) * .25f;
-                clouds[i].localPosition = new Vector3(center.x, min.y - 32 - i * 7, center.z + (i == 0 ? -half : half));
+                clouds[i].localPosition = new Vector3(center.x, min.y - 32 - (liquid ? 0 : i * 7), center.z + (i == 0 ? -half : half));
                 clouds[i].localRotation = Quaternion.Euler(0, i * 180, 0);
                 clouds[i].localScale = new Vector3((size.x + 108) / 120, 1, half / 36);
             }
@@ -68,7 +85,8 @@ namespace WhoPutThatThere
 
         internal void Tick(float time)
         {
-            for (int i = 0; i < airships.Length; ++i)
+            int count = VisualBudget.Economy ? 1 : airships.Length;
+            for (int i = 0; i < count; ++i)
             {
                 float phase = time * .082f + i * 2.3f;
                 float turn = Mathf.Cos(phase), along = Mathf.Sin(phase);
@@ -81,6 +99,8 @@ namespace WhoPutThatThere
 
         public void Dispose()
         {
+            VisualBudget.Changed -= Quality;
+            sea?.Dispose();
             Object.Destroy(city);
             Object.Destroy(basin);
             Object.Destroy(landmark);

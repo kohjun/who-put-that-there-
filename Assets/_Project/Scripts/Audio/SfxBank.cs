@@ -11,7 +11,7 @@ namespace WhoPutThatThere
     {
         private readonly AudioClip[] standards, fallback;
         private readonly AudioClip[] devices = new AudioClip[DeviceSpec.Count];
-        private readonly AudioClip[] accents;
+        private readonly AudioClip[] accents, transit;
         private readonly AudioClip[] locks, steps;
         private int lockIndex, stepIndex;
 
@@ -61,6 +61,20 @@ namespace WhoPutThatThere
                 };
                 devices[i] = Load(kind.ToString(), standards[(int)replacement]);
             }
+            var moving = (TransitCue[])Enum.GetValues(typeof(TransitCue));
+            transit = new AudioClip[moving.Length];
+            foreach (var cue in moving)
+            {
+                var clip = Resources.Load<AudioClip>("Transit/" + cue);
+                transit[(int)cue] = clip ? clip : cue switch
+                {
+                    TransitCue.HeavyTouchdown => standards[(int)SoundCue.Land],
+                    TransitCue.FacadeBreak => standards[(int)SoundCue.Impact],
+                    TransitCue.TowerStrain => accents[(int)Accent.Warning],
+                    TransitCue.SteamBrake or TransitCue.TowerRise => accents[(int)Accent.Whoosh],
+                    _ => standards[(int)SoundCue.Lock]
+                };
+            }
             locks = Variants("Lock", standards[(int)SoundCue.Lock]);
             steps = Variants("Step", accents[(int)Accent.Step]);
         }
@@ -76,6 +90,7 @@ namespace WhoPutThatThere
 
         public AudioClip Cue(SoundCue cue) => cue == SoundCue.Lock ? locks[lockIndex++ & 3] : standards[(int)cue];
         public AudioClip Cue(Accent cue) => cue == Accent.Step ? steps[stepIndex++ & 3] : accents[(int)cue];
+        public AudioClip Cue(TransitCue cue) => transit[(int)cue];
         public AudioClip Device(DeviceKind kind) => devices[(int)kind];
 
         public void Dispose()

@@ -32,6 +32,7 @@ namespace WhoPutThatThere.EditorTools
             EnsureFolders();
             var font = Required<Font>(FontPath);
             EnsurePipeline();
+            SurfaceVariants.Prepare();
             WindupBaker.Ensure();
             PlayerSettings.productName = Product;
 

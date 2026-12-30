@@ -13,6 +13,7 @@ namespace WhoPutThatThere
         public float Drive { get; private set; }
         public float Grade { get; private set; }
         public float Landing { get; private set; }
+        public float ContactForce { get; private set; }
         public float Recovery { get; private set; }
         public float HardLanding { get; private set; }
         public float StepRise { get; private set; }
@@ -33,6 +34,16 @@ namespace WhoPutThatThere
         private float descent, landingAge, landingStrength, recoveryTime;
         private float launchTime, standTime;
         private Vector3 previousVelocity, impactAxis;
+
+        // 낙하의 마지막 속도를 연출 공통 척도로 쓴다. 2m/s 이하의 작은 단차와 접촉 떨림은 제외한다.
+        private static float Force(float descent) => Math.Clamp((descent - 2f) / 21f, 0, 1);
+
+        public static float Touchdown(in RunnerPose air) =>
+            air.Grounded || air.Ledge > 0 ? 0 : Force(-Math.Min(air.Vertical, air.Velocity.Y));
+
+        internal static bool Strike(in RunnerPose pose, float oldStun, Vector3 oldVelocity) =>
+            pose.Stun > 0 && (oldStun <= 0 || (pose.Stun > oldStun + .06f &&
+                Vector3.DistanceSquared(pose.Velocity, oldVelocity) > 16f));
 
         // 상태가 바뀔 때만 시작하는 한 번의 반동. 동일한 네트워크 프레임을 여러 번 그려도
         // 처음부터 재생하지 않는다. 입력 이력이나 게임 시뮬레이션에는 기록하지 않는다.
@@ -59,8 +70,7 @@ namespace WhoPutThatThere
             Grounded = pose.Grounded || waiting;
             // 같은 상태를 다시 수신하면 한 번만 재생한다. 회복 중 다른 망치가
             // 기절 시간을 연장하고 속도까지 바꾼 경우에는 새 충격으로 본다.
-            Hit = pose.Stun > 0 && (!Stunned || (pose.Stun > previousStun + .06f &&
-                Vector3.DistanceSquared(pose.Velocity, previousVelocity) > 16f));
+            Hit = Strike(pose, previousStun, previousVelocity);
             previousStun = pose.Stun;
             Stunned = pose.Stun > 0;
             Diving = !Stunned && pose.Dive > 0;
@@ -133,6 +143,7 @@ namespace WhoPutThatThere
             // 다이빙이 끝난 뒤 실제 모터의 회복 시간에 맞춰 팔과 상체를 되돌린다.
             recoveryTime = pose.Recovery > 0 ? Math.Max(recoveryTime, pose.Recovery) : 0;
             Recovery = !Diving && !Stunned && recoveryTime > 0 ? pose.Recovery / recoveryTime : 0;
+            ContactForce = Grounded && !previousContact ? Force(descent) : 0;
             if (!Grounded)
             {
                 descent = Hanging ? 0 : Math.Max(0, -Math.Min(pose.Vertical, velocity.Y));

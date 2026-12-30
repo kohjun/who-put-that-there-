@@ -48,6 +48,13 @@ namespace WhoPutThatThere
             key = sun.color;
             intensity = sun.intensity;
             strength = sun.shadowStrength;
+            Quality(VisualBudget.Economy);
+            VisualBudget.Changed += Quality;
+        }
+
+        private void Quality(bool economy)
+        {
+            if (sky) sky.SetFloat("_Economy", economy ? 1 : 0);
         }
 
         // 상단·중간·수평선은 sRGB 벡터로 전달하고 셰이더가 프로젝트 색 공간에 맞춰 변환한다.
@@ -76,7 +83,15 @@ namespace WhoPutThatThere
             bool factory = theme == CourseTheme.Sky;
             sun.intensity = night ? .74f : .43f;
             sun.shadowStrength = .76f;
-            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, Read(reflected), night ? .82f : .66f);
+            // 용광로와 만의 반사색은 아래쪽 조명으로만 넣어 상판 식별색과 그림자를 유지한다.
+            Color bounce = theme switch
+            {
+                CourseTheme.Scrap => new Color32(255, 89, 43, 255),
+                CourseTheme.Bubble => new Color32(47, 221, 213, 255),
+                _ => Read(reflected)
+            };
+            bool liquid = theme == CourseTheme.Scrap || theme == CourseTheme.Bubble;
+            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, bounce, night || liquid ? .82f : .66f);
             Color ambient = factory ? new Color32(185, 220, 255, 255) :
                 Color.Lerp(Read(mid), Color.white, .38f);
             RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .41f : night ? .82f : .39f);
@@ -132,6 +147,7 @@ namespace WhoPutThatThere
         public void Dispose()
         {
             Restore();
+            VisualBudget.Changed -= Quality;
             Object.Destroy(sky);
         }
     }

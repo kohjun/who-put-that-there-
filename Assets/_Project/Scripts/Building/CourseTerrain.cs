@@ -131,6 +131,7 @@ namespace WhoPutThatThere
         private readonly Dictionary<(CourseTheme, int), Material[]> themedPaint = new();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
+        private readonly DeckCoating coating = new DeckCoating();
         private Transform root, originalSpawn, spawn;
         private BoxCollider originalGoal, goal;
         private Piece preview;
@@ -385,6 +386,12 @@ namespace WhoPutThatThere
         // 기본 배경과 표지판·체크포인트의 색상 규칙은 그대로 유지한다.
         private Material[] PaletteFor(CourseTile tile)
         {
+            var source = BasePalette(tile);
+            return tile.IsProp || tile.IsKinetic ? source : coating.Stamp(theme, source);
+        }
+
+        private Material[] BasePalette(CourseTile tile)
+        {
             if (theme == CourseTheme.Sky || tile.IsProp)
                 return tile.Tint == 0 ? colors[tile.Kind] : tint[tile.Tint];
             var key = (theme, tile.Tint);
@@ -408,7 +415,15 @@ namespace WhoPutThatThere
                 _                     => (0x90A4AE, 0xCA552E, 0x332B3E, 0xFFCB37)
             };
             bool night = theme == CourseTheme.Midnight;
-            return new[] { Coat(top), Coat(rim, night), Coat(frame), Coat(mark, night) };
+            var edge = Coat(rim, night);
+            var body = Coat(frame);
+            if (theme == CourseTheme.Clockwork || theme == CourseTheme.Scrap)
+            {
+                edge.SetFloat("_Metallic", .34f);
+                edge.SetFloat("_Smoothness", .53f);
+                body.SetFloat("_Metallic", .17f);
+            }
+            return new[] { Coat(top), edge, body, Coat(mark, night) };
         }
 
         private Material Coat(int rgb, bool lit = false)
@@ -437,6 +452,7 @@ namespace WhoPutThatThere
             if (root) Object.Destroy(root.gameObject);
             if (blades) Object.Destroy(blades);
             foreach (var mesh in meshes.Values) Object.Destroy(mesh);
+            coating.Dispose();
             foreach (var material in paints) Object.Destroy(material);
         }
     }

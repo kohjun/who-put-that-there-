@@ -26,12 +26,12 @@ namespace WhoPutThatThere
             map.Name = Name(theme);
             switch (theme)
             {
-                case CourseTheme.Candy: Ribbon(map); break;
-                case CourseTheme.Clockwork: TwinClocks(map); break;
-                case CourseTheme.Bubble: Archipelago(map); break;
-                case CourseTheme.Midnight: NightShift(map); break;
-                case CourseTheme.Express: Railway(map); break;
-                case CourseTheme.Scrap: Quarry(map); break;
+                case CourseTheme.Candy: Ribbon(map); CourseAttractions.SugarRamp(map); break;
+                case CourseTheme.Clockwork: TwinClocks(map); CourseAttractions.Escapement(map); break;
+                case CourseTheme.Bubble: Archipelago(map); CourseAttractions.BubbleJets(map); break;
+                case CourseTheme.Midnight: NightShift(map); CourseAttractions.LaserTunnel(map); break;
+                case CourseTheme.Express: Railway(map); CourseAttractions.FreightLine(map); break;
+                case CourseTheme.Scrap: Quarry(map); CourseAttractions.MagnetYard(map); break;
             }
             return map;
         }

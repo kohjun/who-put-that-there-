@@ -21,6 +21,17 @@ namespace WhoPutThatThere
         [SerializeField, Min(0.01f)] private float probeRadius = 0.24f;
         [SerializeField, Min(0f)] private float clearance = 0.06f;
 
+        [Tooltip("착지·충격에 대한 이동 반응. 0이면 시점을 흔들지 않습니다.")]
+        [SerializeField, Range(0, 1)] private float reaction = .8f;
+        private PlayerMotor followed;
+        private CameraReaction response;
+
+        public float Reaction
+        {
+            get => reaction;
+            set => reaction = float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
+        }
+
         public float Yaw { get; private set; }
         public float Sensitivity
         {
@@ -54,6 +65,9 @@ namespace WhoPutThatThere
         {
             if (!target) return;
             if (!lens) lens = GetComponent<Camera>();
+            followed = target.GetComponentInParent<PlayerMotor>();
+            response = default;
+            if (followed) response.Step(followed.CapturePose(), 0);
             pivot = target.position + Vector3.up * pivotHeight;
             pivotVelocity = Vector3.zero;
             Yaw = target.eulerAngles.y;
@@ -107,16 +121,33 @@ namespace WhoPutThatThere
                 pivotVelocity = Vector3.zero;
             }
 
+            // 반응 변위는 지속 추적점에 누적하지 않는다. 카메라 이동 전·후의 두 구간을 모두 검사한다.
+            Vector3 eye = pivot;
+            if (followed && dt > 0)
+            {
+                var shift = response.Step(followed.CapturePose(), dt) * reaction;
+                if (shift.sqrMagnitude > .000001f)
+                {
+                    Vector3 candidate = focus + Vector3.ClampMagnitude(pivot + shift - focus, maxFollowLag);
+                    Vector3 path = candidate - pivot;
+                    // 출발 구체가 이미 벽에 걸렸을 때도 반동으로 벽 안에 더 들어가지는 않는다.
+                    if (path.sqrMagnitude > .000001f &&
+                        !Physics.CheckSphere(candidate, radius, obstacleLayers, QueryTriggerInteraction.Ignore) &&
+                        !Physics.SphereCast(pivot, radius, path.normalized, out _, path.magnitude,
+                            obstacleLayers, QueryTriggerInteraction.Ignore))
+                        eye = candidate;
+                }
+            }
             Quaternion rotation = Quaternion.Euler(pitch, Yaw, 0f);
             Vector3 back = rotation * Vector3.back;
             float safeDistance = distance;
-            if (Physics.SphereCast(pivot, radius, back, out RaycastHit hit,
+            if (Physics.SphereCast(eye, radius, back, out RaycastHit hit,
                 distance + clearance, obstacleLayers, QueryTriggerInteraction.Ignore))
                 safeDistance = Mathf.Max(0f, hit.distance - clearance);
 
             // SphereCast는 시작 구체가 이미 겹친 벽을 건너뛸 수 있다. 벽 바로 앞에서
             // 시점을 돌려도 카메라 중심이 반대편으로 넘어가지 않게 남은 구간을 검사한다.
-            if (Physics.Raycast(pivot, back, out hit, safeDistance, obstacleLayers, QueryTriggerInteraction.Ignore))
+            if (Physics.Raycast(eye, back, out hit, safeDistance, obstacleLayers, QueryTriggerInteraction.Ignore))
                 safeDistance = Mathf.Max(0f, hit.distance - radius - clearance);
 
             // 장애물에 접근하면 즉시 당기고, 장애물이 사라질 때만 부드럽게 복원한다.
@@ -131,7 +162,7 @@ namespace WhoPutThatThere
                     ref distanceVelocity, restoreTime, Mathf.Infinity, dt);
             }
 
-            transform.SetPositionAndRotation(pivot + back * currentDistance, rotation);
+            transform.SetPositionAndRotation(eye + back * currentDistance, rotation);
         }
     }
 }

@@ -30,8 +30,8 @@ namespace WhoPutThatThere
                     CourseTheme.Candy => Rim, CourseTheme.Bubble => Mark,
                     CourseTheme.Midnight => Mark, CourseTheme.Express => Rim, _ => Ink
                 };
-                Block(edge, 0, -.023f, 0, w, d, .177f, .025f);
-                Block(Top, 0, 0, 0, w - gap * 2, d - gap * 2, .028f, cut);
+                Mould(edge, w, d, -.023f, .177f, .105f);
+                Mould(Top, w - gap * 2, d - gap * 2, 0, .11f, Mathf.Min(.51f, cut + .08f));
             }
             switch (theme)
             {

@@ -11,7 +11,8 @@ namespace WhoPutThatThere
         private SkyFactoryMotion factory;
         private RaceParticles particles;
         private DeviceSignals signals;
-        private bool racing, grounded, stunned;
+        private bool racing, grounded;
+        private RunnerPose previous;
         private int finishedMask;
         private float trailTimer;
         private Vector3 lastFeet;
@@ -84,10 +85,13 @@ namespace WhoPutThatThere
             {
                 bool continuous = racing && (feet - lastFeet).sqrMagnitude < 16f;
                 if (!racing) particles.Ring(feet, 12, 2f);
-                if (continuous && !grounded && motor.IsGrounded) particles.Ring(feet, 10, 1.8f);
+                var pose = motor.CapturePose();
+                if (continuous && !grounded && motor.IsGrounded)
+                    particles.Touchdown(feet, RunnerMotion.Touchdown(previous));
                 if (continuous && grounded && !motor.IsGrounded && motor.Velocity.y > 2f)
                     particles.Ring(lastFeet, 7, 1.2f);
-                if (!stunned && motor.IsStunned) particles.Ring(feet + Vector3.up * 1.4f, 15, 3.2f);
+                if (continuous && RunnerMotion.Strike(pose, previous.Stun, previous.Velocity))
+                    particles.Impact(feet + Vector3.up * 1.26f, PlayerMotor.ToUnity(pose.Velocity - previous.Velocity));
 
                 trailTimer -= Time.deltaTime;
                 if (trailTimer <= 0f && (motor.IsDiving || (motor.IsGrounded && motor.Velocity.sqrMagnitude > 44f)))
@@ -96,7 +100,7 @@ namespace WhoPutThatThere
                     trailTimer = motor.IsDiving ? .026f : .065f;
                 }
                 grounded = motor.IsGrounded;
-                stunned = motor.IsStunned;
+                previous = pose;
                 lastFeet = feet;
             }
             racing = playing;

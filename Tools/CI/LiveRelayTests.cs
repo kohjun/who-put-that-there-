@@ -61,6 +61,142 @@ namespace WhoPutThatThere.Tests
             return new PlayerCommand(Vector3.forward, true, motor.IsGrounded && z >= 46.8f && z < 50, false);
         }
 
+        // 같은 에디터의 세 계정이 각각 별도 Relay 연결을 연다. 각 주자의 출발 위치만 지붕 위로 맞춘다.
+        [UnityTest, Timeout(240000)]
+        public IEnumerator ThreeProfilesRideSkyrail()
+        {
+            LocalPair.SimulateRelayLag = false;
+            using var host = Room();
+            using var blue = Room();
+            using var rose = Room();
+            var sessions = new[] { host, blue, rose };
+            var watch = Stopwatch.StartNew();
+            double last = 0;
+            IEnumerator Until(string label, Func<bool> done, Action<float> step = null)
+            {
+                double end = watch.Elapsed.TotalSeconds + 50;
+                while (!done())
+                {
+                    double now = watch.Elapsed.TotalSeconds;
+                    if (now > end) Assert.Fail($"{label} 초과 {host.State}/{blue.State}/{rose.State}");
+                    float delta = (float)(now - last);
+                    last = now;
+                    foreach (var room in sessions) room.Poll(delta);
+                    step?.Invoke(delta);
+                    yield return null;
+                }
+            }
+
+            IEnumerator Login(int index)
+            {
+                var room = sessions[index];
+                bool create = index == 0;
+                var login = room.ConnectOnlineAsync(create, "Rail" + index, index, async (token, report) =>
+                {
+                    var link = await RelayRoomTransport.OpenAsync(create, create ? null : host.JoinCode,
+                        token, report, create ? null : "wptt-rail-" + index);
+                    return (link, link.JoinCode);
+                });
+                yield return Until("인증", () => login.IsCompleted);
+                Assert.That(room.IsOnline, Is.True, room.Message);
+                yield return Until("입장", () => room.State == RoomState.Lobby && host.Count == index + 1);
+            }
+
+            yield return Login(0);
+            yield return Login(1);
+            var map = KineticCourses.Create(1);
+            // 이전 활성 씬에 남은 지형과 겹치지 않게 타일, 장치와 출구를 같은 만큼 옮긴다.
+            for (int i = 0; i < map.Tiles.Count; i++)
+            {
+                var tile = map.Tiles[i];
+                tile.X += Offset;
+                map.Tiles[i] = tile;
+            }
+            for (int i = 0; i < map.Devices.Count; i++)
+            {
+                var device = map.Devices[i];
+                device.Position.X += Offset;
+                if (device.Kind == DeviceKind.TeleportPortal) device.Exit.X += Offset;
+                map.Devices[i] = device;
+            }
+            Assert.That(host.SelectCourse(map, out var reason), Is.True, reason);
+            yield return Login(2);
+            yield return Until("늦은 참가", () => blue.Count == 3 && rose.Count == 3 &&
+                blue.RaceId == host.RaceId && rose.RaceId == host.RaceId);
+            foreach (var room in sessions)
+                CollectionAssert.AreEqual(CourseCodec.Encode(map), CourseCodec.Encode(room.Layout));
+            blue.ToggleReady();
+            rose.ToggleReady();
+            yield return Until("준비", () => host.CanStart);
+            host.StartMatch();
+            yield return Until("설치", () => blue.State == RoomState.Building && rose.State == RoomState.Building &&
+                blue.Players[blue.LocalSlot].Cards.Length == DeviceSpec.Count &&
+                rose.Players[rose.LocalSlot].Cards.Length == DeviceSpec.Count);
+            blue.Place(DeviceKind.IceFloor, Offset - 2, 4, 0, 0, 0);
+            rose.Place(DeviceKind.IceFloor, Offset + 4, 4, 0, 0, 0);
+            int total = map.Devices.Count + 2;
+            yield return Until("동시 승인", () => host.Devices.Count == total && blue.Devices.Count == total &&
+                rose.Devices.Count == total && !blue.BuildPending && !rose.BuildPending);
+            foreach (var room in sessions)
+            {
+                CollectionAssert.AreEqual(host.Devices, room.Devices);
+                room.SkipBuild();
+            }
+            yield return Until("열차 출발", () => host.State == RoomState.Racing &&
+                blue.State == RoomState.Racing && rose.State == RoomState.Racing);
+
+            stage = new GameObject("RelaySkyrail");
+            var course = Spawn<RaceCourse>("Environment/SkyFactory");
+            terrain = new CourseTerrain(course);
+            terrain.Apply(host.Layout);
+            using var server = new NetworkRace(host, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            using var a = new NetworkRace(blue, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            using var b = new NetworkRace(rose, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            foreach (var room in sessions)
+                server.Runner(room.LocalSlot).Respawn(new Vector3(Offset + 2 * (room.LocalSlot - 1), .04f, 17), Quaternion.identity);
+            Physics.SyncTransforms();
+            const int endTick = KineticMotion.TrainPeriod / 2;
+            float elapsed = 0;
+            int tick = 0;
+            void Frame(float delta)
+            {
+                Assert.That(host.Count, Is.EqualTo(3));
+                a.Synchronize();
+                b.Synchronize();
+                elapsed += Mathf.Min(delta, .2f);
+                while (elapsed >= NetworkRace.Step && tick < endTick)
+                {
+                    a.Simulate(default, false);
+                    b.Simulate(default, false);
+                    server.Simulate(default, false);
+                    tick++;
+                    elapsed -= NetworkRace.Step;
+                }
+                a.Interpolate(delta);
+                b.Interpolate(delta);
+            }
+            yield return Until("열차 도착", () => tick == endTick &&
+                blue.SnapshotTick == endTick && rose.SnapshotTick == endTick, Frame);
+            foreach (var peer in new[] { blue, rose })
+            {
+                Assert.That(peer.Timing.Samples, Is.Positive);
+                Assert.That(peer.Players[peer.LocalSlot].Acknowledged, Is.GreaterThan(30));
+                for (int i = 0; i < 3; i++)
+                {
+                    var pose = peer.Players[i].Pose;
+                    Assert.That(pose.Grounded, Is.True);
+                    Assert.That(pose.Position.Z, Is.EqualTo(45).Within(.3f));
+                    Assert.That(pose.Position.Z, Is.EqualTo(server.Runner(i).transform.position.z).Within(.04f));
+                }
+            }
+            Debug.Log($"WPTT Relay 열차 | 3명 28m | 확인 {blue.Timing.Samples}/{rose.Timing.Samples}건 | 평균 {blue.Timing.AverageMs}/{rose.Timing.AverageMs}ms");
+            rose.Leave();
+            yield return Until("중도 퇴장", () => host.Count == 2 && blue.Count == 2);
+            Assert.That(host.State, Is.EqualTo(RoomState.Racing));
+            host.ReturnToLobby();
+            yield return Until("복귀", () => blue.State == RoomState.Lobby);
+        }
+
         private IEnumerator Play(bool lag)
         {
             // 지연 주행도 실제 DTLS 할당을 사용한다. 시뮬레이터는 두 드라이버의 송신 쪽에만 설정한다.

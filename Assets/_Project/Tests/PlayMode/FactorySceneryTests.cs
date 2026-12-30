@@ -25,7 +25,7 @@ namespace WhoPutThatThere.Tests
                 var docks = horizon.Find("Harbour");
                 var trim = launch.Find("DeckDetails");
                 var foundry = horizon.Find("SkyFoundry");
-                Assert.That(foundry.GetComponentsInChildren<MeshFilter>().Length, Is.EqualTo(12));
+                Assert.That(foundry.GetComponentsInChildren<MeshFilter>(true).Count(p => p.name != "DistrictSea"), Is.EqualTo(12));
                 Assert.That(foundry.GetComponentsInChildren<Collider>(true), Is.Empty);
                 Assert.That(trim.GetComponent<MeshFilter>().sharedMesh.bounds.min.y, Is.LessThan(-2));
                 Assert.That(docks.childCount, Is.EqualTo(6));
@@ -83,7 +83,7 @@ namespace WhoPutThatThere.Tests
                 Assert.That(district, Is.Not.Null);
                 Assert.That(horizon.gameObject.activeSelf, Is.False);
                 Assert.That(district.GetComponentsInChildren<Collider>(true), Is.Empty);
-                var parts = district.GetComponentsInChildren<MeshFilter>();
+                var parts = district.GetComponentsInChildren<MeshFilter>(true).Where(p => p.name != "DistrictSea").ToArray();
                 Assert.That(parts.Length, Is.EqualTo(24));
                 Assert.That(parts.All(p => p.sharedMesh.vertexCount > 0), Is.True);
                 Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(6));

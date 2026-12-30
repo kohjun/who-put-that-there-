@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     {
         private readonly Transform horizon, launch;
         private readonly FactoryDocks docks;
+        private readonly FactoryPanels panels;
         private readonly FactoryDaylight daylight;
         private readonly Shader enamel;
         private CourseTheme theme;
@@ -33,6 +34,7 @@ namespace WhoPutThatThere
             if (launch)
             {
                 docks = FactoryDocks.Create(launch, horizon);
+                panels = new FactoryPanels(course);
                 var surface = launch.Find("LaunchPlaza/Deck");
                 if (surface && surface.TryGetComponent<MeshRenderer>(out var renderer) && renderer.sharedMaterial)
                     enamel = renderer.sharedMaterial.shader;
@@ -69,7 +71,9 @@ namespace WhoPutThatThere
             skyline?.Tick(layout, time, !building);
             daylight?.Tick(building, theme);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
-            bool showFactory = showHorizon && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
+            bool baseCourse = original && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
+            panels?.Apply(baseCourse);
+            bool showFactory = showHorizon && baseCourse;
             docks?.Tick(time, showFactory);
             if (showFactory && enamel && horizon && skyPort == null)
                 skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky);
@@ -100,6 +104,7 @@ namespace WhoPutThatThere
         {
             Restore();
             docks?.Dispose();
+            panels?.Dispose();
             daylight?.Dispose();
         }
 
@@ -112,6 +117,7 @@ namespace WhoPutThatThere
             theme = CourseTheme.Sky;
             daylight?.Restore();
             docks?.Tick(0, false);
+            panels?.Apply(false);
             if (horizon) horizon.gameObject.SetActive(true);
             foreach (var (node, center) in clouds) if (node) node.localPosition = center;
             foreach (var (node, rest) in gears) if (node) node.localRotation = rest;

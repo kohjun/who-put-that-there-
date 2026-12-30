@@ -82,6 +82,36 @@ namespace WhoPutThatThere
             }
         }
 
+        // 약한 착지는 바닥을 스치는 작은 원, 강한 착지는 안쪽의 짧은 불꽃까지 두 겹으로 그린다.
+        public void Touchdown(Vector3 feet, float strength)
+        {
+            if (strength <= 0) return;
+            Ring(feet, VisualBudget.Economy ? 6 : 7 + Mathf.RoundToInt(9 * strength), 1.15f + strength * 1.85f);
+            if (VisualBudget.Economy || strength < .48f) return;
+            for (int i = 0; i < 8; i++)
+            {
+                var radial = Quaternion.Euler(0, 45 * i, 0) * Vector3.forward;
+                Emit(feet + radial * .24f + Vector3.up * .08f,
+                    radial * 2.9f + Vector3.up * (Sample(1.2f, 3.7f) * strength),
+                    new Vector3(.036f, .18f, .051f), .235f, 11);
+            }
+        }
+
+        public void Impact(Vector3 center, Vector3 push)
+        {
+            float power = Mathf.Clamp01(push.magnitude / 15);
+            var dir = push.normalized;
+            Ring(center - dir * .21f, VisualBudget.Economy ? 8 : 14, 2.2f + power * 1.84f);
+            if (VisualBudget.Economy) return;
+            // 파편은 충격을 받은 쪽으로 짧게 뻗고 본체와 갈라져 충돌 방향을 드러낸다.
+            for (int i = 0; i < 8; i++)
+            {
+                var spread = new Vector3(Sample(-1.6f, 1.6f), Sample(.4f, 3.1f), Sample(-1.6f, 1.6f));
+                Emit(center - dir * .27f, spread - dir * Sample(2.1f, 4.6f) * power,
+                    new Vector3(.065f, .08f, .13f), Sample(.14f, .3f), 10);
+            }
+        }
+
         public void Trail(Vector3 feet, Vector3 back, bool diving)
         {
             Vector3 offset = Vector3.up * (diving ? .84f : .12f) + Vector3.Cross(back, Vector3.up) * Sample(-.32f, .32f);

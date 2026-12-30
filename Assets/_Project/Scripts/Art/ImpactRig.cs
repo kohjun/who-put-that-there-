@@ -77,6 +77,20 @@ namespace WhoPutThatThere
             }
         }
 
+        // 기절 중 부딪힌 경우도 기존 회전 방향을 보존해 팔꿈치와 다리가 한 번 더 튕긴다.
+        public void Touchdown(float force)
+        {
+            if (!Active) return;
+            for (int i = 0; i < bodies.Length; ++i)
+            {
+                var body = bodies[i];
+                float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
+                var impulse = new Vector3(i == 0 ? 3 : i < 3 ? -6 : 5, 0, side * 4);
+                body.angularVelocity = Vector3.ClampMagnitude(body.angularVelocity * .58f + force * impulse,
+                    body.maxAngularVelocity);
+            }
+        }
+
         public void Blend(float amount)
         {
             for (int i = 0; i < bones.Length; ++i)

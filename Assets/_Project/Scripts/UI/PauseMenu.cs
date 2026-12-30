@@ -26,8 +26,10 @@ namespace WhoPutThatThere
         private bool title, frozeTime;
         private float savedTimeScale, savedUntil;
         private (float master, float music, float effects) savedMix;
-        private string sensitivity, volume, music, effects, resolution, pauseStatus;
+        private string reaction, sensitivity, volume, music, effects, resolution, pauseStatus;
         private int pauseSeconds;
+        private readonly VisualBudget budget = new VisualBudget();
+        private FrameMeter meter;
 
         public bool IsOpen => page != Page.Closed;
 
@@ -40,6 +42,7 @@ namespace WhoPutThatThere
             hud = practice.GetComponent<TrialHud>();
             UiLanguage.Load();
             preferences.Load(view, !joiningLocalPair);
+            budget.Apply(GamePreferences.SavedEconomy);
 #if UNITY_STANDALONE && !UNITY_EDITOR
             if (!joiningLocalPair) OpenMenu(true);
 #endif
@@ -47,6 +50,8 @@ namespace WhoPutThatThere
 
         private void Update()
         {
+            if (Input.GetKeyDown(KeyCode.F9)) meter = meter == null ? new FrameMeter() : null;
+            if (Application.isFocused && !IsOpen) meter?.Record(Time.unscaledDeltaTime);
             if (!input || !input.isActiveAndEnabled || !Application.isFocused) return;
             if (IsOpen && frozeTime && Input.GetKeyDown(KeyCode.F2))
             {
@@ -136,16 +141,17 @@ namespace WhoPutThatThere
         }
 
         private void OnDisable() => Close();
+        private void OnDestroy() => budget.Dispose();
 
         private void OnGUI()
         {
-            if (!IsOpen) return;
+            if (!IsOpen) { meter?.Draw(); return; }
             focus.Begin((int)page + (outfit != null ? 10 : 0));
             float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
             float w = Screen.width / scale, h = Screen.height / scale;
-            float height = page == Page.Settings ? 676 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
+            float height = page == Page.Settings ? 702 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
             float width = title && page == Page.Home ? 1024 : 680;
             if (outfit != null)
             {
@@ -301,16 +307,19 @@ namespace WhoPutThatThere
             if (Button(344, 31, 284, UiLanguage.English ? "Language    English" : "언어    한국어", Well, true, 44))
                 UiLanguage.English = !UiLanguage.English;
             int mouse = Stepper(86, Copy.Sensitivity, sensitivity, true);
-            int sound = Stepper(152, Copy.Volume, volume, true);
-            int song = Stepper(218, Copy.Music, music, true);
-            int fx = Stepper(284, Copy.Effects, effects, true);
-            preferences.InvertY = Toggle(350, Copy.InvertY, preferences.InvertY, true);
+            int sound = Stepper(143, Copy.Volume, volume, true);
+            int song = Stepper(200, Copy.Music, music, true);
+            int fx = Stepper(257, Copy.Effects, effects, true);
+            preferences.InvertY = Toggle(314, Copy.InvertY, preferences.InvertY, true);
             bool canResize = !Application.isEditor;
-            int size = Stepper(416, Copy.Resolution, resolution, canResize && preferences.Sizes.Count > 1);
-            preferences.Fullscreen = Toggle(482, Copy.Fullscreen, preferences.Fullscreen, canResize);
-            if (mouse != 0 || sound != 0 || song != 0 || fx != 0 || size != 0)
+            int size = Stepper(371, Copy.Resolution, resolution, canResize && preferences.Sizes.Count > 1);
+            preferences.Fullscreen = Toggle(428, Copy.Fullscreen, preferences.Fullscreen, canResize);
+            preferences.Economy = Toggle(485, Copy.Economy, preferences.Economy, true);
+            int kick = Stepper(542, Copy.Reaction, reaction, true);
+            if (kick != 0 || mouse != 0 || sound != 0 || song != 0 || fx != 0 || size != 0)
             {
                 preferences.Sensitivity = Mathf.Clamp(preferences.Sensitivity + mouse * .1f, .1f, 8);
+                preferences.Reaction = Adjust(preferences.Reaction, kick * 2);
                 preferences.Volume = Adjust(preferences.Volume, sound);
                 preferences.Music = Adjust(preferences.Music, song);
                 preferences.Effects = Adjust(preferences.Effects, fx);
@@ -319,13 +328,15 @@ namespace WhoPutThatThere
                 preferences.Size = (preferences.Size + size + count) % count;
                 UpdateValues();
             }
-            if (!canResize) Text(0, 543, 680, 32, Copy.Editor, 17, Muted);
-            bool cancel = Button(48, 579, 284, Copy.Cancel, Well);
-            bool apply = Button(348, 579, 284, Copy.Apply, Mint);
+            if (!canResize) Text(0, 596, 680, 32, Copy.Editor, 17, Muted);
+            bool cancel = Button(48, 630, 284, Copy.Cancel, Well);
+            bool apply = Button(348, 630, 284, Copy.Apply, Mint);
             if (apply)
             {
                 UiLanguage.Save();
                 preferences.Save(cameraRig);
+                budget.Apply(preferences.Economy);
+                if (meter != null) meter = new FrameMeter();
                 savedUntil = Time.unscaledTime + 2f;
             }
             else if (cancel) RestoreMix();
@@ -347,6 +358,7 @@ namespace WhoPutThatThere
         private void UpdateValues()
         {
             sensitivity = preferences.Sensitivity.ToString("0.0");
+            reaction = Mathf.RoundToInt(preferences.Reaction * 100) + "%";
             volume = Mathf.RoundToInt(preferences.Volume * 100) + "%";
             music = Mathf.RoundToInt(preferences.Music * 100) + "%";
             effects = Mathf.RoundToInt(preferences.Effects * 100) + "%";

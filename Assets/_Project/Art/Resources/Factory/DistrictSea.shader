@@ -1,0 +1,116 @@
+Shader "WhoPutThatThere/DistrictSea"
+{
+    Properties
+    {
+        _Field ("Flow field", 2D) = "gray" {}
+        _Key ("Sun direction", Vector) = (0.48,0.8,-0.36,0)
+        _Deep ("Depth", Color) = (0.08,0.4,0.8,1)
+        _Crest ("Crest", Color) = (0.2,0.9,0.9,1)
+        _Bank ("Highlight", Color) = (0.8,1,1,1)
+        _Style ("Cloud, water, lava", Float) = 0
+        _Economy ("Economy", Float) = 0
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "Queue"="Geometry+30" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Name "DistrictCurrent"
+            Tags { "LightMode"="UniversalForwardOnly" }
+            Cull Back ZWrite On ZTest LEqual
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma target 3.5
+            #pragma multi_compile_fog
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _Deep, _Crest, _Bank, _Key, _Field_ST;
+                float _Style, _Economy;
+            CBUFFER_END
+            TEXTURE2D(_Field);
+            SAMPLER(sampler_Field);
+
+            struct Varyings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 world : TEXCOORD0;
+                half fog : TEXCOORD1;
+            };
+
+            Varyings Vert(float3 positionOS : POSITION)
+            {
+                Varyings o;
+                float3 world = TransformObjectToWorld(positionOS);
+                float t = _Time.y;
+                if (_Economy < .5)
+                {
+                    float wave = sin(dot(world.xz, float2(.09, .14)) + t * .57) +
+                        .63 * sin(dot(world.xz, float2(-.17, .05)) + t * .84);
+                    world.y += wave * (_Style < .5 ? .93 : .28);
+                }
+                o.world = world;
+                o.positionCS = TransformWorldToHClip(world);
+                o.fog = ComputeFogFactor(o.positionCS.z);
+                return o;
+            }
+
+            half4 Frag(Varyings input) : SV_Target
+            {
+                float t = _Time.y;
+                float2 p = input.world.xz / (_Style < .5 ? 96 : (_Style < 1.5 ? 31 : 53));
+                float2 drift = float2(.0061, -.0047) * t;
+                // 주기로 저장한 높이장의 수직 기울기를 따라 흐르는 좌표. 저사양은 한 번만 읽는다.
+                half4 swell = SAMPLE_TEXTURE2D(_Field, sampler_Field, p + drift);
+                half4 ripple = swell;
+                UNITY_BRANCH if (_Economy < .5)
+                {
+                    float2 curl = float2(.5 - swell.g, swell.r - .5);
+                    ripple = SAMPLE_TEXTURE2D(_Field, sampler_Field, float2(p.y, -p.x) * 1.39 - drift * 1.27 + .057 * curl);
+                }
+                half density = .56h * swell.b + .44h * ripple.b;
+                half3 color;
+
+                UNITY_BRANCH if (_Style < .5)
+                {
+                    // 아래 구름층의 그림자와 은색 가장자리. 눈부신 흰 바닥은 피한다.
+                    half billow = smoothstep(.25h, .6h, density);
+                    half light = smoothstep(.48h, .74h, density + .09h * (swell.g - swell.r));
+                    color = lerp(lerp(_Deep.rgb, _Crest.rgb, billow), _Bank.rgb, .86h * light);
+                }
+                else if (_Style < 1.5)
+                {
+                    half2 slope = (swell.rg - .5h) * .54h + (ripple.gr - .5h) * .31h;
+                    half3 normal = normalize(half3(slope.x, 1, slope.y));
+                    float3 eye = normalize(GetCameraPositionWS() - input.world);
+                    float3 ray = reflect(-eye, normal);
+                    // 법선에 비친 하늘색과 같은 방향의 광원. 반사 전용 카메라와 화면 복사는 쓰지 않는다.
+                    half grazing = 1 - saturate(dot(eye, normal));
+                    half fresnel = grazing * grazing * grazing;
+                    half3 sky = lerp(_Bank.rgb, half3(.11h, .43h, .88h), saturate(ray.y));
+                    half3 water = lerp(_Deep.rgb, _Crest.rgb, smoothstep(.21h, .71h, density));
+                    color = lerp(water, sky, .13h + .68h * fresnel);
+                    half foamCut = .031h + .16h * smoothstep(.48h, .68h, swell.b);
+                    half aa = clamp(fwidth(ripple.a), .008h, .054h);
+                    half foam = 1 - smoothstep(foamCut - aa, foamCut + aa, ripple.a);
+                    color = lerp(color, _Bank.rgb, (.14h + .54h * smoothstep(.4h, .75h, density)) * foam);
+                    half glint = saturate(dot(ray, _Key.xyz));
+                    color += _Bank.rgb * (.66h * smoothstep(.982h, 1.h, glint));
+                }
+                else
+                {
+                    half seam = ripple.a - (.17h * density + .033h * (swell.g - .5h));
+                    half aa = clamp(fwidth(seam), .009h, .052h);
+                    half crust = smoothstep(-aa, .18h + aa, seam);
+                    half heat = 1 - smoothstep(-.045h - aa, .044h + aa, seam);
+                    half3 rock = lerp(_Deep.rgb * .58h, _Deep.rgb, smoothstep(.25h, .64h, swell.b));
+                    half3 magma = lerp(_Crest.rgb, _Bank.rgb, heat * (.49h + .49h * density));
+                    color = lerp(magma, rock, crust);
+                }
+                return half4(MixFog(saturate(color), input.fog), 1);
+            }
+            ENDHLSL
+        }
+    }
+}

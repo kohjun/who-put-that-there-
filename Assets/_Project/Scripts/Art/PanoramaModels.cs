@@ -51,6 +51,33 @@ namespace WhoPutThatThere
         internal static Mesh Basin(CourseTheme theme)
         {
             var m = new ToyMould();
+            if (theme == CourseTheme.Bubble || theme == CourseTheme.Scrap)
+            {
+                // 수면·용광로 위로 4~5미터만 내민다. 낙하 판정이나 회귀 발판 앞을 가리지 않는다.
+                bool reef = theme == CourseTheme.Bubble;
+                for (int i = 0; i < 7; ++i)
+                {
+                    var p = new Vector3(i * 17 - 51, 16, i * 11 % 39 - 20);
+                    if (reef)
+                    {
+                        m.Oval(2, p, new Vector3(6, 2.5f, 4));
+                        for (int j = -1; j <= 1; ++j)
+                        {
+                            var stalk = p + new Vector3(j * 2.2f, 2.5f, -1);
+                            m.Spar(7, stalk - Vector3.up * 2, stalk + new Vector3(j, 1, 0), .65f);
+                            m.Oval(j == 0 ? 5 : 7, stalk + new Vector3(j, 1, 0), new Vector3(.95f, 1.43f, 1), 8, 4);
+                        }
+                    }
+                    else
+                    {
+                        m.Ring(0, p, 4.8f, 0, 4.1f, default, 7);
+                        m.Ring(2, p + Vector3.up * 2, 4.3f, 0, 1.2f, default, 7);
+                        m.Ring(0, p + Vector3.up * 3.4f, 2.1f, 1.56f, 3.5f, default, 8);
+                        m.Ring(4, p + Vector3.up * 4.68f, 2.22f, 1.43f, .48f, default, 8);
+                    }
+                }
+                return m.Finish("LowerCloudPort");
+            }
             bool dusk = theme == CourseTheme.Midnight || theme == CourseTheme.Clockwork;
             for (int i = 0; i < 15; i++)
             {

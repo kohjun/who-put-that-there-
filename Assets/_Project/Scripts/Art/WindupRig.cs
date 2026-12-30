@@ -189,7 +189,7 @@ namespace WhoPutThatThere
 
         // 지지하는 발은 경사에 맞추고, 앞으로 넘어오는 발은 무릎부터 접는다.
         internal void Animate(in RunnerMotion motion, float pace, float phase, float swing, float kick,
-            float impulse, float twist, float blend, in RobotAct pose)
+            float impulse, float twist, float blend, in RobotAct pose, float prepare)
         {
             float bend = Mathf.Max(motion.Landing, motion.GetUp);
             float load = Mathf.Max(motion.HardLanding, motion.Recovery);
@@ -223,6 +223,9 @@ namespace WhoPutThatThere
                     knee = 17 + motion.Launch * 37 + Mathf.Max(0, side * kick) * .65f;
                     elbow = 13 + 31 * motion.Launch;
                     boot = -knee * .24f + 20 * motion.Launch;
+                    knee = Mathf.Lerp(knee, 34f, prepare);
+                    elbow = Mathf.Lerp(elbow, 47f, prepare);
+                    boot = Mathf.Lerp(boot, -18f, prepare);
                 }
                 Turn(joints[7 + i], -Mathf.Clamp(elbow + lag + pose.Curl, 0, 82), 0, blend);
                 Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag) + (i == 1 ? pose.Wrist : 0), blend);

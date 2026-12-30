@@ -30,14 +30,22 @@ def mix(folder, lock, hit, finish):
               (163, "Spring", .28), (203, "JumpPad", .32), (243, "SpeedPad", .3),
               (283, "Turntable", .25), (303, "Fall", .25), (323, "Start", .4),
               (344, "Rotate", .34), (355, "Jump", .55), (380, "Step", .57),
-              (420, "Turntable", .4), (488, "Jump", .45), (522, "MovingPlatform", .42),
-              (534, "Jump", .57), (558, "Step2", .57), (614, "Cannon", .20),
-              (704, "Whoosh", .39), (740, "Jump", .53), (765, "Step", .5),
-              (812, "BlinkPlatform", .42), (847, "FakeFloor", .72), (862, "Fall", .42)]
+              (375, "Transit/GearLatch", .36), (495, "Transit/GearLatch", .4), (488, "Jump", .45),
+              (537, "Transit/SteamBrake", .36), (534, "Jump", .57), (558, "Step2", .57),
+              (687, "Transit/SteamBrake", .41), (704, "Whoosh", .39), (740, "Jump", .53),
+              (765, "Transit/HeavyTouchdown", .42), (812, "Transit/TowerStrain", .6),
+              (846, "Transit/FacadeBreak", .74), (862, "Fall", .42)]
+    # 첫 열차 중심 좌표가 차륜 소리 경계를 지나는 프레임을 실제 주기에서 찾는다.
+    from math import cos, tau
+    def rail(tick):
+        return round(-4 * cos(tau * tick / 300))
+    for tick in range(303, 447):
+        if rail(tick) != rail(tick - 1):
+            events.append((523 + tick - 268, "Transit/RailJoint", .28))
     args = ["ffmpeg", "-y", "-loglevel", "error", "-i", str(folder / "FactoryReel.mp4")]
     graph = []
     for i, (frame, track, gain) in enumerate(events, 1):
-        file = ("Tours/" + track + ".ogg") if i == 1 else ("SFX/" + track + ".wav")
+        file = ("Tours/" + track + ".ogg") if i == 1 else (("" if "/" in track else "SFX/") + track + ".wav")
         args.extend(["-i", str(AUDIO / file)])
         graph.append(f"[{i}:a]aformat=sample_rates=48000:channel_layouts=stereo,"
                      f"volume={gain},adelay={round(frame*1000/24)}:all=1[a{i}]")
@@ -47,7 +55,7 @@ def mix(folder, lock, hit, finish):
                    "alimiter=limit=0.82:level=0:latency=1[out]")
     subprocess.run([*args, "-filter_complex", ";".join(graph), "-map", "0:v:0", "-map", "[out]",
                     "-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart",
-                    str(folder / "WhoPutThatThere030.mp4")], check=True)
+                    str(folder / "WhoPutThatThere031.mp4")], check=True)
 
 
 if __name__ == "__main__":

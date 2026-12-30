@@ -266,6 +266,23 @@ namespace WhoPutThatThere
             m.Oval(White, new Vector3(-.53f, -.25f, .45f), Vector3.one * .63f);
         }
 
+        internal static void Dust(ToyMould m)
+        {
+            m.Oval(Milk, Vector3.zero, new Vector3(.93f, .79f, .64f));
+            m.Oval(White, new Vector3(-.89f, -.06f, -.06f), new Vector3(.74f, .51f, .61f));
+            m.Oval(Milk, new Vector3(.82f, -.16f, .08f), new Vector3(.81f, .52f, .69f));
+            m.Oval(White, new Vector3(.47f, .32f, .22f), new Vector3(.48f, .53f, .36f));
+        }
+
+        internal static void Shard(ToyMould m)
+        {
+            // 외벽 도장, 창유리와 황동 테두리가 함께 튄다. 컬러와 재질은 모체와 공유한다.
+            m.Box(Violet, Vector3.zero, new Vector3(.68f, .28f, .53f), rounded: true);
+            m.Box(Glass, new Vector3(0, .15f, 0), new Vector3(.59f, .1f, .45f));
+            m.Box(Gold, new Vector3(.42f, -.21f, .51f), new Vector3(.11f, .12f, .42f), new Vector3(17, 21, 49));
+            m.Box(Lilac, new Vector3(-.4f, .28f, -.46f), new Vector3(.2f, .18f, .22f), new Vector3(4, 64, 13));
+        }
+
         internal static void Skyscraper(ToyMould m)
         {
             // 아르데코 양식의 네 귀퉁이와 내부 철골은 남고 유리 베이만 층째로 떨어져 나간다.

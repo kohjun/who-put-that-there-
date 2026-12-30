@@ -88,7 +88,9 @@ namespace WhoPutThatThere
         private RobotGesture gesture;
         private float gestureStart;
         private Hinge ornament;
-        private float previousLanding;
+        private Hinge headPitch;
+        [Tooltip("착지할 바닥을 미리 확인하고 무릎을 접는 시간(초)")]
+        [SerializeField, Range(0, .22f)] private float braceAhead = .15f;
 
         internal void Perform(RobotGesture value, float age = 0)
         {
@@ -221,7 +223,8 @@ namespace WhoPutThatThere
             {
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
-                footOffset = keyAngle = previousLanding = 0;
+                headPitch = default;
+                footOffset = keyAngle = 0;
                 ornament = default;
                 if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
                     gesture = RobotGesture.Idle;
@@ -239,8 +242,8 @@ namespace WhoPutThatThere
             float swing = Mathf.Sin(phase) * pace;
             float turn = motion.Turn;
             float landing = motion.Landing;
-            if (landing > 0 && previousLanding <= 0) ornament.Hit(55 + 82 * motion.HardLanding);
-            previousLanding = landing;
+            if (motion.ContactForce > 0) Cushion(motion.ContactForce);
+            float prepare = AnticipateLanding(pose);
             float recovery = motion.Recovery;
             keyAngle = Mathf.Repeat(keyAngle + speed * dt * keyDegreesPerMetre, 360f);
             float windup = winding.Step(dt, 205, 48) + motion.Launch * 36f - landing * 23f + motion.GetUp * 24f;
@@ -304,6 +307,14 @@ namespace WhoPutThatThere
                 float wind = Mathf.Clamp01((motion.FallSpeed - 10f) / 17f) * fallFlail;
                 armSwing = Mathf.Sin(time * 16f + breathPhase) * wind;
                 kick += Mathf.Cos(time * 14f + breathPhase) * wind * .65f;
+                // 착지 직전에는 허공을 젓던 장갑을 앞으로 모으고 발끝을 바닥과 나란히 한다.
+                armSwing *= 1 - prepare;
+                arm -= prepare * 29;
+                spread = Mathf.Lerp(spread, 42, prepare);
+                kick = Mathf.Lerp(kick, 5, prepare);
+                hip -= prepare * 16;
+                pitch += prepare * 9;
+                squash += prepare * .032f;
             }
             else
             {
@@ -340,7 +351,7 @@ namespace WhoPutThatThere
             armSwing += arms.Step(dt, 290, 52);
             kick += knees.Step(dt, 245, 38);
             Pose(transform, pitch, roll, blend, twist);
-            Pose(head, -pitch * .43f + breath * 2f + act.Nodding, -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
+            Pose(head, -pitch * .43f + breath * 2f + act.Nodding + headPitch.Step(dt, 330, 17), -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
                 blend, turn * 12f - twist + act.Look);
             Pose(leftArm, arm + armSwing, -spread - act.Left, blend);
             Pose(rightArm, arm - armSwing, spread + act.Right, blend);
@@ -356,9 +367,9 @@ namespace WhoPutThatThere
             }
             if (rig)
                 rig.Animate(motion, pace, phase, swing, kick,
-                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act);
+                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
             float open = Blink(time + breathPhase) * (1 - act.Face);
-            float brace = Mathf.Max(landing, motion.GetUp);
+            float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
             eyes.localScale = new Vector3(1, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f), 1);
 
             float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
@@ -396,6 +407,33 @@ namespace WhoPutThatThere
             return height.w - .5f * ((Vector3)height).magnitude;
         }
 
+        private float AnticipateLanding(in RunnerPose pose)
+        {
+            if (braceAhead <= 0 || motion.Grounded || motion.Hanging || motion.Stunned || motion.Diving ||
+                motion.FallSpeed < 3 || VisualBudget.Economy) return 0;
+            // 현재 발밑이 아니라 짧은 시간 뒤의 수평 위치에서 상판을 찾는다. 절벽에서는 팔다리를 계속 젓는다.
+            var forward = PlayerMotor.ToUnity(pose.Velocity);
+            forward.y = 0;
+            float look = motion.FallSpeed * braceAhead;
+            float offset = .07f;
+            var start = PlayerMotor.ToUnity(pose.Position) + forward * braceAhead + Vector3.up * offset;
+            if (!Physics.Raycast(start, Vector3.down, out var hit, look + offset, motor.GroundMask,
+                QueryTriggerInteraction.Ignore) || hit.normal.y < .65f) return 0;
+            return Mathf.SmoothStep(1, 0, (hit.distance - offset) / look);
+        }
+
+        private void Cushion(float force)
+        {
+            float load = Mathf.Sqrt(force) * springResponse;
+            // 발목을 통해 올라온 하중이 머리·손목·태엽으로 전달된다. 같은 지면 포즈에서는 한 번만 발생한다.
+            headPitch.Hit(172 * load);
+            wristPitch.Hit(-201 * load);
+            ornament.Hit(142 * load);
+            winding.Hit(-196 * load);
+            mastPitch.Hit(142 * load);
+            if (RagdollActive) impact.Touchdown(load);
+        }
+
         private void Strike()
         {
             Vector3 hit = Vector3.ClampMagnitude(PlayerMotor.ToUnity(motion.Impact), 16f) * impactResponse;
@@ -409,6 +447,7 @@ namespace WhoPutThatThere
             torso.Hit(58f * hit.x);
             recoil.Hit(-56f * hit.z - 15f * hit.y);
             neck.Hit(-45f * hit.x);
+            headPitch.Hit(27 * hit.z + 11 * hit.y);
             arms.Hit(97f * hit.x);
             knees.Hit(-72f * hit.x);
             winding.Hit(55f * hit.x - 39f * hit.z + 28f * hit.y);

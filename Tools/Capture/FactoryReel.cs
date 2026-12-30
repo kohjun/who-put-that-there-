@@ -404,9 +404,33 @@ namespace WhoPutThatThere.Tests
                         View(spawn + new Vector3(10, 10, 12), spawn + new Vector3(0, 1, 37), 63);
                     still.Save(lens, id + "Run");
                     info.WriteLine(id + "Run\tTour\t" + detail);
+                    RoutePortrait(index - 1, id, detail);
                     info.Flush();
                 }
             }
+        }
+
+        // 주행 카메라를 바꾸지 않고 추가 경로를 근경에서 한 장씩 기록한다.
+        private void RoutePortrait(int index, string id, string detail)
+        {
+            var (from, focus) = index switch
+            {
+                0 => (new Vector3(10, 12, -4), new Vector3(30, 4, 10)),
+                1 => (new Vector3(2, 39, 56), new Vector3(15, 30, 40)),
+                2 => (new Vector3(26, 19, 3), new Vector3(14, 9, 32)),
+                3 => (new Vector3(16, 9, 21), new Vector3(21, 1, 39)),
+                4 => (new Vector3(50, 18, 50), new Vector3(40, 6, 79)),
+                5 => (new Vector3(48, 34, 29), new Vector3(28, 17, 51)),
+                6 => (new Vector3(-15, 51, 69), new Vector3(-27, 40, 52)),
+                7 => (new Vector3(28, 75, 66), new Vector3(9, 52, 88)),
+                8 => (new Vector3(-45, 21, 36), new Vector3(-33, 8, 68)),
+                9 => (new Vector3(6, 16, 32), new Vector3(24, 0, 59)),
+                10 => (new Vector3(33, 19, 114), new Vector3(30, 0, 90)),
+                _ => (new Vector3(72, 24, 45), new Vector3(46, 6, 69))
+            };
+            View(from, focus, 59);
+            still.Save(lens, id + "Route");
+            info.WriteLine(id + "Route\tTour\t" + detail);
         }
 
         // 실제 모터 입력과 동적 지형만 사용한다. 마지막 컷은 경고를 무시하고 옥상에 남는 경우다.
@@ -483,10 +507,68 @@ namespace WhoPutThatThere.Tests
                     }
                     yield return null;
                     string stillName = i == 32 ? id + "Board" : i == 88 ? id :
-                        i == 118 ? id + "Ride" : i == 162 ? id + "Action" : null;
+                        i == 118 ? id + "Ride" : i == (index == 2 ? 158 : 162) ? id + "Action" : null;
                     Record("Tour", stillName, detail);
                 }
                 signals.Clear();
+                RoutePortrait(9 + index, id, detail);
+                yield return CompareRendering(index, lab.Layout, terrain, local.DeviceTick);
+            }
+        }
+
+        // 같은 위치에서 동일한 장면을 720p로 두 번 측정한다. JPEG 인코딩과 UI는 측정에서 제외한다.
+        // 매 회 GPU 결과를 한 픽셀 읽어 제출만 끝난 비동기 시간이 기록되지 않게 한다.
+        private IEnumerator CompareRendering(int index, CourseLayout map, CourseTerrain terrain, int tick)
+        {
+            if (index == 0) View(new Vector3(22, 16, -3), new Vector3(7, 0, 23), 60);
+            else if (index == 1) View(new Vector3(19, 9, 60), new Vector3(1, -1, 42), 58);
+            else View(new Vector3(20, 12, -6), new Vector3(0, -4, 33), 60);
+            var target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var old = lens.targetTexture;
+            var times = new double[20];
+            var name = SystemInfo.graphicsDeviceName.ToLowerInvariant();
+            bool software = name.Contains("llvmpipe") || name.Contains("swiftshader") || name.Contains("software");
+            using var budget = new VisualBudget();
+            try
+            {
+                lens.targetTexture = target;
+                for (int pass = 0; pass < 2; pass++)
+                {
+                    bool reduced = (index + pass) % 2 != 0;
+                    budget.Apply(reduced);
+                    terrain.PresentSurfaces(tick, 1f);
+                    sky.Tick(frame * Step, false, map);
+                    yield return null;
+                    for (int k = -5; k < times.Length; k++)
+                    {
+                        var active = RenderTexture.active;
+                        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                        try
+                        {
+                            lens.Render();
+                            RenderTexture.active = target;
+                            pixel.ReadPixels(new Rect(640, 360, 1, 1), 0, 0, false);
+                        }
+                        finally { RenderTexture.active = active; }
+                        if (k >= 0) times[k] = (System.Diagnostics.Stopwatch.GetTimestamp() - start) *
+                            1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                        yield return null;
+                    }
+                    Array.Sort(times);
+                    string device = software ? "SW" : "GPU";
+                    string mode = reduced ? "Eco" : "Full";
+                    Debug.Log(FormattableString.Invariant($"WPTT Render | {device} {index} {mode} | 720p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms"));
+                    // 같은 모드의 고해상도 사진도 별도로 보관해 최적화 중 지형이 사라지지 않았는지 눈으로 확인한다.
+                    still.Save(lens, $"16_{(index == 0 ? "Rotor" : index == 1 ? "Train" : "Tower")}{mode}");
+                }
+            }
+            finally
+            {
+                lens.targetTexture = old;
+                target.Release();
+                Object.Destroy(target);
+                Object.Destroy(pixel);
             }
         }
 

@@ -8,6 +8,7 @@ Shader "WhoPutThatThere/FactorySky"
         _Horizon ("Horizon", Vector) = (0.86, 0.95, 1, 1)
         _Depth ("Depth", Vector) = (0.19, 0.43, 0.74, 1)
         _Night ("Night", Float) = 0
+        _Economy ("Economy", Float) = 0
     }
     SubShader
     {
@@ -22,7 +23,7 @@ Shader "WhoPutThatThere/FactorySky"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _SunDirection, _Zenith, _Middle, _Horizon, _Depth;
-                float _Night;
+                float _Night, _Economy;
             CBUFFER_END
 
             struct Varyings
@@ -59,6 +60,20 @@ Shader "WhoPutThatThere/FactorySky"
                 float edge = smoothstep(-.243,-.233,lobe) * bank;
                 sky = lerp(sky, _Horizon.rgb, .76 * edge);
 
+                // 멀리 보이는 높은 구름은 진행 방향 표식과 겹치지 않게 수평선 위로 흐른다.
+                UNITY_BRANCH if (_Economy < .5 && d.y > .04 && d.y < .73)
+                {
+                    float t = _Time.y * .035;
+                    float2 u = float2(d.x * 6 + d.z * 4, d.z * 8 - d.x * 5);
+                    float2 c = sin(u + float2(t, -t * .63));
+                    float3 fringe = sin(float3(1.91 * u.x + .4 * u.y + t, 2.5 * u.y - t, 4.1 * u.x + u.y));
+                    float crest = .18 + .075 * c.x + .12 * c.y + .048 * fringe.x + .025 * fringe.y + .013 * fringe.z;
+                    float cover = smoothstep(.06, .19, d.y) * (1 - smoothstep(crest, crest + .009, d.y));
+                    float silver = smoothstep(crest - .027, crest - .004, d.y);
+                    sky = lerp(sky, _Horizon.rgb, cover * (.24 + .19 * silver) * (1 - _Night * .63));
+                    float wisps = smoothstep(.38, .62, d.y + .08 * c.y + .031 * fringe.y) * (1 - smoothstep(.5,.68,d.y));
+                    sky = lerp(sky, _Middle.rgb, wisps * .37);
+                }
                 float s = saturate(dot(d, _SunDirection.xyz));
                 half3 glow = lerp(half3(1,.91,.64),half3(.52,.61,.91),_Night);
                 sky = lerp(sky, glow, .55 * smoothstep(.89,1.,s));

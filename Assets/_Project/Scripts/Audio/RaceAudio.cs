@@ -18,6 +18,7 @@ namespace WhoPutThatThere
         private LocalMultiplayer multiplayer;
         private SfxVoices voices;
         private SfxBank bank;
+        private readonly TransitSound transit = new TransitSound();
         private readonly DeviceSound devices = new DeviceSound();
         private readonly Runner[] runners = new Runner[RoomSession.Capacity];
         private RoomState phase;
@@ -90,6 +91,7 @@ namespace WhoPutThatThere
             Vector3? previousFeet = observer.Tracking && room.Players[focus]?.Falls > observer.Falls
                 ? PlayerMotor.ToUnity(observer.Previous.Position) : null;
             devices.Nearby(room, eye, previousFeet, bank, voices);
+            transit.Nearby(room.Layout, multiplayer.DeviceTick, eye, bank, voices);
             for (int i = 0; i < RoomSession.Capacity; ++i)
             {
                 var player = room.Players[i];
@@ -122,6 +124,7 @@ namespace WhoPutThatThere
             countdown = 0;
             System.Array.Clear(runners, 0, runners.Length);
             devices.Clear();
+            transit.Clear();
         }
 
         internal static SoundCue? Motion(in RunnerPose before, in RunnerPose pose, bool practice)
@@ -172,6 +175,13 @@ namespace WhoPutThatThere
                     var cue = Motion(r.Previous, pose, solo);
                     if (cue.HasValue)
                     {
+                        if (cue.Value == SoundCue.Land)
+                        {
+                            float force = RunnerMotion.Touchdown(r.Previous);
+                            if (force > .48f)
+                                voices.Play(bank.Cue(TransitCue.HeavyTouchdown), priority, level * force, at, .037f);
+                            level *= Mathf.Lerp(.56f, .95f, Mathf.Clamp01(force * 2));
+                        }
                         voices.Play(bank.Cue(cue.Value), priority, level, at, .055f);
                         r.Next = now + .075f;
                         r.Travel = 0;

@@ -20,7 +20,7 @@ namespace WhoPutThatThere
             PlayerPrefs.Save();
         }
 
-        internal float Sensitivity, Volume, Music, Effects;
+        internal float Sensitivity, Volume, Music, Effects, Reaction;
         internal static float EffectsGain { get; private set; } = 1f;
         internal static float MusicGain { get; private set; } = .65f;
 
@@ -44,18 +44,21 @@ namespace WhoPutThatThere
             EffectsGain = Effects;
             MusicGain = Music;
         }
-        internal bool InvertY, Fullscreen;
+        internal bool InvertY, Fullscreen, Economy;
+        internal static bool SavedEconomy => PlayerPrefs.GetInt(Prefix + "Economy", 0) == 1;
         internal readonly List<Vector2Int> Sizes = new List<Vector2Int>();
         internal int Size;
 
         internal void ReadCurrent(RaceCamera camera)
         {
             Sensitivity = camera.Sensitivity;
+            Reaction = camera.Reaction;
             InvertY = camera.InvertY;
             Volume = AudioListener.volume;
             Music = MusicGain;
             Effects = EffectsGain;
             Fullscreen = Screen.fullScreen;
+            Economy = VisualBudget.Economy;
             Sizes.Clear();
             var current = new Vector2Int(Screen.width, Screen.height);
             Sizes.Add(current);
@@ -86,6 +89,7 @@ namespace WhoPutThatThere
             ReadCurrent(camera);
             Sensitivity = Mathf.Clamp(PlayerPrefs.GetFloat(Prefix + "Sensitivity"), .1f, 8f);
             InvertY = PlayerPrefs.GetInt(Prefix + "InvertY") == 1;
+            Reaction = Level("Reaction", camera.Reaction);
             var saved = new Vector2Int(PlayerPrefs.GetInt(Prefix + "Width"), PlayerPrefs.GetInt(Prefix + "Height"));
             int index = Sizes.IndexOf(saved);
             if (restoreScreen && index >= 0)
@@ -100,10 +104,12 @@ namespace WhoPutThatThere
         {
             Apply(camera);
             PlayerPrefs.SetFloat(Prefix + "Sensitivity", Sensitivity);
+            PlayerPrefs.SetFloat(Prefix + "Reaction", Reaction);
             PlayerPrefs.SetFloat(Prefix + "Volume", Volume);
             PlayerPrefs.SetFloat(Prefix + "Effects", Effects);
             PlayerPrefs.SetFloat(Prefix + "Music", Music);
             PlayerPrefs.SetInt(Prefix + "InvertY", InvertY ? 1 : 0);
+            PlayerPrefs.SetInt(Prefix + "Economy", Economy ? 1 : 0);
             if (!Application.isEditor)
             {
                 PlayerPrefs.SetInt(Prefix + "Width", Sizes[Size].x);
@@ -116,6 +122,7 @@ namespace WhoPutThatThere
         private void Apply(RaceCamera camera, bool restoreScreen = true)
         {
             camera.Sensitivity = Sensitivity;
+            camera.Reaction = Reaction;
             camera.InvertY = InvertY;
             ApplyMix();
             var selected = Sizes[Size];

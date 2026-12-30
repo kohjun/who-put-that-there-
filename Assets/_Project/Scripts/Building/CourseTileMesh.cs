@@ -55,8 +55,8 @@ namespace WhoPutThatThere
         {
             var kind = tile.Kind;
             float w = tile.Width, d = tile.Depth;
-            Block(Top, 0, 0, 0, w, d, .54f, .15f);
-            Block(Rim, 0, -.54f, 0, w - .08f, d - .08f, .24f, .19f);
+            Mould(Top, w, d, 0, .54f, .255f);
+            Mould(Rim, w - .08f, d - .08f, -.54f, .24f, .24f);
             Block(Ink, 0, -.78f, 0, w - .4f, d - .4f, .24f, .22f);
             if (kind == TileKind.Finish) Arch();
             else
@@ -84,8 +84,7 @@ namespace WhoPutThatThere
             mesh.SetVertices(points);
             mesh.subMeshCount = faces.Length;
             for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
-            mesh.RecalculateNormals();
-            mesh.RecalculateBounds();
+            Seal(mesh, Projection());
             return mesh;
         }
 

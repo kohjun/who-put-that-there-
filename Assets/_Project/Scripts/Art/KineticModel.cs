@@ -59,8 +59,8 @@ namespace WhoPutThatThere
         private readonly Enamel enamel;
         private readonly KineticKind kind;
         private readonly Transform root;
-        private readonly Transform gear, rods, caution, dial, hand;
-        private readonly Transform[] wheels, steam, roofs, walls;
+        private readonly Transform gear, coach, rods, caution, dial, hand;
+        private readonly Transform[] wheels, steam, jets, roofs, walls, dust, shards;
         private bool disposed, panelsStill;
 
         internal KineticModel(Transform parent, KineticKind kind)
@@ -77,7 +77,7 @@ namespace WhoPutThatThere
                     gear = Part("Flywheel", Flywheel);
                     break;
                 case KineticKind.Train:
-                    Part("Skyliner", Engine);
+                    coach = Part("Skyliner", Engine);
                     wheels = new Transform[4];
                     for (int i = 0; i < wheels.Length; ++i)
                     {
@@ -85,6 +85,8 @@ namespace WhoPutThatThere
                         wheels[i].localPosition = new Vector3(0, AxleY, (i - 1.5f) * AxleSpacing);
                     }
                     rods = Part("Crank", Crank);
+                    jets = new Transform[4];
+                    for (int i = 0; i < jets.Length; ++i) jets[i] = Part("BrakeJet", Steam, false);
                     steam = new Transform[8];
                     for (int i = 0; i < steam.Length; ++i) steam[i] = Part("Steam", Steam, false);
                     break;
@@ -94,6 +96,10 @@ namespace WhoPutThatThere
                     walls = new Transform[8];
                     for (int i = 0; i < roofs.Length; ++i) roofs[i] = Part("RoofQuarter", Quarter);
                     for (int i = 0; i < walls.Length; ++i) walls[i] = Part("BayWindows", Windows);
+                    dust = new Transform[4];
+                    shards = new Transform[8];
+                    for (int i = 0; i < dust.Length; ++i) dust[i] = Part("DustBillow", Dust, false);
+                    for (int i = 0; i < shards.Length; ++i) shards[i] = Part("Masonry", Shard, false);
                     dial = Part("CountdownDial", CountdownDial, false);
                     hand = Part("DialHand", DialHand, false);
                     caution = Part("Fracture", Fracture, false);
@@ -146,16 +152,81 @@ namespace WhoPutThatThere
             var spin = Quaternion.Euler(travel / WheelRadius * Mathf.Rad2Deg, 0, 0);
             foreach (var wheel in wheels) wheel.localRotation = spin;
             rods.localPosition = Vector3.up * AxleY + spin * (Vector3.up * PinRadius);
+            // 선로 이음새를 지날 때 차체의 현가장치만 눌린다. 카메라·차륜·탑승면은 흔들지 않는다.
+            float speed = Mathf.Abs(Mathf.Sin(turn));
+            float spring = Mathf.Cos(travel * (Mathf.PI * 2 / 3.5f));
+            coach.localPosition = Vector3.up * (speed * .013f * spring);
+            coach.localRotation = Quaternion.Euler(.064f * speed * spring, 0, .091f * speed * Mathf.Sin(2 * turn));
+            BrakeSteam(phase);
             // 연기는 뿜어져 나온 위치에 남는다. 6회 분사에 걸친 한 주기의 이음매도 연속이다.
             for (int i = 0; i < steam.Length; i++)
             {
+                if (!Visible(steam[i], !VisualBudget.Economy || (i & 2) == 0)) continue;
                 int side = (i & 1) == 0 ? -1 : 1;
                 float age = Mathf.Repeat(phase * 6f + i / (float)steam.Length, 1f);
                 float old = -KineticMotion.TrainTravel * Mathf.Cos(turn - age * Mathf.PI / 3);
                 steam[i].localPosition = new Vector3(side * (StackX + age * 1.3f), -.22f + age * 3.8f,
                     StackZ + old - travel);
-                float size = (.24f + age * .79f) * Mathf.Clamp01((1f - age) * 4);
+                steam[i].localRotation = Quaternion.Euler(18f * age, side * age * 131, -side * age * 46);
+                float size = (.24f + age * (.54f + speed * .31f)) * Mathf.Clamp01((1f - age) * 4);
                 steam[i].localScale = Vector3.one * size;
+            }
+        }
+
+        private static bool Visible(Transform part, bool active)
+        {
+            if (part.gameObject.activeSelf != active) part.gameObject.SetActive(active);
+            return active;
+        }
+
+        private void BrakeSteam(float phase)
+        {
+            // 제동 직전 내뿜은 수증기는 정차 직후까지 차체 아래 양옆으로 퍼진다.
+            const float span = KineticMotion.TrainPeriod * .5f;
+            float sample = Mathf.Repeat(phase * KineticMotion.TrainPeriod + TransitSound.BrakeLead, span);
+            for (int i = 0; i < jets.Length; i++)
+            {
+                float age = (sample - (i / 2) * 5) / RoomSession.TickRate;
+                if (!Visible(jets[i], age > 0 && age < 1 && (!VisualBudget.Economy || i < 2))) continue;
+                int side = (i & 1) == 0 ? -1 : 1;
+                jets[i].localPosition = new Vector3(side * (3.56f + age * 3.09f), -2.53f + age * age * 2.04f,
+                    StackZ - age * 1.1f);
+                float puff = Mathf.Sin(age * Mathf.PI);
+                jets[i].localScale = new Vector3(1.38f, .62f + age * .47f, .73f) * puff;
+                jets[i].localRotation = Quaternion.Euler(0, 0, side * age * 43);
+            }
+        }
+
+        // 수명·초기 속도를 분리하는 Kvant/Spray의 원리. 위치를 적분하지 않고 표시 시각에서 직접 계산한다.
+        // 수신 보정이나 되감기 후에도 이전 먼지나 조각이 남지 않으며 입자에 충돌체를 만들지 않는다.
+        private void Fragments(float phase, float failure)
+        {
+            const float duration = (float)KineticMotion.TowerPeriod / RoomSession.TickRate;
+            float seconds = (phase - .66f) * duration;
+            // 부모 탑이 내려간 만큼 보정해 먼지가 옥상 높이에 남았다가 흩어지게 한다.
+            float surface = 14 * failure;
+            for (int i = 0; i < shards.Length; i++)
+            {
+                float t = seconds - (i % 3) * .043f;
+                if (!Visible(shards[i], t > 0 && t < 1.19f && (!VisualBudget.Economy || i < 4))) continue;
+                var side = Quaternion.Euler(0, i * 90, 0);
+                float along = (i < 4 ? -1 : 1) * (1.37f + t * .57f);
+                float height = surface - .23f + (3.8f + i % 4 * .85f) * t - 11.5f * t * t;
+                shards[i].localPosition = side * new Vector3(along, height, 4.18f + t * 1.76f);
+                shards[i].localRotation = side * Quaternion.Euler(254 * t, 175 * t, along * 114 * t);
+                float size = (.74f + .13f * (i % 4)) * Mathf.Clamp01((1.19f - t) * 3.9f);
+                shards[i].localScale = Vector3.one * size;
+            }
+            for (int i = 0; i < dust.Length; i++)
+            {
+                float t = seconds - (i % 2) * .11f;
+                if (!Visible(dust[i], t > 0 && t < 1.48f && (!VisualBudget.Economy || i % 2 == 0))) continue;
+                var side = Quaternion.Euler(0, i * 90, 0);
+                dust[i].localPosition = side * new Vector3(.87f * Mathf.Sin(i * 2 + t * 3),
+                    surface - .67f + 1.29f * t, 4.03f + t * .72f);
+                dust[i].localRotation = side * Quaternion.Euler(0, 0, 8 * Mathf.Sin(i + t * 4));
+                float size = Mathf.Clamp01(4.5f * t) * Mathf.Clamp01((1.48f - t) * 1.34f);
+                dust[i].localScale = new Vector3(1.14f + t * .8f, .69f + t * .65f, 1 + t * .61f) * size;
             }
         }
 
@@ -175,6 +246,7 @@ namespace WhoPutThatThere
             bool still = normal && failure == 0;
             if (still && panelsStill) return;
             panelsStill = still;
+            Fragments(phase, failure);
             float t = Mathf.Clamp01((phase - .52f) / .14f);
             float tremor = warning ? Mathf.Sin(t * 10 * Mathf.PI) * t : 0;
             caution.localScale = new Vector3(1 + .025f * tremor, 1, 1 + .025f * tremor);
