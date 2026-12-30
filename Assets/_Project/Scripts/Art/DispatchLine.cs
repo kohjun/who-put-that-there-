@@ -47,16 +47,13 @@ namespace WhoPutThatThere
             // 체크 선, 출발 위치, 점프 표시와 겹치지 않는 바깥 차선에만 색을 입힌다.
             float lane = side * 5.76f;
             m.Box(Blue, p + new Vector3(lane, .002f, -.66f), new Vector3(.52f, .008f, 11.6f));
-            for (int i = 0; i < 9; ++i)
-                m.Box(Ivory, p + new Vector3(lane, .009f, i * 1.26f - 5.7f),
-                    new Vector3(.4f, .006f, .6f), new Vector3(0, side * -22, 0));
-            for (int i = 0; i < 3; ++i)
-            {
-                var badge = p + new Vector3(side * 3.51f, .001f, -2.5f + i);
-                for (int tip = -1; tip <= 1; tip += 2)
-                    m.Box(Ink, badge + new Vector3(tip * .55f, 0, -.15f),
-                        new Vector3(1.075f, .006f, .22f), new Vector3(0, tip * 31, 0));
-            }
+            for (int i = 0; i < 5; ++i)
+                m.Box(Ivory, p + new Vector3(lane, .009f, i * 2.4f - 5.46f),
+                    new Vector3(.4f, .006f, .92f), new Vector3(0, side * -22, 0));
+            var badge = p + new Vector3(side * 3.51f, .001f, -1.5f);
+            for (int tip = -1; tip <= 1; tip += 2)
+                m.Box(Ink, badge + new Vector3(tip * .55f, 0, -.15f),
+                    new Vector3(1.075f, .006f, .22f), new Vector3(0, tip * 31, 0));
         }
 
         // 발판 위를 비워 두고 양옆에 큰 태엽과 두 개의 날개를 단다.

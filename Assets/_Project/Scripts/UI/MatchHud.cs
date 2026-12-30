@@ -10,7 +10,7 @@ namespace WhoPutThatThere
         internal static readonly Color SelectedRow = Color.Lerp(Paper, Gold, .36f);
         private static readonly Color MyRow = Color.Lerp(Paper, Mint, .36f);
 
-        // 흰 카드에서만 크림색 안전모 표식의 명도를 조금 낮춘다.
+        // 흰 카드에서만 크림색 외장 표식의 명도를 조금 낮춘다.
         internal static void RunnerDot(float x, float y, float size, int color)
         {
             var tint = RunnerColors.Get(color);
@@ -212,11 +212,11 @@ namespace WhoPutThatThere
             var local = rows[room.LocalSlot];
             bool live = state == RoomState.Racing && !local.Player.Done;
             int place = live ? RaceOrder.Position(room, room.LocalSlot) : local.Finish;
-            ToyUi.Gauge(24, 22, 324, live ? 133 : 76, Paper, 19);
+            ToyUi.Gauge(24, 22, 324, live ? 111 : 76, Paper, 21);
             bool ranked = place > 0 && place <= ranks.Length;
             if (ranked)
             {
-                Panel(32, 29, 82, 62, place == 1 ? SelectedRow : MyRow, 14);
+                Panel(32, 29, 82, 62, place == 1 ? Gold : Mint, 15);
                 ui.Text(32, 26, 82, 41, ranks[place - 1], 32, Ink);
                 ui.Text(32, 67, 82, 24, live ? Copy.Live : Copy.Finished, 16, Ink);
             }
@@ -226,16 +226,16 @@ namespace WhoPutThatThere
             ui.Text(playerX, 63, 333 - playerX, 28, points, 16, Teal, true);
             if (live)
             {
-                Panel(40, 97, 292, 2, Well, 1);
+                Panel(32, 97, 308, 29, Cloud, 13);
                 DrawRecovery(w, h, local.Player);
             }
-            ToyUi.Gauge(w - 321, 22, 297, 76, Cloud, 19);
-            ui.Text(w - 321, 24, 297, 32, roundText, 20, Ink);
-            ui.Text(w - 321, 56, 297, 25, progress, 16, Ink);
+            ToyUi.Gauge(w - 288, 22, 264, 76, Paper, 21);
+            ui.Text(w - 288, 25, 264, 32, roundText, 20, Ink);
+            ui.Text(w - 288, 56, 264, 25, progress, 16, Muted);
             int rounds = room.Options.Rounds;
-            float step = 246f / rounds;
+            float step = 212f / rounds;
             for (int i = 0; i < rounds; ++i)
-                Panel(w - 293 + step * i, 84, step - 5, 5, i == round - 1 ? Gold : i < round ? Teal : Well, 3);
+                Panel(w - 260 + step * i, 84, step - 4, 5, i == round - 1 ? Gold : i < round ? Teal : Well, 3);
 
             if (state == RoomState.Countdown)
             {
@@ -268,8 +268,8 @@ namespace WhoPutThatThere
                 if (local.Player.Done) DrawSpectator(w, h, local.State);
                 if (!game.Captured && !local.Player.Done)
                 {
-                    ToyUi.Gauge(w / 2 - 246, 105, 492, 42, Gold, 20);
-                    ui.Text(w / 2 - 246, 105, 492, 42, MultiplayerText.Resume, 16, Ink);
+                    ToyUi.Gauge(w / 2 - 142, 106, 284, 36, Gold, 18);
+                    ui.Text(w / 2 - 142, 106, 284, 36, MultiplayerText.Resume, 16, Ink);
                 }
             }
             Panel(w / 2 - 306, h - 72, 612, 48, Ink, 20);
@@ -291,12 +291,12 @@ namespace WhoPutThatThere
             {
                 var leader = leaders[i];
                 if (leader == null) continue;
-                float y = 250 + 40 * visible++;
+                float y = 248 + 38 * visible++;
                 bool self = room.Players[room.LocalSlot] == leader;
-                ToyUi.Gauge(24, y, 278, 36, self ? MyRow : i == 0 ? SelectedRow : Paper, 9);
-                ui.Text(30, y, 40, 36, ranks[i], 18, i == 0 ? Honey : Ink, right: true);
-                RunnerDot(80, y + 11, 14, leader.Color);
-                ui.Text(104, y, 186, 36, leader.Name, 16, Ink, true);
+                ToyUi.Gauge(24, y, 240, 34, self ? Mint : Paper, 17);
+                ui.Text(28, y, 44, 34, ranks[i], 18, Ink);
+                RunnerDot(76, y + 10, 14, leader.Color);
+                ui.Text(98, y, 154, 34, leader.Name, 16, Ink, true);
             }
         }
 
@@ -306,20 +306,24 @@ namespace WhoPutThatThere
             bool chase = chaseSeconds > 0 && room.FinishCount > 0;
             int limit = chase ? chaseSeconds : room.Options.RaceSeconds;
             float fraction = Mathf.Clamp01((float)room.Remaining / limit);
-            Color tint = seconds <= 10 ? Danger : chase ? Honey : Teal;
-            ToyUi.Gauge(mid - 168, 22, 336, 76, Paper, 20);
-            ToyMarks.Timer(new Rect(mid - 146, 34, 36, 36));
-            ui.Text(mid - 108, 29, 122, 48, chase ? Copy.LastChase : Copy.RaceClock, 18, tint);
-            ui.Text(mid + 19, 26, 130, 51, clock, 32, seconds <= 10 ? Danger : Ink, right: true);
-            Panel(mid - 140, 79, 280, 7, Well, 4);
-            if (fraction > 0) Panel(mid - 140, 79, 280 * fraction, 7, tint, 4);
+            var tones = ClockColors(seconds, chase);
+            ToyUi.Gauge(mid - 142, 22, 284, 76, tones.face, 25);
+            ToyMarks.Timer(new Rect(mid - 122, 38, 32, 32));
+            ui.Text(mid - 84, 29, 94, 48, chase ? Copy.LastChase : Copy.RaceClock, 16, tones.accent);
+            ui.Text(mid + 10, 26, 107, 51, clock, 34, Paper, right: true);
+            Panel(mid - 116, 79, 232, 6, Muted, 3);
+            if (fraction > 0) Panel(mid - 116, 79, 232 * fraction, 6, tones.accent, 3);
         }
+
+        // 추격전과 마지막 열 초를 구분한다. 깜빡임과 레이아웃 변화 없이 숫자를 유지한다.
+        internal static (Color face, Color accent) ClockColors(int remaining, bool chase) =>
+            remaining <= 10 ? (Danger, Paper) : (Ink, chase ? Gold : Mint);
 
         internal void DrawRecovery(float w, float h, RoomPlayer runner)
         {
             if (room.EliminationRace)
             {
-                ui.Text(40, 103, 292, 46, Copy.DropOut, 16, Danger);
+                ui.Text(40, 97, 292, 29, Copy.DropOut, 16, Danger);
                 return;
             }
             int duration = room.IsMatch ? room.Options.RecoverySeconds * RoomSession.TickRate : RoomSession.RecoveryTicks;
@@ -336,8 +340,10 @@ namespace WhoPutThatThere
             else
             {
                 if (!room.IsMatch) ToyUi.Gauge(24, 106, 324, 49, Paper, 17);
-                ui.Text(40, 106, 126, 44, checkpoint, 16, Teal, true);
-                ui.Text(172, 106, 160, 44, retryCount, 16, Ink, right: true);
+                int top = room.IsMatch ? 97 : 106;
+                int height = room.IsMatch ? 29 : 44;
+                ui.Text(44, top, 122, height, checkpoint, 16, Teal, true);
+                ui.Text(170, top, 158, height, retryCount, 16, Ink, right: true);
             }
 
             if (recovery.SecondsLeft != protectionSeconds)

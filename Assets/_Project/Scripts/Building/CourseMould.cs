@@ -79,7 +79,7 @@ namespace WhoPutThatThere
                 float top = size.y * .5f;
                 Mould(Top, size.x, size.z, top - .022f, .144f, .39f);
                 Mould(Top, size.x - .154f, size.z - .154f, top, size.y, span * .24f);
-                printX = printZ = 1 / (DeckCoating.PrintScale(CourseTheme.Sky) * Mathf.Clamp(span, 4, 8));
+                printX = printZ = 1 / (DeckCoating.PrintScale(CourseTheme.Sky) * Mathf.Clamp(span * 1.2f, 5, 11));
             }
             else Mould(Top, size.x, size.z, size.y * .5f, size.y, span * .23f);
             var uv = Projection();
@@ -117,7 +117,7 @@ namespace WhoPutThatThere
             }
             // 같은 웨하스와 파도도 조각이 넓을수록 크게 인쇄한다. 이웃한 섬에서
             // 같은 표식이 반복되지 않도록 독립 섬의 두 번째 금형은 인쇄 원점도 옮긴다.
-            float span = Mathf.Clamp(narrowest * .74f, 3.7f, tile.IsGate ? 8.8f : 7.9f);
+            float span = Mathf.Clamp(narrowest, 5, tile.IsGate ? 12 : 10);
             printX = printZ = scale / (span * (other ? 1.22f : 1));
             if (other)
             {

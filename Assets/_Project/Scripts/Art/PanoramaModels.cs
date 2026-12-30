@@ -12,8 +12,10 @@ namespace WhoPutThatThere
             var m = new ToyMould();
             bool night = theme == CourseTheme.Midnight;
             bool soft = theme == CourseTheme.Candy || theme == CourseTheme.Bubble;
+            // 일정한 간격의 빌딩 숲 사이에 하늘이 보이는 틈을 둔다.
             for (int i = 0; i < 18; ++i)
             {
+                if (i is 3 or 8 or 9 or 14) continue;
                 int j = i + (int)theme;
                 float x = i * 10 - 85, y = (j * 13 + j * j * 5) % 39 - 10, z = j * 7 % 23 - 11;
                 float r = 2.8f + (i * 3 % 5) * .59f;
@@ -29,7 +31,7 @@ namespace WhoPutThatThere
                 {
                     m.Box(paint, p - Vector3.up * 33, new Vector3(2*r, 66, 7));
                     m.Box(1, p + Vector3.up * 1.5f, new Vector3(r, 3, 5));
-                    for (int row = 0; row < (night ? 9 : 3); ++row)
+                    for (int row = 0; row < (night ? 7 : 3); row += 2)
                         m.Box(row % 3 == 0 ? light : 3, p + new Vector3(0, -2 - row * 2.7f, 3.51f),
                             new Vector3(1.5f * r, .86f, .18f));
                 }

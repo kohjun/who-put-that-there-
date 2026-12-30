@@ -124,15 +124,30 @@ namespace WhoPutThatThere
             for (int i = 0; i < 4; ++i) Dot(10 + 14 * i, 51, 3, Blue);
         }
 
-        internal static void Skyline(Rect frame)
+        // 중앙은 캐릭터, 오른쪽은 모드 선택에 비워 둔다. 시간에 따라 움직이는 것은 구름뿐이다.
+        internal static void Skyline(float w, float h, Rect frame)
         {
             if (Event.current.type != EventType.Repaint) return;
-            new ToyMarks(new Rect(frame.x + 20, frame.y + 145, 76, 76)).CloudPuff();
-            new ToyMarks(new Rect(frame.xMax - 96, frame.y + 168, 63, 63)).CloudPuff();
-            new ToyMarks(new Rect(frame.x + 18, frame.yMax - 119, 75, 75)).Factory();
-            new ToyMarks(new Rect(frame.x + 16, frame.yMax - 164, 50, 50)).CloudPuff();
-            new ToyMarks(new Rect(frame.xMax - 88, frame.yMax - 168, 65, 65)).Factory();
-            new ToyMarks(new Rect(frame.xMax - 85, frame.yMax - 203, 40, 40)).CloudPuff();
+            float drift = VisualBudget.Economy ? 0 : Mathf.Sin(Time.unscaledTime * .34f) * 14;
+            float bank = frame.yMax + 22;
+            float horizon = Mathf.Lerp(bank, h, .46f);
+            Paint(new Rect(0, horizon, w, h - horizon), Cloud, 0);
+            // 화면 비율이 달라져도 아래쪽 구름과 발판 사이 여백을 유지한다.
+            for (int i = 0; i * 152 < w + 156; ++i)
+            {
+                float radius = 103 + 13 * (i % 3);
+                float y = Mathf.Max(bank - 6, horizon - 56 - (i * 29 % 45));
+                float x = 152 * i - radius + drift;
+                Paint(new Rect(x, y, radius * 2, radius * 2), Cloud, radius);
+            }
+            float side = Mathf.Min(frame.x + 54, 220);
+            new ToyMarks(new Rect(-side * .1f, frame.y + 94, side, side)).CloudPuff();
+            new ToyMarks(new Rect(frame.x + 43 + drift, frame.y + 245, 82, 82)).CloudPuff();
+            new ToyMarks(new Rect(frame.xMax - 97 + drift, frame.y + 159, 79, 79)).CloudPuff();
+            new ToyMarks(new Rect(w - 97 + drift, frame.y + 200, 165, 165)).CloudPuff();
+            new ToyMarks(new Rect(-23, bank - 208, side, side)).Factory();
+            new ToyMarks(new Rect(9 + drift, bank - 270, 86, 86)).CloudPuff();
+            new ToyMarks(new Rect(w - 108, bank - 120, 121, 121)).Factory();
         }
 
         // 종이 조각은 화면 전환 때 한 번만 내린다. 전역 난수와 경기 시계에 영향을 주지 않는다.

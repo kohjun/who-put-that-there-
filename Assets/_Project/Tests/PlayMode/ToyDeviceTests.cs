@@ -81,6 +81,98 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void PaddedBodyKeepsTheOriginalExtentsAndClosedBevels(bool drum)
+        {
+            var mould = new ToyMould();
+            mould.SoftBody(drum);
+            var mesh = mould.Finish("FactoryTestBody");
+            try
+            {
+                CheckGeometry(mesh);
+                Assert.That(mesh.vertexCount, Is.LessThanOrEqualTo(100));
+                Assert.That(mesh.bounds.size.x, Is.EqualTo(1).Within(.00001f));
+                Assert.That(mesh.bounds.size.y, Is.EqualTo(drum ? 2 : 1).Within(.00001f));
+                Assert.That(mesh.bounds.size.z, Is.EqualTo(1).Within(.00001f));
+                // 양쪽 덮개와 모서리를 잇는 모든 변이 반대 방향으로 한 번씩 돌아와야 한다.
+                var edges = new HashSet<(int, int)>();
+                int[] tris = mesh.triangles;
+                for (int i = 0; i < tris.Length; i++)
+                {
+                    int a = tris[i], b = tris[i % 3 == 2 ? i - 2 : i + 1];
+                    if (!edges.Remove((b, a))) Assert.That(edges.Add((a, b)), Is.True);
+                }
+                Assert.That(edges, Is.Empty);
+            }
+            finally { Object.Destroy(mesh); }
+        }
+
+        [TestCase(DeviceKind.MovingPlatform, "Body/Travel")]
+        [TestCase(DeviceKind.MovingWall, "Body/Push")]
+        public void TravelMarkFollowsBothLegsAndRewindsWithoutTurningBody(DeviceKind kind, string path)
+        {
+            var spec = DeviceSpec.Default(kind);
+            var placed = Spawn(kind);
+            var ghost = Spawn(kind, true);
+            var sign = placed.transform.Find(path);
+            var outline = ghost.transform.Find(path);
+            int end = Mathf.RoundToInt(spec.Travel / spec.Speed * RoomSession.TickRate);
+            foreach (int tick in new[] { 0, end, end + 1, end * 2, end * 2 + 1, end + 3, 1 })
+            {
+                placed.Show(Vector3.zero, 90, true, false, true, tick);
+                ghost.Show(Vector3.zero, 90, true, false, false, tick);
+                float expected = tick > end && tick <= end * 2 ? -1 : 1;
+                Assert.That(sign.forward.x, Is.EqualTo(expected).Within(.001f));
+                Assert.That(placed.transform.Find("Body").forward.x, Is.EqualTo(1).Within(.001f));
+                Assert.That(outline.forward.x, Is.EqualTo(1).Within(.001f));
+            }
+        }
+
+        [TestCase(DeviceKind.Laser)]
+        [TestCase(DeviceKind.Crusher)]
+        [TestCase(DeviceKind.Punch)]
+        [TestCase(DeviceKind.Cannon)]
+        public void ContactPrintTracksActionAndRewindsWithoutTouchingPlacement(DeviceKind kind)
+        {
+            var spec = DeviceSpec.Default(kind);
+            var placed = Spawn(kind);
+            var preview = Spawn(kind, true);
+            var trim = Trim(placed).GetComponent<MeshRenderer>();
+            var active = trim.sharedMaterial;
+            var finish = active.GetTexture("_MetallicGlossMap");
+            Assert.That(finish, Is.Not.Null);
+            Assert.That(finish.width, Is.EqualTo(8));
+            Assert.That(active.IsKeywordEnabled("_METALLICSPECGLOSSMAP"), Is.True);
+            int cycle = DeviceEffects.Ticks(spec.Delay) + DeviceEffects.Ticks(spec.Restore);
+            int warning = DeviceStrokes.WarningTicks;
+            if (kind == DeviceKind.Punch)
+            {
+                cycle = Mathf.RoundToInt(2 * spec.Travel / spec.Speed * RoomSession.TickRate);
+                // 시간 0에서 주먹은 뻗기 시작하며 복귀 끝인 cycle 틱까지는 무해하다.
+                cycle++;
+                warning = RoomSession.TickRate / 3 + 1;
+            }
+            if (kind == DeviceKind.Cannon)
+                CannonLogic.Shot(spec, 0, out _, out cycle);
+            Material At(int tick, bool solid)
+            {
+                placed.Show(Vector3.zero, 0, solid, false, true, tick);
+                preview.Show(Vector3.zero, 0, solid, false, false, tick);
+                Assert.That(Trim(preview).GetComponent<MeshRenderer>().sharedMaterial,
+                    Is.SameAs(preview.PreviewMaterial(false)));
+                return trim.sharedMaterial;
+            }
+            var idle = At(cycle - warning - 1, false);
+            var armed = At(cycle - warning, false);
+            Assert.That(idle, Is.Not.SameAs(armed));
+            Assert.That(active, Is.Not.SameAs(armed).And.Not.SameAs(idle));
+            Assert.That(armed.GetTexture("_MetallicGlossMap"), Is.SameAs(finish));
+            Assert.That(At(cycle - 1, false), Is.SameAs(armed));
+            Assert.That(At(cycle, true), Is.SameAs(active));
+            Assert.That(At(cycle - warning - 1, false), Is.SameAs(idle));
+        }
+
         [TestCase(DeviceKind.Mine, "Cross")]
         [TestCase(DeviceKind.ElectricFloor, "Spark")]
         public void CrossingMarksHaveTwoDistinctHeights(DeviceKind kind, string shape)

@@ -15,6 +15,12 @@ namespace WhoPutThatThere
         [SerializeField, Tooltip("직접 만든 기계를 쓸 때 자동 장식과 모서리 마감을 생략합니다.")]
         private bool keepCustomModel = false;
         private ToyPlacementGuide guide;
+        private MeshRenderer indicator;
+        private Material lastSignal;
+        private Transform travelSign;
+        private Quaternion outbound;
+        private DeviceSpec travel;
+        private bool returning;
         private Renderer[] previewParts;
         private bool? previousValidity;
 
@@ -37,7 +43,21 @@ namespace WhoPutThatThere
             var view = Instantiate(definition.Prefab);
             // 프리팹 생성 후 Inspector에서 크기를 바꿔도 호스트의 실제 판정 범위와 일치시킨다.
             view.model.localScale = new Vector3(spec.Width / view.originalSize.x, 1, spec.Depth / view.originalSize.y);
-            if (!view.keepCustomModel) ToyDeviceShell.Fit(kind, view.transform, view.model, spec.AngularSpeed);
+            if (!view.keepCustomModel)
+            {
+                var trim = ToyDeviceShell.Fit(kind, view.transform, view.model, spec.AngularSpeed);
+                if (trim && !preview)
+                {
+                    if (kind is DeviceKind.Punch or DeviceKind.Crusher or DeviceKind.Cannon or DeviceKind.Laser)
+                        view.indicator = trim;
+                    if (kind is DeviceKind.MovingPlatform or DeviceKind.MovingWall)
+                    {
+                        view.travelSign = view.model.Find(kind == DeviceKind.MovingWall ? "Push" : "Travel");
+                        if (view.travelSign) view.outbound = view.travelSign.localRotation;
+                        view.travel = spec;
+                    }
+                }
+            }
             view.Prepare(spec, owner, exit, preview);
             if (preview)
             {
@@ -59,7 +79,26 @@ namespace WhoPutThatThere
                 guide.Show(valid);
                 previousValidity = valid;
             }
+            if (travelSign)
+            {
+                // 보정으로 이전 틱에 돌아가도 바닥 예고선과 상판 화살표가 같은 방향을 가리킨다.
+                bool reverse = DeviceStrokes.Returning(travel, tick, out _);
+                if (reverse != returning)
+                {
+                    travelSign.localRotation = reverse ? outbound * Quaternion.Euler(0, 180, 0) : outbound;
+                    returning = reverse;
+                }
+            }
             SetSurface(solid, shaking, tick);
+        }
+
+        protected void SetIndicator(bool active, bool warning)
+        {
+            if (!indicator) return;
+            var paint = ToyDeviceShell.Indicator(active, warning);
+            if (lastSignal == paint) return;
+            lastSignal = paint;
+            indicator.sharedMaterial = paint;
         }
 
         protected virtual void SetSurface(bool solid, bool shaking, int tick) { }

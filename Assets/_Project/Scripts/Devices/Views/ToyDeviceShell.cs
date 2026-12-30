@@ -8,8 +8,8 @@ namespace WhoPutThatThere
     {
         internal const string Part = "ToyTrim";
         private static readonly Mesh[] Details = new Mesh[DeviceSpec.Count];
-        private static Mesh roundedBox, roundedDrum;
-        private static Material enamel;
+        private static Mesh roundedBox, roundedDrum, padded;
+        private static Material enamel, winding, resting;
         private static readonly Color32[] Paint =
         {
             new Color32(23, 39, 77, 255), new Color32(255, 239, 204, 255),
@@ -18,16 +18,16 @@ namespace WhoPutThatThere
             new Color32(255, 77, 26, 255), new Color32(141, 100, 255, 255)
         };
 
-        internal static void Fit(DeviceKind kind, Transform root, Transform body, float spin = 0)
+        internal static MeshRenderer Fit(DeviceKind kind, Transform root, Transform body, float spin = 0)
         {
-            if (!body || body.name != "Body" || body.parent != root) return;
+            if (!body || body.name != "Body" || body.parent != root) return null;
             Transform mount = Mount(kind, root, body);
-            if (!mount || mount.Find(Part)) return;
+            if (!mount || mount.Find(Part)) return null;
 
             // 생성기에서 만든 원본 부품이 남아 있는 경우에만 적용한다.
             var anchor = body.Find(Anchor(kind));
             if (!anchor || !anchor.TryGetComponent<MeshFilter>(out var basis) ||
-                !IsFactoryPart(basis, out var material)) return;
+                !IsFactoryPart(basis, out var material)) return null;
             if (!enamel) enamel = Palette(material);
 
             // 장치 축의 회전은 공통 시계에서 계산하므로 여기서는 역회전 방향에 맞춰 인쇄와 톱날만 뒤집는다.
@@ -44,6 +44,19 @@ namespace WhoPutThatThere
                 {
                     case "Cube":
                         LiftMark(kind, filter.transform);
+                        // 넓은 판과 완충재만 크게 둥글린다. 방향 표시와 줄무늬는 끝을 뭉개지 않는다.
+                        if (filter.name is "Plate" or "Casing" or "Sled" or "Belt" or "Socket" or "Base" or
+                            "Cuff" or "Float" or "Wall" or "Press" or "Emitter" or "Footing" or "Rim")
+                        {
+                            if (!padded)
+                            {
+                                var mould = new ToyMould();
+                                mould.SoftBody(false);
+                                padded = mould.Finish("FactoryPad");
+                            }
+                            filter.sharedMesh = padded;
+                            break;
+                        }
                         if (!roundedBox)
                         {
                             var mould = new ToyMould();
@@ -56,7 +69,7 @@ namespace WhoPutThatThere
                         if (!roundedDrum)
                         {
                             var mould = new ToyMould();
-                            mould.Drum();
+                            mould.SoftBody(true);
                             roundedDrum = mould.Finish("SoftDrum");
                         }
                         filter.sharedMesh = roundedDrum;
@@ -72,6 +85,7 @@ namespace WhoPutThatThere
             var renderer = trim.AddComponent<MeshRenderer>();
             renderer.sharedMaterial = enamel;
             renderer.shadowCastingMode = ShadowCastingMode.Off;
+            return renderer;
         }
 
         private static bool IsFactoryPart(MeshFilter filter, out Material paint)
@@ -135,18 +149,61 @@ namespace WhoPutThatThere
             if (cross || spark) part.localPosition += Vector3.up * .006f;
         }
 
-        private static Material Palette(Material seed)
+        // 스탬프의 빨간 인쇄 면만 바꾼다. 프리팹 재질을 수정하거나 장치마다 복제하지 않는다.
+        internal static Material Indicator(bool active, bool warning)
+        {
+            if (active) return enamel;
+            if (warning)
+            {
+                if (!winding) winding = Variant(2, "FactoryWindup");
+                return winding;
+            }
+            if (!resting) resting = Variant(4, "FactoryRest");
+            return resting;
+        }
+
+        private static Material Variant(int color, string name)
+        {
+            var variant = new Material(enamel) { name = name };
+            variant.SetTexture("_BaseMap", Swatches(color));
+            return variant;
+        }
+
+        private static Texture2D Swatches(int signal)
         {
             var palette = new Texture2D(Paint.Length, 1, TextureFormat.RGBA32, false)
             {
                 name = "FactoryEnamel", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
             };
-            palette.SetPixels32(Paint);
+            var colors = (Color32[])Paint.Clone();
+            colors[3] = Paint[signal];
+            palette.SetPixels32(colors);
             palette.Apply(false, true);
+            return palette;
+        }
+
+        private static Material Palette(Material seed)
+        {
             var result = new Material(seed.shader) { name = "FactoryTrim", enableInstancing = true };
-            result.SetTexture("_BaseMap", palette);
+            result.SetTexture("_BaseMap", Swatches(3));
             result.SetColor("_BaseColor", Color.white);
-            result.SetFloat("_Smoothness", .62f);
+            // 알베도와 같은 UV를 읽는다. 금속도는 R, 매끄러움은 A에 선형값으로 보관한다.
+            // 고무, 인쇄, 황동, 타격 패드, 민트 플라스틱, 얼음, 주황, 포털 순이다.
+            var finish = new Texture2D(Paint.Length, 1, TextureFormat.RGBA32, false, true)
+            {
+                name = "FactoryFinish", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+            };
+            finish.SetPixels32(new[]
+            {
+                new Color32(0, 0, 0, 56), new Color32(0, 0, 0, 85),
+                new Color32(87, 0, 0, 163), new Color32(0, 0, 0, 95),
+                new Color32(0, 0, 0, 115), new Color32(0, 0, 0, 183),
+                new Color32(0, 0, 0, 110), new Color32(0, 0, 0, 143)
+            });
+            finish.Apply(false, true);
+            result.SetTexture("_MetallicGlossMap", finish);
+            result.SetFloat("_Smoothness", 1f);
+            result.EnableKeyword("_METALLICSPECGLOSSMAP");
             return result;
         }
     }

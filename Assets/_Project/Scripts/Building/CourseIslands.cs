@@ -95,8 +95,8 @@ namespace WhoPutThatThere
                 height = level;
             }
 
-            Band(1 - band * .8f, .004f, Mark);
-            Band(1 - band * .23f, .005f, Rim, theme == CourseTheme.Bubble ? Mark : Rim);
+            Band(1 - band * .54f, .004f, Mark);
+            Band(1 - band * .13f, .005f, Rim, theme == CourseTheme.Bubble ? Mark : Rim);
             Band(.997f, -.004f, theme == CourseTheme.Candy ? Mark : Ink);
             Band(1, -.155f, Rim);
             switch (theme)

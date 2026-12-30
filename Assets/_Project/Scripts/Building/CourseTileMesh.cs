@@ -19,7 +19,7 @@ namespace WhoPutThatThere
             if (!tile.IsProp && !tile.IsKinetic)
                 PreparePrint(tile, theme, pattern);
             if (kind == TileKind.RoundIsland) Island(tile);
-            else if (tile.IsShaped) Trackway(tile);
+            else if (tile.IsShaped) return Finish("Workshop" + kind, Trackway(tile));
             else if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
@@ -32,7 +32,7 @@ namespace WhoPutThatThere
             else if (tile.IsIncline) Incline(tile, profile, pattern);
             else
             {
-                Flat(tile, profile);
+                Flat(tile, profile, pattern);
                 Splices(tile, pattern);
                 if (kind == TileKind.Truss) Truss(tile);
                 if (kind == TileKind.Piston) Piston();
@@ -102,7 +102,7 @@ namespace WhoPutThatThere
             }
         }
 
-        private void Flat(CourseTile tile, CourseProfile profile)
+        private void Flat(CourseTile tile, CourseProfile profile, byte pattern)
         {
             var kind = tile.Kind;
             float w = tile.Width, d = tile.Depth;
@@ -114,30 +114,27 @@ namespace WhoPutThatThere
             if (kind == TileKind.Finish) Arch(CourseTheme.Sky, profile);
             else
             {
-                float size = tile.Width == 2 ? .65f : 1;
-                Chevron(0, 0, size);
-                if (kind == TileKind.Bridge && tile.Length >= 6 || tile.IsGate) Chevron(0, 2, size);
-                Stripe(Mark, 0, d / 2 - .32f, w - .48f, .25f);
+                if (kind == TileKind.Plaza && d >= 4) Chevron(0, d * .5f - 1.35f, w < 4 ? .65f : 1);
+                if (!tile.IsGate) LandingLips(w, d, pattern);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     Stripe(Rim, side * (w / 2 - .21f), 0, .14f, d - 1.5f);
                     if (!tile.IsGate) continue;
-                    Chevron(5 * side, 4, 1);
                     Stripe(Ink, side * 4, -2.2f, .19f, 8);
                     for (int i = 0; i < 4; i++)
                     for (int j = 0; j < 2; j++)
-                        Stripe(Mark, side * (1 + 2 * j), -1.55f * i - .48f, 1.38f, .16f);
+                        Stripe(Mark, side * (1 + 2 * j), -1.55f * i - .48f, .93f, .11f);
                 }
             }
         }
 
-        private Mesh Finish(string name)
+        private Mesh Finish(string name, List<Vector2> uv = null)
         {
             var mesh = new Mesh { name = name };
             mesh.SetVertices(points);
             mesh.subMeshCount = faces.Length;
             for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
-            Seal(mesh, Projection());
+            Seal(mesh, uv ?? Projection());
             return mesh;
         }
 

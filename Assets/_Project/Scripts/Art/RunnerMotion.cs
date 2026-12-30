@@ -20,6 +20,10 @@ namespace WhoPutThatThere
         public float Slip { get; private set; }
         public float Launch { get; private set; }
         public float GetUp { get; private set; }
+        public float RiseProgress { get; private set; }
+        public float StrikeAge { get; private set; }
+        public float StrikeForce { get; private set; }
+        public float StrikeSide => impactAxis.X;
         public float FallSpeed { get; private set; }
         public Vector3 KnockTilt { get; private set; }
         public bool Hanging { get; private set; }
@@ -32,8 +36,12 @@ namespace WhoPutThatThere
         private bool sampled, wasWaiting, usedAirJump;
         private float yaw, turnRate, acceleration, previousStun;
         private float descent, landingAge, landingStrength, recoveryTime;
+        private const float RiseDuration = .34f;
         private float launchTime, standTime;
+        private bool riseOnLanding;
         private Vector3 previousVelocity, impactAxis;
+        private Vector3 releaseTilt;
+        private float releaseAge;
 
         // 낙하의 마지막 속도를 연출 공통 척도로 쓴다. 2m/s 이하의 작은 단차와 접촉 떨림은 제외한다.
         private static float Force(float descent) => Math.Clamp((descent - 2f) / 21f, 0, 1);
@@ -85,27 +93,49 @@ namespace WhoPutThatThere
                 // 이미 달리던 속도를 빼서 진행 방향과 실제 충격 방향을 구분한다.
                 Vector3 change = velocity - previousVelocity;
                 Impact = new Vector3(change.X * c - change.Z * s, change.Y, change.Z * c + change.X * s);
+                StrikeAge = 0;
+                StrikeForce = Math.Min(1f, Impact.Length() / 12f);
                 var direction = new Vector3(Impact.X, 0, Impact.Z);
                 impactAxis = direction / Math.Max(10f, direction.Length());
             }
             else Impact = Vector3.Zero;
 
             dt = Math.Clamp(dt, 0, .1f);
-            // 충격의 로컬 방향과 세기를 기록한다. 기절에서 풀릴 때는 더 천천히 감쇠한다.
-            // 같은 네트워크 포즈를 여러 번 표시해도 새 충격을 중복으로 넣지 않는다.
-            var target = Stunned ? impactAxis * (Grounded ? 1f : .72f) : Vector3.Zero;
-            float response = Stunned ? 14f : 9f;
-            KnockTilt = Vector3.Lerp(KnockTilt, target, 1f - (float)Math.Exp(-response * dt));
-            if (!Stunned && KnockTilt.LengthSquared() < .00001f) KnockTilt = Vector3.Zero;
+            if (Stunned) StrikeAge = Math.Min(1, StrikeAge + dt);
+            // 충격으로 남은 몸통 각도만 임계 감쇠시킨다. 일어나면서 방향을 바꾸더라도
+            // 이동용 새 자세는 즉시 적용되고 이전 기울기만 약 0.1초에 걸쳐 절반 이하로 준다.
+            if (Stunned)
+            {
+                var target = impactAxis * (Grounded ? 1f : .72f);
+                KnockTilt = Vector3.Lerp(KnockTilt, target, 1f - (float)Math.Exp(-14f * dt));
+            }
+            else if (KnockTilt != Vector3.Zero)
+            {
+                if (wasStunned)
+                {
+                    releaseTilt = KnockTilt;
+                    releaseAge = 0;
+                }
+                releaseAge += dt;
+                KnockTilt = releaseTilt * ((1f + 12f * releaseAge) * (float)Math.Exp(-20f * releaseAge));
+                if (KnockTilt.LengthSquared() < .00001f) KnockTilt = Vector3.Zero;
+            }
             bool stepping = Grounded && !Diving && !Stunned;
             bool continuous = stepping && previousContact && !reset;
             // 발끝을 벗어난 뒤의 점프 유예와 접지 프레임을 건너뛴 점프 발판도 포함한다.
             bool takeoff = !reset && Math.Max(pose.Vertical, velocity.Y) > 2f &&
                 (previousContact || wasHanging || (pose.AirJumpUsed && !usedAirJump) ||
                  (previousVelocity.Y <= 0 && velocity.Y > 3f));
+            // 기절이 공중에서 먼저 풀리면 첫 착지까지 버티는 동작을 보류한다.
+            // 공중 점프·매달리기 등으로 스스로 빠져나왔거나 새 충격을 받으면 취소한다.
+            if (wasStunned && !Stunned) riseOnLanding = true;
+            if (Stunned || Diving || Hanging || (pose.AirJumpUsed && !usedAirJump) || pose.TrapTicks > 0)
+                riseOnLanding = false;
             usedAirJump = pose.AirJumpUsed;
             Launch = Pulse(ref launchTime, .19f, takeoff, !Grounded && !Diving && !Hanging && !Stunned, dt);
-            GetUp = Pulse(ref standTime, .31f, wasStunned, stepping, dt);
+            GetUp = Pulse(ref standTime, RiseDuration, riseOnLanding && stepping, stepping && pose.TrapTicks == 0, dt);
+            if (stepping) riseOnLanding = false;
+            RiseProgress = standTime > 0 ? 1 - standTime / RiseDuration : 0;
             if (dt > 0)
             {
                 // 각도 변화와 가속을 시간으로 평활화한 뒤 제한한다. 30Hz 자세를 여러

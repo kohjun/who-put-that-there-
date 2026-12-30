@@ -145,6 +145,47 @@ namespace WhoPutThatThere.Tests
             Assert.That(motion.GetUp, Is.Zero);
         }
 
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void AerialHitWaitsForLandingAndRollsOffOnlyTheOldTilt(int fps)
+        {
+            float dt = 1f / fps;
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), dt, Stride);
+            var hit = Air(4);
+            hit.Stun = .3f;
+            hit.Velocity.X = 12;
+            for (int i = 0; i < fps / 5; i++) motion.Step(hit, dt, Stride);
+            Assert.That(motion.StrikeAge, Is.EqualTo(.2f).Within(.0001f));
+            Assert.That(motion.StrikeForce, Is.EqualTo(1));
+            float tilt = motion.KnockTilt.X;
+            for (int i = 0; i < fps / 10; i++) motion.Step(Air(-5), dt, Stride);
+            Assert.That(motion.KnockTilt.X / tilt, Is.EqualTo(.29774f).Within(.001f));
+            Assert.That(motion.GetUp, Is.Zero);
+            for (int i = 0; i < fps / 5; i++) motion.Step(Ground(6), dt, Stride);
+            Assert.That(motion.RiseProgress, Is.EqualTo(.2f / .34f).Within(.001f));
+            Assert.That(motion.GetUp, Is.GreaterThan(.9f));
+            Assert.That(motion.Phase, Is.GreaterThan(.4f));
+            for (int i = 0; i < fps; i++) motion.Step(Ground(6), dt, Stride);
+            Assert.That(motion.GetUp + motion.RiseProgress, Is.Zero);
+            Assert.AreEqual(Vector3.Zero, motion.KnockTilt);
+        }
+
+        [Test]
+        public void HangingJumpingOrDivingCancelsThePendingRise()
+        {
+            foreach (var action in new[] { new RunnerPose { Ledge = 1 },
+                new RunnerPose { Dive = .1f }, new RunnerPose { AirJumpUsed = true, Vertical = 6 } })
+            {
+                var motion = new RunnerMotion();
+                motion.Step(new RunnerPose { Stun = .3f, Velocity = Vector3.UnitX * 9 }, Dt, Stride);
+                motion.Step(action, Dt, Stride);
+                motion.Step(Ground(), Dt, Stride);
+                Assert.That(motion.GetUp + motion.RiseProgress, Is.Zero);
+            }
+        }
+
         [Test]
         public void LateJumpTuckStopsOnDiveAndHitCancelsGetUpUntilReset()
         {

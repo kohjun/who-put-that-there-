@@ -217,11 +217,39 @@ namespace WhoPutThatThere
             }
         }
 
+        // 쓰러진 쪽 손을 먼저 뻗고, 반대편 발로 밀어 일어선다. 다시 달리면
+        // 보폭을 가리지 않게 손과 고개 위주로 짧게 연출한다.
+        internal static RobotAct Stand(in RunnerMotion motion)
+        {
+            float t = motion.RiseProgress;
+            if (t <= 0) return default;
+            float side = motion.StrikeSide;
+            float plant = Hold(t, 0, .64f, .22f) * motion.StrikeForce;
+            float rebound = Hold(t, .38f, 1, .30f) * motion.StrikeForce;
+            float slow = 1 - Mathf.Clamp01(motion.Speed / 5f);
+            return new RobotAct
+            {
+                LeftPitch = -plant * (19 + side * 16),
+                RightPitch = -plant * (19 - side * 16),
+                Left = rebound * (31 + side * 10),
+                Right = rebound * (31 - side * 10),
+                Twist = side * (14 * plant - 7 * rebound),
+                Tilt = -side * rebound * 9,
+                Nodding = 12 * plant - 15 * rebound,
+                Curl = 16 * plant,
+                Step = -side * 18 * slow * rebound,
+                Lift = .038f * slow * rebound,
+                Crouch = -.042f * rebound
+            };
+        }
+
         // 피격·매달림 등은 진행 중인 손짓보다 우선한다. 표정은 판정에 입력으로 사용하지 않는다.
         internal static RobotMood Reaction(in RunnerMotion motion, in RunnerPose pose, RobotMood acting,
             bool reaching, bool pushing)
         {
-            if (motion.Stunned) return RobotMood.Dizzy;
+            if (motion.Stunned)
+                return motion.StrikeAge < .087f && motion.StrikeForce > .35f
+                    ? RobotMood.Squeeze : RobotMood.Dizzy;
             if (pose.TrapTicks > 0)
             {
                 switch (pose.Trap)
@@ -239,6 +267,11 @@ namespace WhoPutThatThere
             if (motion.Hanging || motion.Landing > .47f) return RobotMood.Squeeze;
             if (motion.Diving) return RobotMood.Focus;
             if (reaching) return pushing ? RobotMood.Focus : RobotMood.Wink;
+            if (motion.RiseProgress > 0 && motion.StrikeForce > .35f)
+            {
+                if (motion.RiseProgress < .41f) return RobotMood.Squeeze;
+                if (motion.RiseProgress < .86f) return RobotMood.Wide;
+            }
             if (motion.FallSpeed > 10 || Mathf.Abs(motion.Slip) > .7f) return RobotMood.Wide;
             if (motion.Launch > .5f) return RobotMood.Laugh;
             if (acting != RobotMood.Outfit) return acting;

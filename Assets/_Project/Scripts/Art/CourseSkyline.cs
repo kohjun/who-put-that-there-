@@ -105,8 +105,9 @@ namespace WhoPutThatThere
                 int side = i % 2 == 0 ? 1 : -1;
                 bool end = i >= 4;
                 float t = i * .23f + (side == 1 ? .08f : .13f);
-                float x = end ? Mathf.Lerp(x0, x1, side == 1 ? .22f : .82f)
-                    : side > 0 ? x1 + 23 - i : x0 - 17 - i * 2;
+                // 결승 너머의 역은 정면에서 비켜 놓고, 첫 발판 옆의 역은 원근감을 위해 뒤로 물린다.
+                float x = end ? (side == 1 ? x0 - 9 : x1 + 9)
+                    : side > 0 ? x1 + 29 - i : x0 - 25 - i * 2;
                 float z = end ? side > 0 ? z1 + 24 : z0 - 22 : Mathf.Lerp(z0, z1, t);
                 float progress = end ? side > 0 ? 1 : 0 : t;
                 if (theme == CourseTheme.Scrap) progress = 1 - progress;
@@ -115,7 +116,7 @@ namespace WhoPutThatThere
                 station.localPosition = berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z));
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
                 station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
-                station.localScale = Vector3.one * (.78f + i * 3 % 5 * .13f);
+                station.localScale = Vector3.one * (.72f + i * 3 % 5 * .1f);
                 homes[i] = station.localPosition;
             }
             positioned = layout;

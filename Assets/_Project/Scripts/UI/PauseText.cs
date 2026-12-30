@@ -9,8 +9,8 @@ namespace WhoPutThatThere
         internal static string Invitation => UiLanguage.T("Steam 초대 확인", "View Steam invitation");
         internal static string SoloHint => UiLanguage.T("Sky Factory 기록 도전", "Sky Factory time trial");
         internal static string MultiHint => UiLanguage.T("방 만들기 또는 코드로 참가", "Host a room or join with a code");
-        internal static string LabHint => UiLanguage.T("장치 배치와 주행 테스트", "Place devices and test your route");
-        internal static string EditorHint => UiLanguage.T("코스 편집과 맵 코드 공유", "Build and share a course");
+        internal static string LabHint => UiLanguage.T("장치 조합 시험", "Test device combinations");
+        internal static string EditorHint => UiLanguage.T("코스 제작과 코드 공유", "Build and share a course");
         internal static string Paused => UiLanguage.T("일시정지", "Paused");
         internal static string Menu => UiLanguage.T("게임 메뉴", "Game menu");
         internal static string Hint => UiLanguage.T("F2   멀티플레이         Esc   종료 확인", "F2   Multiplayer       Esc   Quit");

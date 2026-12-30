@@ -36,18 +36,14 @@ namespace WhoPutThatThere
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var p = right * (6f * sign) + forward * 1.51f;
-                Disc(Rim, p + up * .012f, right, back, 1.29f, 24);
-                Disc(Mark, p + up * .019f, right, back, 1.15f, 24);
-                Disc(Ink, p + up * .025f, right, back, 1.05f, 24);
-                Badge(theme, profile, p + up * .025f, right, back, 1);
-                // 광장의 진행 방향과 네 명씩 나란히 출발하는 중앙을 비워 둔다.
-                for (int j = 0; j < 3; ++j)
-                {
-                    var stripe = right * (sign * (3.68f - j * .45f)) + forward * (4.1f + .89f * j);
-                    var u = right * (1.78f - .33f * j) + back * (sign * .49f);
-                    Face(Ink, stripe + up * .014f, u, back * .29f);
-                    Face(j == 2 ? Rim : Mark, stripe + up * .023f, u * .94f, back * .19f);
-                }
+                Disc(Mark, p + up * .015f, right, back, .96f, 24);
+                Disc(Ink, p + up * .022f, right, back, .85f, 24);
+                Badge(theme, profile, p + up * .022f, right, back, .79f);
+                // 세 줄씩 겹친 화살표를 한 쌍으로 묶어 발밑과 출구 중앙을 비운다.
+                var stripe = right * (sign * 3.5f) + forward * 4.65f;
+                var u = right * 1.5f + back * (sign * .58f);
+                Face(Ink, stripe + up * .014f, u, back * .34f);
+                Face(Mark, stripe + up * .023f, u * .94f, back * .23f);
             }
         }
 

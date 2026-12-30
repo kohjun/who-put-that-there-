@@ -9,13 +9,13 @@ namespace WhoPutThatThere
     // 직사광이 가려져도 발이 가까워지는 지점을 읽을 수 있게 한다. 최대 16명에 동적 메시 하나를 쓴다.
     internal sealed class RunnerShade : IDisposable
     {
-        private const int Segments = 16, Vertices = 1 + Segments * 2;
+        private const int Segments = 16, Vertices = 1 + Segments * 3;
         private readonly MeshRenderer display;
         private readonly Mesh mesh;
         private readonly Material paint;
         private readonly List<Vector3> points = new(RoomSession.Capacity * Vertices);
         private readonly List<Color32> colors = new(RoomSession.Capacity * Vertices);
-        private readonly List<int> indices = new(RoomSession.Capacity * Segments * 9);
+        private readonly List<int> indices = new(RoomSession.Capacity * Segments * 15);
         private readonly Vector3[] circle = new Vector3[Segments];
         private Matrix4x4 local;
 
@@ -80,7 +80,7 @@ namespace WhoPutThatThere
             var low = box ? box.center - half : Vector3.zero;
             var high = box ? box.center + half : Vector3.zero;
             float lift = Mathf.Clamp01((hit.distance - .28f) / 1.5f);
-            float size = .61f + lift * .13f;
+            float size = .68f + lift * .21f;
             float alpha = 1 - Mathf.SmoothStep(0, 1, lift);
             var forward = Vector3.ProjectOnPlane(runner.forward, hit.normal).normalized;
             var right = Vector3.Cross(hit.normal, forward);
@@ -89,21 +89,27 @@ namespace WhoPutThatThere
             var bias = toBox.MultiplyVector(.018f * hit.normal);
             int first = points.Count;
             points.Add(toMesh.MultiplyPoint3x4(center + bias));
-            colors.Add(new Color32(13, 25, 56, (byte)(151 * alpha)));
+            colors.Add(new Color32(19, 35, 74, (byte)(168 * alpha)));
             for (int i = 0; i < Segments; ++i)
             {
                 var radial = x * circle[i].x + z * circle[i].z;
                 // 곡면에서는 같은 조각의 가까운 표면까지만 드리운다. 나선의 아래층을 잘못 칠하지 않는다.
                 Vector3 extent = box ? Clip(center + radial, low, high) : Edge(hit, deck, radial, center);
-                var inner = box ? Clip(center + radial * .51f, low, high) : Vector3.Lerp(center, extent, .51f);
-                points.Add(toMesh.MultiplyPoint3x4(inner + bias));
-                colors.Add(new Color32(17, 34, 66, (byte)(111 * alpha)));
+                // 접촉부는 좁고 진하게, 공중으로 뜰수록 넓고 연하게 만든다.
+                // 기존 테두리의 광선만 사용한다. 모서리 위에서 각 띠를 잘라낸다.
+                Vector3 Band(float k) => box ? Clip(center + radial * k, low, high) : Vector3.Lerp(center, extent, k);
+                points.Add(toMesh.MultiplyPoint3x4(Band(.34f) + bias));
+                colors.Add(new Color32(24, 44, 85, (byte)(131 * alpha)));
+                points.Add(toMesh.MultiplyPoint3x4(Band(.72f) + bias));
+                colors.Add(new Color32(29, 59, 105, (byte)(37 * alpha)));
                 points.Add(toMesh.MultiplyPoint3x4(extent + bias));
-                colors.Add(new Color32(18, 44, 82, 0));
-                int a = first + 1 + i * 2, b = first + 1 + (i + 1) % Segments * 2;
+                colors.Add(new Color32(37, 74, 120, 0));
+                int a = first + 1 + i * 3, b = first + 1 + (i + 1) % Segments * 3;
                 Face(first, a, b);
                 Face(a, a + 1, b);
                 Face(b, a + 1, b + 1);
+                Face(a + 1, a + 2, b + 1);
+                Face(b + 1, a + 2, b + 2);
             }
         }
 

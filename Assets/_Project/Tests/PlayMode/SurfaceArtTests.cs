@@ -111,6 +111,7 @@ namespace WhoPutThatThere.Tests
         {
             // 각 테마의 일반 코스와 같은 테마를 공유하는 도전·기계 코스를 실제 구성에서 읽는다.
             var samples = new System.Collections.Generic.List<Color32[]>();
+            var originals = new System.Collections.Generic.List<Color32[]>();
             for (int i = 0; i <= OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count; i++)
             {
                 int extra = i - OfficialCourses.Count - 1;
@@ -132,10 +133,89 @@ namespace WhoPutThatThere.Tests
                     Assert.Greater(levels.Count, 9, map.Name);
                 Assert.That(pixels.All(c => c.a == 255), Is.True);
                 Assert.That(pixels.Count(c => c.b != c.r), Is.GreaterThan(pixels.Length / 8), map.Name);
+                Assert.IsFalse(originals.Any(old => old.SequenceEqual(pixels)), map.Name);
+                originals.Add((Color32[])pixels.Clone());
+                float[] Mean(Color32[] sheet) => new[] {
+                    sheet.Average(c => (float)c.r), sheet.Average(c => (float)c.g), sheet.Average(c => (float)c.b)
+                };
+                float Spread(Color32[] sheet) => sheet.Max(c => (int)c.r) - sheet.Min(c => (int)c.r) +
+                    sheet.Max(c => (int)c.g) - sheet.Min(c => (int)c.g) +
+                    sheet.Max(c => (int)c.b) - sheet.Min(c => (int)c.b);
+
+                float spread = Spread(pixels);
+                var original = Mean(pixels);
+                DeckCoating.SoftenPrint(pixels);
+                var softened = Mean(pixels);
+                for (int channel = 0; channel < 3; channel++)
+                    Assert.That(softened[channel], Is.EqualTo(original[channel]).Within(2), map.Name);
+                Assert.That(Spread(pixels), Is.InRange(.25f * spread, .45f * spread), map.Name);
                 Assert.IsFalse(samples.Any(old => old.SequenceEqual(pixels)), map.Name);
                 samples.Add(pixels);
             }
             Assert.AreEqual(13, samples.Count);
+        }
+
+        [TestCase(TileKind.Curve)]
+        [TestCase(TileKind.Spiral)]
+        public void TurningLanePrintFollowsTheLengthOfTheCentreLine(TileKind kind)
+        {
+            var tile = CourseTile.At(kind, 0, 0);
+            var mesh = new CourseTileMesh().Make(tile, CourseTheme.Bubble);
+            try
+            {
+                var points = mesh.vertices;
+                var uv = mesh.uv;
+                var printed = mesh.GetTriangles(0).Distinct().ToArray();
+                float travelled = 0;
+                Vector3 Row(int index, float side)
+                {
+                    var p = CurvedPath.Row(tile, index, side);
+                    return new Vector3(p.x, p.y, p.z);
+                }
+
+                // 같은 위치의 두 면에서 같은 UV가 이어지고, 한 바퀴 돌아도 누적 길이는 증가한다.
+                float origin = 0, scale = 0, crossLane = 0;
+                for (int i = 0; i <= CurvedPath.Count(kind); ++i)
+                {
+                    if (i > 0) travelled += Vector3.Distance(Row(i - 1, 0), Row(i, 0));
+                    var edge = Row(i, -.86f);
+                    var corners = printed.Where(index => points[index] == edge).Select(index => uv[index]).ToArray();
+                    Assert.IsNotEmpty(corners);
+                    if (i == 0) { origin = corners[0].y; crossLane = corners[0].x; }
+                    if (i == 1) scale = (corners[0].y - origin) / travelled;
+                    foreach (var corner in corners)
+                    {
+                        Assert.That(corner.x, Is.EqualTo(crossLane).Within(.0001f));
+                        Assert.That(corner.y, Is.EqualTo(origin + travelled * scale).Within(.001f));
+                    }
+                }
+                Assert.Positive(scale);
+            }
+            finally { Object.Destroy(mesh); }
+        }
+
+        [Test]
+        public void OpenBridgesShowLandingMarksOnlyAtTheTwoExposedEnds()
+        {
+            var tile = CourseTile.At(TileKind.Bridge, 0, 0).Sized(6, 10);
+            for (int i = 0; i <= (int)CourseTheme.Scrap; ++i)
+            {
+                var theme = (CourseTheme)i;
+                var open = new CourseTileMesh().Make(tile, theme);
+                var linked = new CourseTileMesh().Make(tile, theme, pattern: 5);
+                try
+                {
+                    var marks = open.GetTriangles(3);
+                    var points = open.vertices;
+                    Assert.False(points.Any(p => p.y > .006f && Mathf.Abs(p.x) < 1 && Mathf.Abs(p.z) < 3));
+                    var joined = linked.vertices;
+                    Assert.False(linked.GetTriangles(3).Any(k => Mathf.Abs(joined[k].x) > 1 &&
+                        Mathf.Abs(joined[k].z) > 4.6f && joined[k].y > 0));
+                    Assert.True(marks.Any(k => points[k].z > 4.6f && points[k].y > 0));
+                    Assert.True(marks.Any(k => points[k].z < -4.6f && points[k].y > 0));
+                }
+                finally { Object.Destroy(open); Object.Destroy(linked); }
+            }
         }
 
         [Test]

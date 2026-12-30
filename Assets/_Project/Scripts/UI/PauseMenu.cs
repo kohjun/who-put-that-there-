@@ -167,7 +167,18 @@ namespace WhoPutThatThere
             int depth = GUI.depth;
             GUI.depth = -100;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
-            Panel(0, 0, w, h, Shade, 0);
+            bool cover = title && page == Page.Home && outfit == null;
+            if (cover)
+            {
+                // 전용 카메라와 같은 색을 화면 끝까지 이어 3D 로봇과 메뉴를 한 무대에 놓는다.
+                Panel(0, 0, w, h, Showroom.Sky, 0);
+                var frame = RoomLayout.TitleStage;
+                frame.position += new Vector2((w - Width) * .5f, (h - height) * .5f);
+                if (turntable?.Texture) turntable.Draw(frame, 0);
+                else WindupBadge.Draw(frame);
+                ToyMarks.Skyline(w, h, frame);
+            }
+            else Panel(0, 0, w, h, Shade, 0);
             GUI.BeginGroup(new Rect((w - Width) / 2, (h - height) / 2, Width, height));
             try
             {
@@ -178,7 +189,7 @@ namespace WhoPutThatThere
                 }
                 // 확인과 설정은 현재 메뉴를 교체한다. 배경과 입력 영역을 하나씩만 유지한다.
                 buttonArt.Outlined = page == Page.Settings;
-                ToyUi.Window(0, 0, Width, height, buttonArt);
+                if (!cover) ToyUi.Window(0, 0, Width, height, buttonArt);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
                 else DrawConfirm();
@@ -197,14 +208,8 @@ namespace WhoPutThatThere
             if (title)
             {
                 var stage = RoomLayout.TitleStage;
-                if (turntable?.Texture)
-                {
-                    turntable.Draw(stage, 18);
-                    ToyMarks.Skyline(stage);
-                }
-                else WindupBadge.Draw(stage);
-                Text(stage.x, 56, stage.width, 58, UiLanguage.T(TrialText.Title, Copy.Title), 44, Ink);
-                Text(stage.x, 114, stage.width, 32, UiLanguage.T(TrialText.Motto, Copy.Motto), 18, Ink);
+                Text(stage.x, 36, stage.width, 76, UiLanguage.T(TrialText.Title, Copy.Title), 56, Ink);
+                Text(stage.x, 114, stage.width, 32, UiLanguage.T(TrialText.Motto, Copy.Motto), 20, Ink);
 
                 // 제목 옆의 첫째 행을 패드와 키보드에서도 먼저 선택한다.
                 rooms = Mode(0, Copy.Multi, solo.Steam?.Offered == true ? Copy.Invitation : Copy.MultiHint);
@@ -238,12 +243,13 @@ namespace WhoPutThatThere
             float start = title ? RoomLayout.TitleMode(0).x : Left, width = title ? 234 : 284;
             float total = width * 2 + 16;
             float item = multiplayer ? width : (total - 32) / 3;
-            bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, Paper);
-            bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, Paper);
-            bool quit = Button(start + total - item, bottom, item, Copy.Quit, Paper);
+            var tools = title ? Cloud : Paper;
+            bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, tools);
+            bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, tools);
+            bool quit = Button(start + total - item, bottom, item, Copy.Quit, tools);
             bool toTitle = !title && !multiplayer && Button(Left, 505, 168, Copy.TitleScreen, Well, true, 50);
             Text(start + (!title && !multiplayer ? 174 : 0), bottom + (title ? 77 : 93), total - (!title && !multiplayer ? 174 : 0), 42,
-                title ? Copy.Hint : Copy.Return, 16, Muted);
+                title ? Copy.Hint : Copy.Return, 16, title ? Ink : Muted);
 
             if (toTitle) title = true;
             else if (resume) Close();
@@ -401,7 +407,7 @@ namespace WhoPutThatThere
         {
             var row = RoomLayout.TitleMode(index);
             bool primary = index == 0;
-            bool pressed = Control(row, primary ? Gold : Well, true);
+            bool pressed = Control(row, primary ? Gold : Paper, true);
             ToyMarks.Mode(row, index);
             float x = row.x + 106, width = row.width - 124;
             Text(x, row.y + (primary ? 12 : 8), width, primary ? 44 : 36, caption, primary ? 32 : 24, Ink, true);

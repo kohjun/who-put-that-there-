@@ -52,7 +52,7 @@ namespace WhoPutThatThere
             if (VisualBudget.Economy) paint.DisableKeyword("_NORMALMAP");
             else paint.EnableKeyword("_NORMALMAP");
             paint.SetTexture("_BumpMap", surface.relief);
-            paint.SetFloat("_BumpScale", .67f);
+            paint.SetFloat("_BumpScale", .29f);
             return enamel[(theme, profile, source)] = paint;
         }
 
@@ -69,6 +69,18 @@ namespace WhoPutThatThere
             return texture;
         }
 
+        // 원판의 평균 잉크색을 유지하면서 명암만 약 1/3로 줄인다. 캐시에 처음 넣을 때만
+        // 처리한다. 사용자 도색, 이륙선, 장치와 모서리 띠는 이 과정에 들어오지 않는다.
+        internal static void SoftenPrint(Color32[] pixels)
+        {
+            int r = 0, g = 0, b = 0;
+            foreach (var p in pixels) { r += p.r; g += p.g; b += p.b; }
+            var paper = new Color32((byte)(r / pixels.Length), (byte)(g / pixels.Length),
+                (byte)(b / pixels.Length), 255);
+            for (int i = 0; i < pixels.Length; i++)
+                pixels[i] = Color32.Lerp(paper, pixels[i], .34f);
+        }
+
         private static (Texture2D, Texture2D) Print(CourseTheme theme, CourseProfile profile)
         {
             var color = new Color32[Size * Size];
@@ -80,6 +92,7 @@ namespace WhoPutThatThere
                 int i = y * Size + x;
                 color[i] = DeckPrint.Sample(theme, profile, x, y, out relief[i]);
             }
+            SoftenPrint(color);
             // 안료와 분리한 높이 지도에서 경계를 넘으면 맞은편 픽셀을 읽는다. BC5·RGBA 모두에 맞춘 XYZ 법선.
             for (int y = 0; y < Size; ++y)
             for (int x = 0; x < Size; ++x)

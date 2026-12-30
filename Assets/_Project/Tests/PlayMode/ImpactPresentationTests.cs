@@ -116,6 +116,17 @@ namespace WhoPutThatThere.Tests
                 Assert.That(renderer.enabled, Is.True);
                 var mesh = surface.GetComponent<MeshFilter>().sharedMesh;
                 Assert.That(mesh.bounds.max.x, Is.LessThanOrEqualTo(501.001f));
+                // 정점 수가 같은 메시에서 높이에 따라 범위와 불투명도만 바뀐다.
+                float grounded = mesh.bounds.size.z;
+                var opacity = mesh.colors32;
+                Assert.That(opacity[0].a, Is.GreaterThan(opacity[1].a));
+                Assert.That(opacity[1].a, Is.GreaterThan(opacity[2].a));
+                Assert.That(opacity[3].a, Is.Zero);
+                motor.transform.position += Vector3.up * .85f;
+                shade.Tick(motor, null, null);
+                Assert.That(mesh.colors32[0].a, Is.LessThan(opacity[0].a));
+                Assert.That(mesh.bounds.size.z, Is.GreaterThan(grounded));
+                Assert.That(mesh.bounds.max.x, Is.LessThanOrEqualTo(501.001f));
                 motor.transform.position += Vector3.right * 2;
                 shade.Tick(motor, null, null);
                 Assert.That(renderer.enabled, Is.False);

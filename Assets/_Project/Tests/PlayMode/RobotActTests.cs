@@ -96,6 +96,26 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void DirectionalBraceMirrorsTheImpactAndHeadRecoversBeforeTheWrist()
+        {
+            RobotAct Brace(int side)
+            {
+                var motion = new RunnerMotion();
+                motion.Step(new RunnerPose { Grounded = true, Velocity = Vec.UnitX * side * 12, Stun = .24f }, .05f, 2.65f);
+                motion.Step(new RunnerPose { Grounded = true }, .095f, 2.65f);
+                return RobotAct.Stand(motion);
+            }
+            var left = Brace(-1);
+            var right = Brace(1);
+            Assert.Less(right.LeftPitch, right.RightPitch);
+            Assert.AreEqual(left.LeftPitch, right.RightPitch);
+            Assert.AreEqual(left.Twist, -right.Twist);
+            Assert.Less(ImpactRig.ReleaseWeight(0, .1f), ImpactRig.ReleaseWeight(1, .1f));
+            Assert.Less(ImpactRig.ReleaseWeight(1, .1f), ImpactRig.ReleaseWeight(7, .1f));
+            Assert.AreEqual(0, ImpactRig.ReleaseWeight(7, 0));
+        }
+
+        [Test]
         public void HitsAndBubbleStateOverrideEmotesWithoutChangingThePose()
         {
             var motion = new RunnerMotion();

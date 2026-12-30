@@ -63,7 +63,13 @@ namespace WhoPutThatThere
                 else if (clock.State == TrialClock.Stage.Ready) Banner(mid, h - 136, 400, UiLanguage.T(TrialText.Ready, "Leave the plaza to start the clock!"));
                 else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    Still timing"));
                 else if (progress > .17f && progress < .31f) Banner(mid, h - 136, 590, UiLanguage.T(TrialText.Hint, "Left   Detour     Middle   Shortcut     Right   Bridge"));
-                DrawKeys(mid, h - 74);
+                if (clock.State == TrialClock.Stage.Ready || Input.GetKey(KeyCode.Tab))
+                    DrawKeys(mid, h - 74);
+                else
+                {
+                    ToyUi.Gauge(w - 187, h - 60, 163, 36, Ink, 18);
+                    Text(w - 187, h - 60, 163, 36, UiLanguage.T("Tab   조작법", "Tab   Controls"), 16, Paper);
+                }
             }
             finally { GUI.matrix = previous; }
         }
@@ -117,27 +123,23 @@ namespace WhoPutThatThere
                 lastPercent = progress;
                 percent = progress + "%";
             }
-            ToyUi.Gauge(24, 24, 248, 76, Cloud, 21);
-            Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Ink);
-            Text(24, 64, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Teal);
+            // 코스 정보는 화면 양 끝으로 보낸다. 카메라 위쪽에 있는 다음 발판을 가리지 않는다.
+            ToyUi.Gauge(24, 22, 322, 76, Paper, 21);
+            Text(40, 26, 208, 42, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 20, Ink);
+            Text(250, 26, 74, 42, percent, 24, Teal, true);
+            Panel(48, 74, 276, 7, Well, 4);
+            float filled = 276 * progress * .01f;
+            if (filled > 0) Panel(48, 74, filled, 7, Teal, 4);
+            for (int i = 1; i < 4; ++i) Panel(46 + 69 * i, 71, 4, 13, Paper, 2);
+            Panel(40 + filled, 69, 17, 17, Gold, 9);
 
-            float x = w / 2 - 190;
-            ToyUi.Gauge(x, 24, 380, 76, Paper, 21);
-            Text(x + 10, 31, 60, 31, UiLanguage.T(TrialText.Start, "Start"), 16, Muted);
-            Text(x + 100, 27, 180, 38, percent, 24, Ink);
-            Text(x + 310, 31, 60, 31, UiLanguage.T(TrialText.Goal, "Finish"), 16, Muted);
-            Panel(x + 34, 72, 312, 8, Well, 4);
-            float filled = 312 * progress * .01f;
-            if (filled > 0) Panel(x + 34, 72, filled, 8, Teal, 4);
-            for (int i = 1; i < 4; ++i) Panel(x + 32 + 78 * i, 69, 4, 14, Paper, 2);
-            Panel(x + 25 + filled, 67, 18, 18, Gold, 9);
-
-            ToyUi.Gauge(w - 330, 24, 306, 76, Cloud, 21);
-            Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Ink, true);
-            Text(w - 322, 67, 130, 26, falls, 16, Muted, true);
-            Panel(w - 176, 40, 2, 44, Well, 1);
-            Text(w - 162, 32, 118, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 16, Muted, true);
-            Text(w - 162, 58, 118, 34, bestTime, 20, Teal, true);
+            float x = w - 356;
+            ToyUi.Gauge(x, 22, 332, 76, Ink, 22);
+            ToyMarks.Timer(new Rect(x + 16, 36, 32, 32));
+            Text(x + 50, 23, 126, 44, time, time.Length <= 7 ? 32 : 24, Paper, true);
+            Text(x + 50, 65, 126, 24, falls, 16, Cloud, true);
+            Text(x + 192, 29, 120, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 16, Cloud, true);
+            Text(x + 192, 56, 120, 32, bestTime, 20, Mint, true);
         }
 
         private void DrawKeys(float center, float y)

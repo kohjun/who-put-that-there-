@@ -30,9 +30,10 @@ namespace WhoPutThatThere
             else Island(tile, theme, profile, pattern);
             if (!stairs)
             {
-                // 새겨진 시계와 겹치는 큰 표식은 광장과 착지점에만 둔다.
-                if (!tile.IsGate && (pier && theme != CourseTheme.Clockwork || tile.Kind is TileKind.Plaza or TileKind.Step))
-                    DeckInsignia(theme, tile.Kind, w, d);
+                // 주행 중앙은 발과 장치에 남긴다. 다리와 경사로는 양옆의 재료만으로
+                // 테마를 보여주고, 맞닿지 않은 끝에는 짧은 착지 표시만 넣는다.
+                if (pier || tile.Kind is TileKind.Deck or TileKind.Plaza)
+                    LandingLips(w, d, pattern);
                 if (pier) DistrictTrim(tile, theme, profile);
                 else if (tile.Kind == TileKind.Start) LaunchDeck(theme, profile);
                 Splices(tile, pattern);
@@ -78,17 +79,6 @@ namespace WhoPutThatThere
             {
                 var at = forward * (d * .5f - 1.6f);
                 Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
-                // 넓은 광장의 실제 출구 쪽만 강조한다. 점선이 좁아지며 출구 중앙으로 향한다.
-                for (int sign = -1; sign <= 1; sign += 2)
-                {
-                    var p = at + right * (sign * (w * .5f - .62f));
-                    for (int i = 0; i < 3; ++i)
-                    {
-                        var light = p - right * (sign * i * .38f) + forward * (1.15f - i * .2f);
-                        Face(Ink, light + up * .044f, right * .19f, back * .21f);
-                        Face(i == 0 ? Rim : Mark, light + up * .049f, right * .13f, back * .16f);
-                    }
-                }
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var edge = right * (side * 1.14f) + back * .54f;
@@ -106,7 +96,7 @@ namespace WhoPutThatThere
                 Stripe(Ink, 0, 2.5f, 8.48f, .3f);
                 for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j)
-                    Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, 1.42f, .16f);
+                    Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, .93f, .11f);
                 for (int side = -1; side <= 1; side += 2)
                     Stripe(Rim, side * 4.33f, -1.4f, .2f, 9.5f);
             }
@@ -253,84 +243,20 @@ namespace WhoPutThatThere
             }
         }
 
-        private void DeckInsignia(CourseTheme theme, TileKind kind, float w, float d)
+        // 연결된 방향에 점프 표시가 나오면 틈으로 오인할 수 있다. 길 한가운데는
+        // 띠를 끊어 다음 발판을 그대로 보이게 하고, 좁은 진입로도 바깥으로 나가지 않는다.
+        private void LandingLips(float width, float depth, byte pattern)
         {
-            var center = up * .018f;
-            float r = Mathf.Min(w, d) * (kind == TileKind.Step ? .23f : kind == TileKind.Plaza ? .16f : .26f);
-            switch (theme)
+            float half = Mathf.Min(.82f, width * .14f);
+            for (int end = -1; end <= 1; end += 2)
             {
-                case CourseTheme.Candy:
-                    // 쿠키 가장자리의 작은 압인과 설탕 막대
-                    for (int side = -1; side <= 1; side += 2)
-                    {
-                        int count = Mathf.Clamp(Mathf.RoundToInt(d / .72f), 3, 12);
-                        for (int i = 0; i < count; ++i)
-                            Disc(Ink, center + right * (side * (w / 2 - .2f)) + forward * (d * ((i + .5f) / count - .5f)),
-                                right, back, .081f, 6);
-                    }
-                    for (int i = -2; i <= 2; i++)
-                        Stripe(i % 2 == 0 ? Rim : Mark, i * r * .44f, Mathf.Sin(i * 3.6f) * r * .67f,
-                            r * .32f, r * .093f, i * 21 + 23);
-                    break;
-                case CourseTheme.Clockwork:
-                    r *= 1.3f;
-                    Disc(Rim, center, right, back, r, 48, .018f, true);
-                    Disc(Ink, up * .027f, right, back, r * .68f, 24);
-                    Disc(Mark, up * .036f, right, back, r * .52f, 24);
-                    Face(Ink, up * .042f + forward * (r * .18f), right * (r * .042f), back * (r * .24f));
-                    Face(Ink, up * .042f - right * (r * .171f), right * (r * .129f), back * (r * .042f));
-                    break;
-                case CourseTheme.Bubble:
-                    r *= 1.22f;
-                    for (int i = 0; i < 24; i++)
-                    {
-                        float a = i * Mathf.PI / 12, b = (i + 1) * Mathf.PI / 12;
-                        var p = r * new Vector3(Mathf.Sin(a), 0, Mathf.Cos(a));
-                        var q = r * new Vector3(Mathf.Sin(b), 0, Mathf.Cos(b));
-                        int paint = i % 6 < 3 ? Rim : Mark;
-                        var crest = up * .039f;
-                        Quad(paint, center + p * .61f, crest + p * .78f, crest + q * .78f, center + q * .61f);
-                        Quad(paint, crest + p * .78f, center + p, center + q, crest + q * .78f);
-                    }
-                    for (int sign = -1; sign <= 1; sign += 2)
-                        Disc(Ink, center + right * (r * .31f * sign), right, back, r * .12f, 10);
-                    break;
-                case CourseTheme.Midnight:
-                    for (int i = -1; i <= 1; i += 2)
-                    for (int j = -1; j <= 1; j += 2)
-                    {
-                        Stripe(Mark, i * (w * .34f), j * (d * .43f), w * .21f, .073f);
-                        Stripe(Rim, i * (w * .43f), j * (d * .32f), .073f, d * .16f);
-                    }
-                    Disc(Ink, center, right, back, r * .73f, 8);
-                    for (int i = -1; i <= 1; ++i)
-                        Face(i == 0 ? Rim : Mark, up * .03f + right * (i * r * .25f), right * (r * .071f),
-                            back * (r * (i == 0 ? .2f : .43f)));
-                    break;
-                case CourseTheme.Express:
-                    for (int sign = -1; sign <= 1; sign += 2)
-                    {
-                        Stripe(Rim, sign * (w * .5f - .23f), 0, .175f, d - .22f);
-                        Stripe(Ink, sign * (w * .5f - .4f), 0, .055f, d - .22f);
-                    }
-                    int vents = Mathf.Clamp(Mathf.RoundToInt(d * .7f), 2, 10);
-                    for (int i = 0; i < vents; i++)
-                        Stripe(i == vents - 1 ? Mark : Ink, 0, d * .84f * ((i + .5f) / vents - .5f),
-                            Mathf.Min(1.4f, w * .33f), .084f);
-                    break;
-                case CourseTheme.Scrap:
-                    for (int sign = -1; sign <= 1; sign += 2)
-                    {
-                        Stripe(Ink, 0, sign * (d * .5f - .22f), w - .21f, .238f);
-                        for (int i = -2; i <= 2; ++i)
-                            Face(Mark, up * .03f + right * (i * w * .15f) + forward * (sign * (d * .5f - .22f)),
-                                right * (w * .042f), back * .118f + right * .06f);
-                        Stripe(Rim, sign * (w * .5f - .22f), 0, .17f, d - .82f);
-                        for (int k = -1; k <= 1; k += 2)
-                            Disc(Ink, up * .028f + right * (sign * (w * .5f - .22f)) + forward * (k * (d * .5f - .55f)),
-                                right, back, .068f, 6);
-                    }
-                    break;
+                if ((pattern & (end > 0 ? 1 : 4)) != 0) continue;
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var p = new Vector3(side * (width * .5f - half - .23f), .021f, end * (depth * .5f - .26f));
+                    Face(Ink, p, right * half, back * .138f);
+                    Face(Mark, p + up * .007f, right * (half - .055f), back * .078f);
+                }
             }
         }
     }

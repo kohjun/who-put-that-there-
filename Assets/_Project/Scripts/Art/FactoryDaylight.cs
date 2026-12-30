@@ -79,36 +79,44 @@ namespace WhoPutThatThere
             sky.SetVector("_Depth", theme == CourseTheme.Midnight ?
                 Color.Lerp(Color.black, below, .72f) : Color.Lerp(below, Read(horizon), .16f));
             sky.SetFloat("_Night", theme == CourseTheme.Midnight ? 1 : 0);
-            sun.color = Read(sunTint);
-            // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
+            // 키라이트는 부딪히는 면을, 환경광은 그늘 속 주자의 옆면을 담당한다.
             bool night = theme == CourseTheme.Midnight;
             bool factory = theme == CourseTheme.Sky;
-            // 큰 흰 면은 직사광과 환경광 양쪽의 영향을 받는다. 따뜻한 상판과 파란 그림자를 분리한다.
             bool sugar = theme == CourseTheme.Candy;
-            sun.intensity = night ? .79f : sugar ? .465f : factory ? .54f : .52f;
-            sun.shadowStrength = night ? .69f : .72f;
-            // 용광로와 만의 반사색은 아래쪽 조명으로만 넣어 상판 식별색과 그림자를 유지한다.
+            bool liquid = theme == CourseTheme.Scrap || theme == CourseTheme.Bubble;
+            sun.color = Color.Lerp(Read(sunTint), Color.white, night ? .12f : .19f);
+            sun.intensity = night ? .69f : sugar ? .415f : factory ? .465f : .45f;
+            sun.shadowStrength = night ? .56f : .62f;
+
             Color bounce = theme switch
             {
-                CourseTheme.Scrap => new Color32(255, 89, 43, 255),
-                CourseTheme.Bubble => new Color32(47, 221, 213, 255),
+                CourseTheme.Scrap => new Color32(255, 121, 66, 255),
+                CourseTheme.Bubble => new Color32(89, 222, 216, 255),
                 _ => Read(reflected)
             };
-            bool liquid = theme == CourseTheme.Scrap || theme == CourseTheme.Bubble;
-            RenderSettings.ambientGroundColor = Color.Lerp(Color.black, bounce, night || liquid ? .85f : .77f);
-            Color ambient = factory ? new Color32(211, 236, 255, 255) :
-                Color.Lerp(Read(mid), Color.white, night ? .31f : .54f);
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .526f : night ? .85f : sugar ? .485f : .51f);
-            Color fill = factory ? new Color32(183, 218, 255, 255) :
-                Color.Lerp(Read(horizon), Read(top), .32f);
-            RenderSettings.ambientEquatorColor = Color.Lerp(Color.black, fill, night ? .94f : .82f);
+            Color dome = factory ? new Color32(186, 224, 255, 255) :
+                Color.Lerp(Read(mid), Color.white, night ? .43f : .60f);
+            Color rim = factory ? new Color32(194, 226, 255, 255) :
+                Color.Lerp(Read(horizon), Read(top), .30f);
+            // 상판의 흰색이 날아가지 않도록 위쪽 광량만 제한한다. 노을·야간에도 옆면은 중립광을 보탠다.
+            RenderSettings.ambientSkyColor = Indirect(dome, rim, night ? .74f : sugar ? .45f : .48f);
+            RenderSettings.ambientEquatorColor = Indirect(Color.Lerp(rim, Color.white, .34f), dome, night ? .96f : .88f);
+            RenderSettings.ambientGroundColor = Indirect(bounce, rim, night || liquid ? .77f : .70f);
             // 긴 내리막과 밝은 하늘에서는 원거리까지 다음 발판과 배경이 섞이지 않게 한다.
             bool bright = theme == CourseTheme.Candy || theme == CourseTheme.Scrap ||
                 theme == CourseTheme.Bubble || theme == CourseTheme.Express;
             RenderSettings.fogColor = factory ? new Color32(174, 235, 250, 255) :
                 bright ? Color.Lerp(Read(horizon), Read(top), .18f) : Read(horizon);
-            RenderSettings.fogStartDistance = factory ? 46 : bright ? 78 : 49;
-            RenderSettings.fogEndDistance = factory ? 236 : bright ? 350 : 270;
+            RenderSettings.fogStartDistance = factory ? 32 : bright ? 48 : 38;
+            RenderSettings.fogEndDistance = factory ? 214 : bright ? 372 : 255;
+        }
+
+        // 반구의 코사인 가중 평균. 중심색과 수평선 사이를 법선 높이로 보간하면
+        // 중심 기여는 2∫₀¹ u² du = 2/3이다. RGB 혼합은 선형 공간, 강도는 기존 Unity 설정 단위다.
+        internal static Color Indirect(Color pole, Color horizon, float strength)
+        {
+            var tint = Color.Lerp(pole.linear, horizon.linear, 1f / 3f).gamma;
+            return Color.Lerp(Color.black, tint, strength);
         }
 
         public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)

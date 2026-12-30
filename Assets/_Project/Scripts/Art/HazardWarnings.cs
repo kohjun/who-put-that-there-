@@ -68,10 +68,33 @@ namespace WhoPutThatThere
                 0, 360, .047f, Fade(Red, .75f), 12);
         }
 
+        // 공통 판정의 직전·현재 위치에서 상판 방향과 예고선을 함께 결정한다.
+        internal static bool Returning(in DeviceSpec s, int tick, out float offset)
+        {
+            offset = MovingPlatformLogic.Offset(s, tick);
+            return offset < MovingPlatformLogic.Offset(s, Mathf.Max(0, tick - 1));
+        }
+
+        internal static bool PrimingPunch(in DeviceSpec s, float distance) =>
+            distance <= s.Speed * Lead / RoomSession.TickRate;
+
+        internal static bool Charging(in DeviceSpec s, int tick, out float progress)
+        {
+            int pause = DeviceEffects.Ticks(s.Restore);
+            int period = DeviceEffects.Ticks(s.Delay) + pause;
+            return Charging(period - tick % period, pause, out progress);
+        }
+
+        private static bool Charging(int left, int pause, out float progress)
+        {
+            int lead = Mathf.Min(WarningTicks, pause);
+            progress = Mathf.Clamp01(1f - left / (float)lead);
+            return left <= lead;
+        }
+
         private void Slide(DeviceKind kind, in DeviceSpec s, int tick, Vector3 floor, Vector3 dir, Vector3 side)
         {
-            float offset = MovingPlatformLogic.Offset(s, tick);
-            bool returning = offset < MovingPlatformLogic.Offset(s, Mathf.Max(0, tick - 1));
+            bool returning = Returning(s, tick, out float offset);
             var push = returning ? -dir : dir;
             bool punch = kind == DeviceKind.Punch;
             bool safe = kind == DeviceKind.MovingPlatform || (punch && returning);
@@ -107,7 +130,7 @@ namespace WhoPutThatThere
             }
             if (!safe) mesh.Stroke(front - side * (s.Width * .5f), front + side * (s.Width * .5f), .085f, Red);
             // 되감기는 주먹은 안전하다. 후퇴가 끝나기 직전부터 다음 타격선을 바닥에만 예고한다.
-            if (punch && returning && remaining <= s.Speed * Lead / RoomSession.TickRate)
+            if (punch && returning && PrimingPunch(s, remaining))
             {
                 Dashes(floor, dir, s.Travel + half, Honey);
                 Arrow(floor + dir * (s.Travel + half), dir, .24f, Honey);
@@ -128,9 +151,8 @@ namespace WhoPutThatThere
                         mesh.Arc(floor, s.Width * .44f, i * 90f + 14, 62f, .052f, active ? Red : Mint, 4);
                 return;
             }
-            int lead = Mathf.Min(WarningTicks, pause);
-            if (!active && remaining > lead) return;
-            float charge = active ? 1 : 1 - remaining / (float)lead;
+            float charge = 1;
+            if (!active && !Charging(remaining, pause, out charge)) return;
             if (kind == DeviceKind.Laser)
             {
                 // 대기 중에는 바닥의 두 점선을 유지하고 광선이 실제로 켜진 틱부터 실선으로 바꾼다.

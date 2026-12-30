@@ -309,18 +309,31 @@ namespace WhoPutThatThere.Tests
                 for (int n = 0; n < 90 && player.LastDevice < 0; n++) yield return null;
                 Assert.AreEqual(0, player.LastDevice, "가속 발판");
                 int launch = player.LastDeviceTick;
+                int impactFrame = 0;
                 var impulse = player.Pose.Planar;
                 float furthest = player.Pose.Position.Z;
                 for (int n = 0; n < 90 && player.LastDevice == 0; n++)
                 {
+                    Save($"Bounce_{impactFrame++:D3}");
                     yield return null;
                     furthest = Mathf.Max(furthest, player.Pose.Position.Z);
                 }
                 Assert.AreEqual(1, player.LastDevice, $"범퍼 출발 {launch} {impulse} 최대 Z {furthest} 위치 {player.Pose.Position} 보호 {player.ProtectedUntil}");
                 Assert.That(player.LastDeviceTick - launch, Is.InRange(1, RoomSession.TickRate));
-                yield return null;
-                yield return null;
-                Save("19_Combo");
+                int contactFrame = impactFrame;
+                // 실험실의 원래 30Hz 틱을 그대로 촬영한다. 범퍼를 지난 뒤에는 렌즈만 따라간다.
+                while (impactFrame < 60)
+                {
+                    if (impactFrame == contactFrame + 2) Save("19_Combo");
+                    if (impactFrame > contactFrame + 2)
+                    {
+                        var toward = trial.Runner.transform.position + Vector3.up * .95f - eye;
+                        lens.transform.rotation = Quaternion.Slerp(lens.transform.rotation,
+                            Quaternion.LookRotation(toward), .32f);
+                    }
+                    Save($"Bounce_{impactFrame++:D3}");
+                    yield return null;
+                }
             }
             finally
             {

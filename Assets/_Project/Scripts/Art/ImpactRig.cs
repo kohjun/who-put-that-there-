@@ -107,13 +107,20 @@ namespace WhoPutThatThere
             }
         }
 
-        public void Blend(float amount)
+        // 남은 기절 시간으로 복귀 순서를 정한다. 로컬 관절 단위로 섞어 부모 회전을 두 번 적용하지 않는다.
+        internal static float ReleaseWeight(int bone, float remaining)
         {
-            // 물리 프록시는 평평한 계층이다. 부모 회전을 제거해야 팔꿈치와 무릎이 두 번 회전하지 않는다.
+            float seconds = bone == 0 ? .22f : bone < 5 ? .145f : .095f;
+            return Mathf.SmoothStep(0, 1, remaining / seconds);
+        }
+
+        public void Blend(float amount, float remaining = 1f)
+        {
+            // 물리 프록시는 평평한 계층이다.
             for (int i = 0; i < bones.Length; ++i)
             {
                 var local = Quaternion.Inverse(parents[i].transform.rotation) * bodies[i].transform.rotation;
-                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, local, amount);
+                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, local, amount * ReleaseWeight(i, remaining));
             }
         }
 

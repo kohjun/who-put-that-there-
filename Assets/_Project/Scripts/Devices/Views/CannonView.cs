@@ -13,7 +13,8 @@ namespace WhoPutThatThere
 
         protected override void SetSurface(bool solid, bool shaking, int tick)
         {
-            bool active = CannonLogic.Shot(settings, tick, out float distance, out _);
+            bool active = CannonLogic.Shot(settings, tick, out float distance, out int next);
+            SetIndicator(active, next - tick <= DeviceStrokes.WarningTicks);
             if (active != projectile.gameObject.activeSelf) projectile.gameObject.SetActive(active);
             if (active) projectile.localPosition = new Vector3(0, CannonLogic.Height, distance);
         }

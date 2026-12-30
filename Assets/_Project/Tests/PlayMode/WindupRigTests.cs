@@ -252,6 +252,64 @@ namespace WhoPutThatThere.Tests
             Check(RobotMood.Outfit);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void AirborneImpactBracesOnLandingAndRestoresOutfitEvenAfterStunEnds(bool remote)
+        {
+            var body = runner.GetComponent<CharacterController>();
+            body.enabled = !remote;
+            model.SetOutfit(RoomOutfit.Encode(1, 4, 1));
+            var eyes = model.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
+            var pose = new RunnerPose { Position = new Vec(500, 20, 500), Grounded = true };
+            void Draw(int frames, RobotMood mood)
+            {
+                if (remote) runner.DisplayPose(pose);
+                else runner.RestorePose(pose);
+                var before = runner.CapturePose();
+                for (int i = 0; i < frames; i++) model.Animate(Step);
+                var expected = mood == RobotMood.Outfit ? WindupWardrobe.Eyes(rig.Skin, 4) : WindupFace.Get(mood);
+                Assert.AreSame(expected, eyes.sharedMesh);
+                Assert.AreEqual(before, runner.CapturePose());
+                Assert.AreEqual(!remote, body.enabled);
+            }
+            Draw(1, RobotMood.Outfit);
+            pose.Grounded = false;
+            pose.Stun = .23f;
+            pose.Velocity = Vec.UnitX * 11;
+            Draw(3, RobotMood.Squeeze);
+            Draw(6, RobotMood.Dizzy);
+            pose.Stun = 0;
+            pose.Velocity = -Vec.UnitY * 6;
+            Draw(4, RobotMood.Outfit);
+            pose.Velocity = Vec.Zero;
+            pose.Grounded = true;
+            Draw(4, RobotMood.Squeeze);
+            Draw(9, RobotMood.Wide);
+            Draw(15, RobotMood.Outfit);
+        }
+
+        [Test]
+        public void SprintWidensArmStanceWithoutTurningTheCapsule()
+        {
+            var shoulder = model.transform.Find("RightArm");
+            float Spread(float speed)
+            {
+                runner.RestorePose(new RunnerPose { Grounded = true, Position = new Vec(500, 20, 500),
+                    Velocity = Vec.UnitZ * speed });
+                var before = runner.CapturePose();
+                float total = 0;
+                for (int i = 0; i < 45; i++)
+                {
+                    model.Animate(Step);
+                    if (i >= 15) total += (shoulder.localRotation * Vector3.down).x;
+                }
+                Assert.AreEqual(before, runner.CapturePose());
+                return total / 30;
+            }
+            float walk = Spread(5.8f);
+            Assert.That(Spread(8.6f), Is.GreaterThan(walk + .18f));
+        }
+
         [Test]
         public void UserReplacedEyesAreNotOverwrittenByTheNextEmote()
         {

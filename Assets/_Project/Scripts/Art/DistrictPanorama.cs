@@ -71,10 +71,11 @@ namespace WhoPutThatThere
             {
                 int s = i % 2 == 0 ? 1 : -1;
                 bool end = i >= 2;
-                float distance = 71 + i * 5;
+                // 주행 높이에서 결승 아치 너머로 하늘이 보이게 시가지의 지붕선을 내린다.
+                float distance = 82 + i * 5;
                 var p = end ? new Vector3(center.x, 0, center.z + s * (size.z * .5f + distance))
                     : new Vector3(center.x + s * (size.x * .5f + distance), 0, center.z);
-                p.y = min.y + size.y * ((i * 3 % 4) * .25f) - 12;
+                p.y = min.y + size.y * ((i * 3 % 4) * .25f) - (end ? 19 : 15);
                 blocks[i].localPosition = p;
                 blocks[i].localRotation = Quaternion.Euler(0, end ? s == 1 ? 180 : 0 : -90 * s, 0);
                 blocks[i].localScale = new Vector3(((end ? size.x : size.z) + 154) / 180, .82f + .18f * i + size.y / 175, 1);
@@ -96,12 +97,12 @@ namespace WhoPutThatThere
                 }
                 else
                 {
-                    var p = i == 2 ? new Vector3(center.x, max.y + 8, max.z + 52) :
+                    var p = i == 2 ? new Vector3(berth.Left ? max.x + 16 : min.x - 16, max.y + 5, max.z + 56) :
                         berth.Left ? new Vector3(max.x + 39, center.y + 4, Mathf.Lerp(min.z, max.z, .53f)) :
                         new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f));
                     monuments[i].localPosition = p;
                     monuments[i].localRotation = Quaternion.Euler(0, i == 2 ? 193 : berth.Left ? -64 : 116, 0);
-                    monuments[i].localScale = Vector3.one * (i == 0 ? 1.27f : 1.64f);
+                    monuments[i].localScale = Vector3.one * (i == 0 ? 1.08f : 1.24f);
                 }
                 // 좌우 큰 건물보다 안쪽의 비행로를 쓴다. 맵 폭을 넘지 않는 중심 궤도와 분리한다.
                 lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :

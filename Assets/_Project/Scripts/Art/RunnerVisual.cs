@@ -31,6 +31,10 @@ namespace WhoPutThatThere
         [SerializeField, Range(0f, 20f)] private float turnLean = 10f;
         [SerializeField, Range(0f, 20f)] private float driveLean = 11f;
         [SerializeField, Range(0f, .09f)] private float strideLift = .045f;
+        [Tooltip("기준 보폭에서 질주 동작으로 넘어가는 속도(m/s)")]
+        [SerializeField, Min(1)] private float sprintPoseSpeed = 8.6f;
+        [Tooltip("속도가 붙을 때 균형을 잡으려고 장갑을 더 벌리는 각도")]
+        [SerializeField, Range(0, 50)] private float runningSpread = 27;
         [SerializeField] private float keyDegreesPerMetre = 54f;
         [SerializeField, Range(0, 1.5f)] private float impactResponse = 1f;
         [SerializeField, Range(0, 80)] private float knockdownAngle = 62f;
@@ -272,8 +276,11 @@ namespace WhoPutThatThere
             float breath = Mathf.Sin(time * 3f + breathPhase);
             float speed = motion.Speed;
             float pace = Mathf.Clamp01(speed / 5f) * (1 - motion.Recovery * .7f);
+            // 걷기와 질주는 동일한 주기의 발을 쓴다. 속도를 바꿔도 지지하는 발이 뒤바뀌지 않는다.
+            float sprint = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(.57f, 1f, speed / Mathf.Max(1, sprintPoseSpeed)));
             float phase = motion.Phase * (2f * Mathf.PI);
             float swing = Mathf.Sin(phase) * pace;
+            float crossing = Mathf.Cos(phase);
             float turn = motion.Turn;
             float landing = motion.Landing;
             if (motion.ContactForce > 0) Cushion(motion.ContactForce);
@@ -298,9 +305,16 @@ namespace WhoPutThatThere
             {
                 pitch = -13f;
                 roll = twist = hip = 0;
-                arm = -85f;
-                spread = 51f;
-                armSwing = kick = 0;
+                // 충돌 직후 움츠렸다가 팔을 크게 벌린다. 회전 방향은 충격을 받은 옆면에 따른다.
+                float force = motion.StrikeForce * impactResponse;
+                float tuck = force * Mathf.SmoothStep(1, 0, motion.StrikeAge / .14f);
+                float flail = force * Mathf.Sin(Mathf.PI * Mathf.Clamp01((motion.StrikeAge - .05f) / .29f));
+                arm = -85f + 26 * tuck;
+                spread = 51f - 27 * tuck + 48 * flail;
+                hip -= 24 * tuck;
+                armSwing = 33 * flail * motion.StrikeSide;
+                kick = -27 * flail * motion.StrikeSide;
+                twist = 19 * (tuck - flail) * motion.StrikeSide;
             }
             else if (pose.Trap == TileKind.Bubble && pose.TrapTicks > 0)
             {
@@ -365,6 +379,21 @@ namespace WhoPutThatThere
             }
             else
             {
+                // 한 걸음 안에서 몸통을 먼저 비틀고, 둥근 장갑과 태엽은 살짝 늦게 따라온다.
+                // 발을 내딛을 때 몸이 낮아졌다가 발이 교차할 때 위로 튀어 오른다.
+                float run = sprint * (1 - recovery) * (1 - motion.GetUp);
+                if (pose.TrapTicks > 0) run = 0;
+                float reachBack = Mathf.Sin(phase - .44f);
+                spread += run * (runningSpread + 5 * crossing * crossing);
+                arm += 16 * run;
+                armSwing = Mathf.Lerp(armSwing, 42 * reachBack, run);
+                twist -= swing * run * 6;
+                roll += 5 * crossing * run;
+                float lean = run * (3f + 4f * swing * swing);
+                pitch += lean;
+                hip -= lean;
+                kick += 10 * swing * run;
+                squash += run * .039f * (swing * swing - crossing * crossing);
                 // 높은 곳에서 떨어져 기절이 동시에 풀려도 접히는 각도를 중첩하지 않는다.
                 float bend = Mathf.Max(motion.HardLanding * heavyLandingBend, motion.GetUp * standBend);
                 pitch += bend;
@@ -390,6 +419,8 @@ namespace WhoPutThatThere
             RobotAct act = default;
             if (pose.TrapTicks > 0 && !motion.Stunned && !motion.Diving && !motion.Hanging)
                 act = RobotAct.Trapped(pose);
+            else if (motion.GetUp > 0 && !reaching && gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
+                act = RobotAct.Stand(motion);
             else if (gesture == RobotGesture.Idle)
             {
                 if (restingTime > .5f) act = RobotAct.Sample(gesture, restingTime - .5f + breathPhase);
@@ -448,9 +479,8 @@ namespace WhoPutThatThere
                     wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
             if (RagdollActive)
             {
-                // 손·발까지 기본 자세를 계산한 뒤 물리를 섞고 마지막 0.12초 동안 제어권을 돌려준다.
-                float weight = Mathf.SmoothStep(0, 1, Mathf.Clamp01(pose.Stun / .12f));
-                impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
+                // 손·발까지 기본 자세를 계산한 뒤 물리를 섞는다. 고개부터 차례로 자세를 되찾는다.
+                impact.Blend(1f - Mathf.Exp(-36f * dt), pose.Stun);
             }
             float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
@@ -458,7 +488,7 @@ namespace WhoPutThatThere
             Express(mood, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f),
                 act.Glance + turn * .6f);
 
-            float lift = stepping ? Mathf.Abs(Mathf.Cos(phase)) * pace * strideLift : 0;
+            float lift = stepping ? crossing * crossing * pace * strideLift * (1 + .48f * sprint) : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);
             AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f, blend);
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.

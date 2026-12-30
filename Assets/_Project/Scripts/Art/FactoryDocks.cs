@@ -218,13 +218,12 @@ namespace WhoPutThatThere
                     {
                         m.Box(Orange, center + new Vector3(0, .002f, 1.695f + .57f * s),
                             new Vector3(10.2f, .011f, .115f));
-                        for (int i = 0; i < 3; i++)
                         for (int arm = -1; arm <= 1; arm += 2)
-                            m.Box(Mint, center + new Vector3(s * 3.51f + arm * .55f, .003f, -2.5f + i),
+                            m.Box(Mint, center + new Vector3(s * 3.51f + arm * .55f, .003f, -1.5f),
                                 new Vector3(1.09f, .012f, .26f), new Vector3(0, arm * 31, 0));
                     }
                 }
-                int count = Mathf.Clamp(Mathf.RoundToInt(size.z / 2), 2, 8);
+                int count = Mathf.Clamp(Mathf.RoundToInt(size.z / 3), 2, 5);
                 float step = (size.z - 1.5f) / count;
                 for (int s = -1; s <= 1; s += 2)
                 {

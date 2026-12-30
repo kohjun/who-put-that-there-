@@ -125,6 +125,21 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ChaseAndLastSecondsKeepDigitsAndLabelsLegible()
+        {
+            foreach (int left in new[] { 90, 11, 10, 0 })
+            foreach (bool chase in new[] { false, true })
+            {
+                var (face, accent) = MatchHud.ClockColors(left, chase);
+                Assert.AreEqual(left <= 10 ? Danger : Ink, face);
+                Assert.AreEqual(left <= 10 ? Paper : chase ? Gold : Mint, accent);
+                // 두 표면은 버튼이 아니므로 실제 계기판 색으로 대비를 측정한다.
+                foreach (var label in new[] { Paper, accent })
+                    Assert.GreaterOrEqual(Luminance(label) / Luminance(face), 4.5);
+            }
+        }
+
+        [Test]
         public void MenuLabelsKeepContrastInEveryButtonState()
         {
             foreach (var surface in new[] { Paper, Cloud, Well })

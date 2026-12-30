@@ -157,7 +157,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Step || w < 4 || d < 4) return;
             // 넓은 조각의 양옆에만 한 줄로 배열한다. 표식과 함정을 놓을 중앙은 비운다.
             bool station = profile == CourseProfile.Transit;
-            int segments = Mathf.Clamp(Mathf.RoundToInt(d * .64f), 2, 9);
+            int segments = Mathf.Clamp(Mathf.RoundToInt(d * .34f), 2, 5);
             float pitch = (d - 1.44f) / segments;
             for (int sign = -1; sign <= 1; sign += 2)
             {

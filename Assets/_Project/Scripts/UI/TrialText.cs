@@ -5,7 +5,7 @@ namespace WhoPutThatThere
     {
         public const string Title = "누가 여기다 놨어?";
         public const string Course = "Sky Factory 연습";
-        public const string Ready = "출발 지점을 벗어나면 기록 측정 시작!";
+        public const string Ready = "출발선을 넘으면 기록이 시작됩니다";
         internal const string Back = "출발점에서 계속 달리세요. 기록은 유지됩니다.";
         internal const string Hanging = "매달리는 중     Space   올라가기     Ctrl   놓기";
         internal const string Start = "출발";

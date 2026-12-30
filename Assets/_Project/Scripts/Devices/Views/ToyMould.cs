@@ -87,14 +87,46 @@ namespace WhoPutThatThere
             if (inner > 0) Band(paint, center, rot, sides, inner, h, inner, -h);
         }
 
-        public void Drum()
+        // 장치 본체 전용. 발판 중앙은 수평으로 남기고 위·아래 두 단씩 둥글린다.
+        // 이웃한 두 모서리 사이에는 한 장의 평면을 남겨 긴 면의 반사가 휘지 않게 한다.
+        public void SoftBody(bool drum)
         {
-            // Unity 기본 Cylinder의 높이는 2, 지름은 1이다.
-            Band(0, Vector3.zero, Quaternion.identity, 20, 0, -1, .45f, -1);
-            Band(0, Vector3.zero, Quaternion.identity, 20, .45f, -1, .5f, -.88f);
-            Band(0, Vector3.zero, Quaternion.identity, 20, .5f, -.88f, .5f, .88f);
-            Band(0, Vector3.zero, Quaternion.identity, 20, .5f, .88f, .45f, 1);
-            Band(0, Vector3.zero, Quaternion.identity, 20, .45f, 1, 0, 1);
+            const int count = 16;
+            float half = drum ? 1f : .5f; // 원래 Unity Cylinder와 Cube 높이
+            float corner = drum ? .5f : .14f;
+            float shoulder = drum ? .06f : .075f;
+            int first = points.Count;
+            for (int row = 0; row < 6; row++)
+            {
+                float angle = (row < 3 ? row - 2 : row - 3) * (Mathf.PI * .25f);
+                float radius = corner - shoulder * (1 - Mathf.Cos(angle));
+                float y = (row < 3 ? -1 : 1) * half * (.81f + .19f * Mathf.Abs(Mathf.Sin(angle)));
+                for (int i = 0; i < count; i++)
+                {
+                    float bearing = (i / 4) * Mathf.PI * .5f;
+                    float turn = bearing + i % 4 * Mathf.PI / (drum ? 8 : 6);
+                    var spoke = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn));
+                    var cornerAxis = new Vector3(i is < 4 or >= 12 ? 1 : -1, 0, i < 8 ? 1 : -1);
+                    var point = cornerAxis * (.5f - corner) + spoke * radius + Vector3.up * y;
+                    var normal = spoke * Mathf.Cos(angle) + Vector3.up * (Mathf.Sin(angle) * shoulder / (.19f * half));
+                    Add(point, normal.normalized, 0);
+                }
+            }
+            int bottom = points.Count;
+            Add(Vector3.down * half, Vector3.down, 0);
+            Add(Vector3.up * half, Vector3.up, 0);
+            for (int i = 0; i < count; i++)
+            {
+                int a = first + i, b = first + (i + 1) % count;
+                indices.Add(bottom); indices.Add(a); indices.Add(b);
+                for (int row = 0; row < 5; row++)
+                {
+                    Quad(a, a + count, b + count, b);
+                    a += count;
+                    b += count;
+                }
+                indices.Add(bottom + 1); indices.Add(b); indices.Add(a);
+            }
         }
 
         private void Band(int paint, Vector3 center, Quaternion rotation, int sides,

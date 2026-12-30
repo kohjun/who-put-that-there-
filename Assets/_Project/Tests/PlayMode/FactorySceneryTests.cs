@@ -123,6 +123,17 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void IndirectLightMixesIrradianceInLinearSpace()
+        {
+            Color fill = FactoryDaylight.Indirect(Color.red, Color.blue, 1f);
+            Assert.That(fill.linear.r, Is.EqualTo(2f / 3).Within(.002f));
+            Assert.That(fill.linear.b, Is.EqualTo(1f / 3).Within(.002f));
+            Assert.That(fill.g, Is.EqualTo(0f).Within(.001f));
+            Assert.That(FactoryDaylight.Indirect(Color.white, Color.white, .45f).maxColorComponent,
+                Is.EqualTo(.45f).Within(.002f));
+        }
+
+        [Test]
         public void MorningSkyPreservesCustomScenesAndRestoresFog()
         {
             var shader = Resources.Load<Shader>("Factory/FactorySky");
@@ -132,6 +143,8 @@ namespace WhoPutThatThere.Tests
             var sun = new GameObject("MorningSun").AddComponent<Light>();
             var oldSky = RenderSettings.skybox;
             var oldSun = RenderSettings.sun;
+            var originalStrength = sun.shadowStrength;
+            var originalFill = RenderSettings.ambientEquatorColor;
             var oldFog = RenderSettings.fog;
             var oldMode = RenderSettings.fogMode;
             var oldAmbient = RenderSettings.ambientMode;
@@ -161,6 +174,9 @@ namespace WhoPutThatThere.Tests
                 light.Tick(false);
                 Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.Skybox));
                 Assert.That(sun.intensity, Is.LessThan(1f));
+                Assert.That(sun.shadowStrength, Is.InRange(.5f, .67f));
+                Assert.Greater(RenderSettings.ambientEquatorColor.maxColorComponent,
+                    RenderSettings.ambientSkyColor.maxColorComponent);
                 Assert.That(RenderSettings.ambientSkyColor.maxColorComponent, Is.LessThan(.8f));
                 var original = RenderSettings.skybox.GetVector("_Zenith");
                 var depth = RenderSettings.skybox.GetVector("_Depth");
@@ -189,6 +205,8 @@ namespace WhoPutThatThere.Tests
                 Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.EqualTo(original));
                 Assert.That(RenderSettings.fog, Is.False);
                 light.Restore();
+                Assert.That(sun.shadowStrength, Is.EqualTo(originalStrength).Within(.001f));
+                Assert.Less(Vector4.Distance(originalFill, RenderSettings.ambientEquatorColor), .001f);
                 Assert.That(RenderSettings.fog, Is.True);
                 Assert.That(RenderSettings.fogColor, Is.EqualTo(oldMist));
                 Assert.That(camera.clearFlags, Is.EqualTo(CameraClearFlags.SolidColor));

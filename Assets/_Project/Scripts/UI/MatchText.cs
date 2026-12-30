@@ -174,7 +174,8 @@ namespace WhoPutThatThere
         internal static string OnlineInfo(string code) =>
             UiLanguage.English ? $"Join code    {code}" : $"참가 코드    {code}";
         internal static string Round(int round, int count) =>
-            UiLanguage.English ? $"Round {round} of {count}" : $"{round}라운드    총 {count}라운드";
+            count == 1 ? UiLanguage.T("단판 승부", "Single round") :
+            UiLanguage.English ? $"Round {round} of {count}" : $"총 {count}라운드 중 {round}라운드";
         internal static string Result(int round) =>
             UiLanguage.English ? $"Round {round} results" : $"{round}라운드 결과";
         internal static string Leader(bool final) => final ? UiLanguage.T("우승", "Winner") : UiLanguage.T("누적 선두", "Leader");

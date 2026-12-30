@@ -30,24 +30,25 @@ namespace WhoPutThatThere
             switch (machine)
             {
                 case DeviceKind.Punch:
-                    actuator.localPosition = Vector3.up * .85f +
-                        Vector3.forward * MovingPlatformLogic.Offset(settings, tick);
+                    bool retract = DeviceStrokes.Returning(settings, tick, out float offset);
+                    actuator.localPosition = Vector3.up * .85f + Vector3.forward * offset;
+                    SetIndicator(!retract, DeviceStrokes.PrimingPunch(settings, offset));
                     break;
                 case DeviceKind.Crusher:
                     // 작동 직전에 살짝 들어 올려 힘을 모으고 판정 틱에만 바닥으로 내리친다.
                     float height = .34f;
+                    bool armed = DeviceStrokes.Charging(settings, tick, out float windup);
+                    SetIndicator(solid, armed);
                     if (!solid)
                     {
-                        int pause = DeviceEffects.Ticks(settings.Restore);
-                        int period = pause + DeviceEffects.Ticks(settings.Delay);
-                        float windup = 1 - (period - tick % period) /
-                            (float)Mathf.Min(pause, DeviceStrokes.WarningTicks);
                         height = 2.8f + .21f * Mathf.SmoothStep(0, 1, windup);
                     }
                     actuator.localPosition = Vector3.up * height;
                     break;
-                case DeviceKind.ElectricFloor:
                 case DeviceKind.Laser:
+                case DeviceKind.ElectricFloor:
+                    if (machine == DeviceKind.Laser)
+                        SetIndicator(solid, !solid && DeviceStrokes.Charging(settings, tick, out _));
                     if (actuator.gameObject.activeSelf != solid) actuator.gameObject.SetActive(solid);
                     break;
                 case DeviceKind.BlackHole:
