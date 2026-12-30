@@ -69,7 +69,20 @@ namespace WhoPutThatThere
             }
         }
 
-        public bool Captured { get; private set; }
+        private bool ownsCursor;
+        private int focusFrame = -1;
+#if UNITY_EDITOR
+        // PlayMode 촬영은 1프레임 분량의 상대 이동만 공급한다. OS 커서를 옮기지 않는다.
+        private Vector2? replayMouse;
+        private int replayFrame = -1;
+        internal void ReplayMouse(Vector2 delta)
+        {
+            if (isActiveAndEnabled && !MenuOpen) replayMouse = delta;
+        }
+        public bool Captured => ownsCursor || replayFrame == Time.frameCount;
+#else
+        public bool Captured => ownsCursor;
+#endif
         public bool MenuOpen { get; private set; }
         // Setup Project에서도 Configure를 호출하므로 편집 중인 창에는 잠금을 걸지 않는다.
         private bool CanCapture => Application.isPlaying && Application.isFocused &&
@@ -101,15 +114,23 @@ namespace WhoPutThatThere
 
         private void OnApplicationFocus(bool focused)
         {
+            focusFrame = Time.frameCount;
             if (!focused) SetCaptured(false);
         }
 
         private void SetCaptured(bool capture)
         {
-            if (!capture) ClearCommands();
+            if (!capture)
+            {
+                ClearCommands();
+#if UNITY_EDITOR
+                replayMouse = null;
+                replayFrame = -1;
+#endif
+            }
             // 마우스를 소유한 적 없는 복제본은 전역 커서 상태를 변경하지 않는다.
-            if (Captured == capture) return;
-            Captured = capture;
+            if (ownsCursor == capture) return;
+            ownsCursor = capture;
             skipLook = capture;
             Cursor.lockState = capture ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !capture;
@@ -118,20 +139,60 @@ namespace WhoPutThatThere
         private void Update()
         {
             if (!motor || !view || MenuOpen) return;
-            if (!Application.isFocused || (Captured && !skipLook && Cursor.lockState != CursorLockMode.Locked))
-                SetCaptured(false);
-            if (!Captured && Application.isFocused && (Input.GetMouseButtonDown(0) || ControllerInput.Jump || ControllerInput.Move.sqrMagnitude > .1f))
-                SetCaptured(true);
-
-            // 잠금 직후 OS가 마우스를 창 중앙으로 옮긴 변위를 시점 회전으로 해석하지 않는다.
-            if (Captured && !skipLook)
-                view.Look(new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y")) + ControllerInput.Look * (95 * Time.unscaledDeltaTime));
-            skipLook = false;
-            if (Captured && MovementEnabled) ReadMovement();
+#if UNITY_EDITOR
+            if (replayMouse is Vector2 sample)
+            {
+                replayMouse = null;
+                replayFrame = Time.frameCount;
+                ApplyLook(sample, Vector2.zero);
+            }
+            else
+#endif
+            if (Application.isFocused) ReadControls();
+            else SetCaptured(false);
             // 커서가 풀려도 중력, 발판 이동, 기절 시간은 계속 적용한다.
             if (!ExternalSimulation)
                 motor.Simulate(ConsumeCommand(), Time.deltaTime);
         }
+
+        // 잠금이 풀린 뒤에는 창 안에서 움직인 마우스만 인정한다. 포커스가
+        // 바뀌거나 OS가 커서를 옮긴 프레임은 의도한 시점 조작으로 보지 않는다.
+        internal static bool ResumePointer(Vector2 delta, Vector2 point, int width, int height, bool changingFocus) =>
+            !changingFocus && point.x >= 0 && point.x < width && point.y >= 0 && point.y < height &&
+            delta.sqrMagnitude > 0;
+
+        private void ReadControls()
+        {
+            var mouse = new Vector2(Input.GetAxisRaw("Mouse X"), Input.GetAxisRaw("Mouse Y"));
+            var stick = ControllerInput.Look;
+            bool lost = ownsCursor && !skipLook && Cursor.lockState != CursorLockMode.Locked;
+            if (lost) SetCaptured(false);
+            if (!ownsCursor)
+            {
+                bool moved = ResumePointer(mouse, Input.mousePosition, Screen.width, Screen.height,
+                    lost || Time.frameCount == focusFrame);
+                if (!moved && !Input.GetMouseButtonDown(0) && !Input.GetKeyDown(KeyCode.W) &&
+                    !Input.GetKeyDown(KeyCode.A) && !Input.GetKeyDown(KeyCode.S) && !Input.GetKeyDown(KeyCode.D) &&
+                    !ControllerInput.Jump && ControllerInput.Move.sqrMagnitude <= .1f && stick.sqrMagnitude <= .1f)
+                    return;
+
+                // 잠금 요청 전에 읽은 실제 이동은 바로 반영한다. 다음 프레임의 중앙 복귀량은 버린다.
+                if (moved) ApplyLook(mouse, Vector2.zero);
+                SetCaptured(true);
+            }
+            else if (!skipLook) ApplyLook(mouse, stick);
+            else skipLook = false;
+            if (MovementEnabled) ReadMovement();
+        }
+
+        private void ApplyLook(Vector2 mouse, Vector2 stick)
+        {
+            // 정지, 카운트다운, 관전 중에도 로컬 시점은 움직인다. 스틱에만 시간을 곱한다.
+            view.Look(mouse + stick * (95f * Time.unscaledDeltaTime));
+        }
+
+        internal Vector3 WorldDirection(float x, float z) =>
+            Quaternion.Euler(0f, view.Yaw, 0f) * new Vector3(x, 0f, z);
 
         private void ReadMovement()
         {
@@ -139,7 +200,7 @@ namespace WhoPutThatThere
             float z = Axis(KeyCode.W, KeyCode.S);
             Vector2 pad = ControllerInput.Move;
             if (x == 0 && z == 0) { x = pad.x; z = pad.y; }
-            Vector3 direction = Quaternion.Euler(0f, view.Yaw, 0f) * new Vector3(x, 0f, z);
+            Vector3 direction = WorldDirection(x, z);
             RecordMovement(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton5),
                 Input.GetKeyDown(KeyCode.Space) || ControllerInput.Jump,
                 Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.JoystickButton2),

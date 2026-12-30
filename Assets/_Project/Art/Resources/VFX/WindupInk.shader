@@ -28,7 +28,7 @@ Shader "WhoPutThatThere/WindupInk"
                 float3 n = TransformWorldToViewDir(TransformObjectToWorldNormal(data.normalOS));
                 // 맵에서는 원근과 거리에 맞춰 선을 가늘게 만든다. 카메라와 겹칠 때도 발산하지 않는다.
                 float2 viewport = max(GetScaledScreenParams().xy, float2(1, 1));
-                float pixels = lerp(1.65, 2.55, unity_OrthoParams.w) * clamp(viewport.y / 720.0, .85, 1.75);
+                float pixels = lerp(1.1, 1.0, unity_OrthoParams.w) * clamp(viewport.y / 720.0, .85, 1.75);
                 positionCS.xy += n.xy * (2 * pixels / viewport) * clamp(positionCS.w, 0, 8);
                 return positionCS;
             }

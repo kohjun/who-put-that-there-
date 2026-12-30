@@ -24,12 +24,12 @@ namespace WhoPutThatThere
 
         private void Robot(float x, float y, Color cap)
         {
-            Block(x + 15, y + 1, 6, 10, 2, Sea);
-            Dot(x + 18, y + 2, 5, Apricot);
-            Block(x, y + 7, 36, 29, 10, cap);
-            Block(x + 5, y + 15, 26, 15, 5, Ink);
-            Block(x + 11, y + 18, 4, 8, 2, Paper);
-            Block(x + 21, y + 18, 4, 8, 2, Paper);
+            Block(x + 16, y + 1, 4, 10, 2, Ink);
+            Dot(x + 18, y + 2, 4, Gold);
+            Block(x, y + 7, 36, 29, 11, cap);
+            Block(x + 2, y + 18, 32, 17, 7, Ink);
+            Block(x + 10, y + 22, 5, 9, 2.5f, Paper);
+            Block(x + 21, y + 22, 5, 9, 2.5f, Paper);
         }
 
         private void Clock()

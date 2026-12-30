@@ -16,18 +16,16 @@ namespace WhoPutThatThere
             internal Plinth()
             {
                 var mould = new ToyMould();
-                mould.Ring(0, Vector3.down * .106f, .63f, 0, .078f, sides: 40);
-                mould.Ring(1, Vector3.down * .066f, .69f, 0, .065f, sides: 40);
-                mould.Ring(2, Vector3.down * .023f, .69f, 0, .042f, sides: 40);
-                mould.Ring(3, Vector3.zero, .615f, .595f, .005f, sides: 40);
+                // 주자의 색이 먼저 보이도록 전시 받침은 하늘색 옆면과 흰색 상판만 쓴다.
+                mould.Ring(0, Vector3.down * .078f, .66f, 0, .076f, sides: 40);
+                mould.Ring(1, Vector3.down * .022f, .69f, 0, .044f, sides: 40);
                 // 발밑의 접지 타원은 실시간 그림자 설정을 꺼도 남긴다.
-                mould.Oval(4, Vector3.zero, new Vector3(.44f, .007f, .31f), 24, 4);
+                mould.Oval(2, Vector3.zero, new Vector3(.44f, .007f, .31f), 24, 4);
                 mesh = mould.Finish("WindupStand");
                 palette = new Texture2D(8, 1, TextureFormat.RGBA32, false)
                     { name = "StandPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
-                palette.SetPixels(new Color[] { MultiplayerHud.Ink, new Color32(251, 125, 40, 255),
-                    MultiplayerHud.Paper, MultiplayerHud.Gold, new Color32(132, 171, 196, 255),
-                    Color.white, Color.white, Color.white });
+                palette.SetPixels(new Color[] { ToyUi.Blue, MultiplayerHud.Paper, new Color32(132, 171, 196, 255),
+                    Color.white, Color.white, Color.white, Color.white, Color.white });
                 palette.Apply(false, true);
                 enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "StandEnamel" };
                 enamel.SetTexture("_BaseMap", palette);

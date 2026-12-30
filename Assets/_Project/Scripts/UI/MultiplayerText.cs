@@ -42,7 +42,9 @@ namespace WhoPutThatThere
         public static string HostControls => UiLanguage.T("T   출발점       Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "T   Reset      Esc   Menu      F2   Leave      F3   Lobby");
         public static string FinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기", "Esc   Menu      F2   Leave");
         public static string HostFinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "Esc   Menu      F2   Leave      F3   Lobby");
-        public static string Resume => UiLanguage.T("클릭해서 주행 재개", "Click to resume driving.");
+        public static string Resume => UnityEngine.Application.isFocused
+            ? UiLanguage.T("마우스를 움직여 주행 재개", "Move the mouse to resume")
+            : UiLanguage.T("게임 화면을 클릭하세요", "Click the game window");
 
         public static string RoomInfo(int port) =>
             UiLanguage.English ? $"127.0.0.1     Port  {port}" : $"127.0.0.1     포트  {port}";

@@ -189,6 +189,7 @@ namespace WhoPutThatThere.Tests
             menu.AskToQuit();
             Both("10_Confirm");
             menu.Close();
+            yield return RecordMouseLook();
             trial.OpenMultiplayer();
             host = trial.GetComponent<LocalMultiplayer>();
             host.OpenLab(true);
@@ -220,6 +221,57 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(target.height, viewportHeight);
             Assert.That(fontErrors, Is.Zero);
             Assert.That(missingPanels, Is.Zero, "Game View IMGUI");
+        }
+
+        // 촬영용 앵글을 지정하지 않고 실제 입력과 RaceCamera.LateUpdate를 통과시킨다.
+        // 15fps 90프레임. 각 방향의 마지막 두 프레임은 입력을 멈춰 실제 렌즈 각도를 확인한다.
+        private IEnumerator RecordMouseLook()
+        {
+            var input = trial.Runner.GetComponent<LocalPlayerInput>();
+            var view = lens.GetComponent<RaceCamera>();
+            Assert.IsTrue(input.isActiveAndEnabled && view.isActiveAndEnabled && !input.MenuOpen);
+            Assert.Greater(view.Sensitivity, 0f);
+            float previous = Time.captureDeltaTime;
+            try
+            {
+                Time.captureDeltaTime = 1f / 15;
+                for (int i = 0; i < 3; i++)
+                {
+                    input.ReplayMouse(Vector2.zero);
+                    yield return null;
+                }
+                var origin = lens.transform.eulerAngles;
+                var start = trial.Runner.transform.position;
+                var last = Vector2.zero;
+                int frame = 0;
+                var stops = new (int frames, float right, float up)[]
+                {
+                    (4, 0, 0), (17, 60, 0), (26, -60, 0), (14, 0, 0),
+                    (9, 0, 16), (13, 0, -18), (7, 0, 0)
+                };
+                foreach (var stop in stops)
+                {
+                    var from = last;
+                    var to = new Vector2(stop.right, stop.up);
+                    for (int i = 1; i <= stop.frames; ++i)
+                    {
+                        var angle = Vector2.Lerp(from, to, Mathf.SmoothStep(0, 1, i / (stop.frames - 2f)));
+                        var delta = (angle - last) / view.Sensitivity;
+                        if (view.InvertY) delta.y = -delta.y;
+                        input.ReplayMouse(delta);
+                        last = angle;
+                        yield return null;
+                        Save($"Look_{frame++:D3}");
+                    }
+                    var actual = lens.transform.eulerAngles;
+                    Assert.That(Mathf.DeltaAngle(origin.y, actual.y), Is.EqualTo(stop.right).Within(.15f));
+                    Assert.That(Mathf.DeltaAngle(origin.x, actual.x), Is.EqualTo(-stop.up).Within(.15f));
+                    var displacement = trial.Runner.transform.position - start;
+                    Assert.Less(new Vector2(displacement.x, displacement.z).magnitude, .05f);
+                }
+                Assert.AreEqual(90, frame);
+            }
+            finally { Time.captureDeltaTime = previous; }
         }
 
         // 첫 발만 가속판에 둔다. 다음 장치까지의 이동, 범퍼 피격과 반동은 실험실 호스트가 계산한다.

@@ -30,46 +30,67 @@ def axes(v):
     return -v.x, v.z, -v.y
 
 
-def part(o):
-    par = o.parent.name
-    if par == "Beacon":
-        return None  # 상태에 따라 색과 크기가 변하는 안테나는 런타임에서 조립
-    material = o.data.materials[0].name
-    p = o.location
-    group, pivot, index = "Frame", ORIGIN, 0
-    if par == "Key":
-        index = 2
-    elif par == "Head":
-        index = 1
-        if material == "Tinted glass":
-            group, pivot = "Visor", PIVOTS[1]
-        if material == "Honey ABS" and p.y > .6:
-            group, pivot = "Mark", PIVOTS[1]
-        if material == "Signal" and abs(p.x) > .1:
-            group, pivot = "Eyes", PIVOTS[1] + Vector((0, -.679, -.055))
-    elif par.startswith("Arm"):
-        index = (3 if p.z > -.19 else 7 if p.z > -.36 else 9) + int(par == "Arm")
-    elif par.startswith("Boot"):
-        index = (5 if p.z > -.126 else 11 if p.z > -.276 else 13) + int(par == "Boot")
-        # 종아리는 무릎의 밴드, 상단 연결축은 허벅지에 붙인다.
-        if abs(p.z + .164) < .001:
-            index = 5 + int(par == "Boot")
-    if material == "Tangerine":
-        group = "Suit"
-    return group, pivot, index, PALETTE.index(material)
+def shell():
+    # 한 덩어리로 읽히는 외장만 내보낸다. 원본 Blender 파일과 관절 원점은 그대로 둔다.
+    # 조각마다 용도와 스킨을 한 번만 정해 가까운 모델과 먼 모델이 같은 색을 쓴다.
+    parts = []
+    source_objects = set(SOURCE.children_recursive)
+
+    def mount(name, joint, material, group="Frame", scale=(1, 1, 1), shift=(0, 0, 0)):
+        obj = bpy.data.objects[name]
+        if obj not in source_objects:
+            raise ValueError(f"기본 로봇에서 찾을 수 없는 부품 {name}")
+        obj.scale = Vector(a * b for a, b in zip(obj.scale, scale))
+        obj.location += Vector(shift)
+        pivot = PIVOTS[1] if group in ("Visor", "Mark", "Eyes") else ORIGIN
+        if group == "Eyes":
+            pivot = pivot + Vector((0, -.679, -.055))
+        parts.append((obj, group, pivot, joint, PALETTE.index(material)))
+
+    # 모자 장식과 신호등은 원래 높이에 닿아야 한다. 머리와 몸통을 모두 플레이어 색으로 칠한다.
+    mount("Milk", 1, "Tangerine", "Suit", (1.095, 1.075, 1.176), (0, .063, .087))
+    mount("Slate rubber", 1, "Slate rubber", scale=(1.025, .99, 1.05), shift=(0, .01, .114))
+    mount("Tinted glass", 1, "Tinted glass", "Visor", (1.075, 1, 1.15), (0, 0, .083))
+    # 눈의 중심과 깊이는 교체 가능한 표정과 맞추고 세로로 긴 두 눈만 남긴다.
+    for eye in ("Signal", "Signal.001"):
+        mount(eye, 1, "Signal", "Eyes", (1.37, 1, 1.27))
+    for ear, side in (("Honey ABS", -1), ("Honey ABS.001", 1)):
+        mount(ear, 1, "Milk", "Mark", (.91, .91, 1.28), (.018 * side, 0, .063))
+
+    # 가슴은 비워 둔다. 사용자가 선택한 배지만 몸통에 닿도록 앞면을 약간 늘린다.
+    mount("Tangerine.003", 0, "Tangerine", "Suit", (1.02, 1.055, 1.04), (0, -.034, 0))
+    mount("Gasket", 0, "Slate rubber")
+    mount("Brass.007", 0, "Honey ABS")
+    for loop in ("Honey ABS.014", "Honey ABS.015", "Honey ABS.016"):
+        mount(loop, 2, "Honey ABS")
+
+    # 연결축과 팔꿈치·무릎은 같은 고무색으로 묶고 장갑과 신발을 각각 하나의 둥근 조각으로 만든다.
+    # 원본의 좌우 순서로 어깨, 팔꿈치, 손, 허벅지, 무릎, 발을 묶는다.
+    limbs = (
+        ("Slate rubber.016", "Slate rubber.017", "Milk.006", "Slate rubber.019", "Honey ABS.013", "Slate rubber.020"),
+        ("Slate rubber.010", "Slate rubber.011", "Milk.002", "Slate rubber.013", "Honey ABS.010", "Slate rubber.014"),
+    )
+    for side, (arm, elbow, hand, leg, knee, boot) in enumerate(limbs):
+        mount(arm, 3 + side, "Slate rubber")
+        mount(elbow, 7 + side, "Slate rubber", scale=(1.22, 1.22, 1.20))
+        mount(hand, 9 + side, "Milk", scale=(1.08, 1.12, 1.20), shift=(0, 0, .035))
+        mount(leg, 5 + side, "Slate rubber")
+        mount(knee, 11 + side, "Slate rubber", scale=(.81, .81, 1.38))
+        mount(boot, 13 + side, "Milk", scale=(.97, 1.13, 1.14), shift=(0, -.05, -.05))
+    return parts
 
 
 def optimize(o, far):
     # 원본의 모서리 프로필과 색은 보존하고 작은 부품의 세그먼트를 줄인다.
     for mod in o.modifiers:
         if mod.type == 'BEVEL':
-            mod.segments = (2 if mod.width > .2 else 1) if far else (4 if mod.width > .2 else 2)
+            # 머리와 바이저가 만나는 곡선은 더 촘촘하게, 신호와 작은 축은 간결하게 유지한다.
+            near = 6 if mod.width > .2 else 4 if mod.width > .1 else 2
+            mod.segments = near // 2 if far else near
     size = len(o.data.vertices)
     if size <= 8:
         return
-    if size == 842 and o.name in ("Tangerine", "Honey ABS.002"):
-        ratio = .19 if far else .42
-    elif size == 842:
+    if size == 842:
         ratio = .036 if far else .086
     elif size == 576:
         ratio = .16 if far else .36
@@ -132,7 +153,7 @@ class Section:
 
 
 def accessories(sections):
-    # 가슴의 상태 표시창 위에 끼우는 교체용 배지. 기본형에서는 원본 LED가 보인다.
+    # 기본 작업복에 선택해서 끼우는 교체용 배지.
     for name in ('Stripes', 'Bolt'):
         sections[name].prism([(-.125,-.35),(.125,-.35),(.125,-.19),(-.125,-.19)],.306,.036,4)
     for side in (-1,1):
@@ -172,13 +193,12 @@ def export():
     for obj in SOURCE.children_recursive + [SOURCE]:
         if obj.type=='EMPTY':
             obj.rotation_euler=(0,0,0)
-    objects = sorted((o for o in SOURCE.children_recursive if o.type=='MESH' and part(o)),key=lambda o:o.name)
+    parts = shell()
     for far in [False,True]:
-        for o in objects:
+        for o, *_ in parts:
             optimize(o,far)
         graph = bpy.context.evaluated_depsgraph_get()
-        for o in objects:
-            name,pivot,bone,pigment = part(o)
+        for o, name, pivot, bone, pigment in parts:
             if far and name not in ('Frame','Suit'):
                 continue
             sections[name+('Far' if far else '')].add(o,graph,pivot,bone,pigment)

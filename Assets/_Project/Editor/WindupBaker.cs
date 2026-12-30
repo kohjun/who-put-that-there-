@@ -8,11 +8,12 @@ using Object = UnityEngine.Object;
 
 namespace WhoPutThatThere.EditorTools
 {
-    internal static class WindupBaker
+    internal static partial class WindupBaker
     {
         internal const string Input = ProjectSetup.Root + "/Models/Windup.bytes";
         internal const string Output = ProjectSetup.Root + "/ScriptableObjects/Resources/" + WindupSkin.Resource + ".asset";
         private const int PaletteWidth = 16;
+        private const float SuitFinish = .42f;
 
         internal static void Check(WindupSkin skin)
         {
@@ -23,22 +24,51 @@ namespace WhoPutThatThere.EditorTools
                     throw new InvalidDataException("바인드 포즈 누락 " + mesh.name);
         }
 
-        internal static WindupSkin Ensure()
+        internal static WindupSkin Ensure(string output = Output)
         {
-            var skin = ProjectSetup.Existing<WindupSkin>(Output);
-            if (skin)
+            string hash = AssetDatabase.GetAssetDependencyHash(Input).ToString();
+            var existing = ProjectSetup.Existing<WindupSkin>(output);
+            if (existing && existing.sourceHash == hash)
             {
-                Check(skin);
-                return skin;
+                Check(existing);
+                return existing;
             }
 
-            using var reader = new BinaryReader(new MemoryStream(ProjectSetup.Required<TextAsset>(Input).bytes));
+            // 먼저 메모리에서 전부 읽는다. 잘린 입력 파일은 기존 에셋을 건드리지 않는다.
+            var skin = ScriptableObject.CreateInstance<WindupSkin>();
+            var assets = new List<Object>();
+            try
+            {
+                skin.name = WindupSkin.Resource;
+                skin.sourceHash = hash;
+                ReadGeometry(skin, assets, ProjectSetup.Required<TextAsset>(Input).bytes);
+                if (existing)
+                {
+                    Upgrade(existing, skin);
+                    return existing;
+                }
+                CreatePaint(skin, assets);
+                Check(skin);
+                AssetDatabase.CreateAsset(skin, output);
+                foreach (var sub in assets) AssetDatabase.AddObjectToAsset(sub, skin);
+                EditorUtility.SetDirty(skin);
+                AssetDatabase.SaveAssetIfDirty(skin);
+                return skin;
+            }
+            finally
+            {
+                foreach (var sub in assets)
+                    if (sub && !EditorUtility.IsPersistent(sub)) Object.DestroyImmediate(sub);
+                if (skin && !EditorUtility.IsPersistent(skin)) Object.DestroyImmediate(skin);
+            }
+        }
+
+        internal static void ReadGeometry(WindupSkin skin, List<Object> assets, byte[] source)
+        {
+            using var reader = new BinaryReader(new MemoryStream(source));
             if (Encoding.ASCII.GetString(reader.ReadBytes(4)) != "WPT1" || reader.ReadInt32() != 15 || reader.ReadInt32() != 15)
                 throw new InvalidDataException(Input + " · 태엽 모델 형식을 확인하세요.");
             string Name() => Encoding.ASCII.GetString(reader.ReadBytes(16)).TrimEnd('\0');
-            skin = ScriptableObject.CreateInstance<WindupSkin>();
-            skin.name = WindupSkin.Resource;
-            skin.sourceHash = AssetDatabase.GetAssetDependencyHash(Input).ToString();
             skin.joints = new string[15];
             skin.pivots = new Vector3[15];
             var bind = new Matrix4x4[15];
@@ -48,7 +78,6 @@ namespace WhoPutThatThere.EditorTools
                 skin.pivots[i] = ReadPoint(reader);
                 bind[i] = Matrix4x4.Translate(-skin.pivots[i]);
             }
-            var assets = new List<Object>();
             var meshes = new Dictionary<string, Mesh>();
             for (int i = 0; i < 15; i++)
             {
@@ -69,7 +98,10 @@ namespace WhoPutThatThere.EditorTools
             skin.eyes = new[] { meshes["Eyes"], meshes["Happy"], meshes["Focus"] };
             skin.hats = new[] { null, meshes["Wings"], meshes["Star"], meshes["Ears"] };
             skin.patches = new[] { null, meshes["Stripes"], meshes["Bolt"] };
+        }
 
+        internal static void CreatePaint(WindupSkin skin, List<Object> assets)
+        {
             var lit = Shader.Find("Universal Render Pipeline/Lit");
             if (!lit) throw new InvalidOperationException("URP Lit 셰이더를 찾지 못했습니다.");
             Material Paint(string name, string hex, float smoothness)
@@ -83,7 +115,7 @@ namespace WhoPutThatThere.EditorTools
             skin.ink = Paint("Joint", "17274D", .28f);
             skin.honey = Paint("Trim", "FFB70A", .64f);
             skin.lamp = Paint("Beacon", "68FFE4", .75f);
-            skin.enamel = Paint("Suit", "FF4D1A", .64f);
+            skin.enamel = Paint("Suit", "FF4D1A", SuitFinish);
             skin.paint = Paint("Porcelain", "FFFFFF", 1f);
             string[] colors = { "17274D","FFB70A","FFEFCC","FFB13E","0D1D36","BFFFF3",
                 "FF5369","667B97","57FFEB","FF4D1A","091935","00CFBD" };
@@ -108,12 +140,6 @@ namespace WhoPutThatThere.EditorTools
             skin.paint.SetTexture("_EmissionMap", glow);
             skin.paint.SetColor("_EmissionColor", Color.white * .75f);
             skin.paint.EnableKeyword("_EMISSION");
-            Check(skin);
-            AssetDatabase.CreateAsset(skin, Output);
-            foreach (var sub in assets) AssetDatabase.AddObjectToAsset(sub, skin);
-            EditorUtility.SetDirty(skin);
-            AssetDatabase.SaveAssetIfDirty(skin);
-            return skin;
         }
 
         private static Mesh ReadMesh(BinaryReader reader, string name, Matrix4x4[] bind)

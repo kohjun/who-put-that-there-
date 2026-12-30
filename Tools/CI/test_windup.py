@@ -41,6 +41,17 @@ class WindupModel(unittest.TestCase):
                         self.assertAlmostEqual(math.hypot(*vertex[:3]), .5, delta=.00001)
                 if name.startswith("Frame"):
                     self.assertEqual({r[-1] for r in rows}, set(range(15)))
+                    # 두 거리 모두 관절, 태엽, 장갑·신발에만 고정색을 쓴다.
+                    self.assertEqual({r[-2] for r in rows}, {0, 1, 2})
+                if name.startswith("Suit"):
+                    # 팀 색은 머리 전체와 작업복에서 보인다. 뒤통수도 같은 색이어야 한다.
+                    self.assertEqual({r[-1] for r in rows}, {0, 1})
+                    self.assertEqual({r[-2] for r in rows}, {9})
+                    self.assertLess(min(r[2] for r in rows if r[-1] == 1), -.38)
+                if name == "Eyes":
+                    self.assertEqual({r[-2] for r in rows}, {8})
+                    self.assertGreater(max(r[1] for r in rows) - min(r[1] for r in rows), .16)
+                    self.assertTrue(all(abs(r[0]) > .1 for r in rows))
                 indices = read(f"{length}H")
                 self.assertLess(max(indices), count)
                 for i in range(0, length, 3):

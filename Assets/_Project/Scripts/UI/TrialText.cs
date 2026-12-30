@@ -11,7 +11,7 @@ namespace WhoPutThatThere
         internal const string Start = "출발";
         internal const string PersonalBest = "이번 연습 최고";
         internal const string NoRecord = "기록 없음";
-        public const string Resume = "클릭하면 계속합니다. Esc로 메뉴를 여세요.";
+        public const string Resume = "마우스를 움직이면 주행을 재개합니다.";
         public const string Finish = "완주 성공!";
         public const string Motto = "함께 만들고, 함께 후회하세요.";
         public const string Best = "최고 기록   ";
