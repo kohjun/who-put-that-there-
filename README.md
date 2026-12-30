@@ -28,7 +28,7 @@
 
 [12개 코스의 설계와 조사 자료](LEVEL_RESEARCH.md) · [혼자 새 코스에서 달리는 방법](SETUP.md#새-무대와-공식-코스-둘러보기)
 
-[Unity 촬영 영상](https://github.com/kohjun/who-put-that-there-/blob/gallery/52669671913/WhoPutThatThere031.mp4) · [설치와 피격, 세 명의 결승 장면과 코스 12곳의 사진 51장과 성능 비교 6장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52669671913) · [촬영 절차](Tools/Capture/README.md)
+[함정 12종 무음 영상](https://github.com/kohjun/who-put-that-there-/blob/gallery/52674906926/CourseTraps032.mp4) · [방울 감옥 사진](https://github.com/kohjun/who-put-that-there-/blob/gallery/52674906926/raw/19_Bubble.jpg) · [Unity 촬영 영상](https://github.com/kohjun/who-put-that-there-/blob/gallery/52674906926/WhoPutThatThere032.mp4) · [설치와 피격, 세 명의 결승 장면, 함정과 성능 비교 원본 총 69장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52674906926) · [촬영 절차](Tools/Capture/README.md)
 
 로컬 방의 로봇 세 명과 실험실의 단독 주자를 미리 지정한 입력과 카메라로 촬영했습니다. 순위는 당시 게임 데이터를 사용했고, 표식과 소리는 편집할 때 더했습니다. 원본은 같은 브랜치의 `raw` 폴더에 있습니다.
 
@@ -53,7 +53,7 @@
 - 두 명이 달릴 때는 **대전 설정 → 완주 우선 · 2인 추천 → 적용**으로 설치 코인 6개와 콤보 끄기를 고를 수 있습니다. 방장은 **최종 결과 → 경기 분석**에서 라운드별 완주 기록, 코인 사용량과 장치별 타격 점수를 확인합니다. [검사와 기록 읽기](SETUP.md#대전-분석과-입력-확인)
 - **맵 선택 → 구름 오르막 / 별빛 내리막 / 직선 조립장**에서 민트색 체크포인트를 밟아 보세요. 추락하면 마지막 체크포인트나 출발점으로 돌아갑니다. [장치 가격과 점수](GAME_DESIGN.md#장치-설치와-효과)
 
-[0.31.0 Unity 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/52669671913)에서 EditMode 469건과 촬영·그래픽 계측을 포함한 PlayMode 278건이 통과했습니다. [별도 인터넷 검사](KNOWN_ISSUES.md#인터넷-검사와-첫-촬영)에서는 한 에디터의 실제 Relay 익명 프로필 3개로 열차 탑승과 퇴장을 확인했습니다. 친구들과의 실전 주행과 저사양 Windows의 성능 확인이 남았습니다. [검증 범위와 남은 문제](KNOWN_ISSUES.md) · [두 PC의 에디터로 직접 대전하기](SETUP.md#두-pc의-에디터로-직접-대전하기)
+[0.32.0 Unity 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/52674906926)에서 EditMode 500건과 촬영·그래픽 계측을 포함한 PlayMode 289건이 통과했습니다. [0.31 때의 인터넷 검사](KNOWN_ISSUES.md#인터넷-검사와-첫-촬영)에서는 한 에디터의 실제 Relay 익명 프로필 3개로 열차 탑승과 퇴장을 확인했습니다. 친구들과의 실전 주행과 저사양 Windows의 성능 확인이 남았습니다. [검증 범위와 남은 문제](KNOWN_ISSUES.md) · [두 PC의 에디터로 직접 대전하기](SETUP.md#두-pc의-에디터로-직접-대전하기)
 
 ## Windows에서 게임 실행하기
 

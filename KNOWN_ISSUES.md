@@ -2,6 +2,12 @@
 
 ## 0.32.0 개발본 · 코스 함정
 
+### Unity 결과
+
+[Unity #41](https://github.com/kohjun/who-put-that-there-/actions/runs/52674906926)의 `3eae309`에서 **Setup Project**, **Validate Project**, EditMode 500건과 PlayMode 289건이 통과했다. 비눗방울 만에서 실제 캐릭터의 진입·부양·이동 억제·점프 탈출·복귀를 확인했다. 두 TCP 세션의 동시 포획, 원격 탈출 및 호스트 보정 후 점프 입력의 재적용도 검사했다. 기존 자동 완주 검사의 범위는 0.31 기록과 같다.
+
+[촬영 결과](https://github.com/kohjun/who-put-that-there-/tree/gallery/52674906926)에는 기존 구도의 883프레임, 별도 함정 영상 720프레임과 원본 사진 69장이 있다. 실험실에서 주자를 각 맵 첫 함정 위로 옮겨 촬영했다. 판정 직후와 해제 뒤의 사진을 대조하고 [방울 감옥](https://github.com/kohjun/who-put-that-there-/blob/gallery/52674906926/raw/19_Bubble.jpg)에서 얼굴이 보이는지 확인했다. 실제 플레이어가 모든 함정을 자연스럽게 통과한 기록으로 해석하지 않는다. [재현 절차](Tools/Capture/README.md)
+
 ### 로컬 검사와 한계
 
 - Unity 6000.0.75f1 참조로 런타임, 에디터, 테스트, 촬영, 선택형 서비스 코드를 외부 Roslyn에서 컴파일했다. Mono와 .NET 독립 검사 각 491건, Python 35건, 실행 문구에 쓰인 한글 글리프 524종, 30슬롯과 층간 포털 118쌍, 8코인 조합 504가지, 기존 동적 지형 음원 7개를 검사했다. 두 C# 실행은 같은 로직 검사를 환경별로 반복한 수치다.

@@ -4,6 +4,8 @@
 
 **0.32.0 개발본**은 [Unity에서 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기), [장치별 가격과 점수](GAME_DESIGN.md#장치-설치와-효과), [자동 검사와 남은 문제](KNOWN_ISSUES.md)에서 확인한다.
 
+[Unity #41](https://github.com/kohjun/who-put-that-there-/actions/runs/52674906926)에서 `3eae309`의 Setup·Validate, EditMode 500건, 촬영과 계측 포함 PlayMode 289건이 통과했다. [12개 함정의 실제 피격 장면](https://github.com/kohjun/who-put-that-there-/blob/gallery/52674906926/CourseTraps032.mp4)을 촬영했다. 기존 코스와 새 배치, 방울 탈출 입력 재실행, 편집기 양쪽 페이지를 검사했다. 추가한 독립 TCP 검사는 로컬에서 재실행했다.
+
 [방울 감옥 체험](SETUP.md#방울-감옥-체험과-코스-함정-만들기)과 [12종의 배치](LEVEL_RESEARCH.md#코스-함정-위치)를 확인한다. 다음 플레이테스트에서는 첫 주행 전에 설명하지 않고 비눗방울 만에서 점프 탈출을 알아보는지, 천공 도약탑에서 걷는 전략을 발견하는지 살핀다. 동시 피격 시 화면 가림, 키보드와 패드의 연타 부담, 재진입 보호가 끝난 뒤 또 잡히는 빈도를 비교한다.
 
 ### 이전 검사 기록
