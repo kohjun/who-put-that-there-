@@ -10,7 +10,7 @@
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
 
-[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
+[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
 
 [초기 태엽 로봇 동작 영상](Tools/Art/Direction/WindupReview.mp4) · [효과 비교 영상](Tools/Art/Direction/DeviceSignals.mp4) · [게임용 로봇과 장치 25종](ART_DIRECTION.md#게임용-모델과-효과) · [꾸미기와 장치 실험실 사용법](SETUP.md#태엽-로봇과-장치-효과-확인)
 
@@ -22,13 +22,15 @@
 
 ## 현재 개발 버전
 
-**0.40.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+**0.41.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+
+[0.41 동작 비교](DESIGN_REVIEW.md#0410-범퍼와-고가-경로)에서 범퍼가 눌리는 순간과 로봇의 구르기를 볼 수 있습니다. **맵 만들기 → 새 맵**에서 태엽 대회전, 하늘 환승역, 와르르 빌딩숲의 상층 경로를 찾아보세요. [장애물과 카메라 시험하기](SETUP.md#041-로봇과-고가-경로-시험하기)
 
 [0.40 주행 화면](DESIGN_REVIEW.md#0400-주행-화면)에서는 발판의 끝과 움직이는 장치가 잘 보이도록 바닥 무늬와 조명을 다듬었습니다. 로봇은 달리며 팔을 벌리고 충격을 받으면 한 손을 짚고 일어납니다. [Unity에서 장치와 로봇 확인하기](SETUP.md#040-장치와-주행-확인하기)
 
 레이스에서는 마우스를 움직이면 바로 시점이 돌아갑니다. [시점과 로봇 확인](SETUP.md#로봇과-시점-확인하기)에서 새 외형을 적용하고 감도를 조절하는 방법을 확인하세요.
 
-[지형 편집](SETUP.md#지형-모양-조절하기)에서 섬의 모양, 도로의 곡률, 나선의 반지름과 높이를 바꾸고 출입구를 연결해 보세요. 대전에서 **F**로 앞사람을 밀거나 함정에 걸린 친구를 **E**로 구할 수 있습니다. 방장과 참가자 모두 0.40.0을 사용하세요.
+[지형 편집](SETUP.md#지형-모양-조절하기)에서 섬의 모양, 도로의 곡률, 나선의 반지름과 높이를 바꾸고 출입구를 연결해 보세요. 대전에서 **F**로 앞사람을 밀거나 함정에 걸린 친구를 **E**로 구할 수 있습니다. 방장과 참가자 모두 0.41.0을 사용하세요.
 
 [Unity에서 촬영한 화면 비교](DESIGN_REVIEW.md#0370-주행-비교)에서 각 코스의 랜드마크와 입체 발판, 로봇, 장치 상점, 연쇄 타격을 확인할 수 있습니다. 마지막 레이스가 끝나면 [트로피 수여](SETUP.md#장치-모형과-시상식-보기)가 먼저 나오고 최종 순위 창이 열립니다. **Home → 맵 만들기 → 새 맵**에서 코스를 고르고 **F5**로 달려 보세요. [바닥과 로봇 표정 확인하기](SETUP.md#코스와-로봇-연출-확인하기)
 

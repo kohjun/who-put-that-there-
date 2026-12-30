@@ -16,7 +16,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041')
 
 
 def shots(release="035"):
@@ -47,6 +47,16 @@ def shots(release="035"):
     if version >= 38:
         for i, label in enumerate(('나선 경사로', '원형 섬', '곡선 도로'), start=4):
             yield '지형 편집', label, f'6{i}_Panel', version >= 39
+    if version >= 41:
+        for key, label in (
+            ('Bounce_000', '가속 발판'), ('Bounce_004', '범퍼 충돌'), ('Bounce_007', '회전'),
+            ('Bounce_011', '낙하'), ('Bounce_016', '착지'), ('Bounce_024', '회복'),
+            ('Chase_009', '질주'), ('Chase_016', '점프'), ('Chase_023', '다시 착지'),
+        ):
+            yield '물리 반응', label, 'film/' + key, True
+        for index, label in enumerate(TRACKS[-3:]):
+            yield '상층 경로', label + ' 전경', f'6{index + 7}_Transit', False
+            yield '상층 경로', label + ' 탑승', f'film/Ride{index}_013', False
 
 
 def encoded(file):
@@ -70,12 +80,14 @@ def generate(before, after, directory, release='035'):
                 image.verify()
             images.append(encoded(file))
             files[version + '/' + file.name] = file
-        data.setdefault(group, []).append([name, key, images])
+        data.setdefault(group, []).append([name, Path(key).name, images])
 
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '040':
+    if release == '041':
+        template = template.replace('22_Drive-1', 'Bounce_007-2')
+    elif release == '040':
         template = template.replace('22_Drive-1', '05_Race-2')
     elif int(release) >= 37:
         template = template.replace('22_Drive-1', '61_Route-1')

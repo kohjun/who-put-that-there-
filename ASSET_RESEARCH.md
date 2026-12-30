@@ -1,5 +1,51 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.41.0 물리 반응과 움직이는 경로
+
+다섯 가지 작업에 적용한 원리와 원문 링크를 정리했다. 물리 엔진이나 다른 게임의 실행 코드, 캐릭터, 모델, 맵과 애니메이션 파일은 가져오지 않았다. URP 셰이더는 프로젝트가 이미 사용하는 Unity 6의 패키지를 사용한다.
+
+### 태엽 로봇이 튕기고 구르는 방식
+
+| 확인한 공개 구현 | 게임에 적용한 방법 |
+|---|---|
+| [Bullet의 충격 토크](https://github.com/bulletphysics/bullet3/blob/d3afe76132fc76b0f9b2359cbaef47a3766e7fbb/src/BulletDynamics/Dynamics/btRigidBody.h#L327-L345), [시간에 따른 감쇠](https://github.com/bulletphysics/bullet3/blob/d3afe76132fc76b0f9b2359cbaef47a3766e7fbb/src/BulletDynamics/Dynamics/btRigidBody.cpp#L148-L160), [zlib](https://github.com/bulletphysics/bullet3/blob/d3afe76132fc76b0f9b2359cbaef47a3766e7fbb/LICENSE.txt) | `RunnerMotion`은 피격 전후의 속도차에서 발 쪽으로 작용한 충격의 회전축을 구한다. 수평 변화가 기본 10m/s 이상이면 감쇠하는 속도로 한 바퀴 구르고, 수직으로만 뜨거나 살짝 밀리면 기존 기울기와 관절 반동을 유지한다. |
+| [Jolt Physics의 구동 관절과 자세](https://github.com/jrouwe/JoltPhysics/blob/89f6709ac5f0b6fdcde58a0adab966ca74ed3fda/Jolt/Physics/Ragdoll/Ragdoll.cpp#L642-L683), [MIT](https://github.com/jrouwe/JoltPhysics/blob/89f6709ac5f0b6fdcde58a0adab966ca74ed3fda/LICENSE) | `ImpactRig`가 몸통 고정점을 회전시킨다. PhysX 관절 13개가 당겨지며 팔꿈치와 무릎까지 관성으로 뒤따른다. 절약 모드는 5개로 줄여도 전신 회전 경로를 유지한다. |
+| [Godot의 PhysicalBone3D 좌표 변환](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/scene/3d/physics/physical_bone_3d.cpp#L805-L837), [MIT](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/LICENSE.txt) | 표시 모델의 기울기를 기점으로 물리 관절을 구동하고 부모와의 상대 회전만 실제 뼈에 적용한다. 전신 회전과 평상시 균형을 분리해 같은 각도가 매 프레임 중첩되는 것을 막는다. |
+
+호스트의 속도와 기절 상태를 이용하며 이동 캡슐, 입력, 타격과 점수에는 영향을 주지 않는다. 팔다리는 각 기기에서 계산하므로 관절의 세부 각도와 도착 시점은 지연에 따라 다를 수 있다. 강한 타격에서 구르는 시간은 0.39~0.55초다. 첫 착지에만 바닥에 눌렸다가 최대 0.14m 되튀고, 다시 맞으면 새 방향으로 구른다. 공중 점프, 매달림, 다이빙과 리스폰 시 회전을 정리한다. `Runner Visual`의 **Tumble Speed**를 0으로 설정하면 전신 구르기를 끌 수 있다. **Rebound Height**는 표시 모델의 착지 반동 높이다.
+
+외부 코드를 복사하거나 물리 엔진을 추가 설치하지 않았다. 독립 검사에서 30·60·120Hz 회전, 약한 충격, 방향이 다른 연속 피격, 착지 반동과 상태 전환을 확인했다. 실제 물리 관절과 양쪽 화면은 별도의 PlayMode 검사와 촬영으로 확인한다.
+
+### 세 코스의 고가 환승로
+
+| 읽은 공개 구현 | 적용한 원리 |
+|---|---|
+| [SuperTux의 원운동 발판](https://github.com/SuperTux/supertux/blob/372379e60b53ceb8d77dc9d74e3a69d2e17bf2dd/src/object/circleplatform.cpp#L25-L80), [GPL-3.0 이상](https://github.com/SuperTux/supertux/blob/372379e60b53ceb8d77dc9d74e3a69d2e17bf2dd/src/object/circleplatform.cpp#L1-L14) | 각도와 반지름으로 발판 끝의 위치를 정하고 이전 위치에서 움직인 거리를 구하는 방식을 살폈다. 하늘 환승역의 30m 회전교 두 개는 중심 간격이 32m이고 회전 방향이 반대다. 16초 주기의 4초와 12초에 두 끝이 같은 방향으로 움직이며 2m 틈을 사이에 둔다. 호스트 틱으로 각도를 복원하고 끝의 민트색 띠가 직각 정렬 때 가장 넓어진다. 이 띠는 주위에 착륙장이 있는지까지 판정하지 않는다. |
+| [Neverball의 이동 경로와 정점별 속도](https://github.com/neverball/neverball/blob/284c53808bd5fc29bc31f4adc6a55583f58d693f/data/map-mym2/movingpath.map#L135-L205), [GPL-2.0 이상](https://github.com/neverball/neverball/blob/284c53808bd5fc29bc31f4adc6a55583f58d693f/LICENSE.md) 및 [Celeste 64의 왕복 운동](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/MovingBlock.cs#L19-L36), [MIT](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/License.txt) | 출발과 정차 지점에서 쉬운 환승을 만들고 중간 속도는 유지한다. 태엽 대회전의 나선 위에 6m 높이의 승강장을 놓았다. 기존 열차의 편도 28m 이동 거리와 18m 지붕에 맞게 승하차 가장자리를 46m 떨어뜨렸다. 앞뒤 띠는 각 역까지 남은 거리에 따라 따로 넓어진다. |
+| [Celeste 64의 떨어지는 블록](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/Actors/FallingBlock.cs#L41-L105), [MIT](https://github.com/ExOK/Celeste64/blob/6edfe1ebd2a21a6134d7675a28e357891025407e/Source/License.txt) | 흔들림을 먼저 보여 주고 낙하와 복구를 구분한다. 빌딩 12채의 붕괴 직전에는 창문이 엇갈려 들썩이며 옥상과 물리 상판은 유지된다. 와르르 빌딩숲의 왼쪽 계단을 택하면 6m 위에서 수평 이동 발판, 굽은 도로, 점멸 발판을 건너 첫 체크포인트로 내려간다. |
+
+경로와 금형은 직접 만들었다. 외부 소스, 맵이나 모델은 포함하지 않았다. `CourseAttractions`에서 공식 코스를 새로 만들 때만 조각을 덧붙인다. 기존 저장본의 조각과 장치 순서, 맵 형식 8, `KineticMotion`의 30Hz 주기와 탑승 판정을 유지한다.
+
+기존 공식 지도 생성 코드와 각 새 지도의 저장 결과를 비교했다. 앞부분의 모든 조각과 장치는 순서, 위치와 설정이 일치했다. 저장 크기는 태엽 대회전 370바이트, 하늘 환승역 386바이트, 와르르 빌딩숲 469바이트다. `KineticSmoke`의 로컬 TCP 2석과 16석에서 세 코스의 3라운드 설치, 움직임 주기, 정산과 복귀를 확인했다. 이 검사는 시간과 결승을 합성한 것으로 새 갈림길 전체의 수동 완주나 인터넷 실기 검증은 남아 있다.
+
+### 고무와 금속의 빛 반사
+
+- [three.js의 거칠기에 따른 확산 반사](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js#L89-L119)와 [MIT 조건](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE)을 확인했다. `ToySurface.shader`는 거친 완충재의 경계에서 빛이 더 넓게 퍼지게 한다. 모바일 비용이 큰 전체 반사 모델은 도입하지 않았다.
+- [Filament에서 확산광과 반사를 분리하는 방식](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_shading_model_standard.fs#L70-L131)과 [Apache-2.0](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/LICENSE)을 확인했다. 도색한 플라스틱에는 시선 각도에 따른 얇은 코팅을, 금속 축에는 하늘과 바닥을 단순화한 반사를 넣었다. 하늘과 받침대의 색은 고정값으로 근사하며 주변 오브젝트를 비추지 않는다. 태양빛과 그림자, 안개와 환경광은 현재 코스에서 받는다.
+
+### 속도에 맞춘 카메라
+
+- [SuperTuxKart의 속도 비율과 시간 보정](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/graphics/camera/camera_normal.cpp#L101-L136), [GPL-3.0 이상](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/COPYING)을 참고했다. `CameraReaction`은 이동 발판이 옮겨 준 거리를 제외하고 모터의 수평 속도를 읽어 질주와 더 빠른 가속을 구분한다. 속도가 줄 때는 조금 더 천천히 원래 시야로 돌아간다.
+- [Cinemachine의 Follow Zoom](https://github.com/Unity-Technologies/com.unity.cinemachine/blob/e0d8a1aa91e091cf6b38386dcbdcd9f33820a436/com.unity.cinemachine/Runtime/Behaviours/CinemachineFollowZoom.cs#L80-L104)의 범위 제한과 이전 프레임 유효성, [Godot의 추적 카메라](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/platformer/player/follow_camera.gd#L60-L83)의 가림 대처를 검토했다. 각각 [Unity Companion License](https://github.com/Unity-Technologies/com.unity.cinemachine/blob/e0d8a1aa91e091cf6b38386dcbdcd9f33820a436/com.unity.cinemachine/LICENSE.md), [MIT](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/LICENSE.md)다. 기존 시점의 회전을 유지하고 새 시야각에 맞춰 근평면 보호 구를 다시 계산한다. 대상이 바뀌면 이전 주자의 반동을 지운다.
+
+### 장치 25종의 예비 동작과 반동
+
+- [Motion의 감쇠 진동 해법](https://github.com/motiondivision/motion/blob/b1e8a16f8572f7c62d781bc790d4dc66723ada33/packages/motion-dom/src/animation/generators/spring.ts#L362-L398)과 [MIT 조건](https://github.com/motiondivision/motion/blob/b1e8a16f8572f7c62d781bc790d4dc66723ada33/LICENSE.md)을 확인했다. 시간에 따른 물체의 변형량을 직접 구하는 방식을 참고했다. `ToyReaction`은 장치별 호스트 발동 틱과 표시 틱 사이의 시간으로 압축과 복원량을 계산한다. 시간 보정 직후에도 같은 시각이면 같은 모양이 나온다.
+- [react-spring의 탄성, 마찰, 정지 조건](https://github.com/pmndrs/react-spring/blob/40c3ce882117b05f8f597e00026ba385d218bc04/packages/core/src/SpringValue.ts#L299-L354)과 [MIT 조건](https://github.com/pmndrs/react-spring/blob/40c3ce882117b05f8f597e00026ba385d218bc04/LICENSE)을 검토했다. 진폭이 작아지면 갱신을 끝내는 원칙을 적용했다. 표시 시간이 0.6초에 가까워질 때 진폭을 줄이고 원래 크기와 위치로 복원한다. 두 라이브러리나 코드를 배포 파일에 포함하지 않았다.
+- 범퍼 과녁은 앞뒤로 눌리고 옆으로 부푼 뒤 원형으로 돌아간다. 가속 발판의 화살표는 진행 방향으로 쏠리고, 양쪽 포털은 서로 반대로 늘어난다. 망치와 진자는 타격 부품이 반응한다. 대포는 발사 주기, 펀치는 복귀 거리, 압착기는 안전 구간의 남은 시간으로 동작을 준비한다. 접촉이나 작동이 없으면 반동을 재생하지 않는다.
+- 주자의 최근 접촉 기록은 마지막에 영향을 준 장치를 가리킨다. 호스트는 같은 틱에 발동한 여러 장치의 시각을 기존 `TriggerTicks`에 남긴다. 바닥과 바람은 연속 접촉이 끊긴 후 다시 반응한다. 일시적인 외장 반동이 끝나면 스냅샷에서 해당 항목을 비운다. 지뢰, 가짜 바닥과 용암의 기존 판정·소리 기록은 별도로 유지한다. 패킷 형식이나 전송 주기를 바꾸지 않았고 일시적인 장치 반동마다 0.6초 동안 기존 시각 필드 4바이트가 사용된다. 560개와 16명의 최대 스냅샷은 기존과 같은 4,035바이트다.
+- 발판 충돌체와 주자의 이동 경로, 편집 미리보기와 사용자 외장의 자동 장식 제외 설정을 유지한다. 늦게 도착한 화면에서는 이미 지나간 동작의 앞부분이 생략될 수 있다. 서로 다른 실제 인터넷 지연에서 보이는 차이와 저사양 PC의 화면 비용은 추가로 확인해야 한다.
+
 ## 0.40.0 코스를 달릴 때 보이는 것
 
 [6쪽 비교 자료](Tools/Art/Direction/WPTT040Design.pdf)에는 WPTT의 에디터 촬영본과 프로젝트의 프리텐다드 Bold를 사용했다.

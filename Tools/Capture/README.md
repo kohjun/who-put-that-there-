@@ -1,5 +1,20 @@
 # Who Put That There? 플레이 촬영
 
+## 0.41 위치와 시간을 맞춘 비교
+
+0.40의 [추가 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52774426047) 원본을 `TestResults/before`에, 0.41의 촬영 원본을 `TestResults/after`에 둔다. 각 폴더의 `film`도 필요하다. 0.40의 처음 촬영본에는 `Chase`와 `Machine`이 없다. [Unity 테스트와 촬영](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)으로 다시 촬영할 수 있다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 041 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 041 TestResults/after TestResults/review --previous TestResults/before
+python3 -B Tools/Capture/CheckOutlines.py --release 041 TestResults/after --previous TestResults/before
+```
+
+- `WPTT041_Compare.mp4`에서 가속 발판과 범퍼의 연쇄를 정상 속도와 3분의 1 속도로 재생한다. 그 뒤 실제 추적 카메라와 움직이는 세 코스의 전경을 이전 버전과 나란히 볼 수 있다. 초당 30틱으로 진행하며 `Bounce`는 매 틱, `Chase`는 2틱마다, `Machine`은 3틱마다 기록한다.
+- `WPTT041_Ride.mp4`는 새 경로에 실제 로봇을 태운 장면이다. 지지면에 시작점을 한 번 맞춘 뒤 입력 없이 96틱을 진행한다. 나머지 움직임은 호스트와 충돌체가 처리한다. 2틱마다 한 장씩 촬영한다. `67_Transit`부터 `69_Transit`은 높은 곳에서 바라본 경로 전경이다.
+- `WPTT041_Chase.mp4`만 실제 `RaceCamera`가 따라가는 질주 영상이다. 나머지 탑승과 연쇄 타격은 비교용 렌즈로 촬영했다. 자동 입력·정해진 출발점으로 재현한 장면이고 코스 전체의 수동 완주를 대신하지 않는다. 시상식 외 영상은 무음이다.
+- `WhoPutThatThere041.html`은 57쌍과 상층 전용 6장을 포함한다. **물리 반응**에서 **겹쳐 보기**를 누르면 경계를 움직일 수 있다. **상층 경로**는 0.41 전용이므로 이전 버전 버튼이 비활성화된다. ZIP에는 게임 실행 파일 없이 원본 120장이 들어간다.
+
 ## 0.40 연쇄 타격과 주행 비교
 
 [테스트만 실행하기](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)에서 `capture_ui`를 켠다. 0.39의 원본과 `film`을 `TestResults/before`에, 0.40의 원본과 `film`을 `TestResults/after`에 각각 둔다. 저장소 루트에서 Python 3, Pillow, NumPy와 한글 폰트 그리기를 지원하는 FFmpeg로 실행한다.

@@ -1,5 +1,15 @@
 # Who Put That There? 실행 안내
 
+## 0.41 로봇과 고가 경로 시험하기
+
+1. Unity 6000.0.75f1에서 **Tools → Who Put That There? → Setup Project**를 실행한다. 같은 메뉴에서 **Validate Project**를 누른 뒤 **Play**를 누르고 **Game** 탭을 선택한다.
+2. **Esc → 장치 실험실 → 시험 주행 F5**에서 가속 발판을 밟고 범퍼에 부딪혀 본다. 회전 망치에도 맞아 충격 방향과 세기에 따라 구르는 자세가 달라지는지 확인한다. **T**로 재시작한다.
+3. **Home → 맵 만들기 → 새 맵**에서 태엽 대회전, 하늘 환승역 또는 와르르 빌딩숲을 고른다. **F5**로 시험 주행한다. [갈림길 안내](GAME_DESIGN.md#041-새로-달릴-수-있는-길)에서 상층 경로의 입구를 확인한다. 기존 슬롯을 덮어쓸 필요가 없다.
+4. **W**로 걷다가 **왼쪽 Shift**를 누르고 **Space**로 뛴다. 질주할 때 시야가 넓어지고 착지하면 잠시 좁아진다. **Esc → 설정 → 카메라 반동**을 0%로 설정하고 **저장**을 누르면 카메라 이동 반동과 시야각 변화가 모두 꺼진다. 기본값은 80%다.
+5. Inspector에서 **Race Camera → Speed Field**, **Impact Field**로 변화 폭을 조정할 수 있다. **Runner Visual → Tumble Speed**는 구르는 최소 수평 충격 속도이며 0이면 끈다. **Rebound Height**는 착지 후 되튀는 높이의 상한이다. 이 설정은 로봇의 실제 충돌과 점수에 영향을 주지 않는다.
+
+[에디터 촬영과 비교](Tools/Capture/README.md)를 재현할 때 양쪽 모두 같은 촬영 스크립트를 사용한 기준 장면인지 확인한다.
+
 ## 0.40 장치와 주행 확인하기
 
 1. Unity 6000.0.75f1에서 **Tools → Who Put That There? → Setup Project**를 실행하고 같은 메뉴의 **Validate Project**를 누른다. **Play**를 누른 뒤 **Game** 탭을 클릭한다.

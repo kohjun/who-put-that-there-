@@ -13,15 +13,18 @@ def encode(output, *inputs):
     subprocess.run(['ffmpeg', '-v', 'error', '-xerror', '-i', str(output), '-f', 'null', '-'], check=True)
 
 
+def sequence(source, prefix, count, fps):
+    directory = source / 'film'
+    frames = sorted(p.name for p in directory.glob(prefix + '*.png'))
+    if frames != [f'{prefix}{i:03}.png' for i in range(count)]:
+        raise ValueError(f'{directory}의 {prefix} 시퀀스를 확인하세요.')
+    return ['-framerate', fps, '-i', directory / (prefix + '%03d.png')]
+
+
 def sequences(source, counts):
     inputs = []
     for i, count in enumerate(counts, 1):
-        prefix = f'Run{i}_'
-        directory = source / 'film'
-        frames = sorted(p.name for p in directory.glob(prefix + '*.png'))
-        if frames != [f'{prefix}{j:03}.png' for j in range(count)]:
-            raise ValueError(f'{directory}의 {prefix} 시퀀스를 확인하세요.')
-        inputs.extend(['-framerate', 15, '-i', directory / (prefix + '%03d.png')])
+        inputs.extend(sequence(source, f'Run{i}_', count, 15))
     return inputs
 
 
@@ -49,6 +52,33 @@ def compare(before, after, target, counts, release='038'):
         filters.append(f'[side{i}][side{i+3}]hstack=inputs=2:shortest=0[pair{i}]')
     filters.append('[pair0][pair1][pair2]concat=n=3:v=1:a=0')
     encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
+
+
+def upper_routes(source, target):
+    parts = []
+    for i in range(3):
+        parts.extend(sequence(source, f'Ride{i}_', 48, 15))
+    encode(target, *parts, '-filter_complex', '[0:v][1:v][2:v]concat=n=3:v=1:a=0', '-an')
+
+
+def action_compare(before, after, output):
+    # 두 릴의 동일 틱을 먼저 묶어 재생 속도를 바꿔도 양쪽이 어긋나지 않게 한다.
+    clips = [('Bounce_', 60, 30, '가속 발판과 범퍼'), ('Chase_', 45, 15, '질주와 점프')]
+    clips += [(f'Machine{i}_', 30, 10, name)
+              for i, name in enumerate(('태엽 대회전', '하늘 환승역', '와르르 빌딩숲'))]
+    inputs, filters = [], []
+    font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
+    for i, (key, count, fps, name) in enumerate(clips):
+        for index, source, label in ((2 * i, before, '0.40'), (2 * i + 1, after, '0.41')):
+            inputs.extend(sequence(source, key, count, fps))
+            filters.append(
+                f'[{index}:v]scale=960:540:flags=lanczos,pad=960:604:0:64:color=0xDBF5FF,'
+                f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
+                f"text='{label}    {name}'[side{index}]")
+        filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps=30[pair{i}]')
+    filters.extend(('[pair0]split[hit][detail]', '[detail]setpts=3*PTS,fps=30[slow]',
+                    '[hit][slow][pair1][pair2][pair3][pair4]concat=n=6:v=1:a=0,fps=30'))
+    encode(output, *inputs, '-filter_complex', ';'.join(filters), '-an')
 
 
 def mouse_look(source, target):
@@ -92,20 +122,25 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040'):
-        cli.error('--previous는 0.38 및 0.40 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040', '041'):
+        cli.error('--previous는 0.38, 0.40, 0.41 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
     counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90), '039': (132, 50, 90)}
-    counts['040'] = counts['039']
-    if args.release == '040':
+    counts['041'] = counts['040'] = counts['039']
+    if args.release == '041':
+        upper_routes(args.source, prefix.with_name(prefix.name + '_Ride.mp4'))
+        encode(prefix.with_name(prefix.name + '_Chase.mp4'), *sequence(args.source, 'Chase_', 45, 15), '-an')
+    if args.release in ('040', '041'):
         bounce(args.source, prefix.with_name(prefix.name + '_Bounce.mp4'))
-    if args.release in ('039', '040'):
+    if args.release in ('039', '040', '041'):
         mouse_look(args.source, prefix.with_name(prefix.name + '_Mouse.mp4'))
     runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), counts[args.release])
     awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), args.release != '036')
-    if args.previous:
+    if args.previous and args.release == '041':
+        action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'))
+    elif args.previous:
         compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), counts, args.release)

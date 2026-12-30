@@ -1,5 +1,23 @@
 # Who Put That There? 화면 검토
 
+## 0.41.0 범퍼와 고가 경로
+
+[6쪽 비교 PDF](Tools/Art/Direction/WPTT041Design.pdf)에서 같은 장면을 나란히 볼 수 있다. Unity PlayMode에서 두 버전에 같은 입력과 촬영 시각을 적용했다. 충돌은 고정 카메라, 질주와 점프는 실제 추적 카메라로 촬영했다.
+
+| 장면 | 0.40 | 0.41 | 확인한 차이 |
+|---|---|---|---|
+| 접촉 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Bounce_004.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Bounce_004.png) | 과녁을 밀 때 파란 완충재가 짧아진다. |
+| 반동 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Bounce_007.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Bounce_007.png) | 기울어진 채 밀려나던 몸통이 거꾸로 돌고 팔다리가 뒤따른다. |
+| 착지 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Bounce_016.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Bounce_016.png) | 발이 다시 지면에 닿으며 몸을 일으킨다. |
+| 질주와 점프 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Chase_016.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Chase_016.png) | 마우스 방향을 유지한 채 카메라 양옆으로 더 넓은 구간이 보인다. |
+| 태엽 대회전 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Machine0_015.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Machine0_015.png) | 왼쪽 나선 위로 고가 열차가 보인다. |
+| 하늘 환승역 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Machine1_015.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Machine1_015.png) | 높은 곳에 회전교 두 대가 추가됐다. |
+| 와르르 빌딩숲 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52774426047/film/Machine2_015.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Machine2_015.png) | 건물 옆 옥상 길이 본선과 이어진다. |
+
+새 경로는 [태엽 대회전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/67_Transit.png)의 [열차](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Ride0_013.png), [하늘 환승역](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/68_Transit.png)의 [회전교](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Ride1_013.png), [와르르 빌딩숲](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/69_Transit.png)의 [옥상 발판](https://github.com/kohjun/who-put-that-there-/blob/gallery/52775551110/film/Ride2_013.png) 순으로 확인할 수 있다. 각 지지면에서 출발해 96틱 동안 추가 입력을 주지 않았다. 직접 조작한 전체 코스 완주와 인터넷 플레이는 따로 확인해야 한다. 일부 장면의 ‘게임 화면을 클릭하세요’ 문구는 자동 촬영 중 Game 탭에 포커스가 없을 때 나타난다.
+
+[동영상과 사진 모음 생성 방법](Tools/Capture/README.md#041-위치와-시간을-맞춘-비교)에 따라 57쌍과 신규 6장을 확인했다. 비교 화면은 320, 390, 891, 1024, 1440px 너비에서 가로 넘침 없이 열렸다. 게임의 한영 화면 70개 상태에서 문구 1,873개의 배치 경고는 0건이었다. 윤곽선은 로비와 설정, 장치 상점에만 남아 있다.
+
 ## 0.40.0 주행 화면
 
 [6쪽 주행 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)에서 발판, 범퍼 피격과 회복, 장치 재질, 야간 조명과 UI를 먼저 볼 수 있다.

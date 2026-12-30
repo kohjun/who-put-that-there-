@@ -1,5 +1,11 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.41 고가 경로와 질주 촬영
+
+**Run workflow**에서 `capture_ui`만 켠다. **build_windows**, **capture**, **test_relay**는 모두 끈다. `UiReel`은 기존 시점·연쇄·시상식과 함께 질주 45장, 지형 세 곳 각 30장, 상층 지지면 세 곳 각 48장을 확인한다. 상층 전경 원본 세 장도 필요하다. 촬영이 길어져 이 검사에만 900초를 허용한다. 시간 제한과 게임의 레이스 시간은 독립적이다.
+
+[촬영 기준과 파일 구성](Tools/Capture/README.md#041-위치와-시간을-맞춘-비교)에서 실행 간 차이와 비교 영상을 만드는 방법을 확인한다.
+
 ## 0.40 연쇄 타격 촬영
 
 **Run workflow**에서 `capture_ui`만 선택하고 `build_windows`, `test_relay`와 `capture`는 해제한다. 에디터 시험에서 가속 발판과 범퍼가 차례대로 발동해야 한다. 원본 보관 전 `Bounce_000.png`부터 `Bounce_059.png`까지 확인하고 `gallery/실행번호` 브랜치의 `film`에 함께 저장한다. [비교 화면과 영상 만들기](Tools/Capture/README.md#040-연쇄-타격과-주행-비교)에서 0.39와 함께 확인할 수 있다.
