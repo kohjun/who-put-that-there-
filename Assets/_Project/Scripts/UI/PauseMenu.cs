@@ -78,7 +78,7 @@ namespace WhoPutThatThere
                 RestoreMix();
                 page = Page.Home;
             }
-            else if (title) page = Page.Quit;
+            else if (title) AskToQuit();
             else Close();
         }
 
@@ -176,7 +176,7 @@ namespace WhoPutThatThere
                     return;
                 }
                 // 확인과 설정은 현재 메뉴를 교체한다. 배경과 입력 영역을 하나씩만 유지한다.
-                Panel(0, 0, Width, height, Ink, 22);
+                Panel(0, 0, Width, height, Cloud, 22);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
                 else DrawConfirm();
@@ -219,8 +219,8 @@ namespace WhoPutThatThere
                             "       " + MatchText.Remaining(remaining) : MatchText.Practice;
                     }
                 }
-                Text(0, 30, Width, 53, multiplayer ? Copy.Menu : Copy.Paused, 32, Paper);
-                Text(0, 84, Width, 31, pauseStatus, 20, Paper);
+                Text(0, 30, Width, 53, multiplayer ? Copy.Menu : Copy.Paused, 32, Ink);
+                Text(0, 84, Width, 31, pauseStatus, 20, Ink);
                 if (multiplayer) Text(0, 117, Width, 31, Copy.Online, 18, Muted);
                 resume = Button(Left, 165, 584, Copy.Resume, Gold);
                 practice = Button(Left, 249, 284, !multiplayer ? Copy.Retry : Copy.Solo, Well);
@@ -232,9 +232,9 @@ namespace WhoPutThatThere
             float start = title ? RoomLayout.TitleMode(0).x : Left, width = title ? 234 : 284;
             float total = width * 2 + 16;
             float item = multiplayer ? width : (total - 32) / 3;
-            bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, Well);
-            bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, Well);
-            bool quit = Button(start + total - item, bottom, item, Copy.Quit, Well);
+            bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, Paper);
+            bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, Paper);
+            bool quit = Button(start + total - item, bottom, item, Copy.Quit, Paper);
             bool toTitle = !title && !multiplayer && Button(Left, 505, 168, Copy.TitleScreen, Well, true, 50);
             Text(start + (!title && !multiplayer ? 174 : 0), bottom + (title ? 77 : 93), total - (!title && !multiplayer ? 174 : 0), 42,
                 title ? Copy.Hint : Copy.Return, 16, Muted);
@@ -259,7 +259,12 @@ namespace WhoPutThatThere
             }
             else if (customize) { ReleasePreview(); outfit = new OutfitMenu(solo, font); }
             else if (settings) OpenSettings();
-            else if (quit) page = Page.Quit;
+            else if (quit) AskToQuit();
+        }
+
+        internal void AskToQuit()
+        {
+            if (page == Page.Home) page = Page.Quit;
         }
 
         internal void OpenSettings()
@@ -279,8 +284,8 @@ namespace WhoPutThatThere
                 multiplayer.Room.IsHost ? Copy.HostWarning : Copy.GuestWarning;
             if (quit && Application.isEditor) warning = Copy.EditorStop;
             string prompt = quit ? Copy.QuitPrompt : toSolo ? Copy.SoloPrompt : Copy.LeavePrompt;
-            Text(0, warning.Length == 0 ? 62 : 39, Width, 61, prompt, 32, Paper);
-            if (warning.Length > 0) Text(0, 103, Width, 45, warning, 18, Muted);
+            Text(0, warning.Length == 0 ? 62 : 39, Width, 61, prompt, 32, Ink);
+            if (warning.Length > 0) Text(0, 103, Width, 45, warning, 18, quit && Application.isEditor ? Muted : Danger);
             bool cancel = Button(Left, 188, 284, Copy.Cancel, Well);
             bool confirm = Button(Right, 188, 284, quit ? Copy.Quit : Copy.Leave, Coral, !quit || !Application.isEditor);
             if (cancel) page = Page.Home;
@@ -293,13 +298,13 @@ namespace WhoPutThatThere
 
         private void DrawSettings()
         {
-            Text(Section, 19, 280, 50, Copy.Settings, 32, Paper, true);
-            bool languagePressed = Button(Option + 300, 23, 284, Copy.Language, Well, true, 44);
+            Text(Section, 19, 280, 50, Copy.Settings, 32, Ink, true);
+            bool languagePressed = Button(Option + 300, 23, 284, Copy.Language, Paper, true, 44);
 
             // 카메라, 음량, 화면 순서. 언어를 바꿔도 그룹 간격과 조작 위치는 고정한다.
-            Text(Section, 84, 200, 46, Copy.View, 24, Paper, true);
-            Text(Section, 256, 200, 46, Copy.Audio, 24, Paper, true);
-            Text(Section, 428, 200, 46, Copy.Display, 24, Paper, true);
+            Text(Section, 84, 200, 46, Copy.View, 24, Ink, true);
+            Text(Section, 256, 200, 46, Copy.Audio, 24, Ink, true);
+            Text(Section, 428, 200, 46, Copy.Display, 24, Ink, true);
             int mouse = Stepper(84, Copy.Sensitivity, sensitivity, true);
             int kick = Stepper(138, Copy.Reaction, reaction, true);
             preferences.InvertY = Toggle(192, Copy.InvertY, preferences.InvertY, true);
@@ -366,7 +371,7 @@ namespace WhoPutThatThere
             const float half = 292;
             bool less = Control(new Rect(Option, y, half, 46), Well, active);
             bool more = Control(new Rect(Option + half, y, half, 46), Well, active);
-            var color = active ? Paper : Muted;
+            var color = active ? Ink : Muted;
             Text(Option, y, 52, 46, "−", 24, color);
             Text(Option + 58, y, 222, 46, caption, 18, color, true);
             Text(Option + 304, y, 220, 46, value, 20, color);
@@ -377,12 +382,12 @@ namespace WhoPutThatThere
         private bool Toggle(float y, string caption, bool value, bool active)
         {
             bool pressed = Control(new Rect(Option, y, 584, 46), Well, active);
-            Text(Option + 58, y, 354, 46, caption, 18, active ? Paper : Muted, true);
-            Text(Option + 430, y, 78, 46, value ? Copy.On : Copy.Off, 16, active ? Paper : Muted);
+            Text(Option + 58, y, 354, 46, caption, 18, active ? Ink : Muted, true);
+            Text(Option + 430, y, 78, 46, value ? Copy.On : Copy.Off, 16, active ? Ink : Muted);
             // 위치와 글자로도 상태를 표시해 색만으로 판단할 필요가 없다.
-            var track = !active ? Muted : value ? Mint : Paper;
+            var track = !active ? Muted : value ? Teal : Ink;
             Panel(Option + 517, y + 10, 50, 26, track, 13);
-            Panel(Option + (value ? 544 : 520), y + 13, 20, 20, Ink, 10);
+            Panel(Option + (value ? 544 : 520), y + 13, 20, 20, value ? Mint : Paper, 10);
             return pressed ? !value : value;
         }
 
@@ -392,8 +397,7 @@ namespace WhoPutThatThere
             bool primary = index == 0;
             bool pressed = Control(row, primary ? Gold : Well, true);
             float x = row.x + 24, width = row.width - 48;
-            Text(x, row.y + (primary ? 12 : 8), width, primary ? 44 : 36, caption, primary ? 32 : 24,
-                primary ? Ink : Paper, true);
+            Text(x, row.y + (primary ? 12 : 8), width, primary ? 44 : 36, caption, primary ? 32 : 24, Ink, true);
             Text(x, row.y + (primary ? 58 : 44), width, 30, description, primary ? 18 : 16,
                 primary ? Ink : Muted, true);
             return pressed;
@@ -402,7 +406,7 @@ namespace WhoPutThatThere
         private bool Button(float x, float y, float width, string caption, Color color, bool active = true, float height = 65)
         {
             bool pressed = Control(new Rect(x, y, width, height), color, active);
-            Text(x, y, width, height, caption, height < 55 ? 18 : 20, !active ? Muted : color == Well ? Paper : Ink);
+            Text(x, y, width, height, caption, height < 55 ? 18 : 20, active ? Ink : Muted);
             return pressed;
         }
 

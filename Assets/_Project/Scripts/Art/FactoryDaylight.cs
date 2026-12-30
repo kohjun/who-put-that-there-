@@ -62,20 +62,22 @@ namespace WhoPutThatThere
         {
             (uint top, uint mid, uint horizon, uint sunTint, uint reflected) = theme switch
             {
-                CourseTheme.Candy => (0xA768DFu, 0xFFADD0u, 0xFFF1DAu, 0xFFF0EAu, 0xF69CBDu),
-                CourseTheme.Clockwork => (0x30337Fu, 0xC082B5u, 0xFFD392u, 0xFFDAABu, 0xB26A65u),
-                CourseTheme.Bubble => (0x2265D5u, 0x3EDADCu, 0xDBFFF3u, 0xEDFFF6u, 0x4BC5C7u),
-                CourseTheme.Midnight => (0x131539u, 0x39347Eu, 0x935CA7u, 0xB7DEFFu, 0xBD69A5u),
-                CourseTheme.Express => (0x2575D3u, 0x77D2FFu, 0xFFFDF0u, 0xFFFAEDu, 0x76ACDFu),
-                CourseTheme.Scrap => (0x63578Au, 0xF89264u, 0xFFE8A8u, 0xFFD09Au, 0xD37751u),
-                _ => (0x2B63D9u, 0x52C2FEu, 0xDBF2FFu, 0xFFEDD1u, 0xCCA49Fu)
+                CourseTheme.Candy => (0xF07DB8u, 0xFFACBCu, 0xFFF1B6u, 0xFFF0EAu, 0xF69CBDu),
+                CourseTheme.Clockwork => (0x505FBCu, 0xF5929Bu, 0xFFE3A4u, 0xFFDAABu, 0xB26A65u),
+                CourseTheme.Bubble => (0x197DE6u, 0x37EBDAu, 0xE6FFF7u, 0xEDFFF6u, 0x4BC5C7u),
+                CourseTheme.Midnight => (0x19285Cu, 0x4156A8u, 0xDE82ACu, 0xB7DEFFu, 0xBD69A5u),
+                CourseTheme.Express => (0x3C86E5u, 0x91DEFFu, 0xFFF8C9u, 0xFFFAEDu, 0x76ACDFu),
+                CourseTheme.Scrap => (0x8269AFu, 0xFF9569u, 0xFFE8A8u, 0xFFD09Au, 0xD37751u),
+                _ => (0x3287EEu, 0x3ED9FAu, 0xDDFFF5u, 0xFFEDD1u, 0xCCA49Fu)
             };
             static Color Read(uint rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             sky.SetVector("_Zenith", Read(top));
             sky.SetVector("_Middle", Read(mid));
             sky.SetVector("_Horizon", Read(horizon));
-            sky.SetVector("_Depth", Color.Lerp(Color.black, Color.Lerp(Read(top), Read(mid), .45f),
-                theme == CourseTheme.Midnight ? .56f : .77f));
+            // 아래를 보는 편집 카메라와 하강 코스에서도 테마의 바탕색이 회색으로 죽지 않게 한다.
+            var below = Color.Lerp(Read(top), Read(mid), .55f);
+            sky.SetVector("_Depth", theme == CourseTheme.Midnight ?
+                Color.Lerp(Color.black, below, .72f) : Color.Lerp(below, Read(horizon), .16f));
             sky.SetFloat("_Night", theme == CourseTheme.Midnight ? 1 : 0);
             sun.color = Read(sunTint);
             // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
@@ -101,7 +103,7 @@ namespace WhoPutThatThere
             // 긴 내리막과 밝은 하늘에서는 원거리까지 다음 발판과 배경이 섞이지 않게 한다.
             bool bright = theme == CourseTheme.Candy || theme == CourseTheme.Scrap ||
                 theme == CourseTheme.Bubble || theme == CourseTheme.Express;
-            RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) :
+            RenderSettings.fogColor = factory ? new Color32(174, 235, 250, 255) :
                 bright ? Color.Lerp(Read(horizon), Read(top), .18f) : Read(horizon);
             RenderSettings.fogStartDistance = factory ? 36 : bright ? 72 : 40;
             RenderSettings.fogEndDistance = factory ? 212 : bright ? 340 : 250;

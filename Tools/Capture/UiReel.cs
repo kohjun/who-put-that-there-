@@ -20,7 +20,7 @@ namespace WhoPutThatThere.Tests
         private readonly List<RoomSession> guests = new List<RoomSession>();
         private readonly List<Rect> lines = new List<Rect>();
         private readonly List<string> warnings = new List<string>();
-        private Scene loaded;
+        private Scene loaded, previousScene;
         private SoloTrial trial;
         private LocalMultiplayer host;
         private bool oldLanguage;
@@ -138,6 +138,13 @@ namespace WhoPutThatThere.Tests
             host.Room.Poll(seconds);
         }
 
+        private void Activate(Scene scene, LoadSceneMode mode)
+        {
+            if (scene.path != Path) return;
+            loaded = scene;
+            SceneManager.SetActiveScene(scene);
+        }
+
         [UnityTest]
         public IEnumerator CaptureGameViews()
         {
@@ -149,11 +156,15 @@ namespace WhoPutThatThere.Tests
             target = new RenderTexture(1280, 720, 24, RenderTextureFormat.ARGB32);
             Assert.IsTrue(target.Create());
             image = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
+            previousScene = SceneManager.GetActiveScene();
             var scene = SceneManager.GetSceneByPath(Path);
             if (!scene.isLoaded)
             {
+                // 실제 게임처럼 Start에서 이 씬의 하늘, 태양과 환경광을 읽어야 한다.
+                SceneManager.sceneLoaded += Activate;
                 yield return SceneManager.LoadSceneAsync(Path, LoadSceneMode.Additive);
-                loaded = scene = SceneManager.GetSceneByPath(Path);
+                SceneManager.sceneLoaded -= Activate;
+                scene = loaded;
             }
             yield return null;
             foreach (var root in scene.GetRootGameObjects()) if (root.TryGetComponent(out trial)) break;
@@ -173,6 +184,10 @@ namespace WhoPutThatThere.Tests
             Both("01_Menu");
             menu.OpenSettings();
             Both("07_Settings");
+            menu.Close();
+            menu.ShowTitle();
+            menu.AskToQuit();
+            Both("10_Confirm");
             menu.Close();
             trial.OpenMultiplayer();
             host = trial.GetComponent<LocalMultiplayer>();
@@ -248,7 +263,7 @@ namespace WhoPutThatThere.Tests
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Racing));
             for (int i = 0; i < 12; ++i) yield return Until(() => true);
             if (!full) Both("05_Race");
-            else Save("10_RaceFull", false);
+            else Save("13_RaceFull", false);
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
             for (int i = 0; i < count; ++i)
             {
@@ -275,6 +290,8 @@ namespace WhoPutThatThere.Tests
             UiLanguage.English = oldLanguage;
             if (target) { target.Release(); UnityEngine.Object.Destroy(target); }
             if (image) UnityEngine.Object.Destroy(image);
+            SceneManager.sceneLoaded -= Activate;
+            if (previousScene.IsValid() && previousScene.isLoaded) SceneManager.SetActiveScene(previousScene);
             if (loaded.IsValid() && loaded.isLoaded) yield return SceneManager.UnloadSceneAsync(loaded);
             File.AppendAllLines(Folder + "/audit.txt", warnings);
         }

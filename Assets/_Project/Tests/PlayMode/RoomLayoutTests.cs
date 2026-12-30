@@ -107,13 +107,16 @@ namespace WhoPutThatThere.Tests
         [Test]
         public void MenuLabelsKeepContrastInEveryButtonState()
         {
-            foreach (var foreground in new[] { Paper, Muted, Mint, Gold })
+            foreach (var surface in new[] { Paper, Cloud, Well })
+                foreach (var caption in new[] { Ink, Muted, Teal, Danger, Honey })
+                    CheckContrast(surface, caption);
+            foreach (var color in new[] { Mint, Gold, Coral })
             {
-                CheckContrast(Ink, foreground);
-                CheckContrast(Well, foreground);
+                CheckContrast(color, Ink);
+                CheckContrast(Ink, color);
             }
-            foreach (var background in new[] { Mint, Gold, Coral }) CheckContrast(background, Ink);
-            CheckContrast(Ink, Coral);
+            CheckContrast(Ink, Paper);
+            CheckContrast(ControlFill(Well, false, false, false), Muted);
         }
 
         private static void CheckContrast(Color background, Color foreground)

@@ -32,6 +32,25 @@ namespace WhoPutThatThere
             return result;
         }
 
+        // GUISkin은 다른 창과 공유하므로 이 입력란의 커서와 선택만 바꾸고 즉시 복원한다.
+        internal static string Field(Rect rect, string text, int limit, GUIStyle style)
+        {
+            var settings = GUI.skin.settings;
+            var cursor = settings.cursorColor;
+            var selection = settings.selectionColor;
+            try
+            {
+                settings.cursorColor = MultiplayerHud.Ink;
+                settings.selectionColor = MultiplayerHud.Well;
+                return GUI.TextField(rect, text, limit, style);
+            }
+            finally
+            {
+                settings.cursorColor = cursor;
+                settings.selectionColor = selection;
+            }
+        }
+
         internal static void Draw(Rect area, string value, GUIStyle style)
         {
             int original = style.fontSize;

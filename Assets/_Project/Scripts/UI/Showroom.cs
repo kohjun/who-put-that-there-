@@ -53,7 +53,36 @@ namespace WhoPutThatThere
             }
         }
 
-        internal static readonly Color Sky = new Color32(155, 222, 247, 255);
+        internal static readonly Color Sky = new Color32(103, 206, 255, 255);
+        private const int PreviewLayer = 2; // Unity 기본 Ignore Raycast 레이어. 복제한 외장에만 지정한다.
+
+        internal static void PrepareRobot(RunnerVisual robot)
+        {
+            robot.PreparePreview();
+            foreach (var surface in robot.GetComponentsInChildren<Renderer>(true))
+                surface.gameObject.layer = PreviewLayer;
+        }
+
+        // 단체 무대와 개인 무대는 서로 반대쪽에서 촬영한다. 배경과 받침을 제외한 외장에만
+        // 카메라 쪽에서 빛을 보탠다. 가장 긴 사거리도 7.5m라 16m 이상 떨어진 옆 무대에 닿지 않는다.
+        internal static void AddFill(Transform parent, bool lineup)
+        {
+            var light = new GameObject("PreviewFill").AddComponent<Light>();
+            var t = light.transform;
+            t.SetParent(parent, false);
+            t.localPosition = lineup ? new Vector3(-.46f, 1.77f, .74f) : new Vector3(.79f, 1.84f, 2.8f);
+            var aim = lineup ? new Vector3(0, .18f, 5) : Vector3.up;
+            t.localRotation = Quaternion.LookRotation(aim - t.localPosition);
+            light.type = LightType.Spot;
+            light.cullingMask = 1 << PreviewLayer;
+            light.shadows = LightShadows.None;
+            light.color = new Color32(255, 249, 239, 255);
+            light.range = lineup ? 7.5f : 4.4f;
+            light.intensity = lineup ? 5.9f : 2.4f;
+            light.spotAngle = lineup ? 92f : 76f;
+            light.innerSpotAngle = lineup ? 70f : 46f;
+        }
+
         private static readonly System.Collections.Generic.HashSet<int> Occupied = new System.Collections.Generic.HashSet<int>();
         private int berth = -1;
         private readonly Plinth plinth;
@@ -87,6 +116,7 @@ namespace WhoPutThatThere
             camera.targetTexture = image;
             camera.nearClipPlane = .1f;
             camera.farClipPlane = 16;
+            AddFill(stage.transform, true);
         }
 
         internal static int StageSlot(bool podium, int col, int count)
@@ -132,7 +162,7 @@ namespace WhoPutThatThere
                     plinth.Place(stand);
                     bot = cast[n] = Object.Instantiate(template, stand, false);
                     bot.gameObject.SetActive(true);
-                    bot.PreparePreview();
+                    PrepareRobot(bot);
                     paint[n] = outfits[n] = -1;
                 }
                 if (!bot.transform.parent.gameObject.activeSelf) bot.transform.parent.gameObject.SetActive(true);

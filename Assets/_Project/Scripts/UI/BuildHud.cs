@@ -6,8 +6,6 @@ namespace WhoPutThatThere
     // 선택 화면과 설치 화면은 BuildController의 입력 소유권을 공유한다.
     internal sealed partial class BuildHud
     {
-        private static readonly Color Red = new Color32(255, 123, 119, 255);
-
         private readonly BuildController build;
         private readonly Font font;
         private GUIStyle label;
@@ -107,18 +105,18 @@ namespace WhoPutThatThere
                 progress = BuildText.Progress(lastDone, lastCount, lastRound);
             }
             if (editing && room.CreditBuild && build.Choosing) return DrawShopHeader(seconds);
-            Box(24, 20, 302, 69, Ink, 19);
-            Text(24, 23, 302, 34, progress, 20, Paper);
+            Box(24, 20, 302, 69, Paper, 19);
+            Text(24, 23, 302, 34, progress, 20, Ink);
             Text(24, 55, 302, 27, room.IsHost ? BuildText.Host : BuildText.Guest, 16, Muted);
-            Box(w - 321, 20, 108, 64, seconds <= 5 ? Red : Ink, 19);
-            Text(w - 321, 20, 108, 64, timer, 24, seconds <= 5 ? Ink : Paper);
+            Box(w - 321, 20, 108, 64, seconds <= 5 ? Coral : Paper, 19);
+            Text(w - 321, 20, 108, 64, timer, 24, Ink);
             if (!editing) return false;
-            if (room.CreditBuild && Chip(w - 321, 97, 297, 43, BuildText.OpenShop, Ink) && Application.isFocused)
+            if (room.CreditBuild && Chip(w - 321, 97, 297, 43, BuildText.OpenShop, Well) && Application.isFocused)
                 build.ClearPreview();
             var skip = new Rect(w - 201, 20, 177, 64);
             bool hover = skip.Contains(Event.current.mousePosition);
-            Box(skip.x, skip.y, skip.width, skip.height, ControlFill(room.CreditBuild ? Gold : Ink, true, hover, GUIUtility.hotControl != 0), 19);
-            Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, room.CreditBuild ? Ink : Paper);
+            Box(skip.x, skip.y, skip.width, skip.height, ControlFill(room.CreditBuild ? Gold : Well, true, hover, GUIUtility.hotControl != 0), 19);
+            Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, Ink);
             return GUI.Button(skip, GUIContent.none, GUIStyle.none);
         }
 
@@ -127,8 +125,8 @@ namespace WhoPutThatThere
             Box(0, 0, w, h, Shade, 0);
             float top = h / 2 - 125;
             float left = (w - RoomLayout.Width) * .5f;
-            Box(left, top - 88, RoomLayout.Width, 462, Ink, 22);
-            Text(left + 36, top - 80, RoomLayout.Width - 72, 72, BuildText.Pick, 32, Paper);
+            Box(left, top - 88, RoomLayout.Width, 462, Cloud, 22);
+            Text(left + 36, top - 80, RoomLayout.Width - 72, 72, BuildText.Pick, 32, Ink);
             Text(left + 36, top + 302, RoomLayout.Width - 72, 66, BuildText.Tip, 18, Muted);
             int chosen = -1;
             var cards = build.Local.Cards;
@@ -139,11 +137,11 @@ namespace WhoPutThatThere
                 bool hover = rect.Contains(Event.current.mousePosition);
                 float x = rect.x, y = rect.y;
                 bool gap = DeviceShelf.NeedsGap(kind);
-                Box(x, y, 320, 298, ControlFill(Well, true, hover, GUIUtility.hotControl != 0), 18);
+                Box(x, y, 320, 298, ControlFill(Paper, true, hover, GUIUtility.hotControl != 0), 18);
                 Text(x + 12, y + 12, 36, 36, BuildText.Keys[i], 18, Muted);
                 DeviceIcons.Draw(new Rect(x + 96, y + 12, 128, 128), kind);
-                Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Paper);
-                Text(x + 12, y + 182, 296, 50, BuildText.Descriptions[(int)kind], 16, Paper);
+                Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Ink);
+                Text(x + 12, y + 182, 296, 50, BuildText.Descriptions[(int)kind], 16, Ink);
                 Text(x + 78, y + 242, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 16, Muted);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) chosen = i;
             }
@@ -152,12 +150,12 @@ namespace WhoPutThatThere
 
         private void DrawStatus(bool editing)
         {
-            Box(w / 2 - 294, 20, 588, 69, Ink, 19);
+            Box(w / 2 - 294, 20, 588, 69, Paper, 19);
             if (!editing)
             {
                 string notice = build.Room.BuildPending ? BuildText.Pending :
                     build.Local.Built ? BuildText.Wait : BuildText.Dealing;
-                Text(w / 2 - 294, 20, 588, 69, notice, 20, Mint);
+                Text(w / 2 - 294, 20, 588, 69, notice, 20, Teal);
                 return;
             }
             string title = build.Kind == DeviceKind.TeleportPortal
@@ -167,14 +165,14 @@ namespace WhoPutThatThere
             string status = !build.HasTarget ? BuildText.Aim : !build.Valid ? build.Reason :
                 build.Kind == DeviceKind.TeleportPortal && !build.PickingExit ? BuildText.ConfirmEntry : BuildText.Valid;
             DeviceIcons.Draw(new Rect(w / 2 - 288, 24, 60, 60), build.Kind);
-            Text(w / 2 - 223, 23, 508, 32, title, 20, Paper);
+            Text(w / 2 - 223, 23, 508, 32, title, 20, Ink);
             // 호스트가 거절한 사유도 같은 안내 줄에 남겨 현재 미리보기와 중복하지 않는다.
             bool rejected = Time.unscaledTime < denialUntil;
             Text(w / 2 - 223, 55, 508, 27, rejected ? denial : status, 16,
-                rejected || build.HasTarget && !build.Valid ? Red : Muted);
+                rejected || build.HasTarget && !build.Valid ? Danger : Muted);
             float left = (w - RoomLayout.Width) * .5f;
-            Box(left, h - 69, RoomLayout.Width, 49, Ink, 22);
-            Text(left + 12, h - 69, RoomLayout.Width - 24, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Paper);
+            Box(left, h - 69, RoomLayout.Width, 49, Paper, 22);
+            Text(left + 12, h - 69, RoomLayout.Width - 24, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Ink);
         }
 
         private void Outline(Vector3 center, Vector3 right, Vector3 forward, Color color)

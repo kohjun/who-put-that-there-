@@ -47,7 +47,7 @@ namespace WhoPutThatThere
                         var point = Point(tile.X, tile.Z);
                         float width = Mathf.Max(1, tile.Width * ratio), height = Mathf.Max(1, tile.Depth * ratio);
                         Mark(point, width, height, new Color32(255, 143, 210, 255));
-                        if (width > 5 && height > 5) Mark(point, width - 3, height - 3, Well);
+                        if (width > 5 && height > 5) Mark(point, width - 3, height - 3, Ink);
                         continue;
                     }
                     var color = Color.Lerp(new Color32(87, 143, 208, 255), Color.white, tile.Height / 200f);

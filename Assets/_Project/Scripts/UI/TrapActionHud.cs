@@ -61,18 +61,18 @@ namespace WhoPutThatThere
                 var player = room.Players[target];
                 var kind = player.Pose.Trap;
                 bool pushed = player.Pose.TrapPushed;
-                Panel(Left, top, Width, Height, Ink, 18);
-                Panel(40, top + 13, 16, 16, RunnerColors.Get(player.Color), 8);
-                ui.Text(66, top + 5, 146, 30, ui.RosterName(target, player.Name), 18, Paper, true);
+                Panel(Left, top, Width, Height, Paper, 18);
+                MatchHud.RunnerDot(40, top + 13, 16, player.Color);
+                ui.Text(66, top + 5, 146, 30, ui.RosterName(target, player.Name), 18, Ink, true);
                 ui.Text(218, top + 5, 114, 30, MapTrapText.Name(kind), 16, Muted, right: true);
-                Action(ui, top + 36, Mint, UiLanguage.T("E 또는 Y", "E or Y"), MapTrapText.Rescue(kind));
-                if (!pushed) Action(ui, top + 66, Coral, UiLanguage.T("F 또는 B", "F or B"), MapTrapText.Shove(kind));
+                Action(ui, top + 36, Teal, UiLanguage.T("E 또는 Y", "E or Y"), MapTrapText.Rescue(kind));
+                if (!pushed) Action(ui, top + 66, Danger, UiLanguage.T("F 또는 B", "F or B"), MapTrapText.Shove(kind));
                 else ui.Text(40, top + 66, 292, 29,
                     UiLanguage.T("이미 밀린 방울은 구조만 가능", "Already pushed. Help only."), 16, Muted, true);
                 // 호스트 스냅샷의 남은 시간을 보여 주며, 입력 가능 여부를 임의로 늘리지 않는다.
                 float left = Mathf.Clamp01(player.Pose.TrapTicks / (float)MapTrapRules.Duration(kind));
                 Panel(40, top + 99, 292, 4, Well, 2);
-                Panel(40, top + 99, 292 * left, 4, Gold, 2);
+                Panel(40, top + 99, 292 * left, 4, Honey, 2);
                 return;
             }
 
@@ -80,9 +80,9 @@ namespace WhoPutThatThere
             if (id >= 0)
             {
                 var effect = room.Players[id].Contact;
-                var color = effect.Shove ? Coral : Mint;
+                var color = effect.Shove ? Danger : Teal;
                 string action = effect.Shove ? MapTrapText.Shove(effect.Trap) : MapTrapText.Rescue(effect.Trap);
-                Panel(Left, top, Width, Height, Ink, 18);
+                Panel(Left, top, Width, Height, Cloud, 18);
                 Action(ui, top + 4, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
                 Action(ui, top + 33, Muted, UiLanguage.T("행동한 사람", "By"), room.Players[effect.Actor].Name);
                 Action(ui, top + 62, Muted, UiLanguage.T("대상", "Target"), room.Players[id].Name);
@@ -98,7 +98,7 @@ namespace WhoPutThatThere
         private static void Action(MultiplayerHud ui, float y, Color color, string key, string label)
         {
             ui.Text(40, y, 84, 29, key, 16, color, true);
-            ui.Text(132, y, 202, 29, label, 18, color == Muted ? Paper : color, true);
+            ui.Text(132, y, 202, 29, label, 18, color == Muted ? Ink : color, true);
         }
     }
 }

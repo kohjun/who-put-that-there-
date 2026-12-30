@@ -163,6 +163,9 @@ namespace WhoPutThatThere.Tests
                 var original = RenderSettings.skybox.GetVector("_Zenith");
                 var depth = RenderSettings.skybox.GetVector("_Depth");
                 Assert.That(depth, Is.Not.EqualTo(RenderSettings.skybox.GetVector("_Horizon")));
+                // 아래를 향한 편집 카메라도 밝은 하늘을 유지하되, 주야 테마의 밝기 차이를 지킨다.
+                Assert.That(depth.z, Is.GreaterThan(.85f));
+                Assert.That(depth.y, Is.GreaterThan(.58f));
                 light.Tick(false, CourseTheme.Candy);
                 Assert.That(sun.intensity, Is.LessThan(.48f));
                 Assert.That(RenderSettings.skybox.GetVector("_Depth"), Is.Not.EqualTo(depth));
@@ -177,6 +180,7 @@ namespace WhoPutThatThere.Tests
                 }
                 light.Tick(false, CourseTheme.Midnight);
                 Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(1f));
+                Assert.That(RenderSettings.skybox.GetVector("_Depth").y, Is.LessThan(depth.y));
                 Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.Not.EqualTo(original));
                 light.Tick(true);
                 Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(0f));

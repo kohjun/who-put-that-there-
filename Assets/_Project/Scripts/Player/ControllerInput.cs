@@ -79,7 +79,7 @@ namespace WhoPutThatThere
             if (count == buttons.Length) System.Array.Resize(ref buttons, count * 2);
             buttons[count++] = rect;
             if (!active || rect != focused) return false;
-            MultiplayerHud.Panel(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6, MultiplayerHud.Paper, 12);
+            MultiplayerHud.Panel(rect.x - 3, rect.y - 3, rect.width + 6, rect.height + 6, MultiplayerHud.Ink, 12);
             return select;
         }
     }

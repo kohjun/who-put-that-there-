@@ -42,7 +42,7 @@ namespace WhoPutThatThere
             bool clicked = hud.Button(row.x, row.y, row.width, row.height, string.Empty, Well, Available[index]);
             var name = DrawPreview(row, index);
             hud.Text(row.x, row.y, 42, row.height, Numbers[index], 16, Muted);
-            hud.Text(name.x, name.y, name.width, name.height, Labels[index], 18, Available[index] ? Paper : Muted, true);
+            hud.Text(name.x, name.y, name.width, name.height, Labels[index], 18, Available[index] ? Ink : Muted, true);
             return clicked;
         }
     }

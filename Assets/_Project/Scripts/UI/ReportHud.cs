@@ -64,20 +64,20 @@ namespace WhoPutThatThere
         {
             float x = (w - RoomLayout.Width) / 2, y = h / 2 - 333;
             Panel(0, 0, w, h, Shade, 0);
-            Panel(x, y, RoomLayout.Width, 666, Ink, 22);
+            Panel(x, y, RoomLayout.Width, 666, Cloud, 22);
             x += 36;
-            ui.Text(x, y + 10, 226, 52, Title, 32, Paper, true);
-            ui.Text(x + 234, y + 10, 350, 52, summary, 20, Mint, true);
+            ui.Text(x, y + 10, 226, 52, Title, 32, Ink, true);
+            ui.Text(x + 234, y + 10, 350, 52, summary, 20, Teal, true);
             ui.Text(x + 584, y + 10, 400, 52, UiLanguage.T("출발 인원에 중도 퇴장자 포함",
                 "Starts include players who left during the race."), 16, Muted, right: true);
             Table(x, y + 69, RoundWidths, roundLabels, rounds, 0, rounds.Count, ref selectedRound);
-            ui.Text(x, y + 273, 244, 45, UiLanguage.T("장치별 기록", "Device stats"), 20, Paper, true);
+            ui.Text(x, y + 273, 244, 45, UiLanguage.T("장치별 기록", "Device stats"), 20, Ink, true);
             ui.Text(x + 246, y + 273, 430, 45, UiLanguage.T("사전 장치와 본인 적중 제외",
                 "Excludes preset devices and self-hits."), 16, Muted, true);
             if (pages.Length > 1)
             {
                 bool back = ui.Button(x + 690, y + 278, 94, 36, UiLanguage.T("이전", "Previous"), Well, page > 0);
-                ui.Text(x + 784, y + 278, 106, 36, pages[page], 16, Paper);
+                ui.Text(x + 784, y + 278, 106, 36, pages[page], 16, Ink);
                 bool forward = ui.Button(x + 890, y + 278, 94, 36, UiLanguage.T("다음", "Next"), Well, page + 1 < pages.Length);
                 if (back) page--;
                 if (forward) page++;
@@ -109,7 +109,7 @@ namespace WhoPutThatThere
                 float top = y + (i + 1) * 33;
                 bool active = !header && index == selected;
                 if (header) Panel(x, top, 984, 32, Well, 8);
-                else if (ui.Button(x, top, 984, 32, string.Empty, active ? Paper : Ink))
+                else if (ui.Button(x, top, 984, 32, string.Empty, active ? MatchHud.SelectedRow : Paper))
                     selected = active ? -1 : index;
                 if (!header && widths == DeviceWidths)
                     DeviceIcons.Draw(new Rect(x + 5, top + 1, 30, 30), icons[index]);
@@ -119,7 +119,7 @@ namespace WhoPutThatThere
                     bool name = c == 0 && widths == DeviceWidths;
                     int inset = name ? 42 : 6;
                     ui.Text(left + inset, top, widths[c] - inset - 6, 32, data[c], 16,
-                        header ? Muted : active ? Ink : Paper, left: name, right: !name);
+                        header ? Muted : Ink, left: name, right: !name);
                     left += widths[c];
                 }
             }

@@ -48,8 +48,8 @@ namespace WhoPutThatThere
         internal bool Draw()
         {
             focus.Begin(0);
-            Panel(0, 0, Width, Height, Ink, 22);
-            Panel(Inset, Inset, 384, Height - 2 * Inset, Well, 20);
+            Panel(0, 0, Width, Height, Cloud, 22);
+            Panel(Inset, Inset, 384, Height - 2 * Inset, Paper, 20);
             Text(Inset, 43, 384, id, 16, Muted);
             if (preview.Texture)
             {
@@ -58,23 +58,23 @@ namespace WhoPutThatThere
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
                 preview.Draw(new Rect(54, 96, 348, 372), 14);
-                if (Button(54, 488, 108, T("왼쪽", "Left"), Ink)) preview.Turn(-45);
-                if (Button(174, 488, 108, T("정면", "Front"), Ink)) preview.Front();
-                if (Button(294, 488, 108, T("오른쪽", "Right"), Ink)) preview.Turn(45);
+                if (Button(54, 488, 108, T("왼쪽", "Left"), Well)) preview.Turn(-45);
+                if (Button(174, 488, 108, T("정면", "Front"), Well)) preview.Front();
+                if (Button(294, 488, 108, T("오른쪽", "Right"), Well)) preview.Turn(45);
                 for (int i = 0; i < 3; ++i)
                 {
                     var action = (RobotGesture)(i + 1);
                     if (Button(54 + i * 120, 550, 108, (English ? EnglishActions : Actions)[i],
-                        gesture == action ? Mint : Ink))
+                        gesture == action ? Mint : Well))
                     {
                         gesture = action;
                         start = Time.unscaledTime;
                     }
                 }
             }
-            else Text(Inset, 268, 384, T("미리 보기를 사용할 수 없어요.", "Preview unavailable"), 18, Paper);
+            else Text(Inset, 268, 384, T("미리 보기를 사용할 수 없어요.", "Preview unavailable"), 18, Ink);
 
-            Text(Controls, Inset, 300, Title, 32, Paper, true);
+            Text(Controls, Inset, 300, Title, 32, Ink, true);
             if (Button(780, Inset, 114, T("기본형", "Default"), Well)) Show(0);
             if (Button(906, Inset, 114, T("무작위", "Shuffle"), Well))
                 Show((byte)((draft + random.Next(1, RoomOutfit.Count)) % RoomOutfit.Count));
@@ -99,7 +99,7 @@ namespace WhoPutThatThere
 
         private int Row(int y, string name, string[] options, int selected, int columns)
         {
-            Text(Controls, y, Content, name, 20, Paper, true, 32);
+            Text(Controls, y, Content, name, 20, Ink, true, 32);
             // 나머지 픽셀을 열마다 나눠 마지막 항목도 오른쪽 기준선에 맞춘다.
             for (int i = 0; i < options.Length; ++i)
             {
@@ -118,8 +118,15 @@ namespace WhoPutThatThere
             var rect = new Rect(x, y, width, 50);
             bool hover = rect.Contains(Event.current.mousePosition);
             bool selected = focus.Visit(rect, true);
-            Panel(x, y, width, 50, ControlFill(color, true, hover, GUIUtility.hotControl != 0), 11);
-            Text(x, y, width, caption, width < 100 ? 16 : 18, color == Well || color == Ink ? Paper : Ink);
+            // 옷의 선택은 안쪽 테두리로도 구분한다. 키보드 포커스는 기존처럼 버튼 바깥에 있다.
+            var fill = ControlFill(color, true, hover, GUIUtility.hotControl != 0);
+            if (color == Mint)
+            {
+                Panel(x, y, width, 50, Teal, 11);
+                Panel(x + 2, y + 2, width - 4, 46, fill, 9);
+            }
+            else Panel(x, y, width, 50, fill, 11);
+            Text(x, y, width, caption, width < 100 ? 16 : 18, Ink);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected) return false;
             practice.GetComponent<RaceAudio>()?.Select();
             return true;

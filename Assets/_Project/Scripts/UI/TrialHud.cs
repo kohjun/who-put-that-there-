@@ -116,28 +116,28 @@ namespace WhoPutThatThere
                 lastPercent = progress;
                 percent = progress + "%";
             }
-            Panel(24, 24, 248, 76, Ink, 21);
-            Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Paper);
-            Text(24, 64, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Mint);
+            Panel(24, 24, 248, 76, Cloud, 21);
+            Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Ink);
+            Text(24, 64, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Teal);
 
             float x = w / 2 - 190;
-            Panel(x, 24, 380, 76, Ink, 21);
+            Panel(x, 24, 380, 76, Paper, 21);
             Text(x + 10, 31, 60, 31, UiLanguage.T(TrialText.Start, "Start"), 16, Muted);
-            Text(x + 100, 27, 180, 38, percent, 24, Paper);
+            Text(x + 100, 27, 180, 38, percent, 24, Ink);
             Text(x + 310, 31, 60, 31, UiLanguage.T(TrialText.Goal, "Finish"), 16, Muted);
             Panel(x + 34, 72, 312, 8, Well, 4);
             float filled = 312 * progress * .01f;
-            if (filled > 0) Panel(x + 34, 72, filled, 8, Mint, 4);
-            for (int i = 1; i < 4; ++i) Panel(x + 32 + 78 * i, 69, 4, 14, Ink, 2);
-            Panel(x + 25 + filled, 67, 18, 18, Mint, 9);
-            Panel(x + 30 + filled, 72, 8, 8, Ink, 4);
+            if (filled > 0) Panel(x + 34, 72, filled, 8, Teal, 4);
+            for (int i = 1; i < 4; ++i) Panel(x + 32 + 78 * i, 69, 4, 14, Paper, 2);
+            Panel(x + 25 + filled, 67, 18, 18, Ink, 9);
+            Panel(x + 28 + filled, 70, 12, 12, Gold, 6);
 
-            Panel(w - 330, 24, 306, 76, Ink, 21);
-            Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Paper, true);
+            Panel(w - 330, 24, 306, 76, Cloud, 21);
+            Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Ink, true);
             Text(w - 322, 67, 130, 26, falls, 16, Muted, true);
             Panel(w - 176, 40, 2, 44, Well, 1);
             Text(w - 162, 32, 118, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 16, Muted, true);
-            Text(w - 162, 58, 118, 34, bestTime, 20, Mint, true);
+            Text(w - 162, 58, 118, 34, bestTime, 20, Teal, true);
         }
 
         private void DrawKeys(float center, float y)
@@ -153,10 +153,10 @@ namespace WhoPutThatThere
             if (finishAt < 0) finishAt = Time.unscaledTime;
             float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .3f);
             float y = h * .44f - 144 + 18 * (1 - t) * (1 - t);
-            Panel(24, y, 400, 288, Ink, 22);
+            Panel(24, y, 400, 288, Cloud, 22);
             Text(44, y + 18, 360, 36, improved ? UiLanguage.T("이번 연습 신기록!", "New session best!") :
-                UiLanguage.T(TrialText.Finish, "Finish!"), 24, Mint);
-            Text(44, y + 56, 360, 68, time, 48, Paper);
+                UiLanguage.T(TrialText.Finish, "Finish!"), 24, improved ? Honey : Teal);
+            Text(44, y + 56, 360, 68, time, 48, Ink);
             Text(44, y + 126, 232, 34, best, 18, Muted);
             Text(276, y + 126, 128, 34, falls, 18, Muted);
             Banner(224, y + 178, 220, UiLanguage.T(TrialText.Retry, "T   Try again"), true);
@@ -165,8 +165,8 @@ namespace WhoPutThatThere
 
         private void Banner(float x, float y, float width, string message, bool action = false)
         {
-            Panel(x - width / 2, y, width, 44, action ? Gold : Ink, 12);
-            Text(x - width / 2, y, width, 44, message, 18, action ? Ink : Paper);
+            Panel(x - width / 2, y, width, 44, action ? Gold : Paper, 12);
+            Text(x - width / 2, y, width, 44, message, 18, Ink);
         }
 
         private void Text(float x, float y, float w, float h, string message, int size, Color color, bool right = false)

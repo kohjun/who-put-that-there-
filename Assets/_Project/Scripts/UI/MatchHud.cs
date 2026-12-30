@@ -7,6 +7,16 @@ namespace WhoPutThatThere
     // 호스트가 보낸 결과를 표시한다. 점수와 탈락 귀속을 화면에서 다시 계산하지 않는다.
     internal sealed class MatchHud
     {
+        internal static readonly Color SelectedRow = Color.Lerp(Paper, Gold, .36f);
+        private static readonly Color MyRow = Color.Lerp(Paper, Mint, .36f);
+
+        // 16번째 로봇의 크림색 안전모도 흰 바탕에서 알아볼 수 있도록 외곽을 남긴다.
+        internal static void RunnerDot(float x, float y, float size, int color)
+        {
+            Panel(x - 1, y - 1, size + 2, size + 2, Ink, size * .5f + 1);
+            Panel(x, y, size, size, RunnerColors.Get(color), size * .5f);
+        }
+
         private sealed class Row
         {
             public RoomPlayer Player;
@@ -200,40 +210,41 @@ namespace WhoPutThatThere
             var local = rows[room.LocalSlot];
             bool live = state == RoomState.Racing && !local.Player.Done;
             int place = live ? RaceOrder.Position(room, room.LocalSlot) : local.Finish;
-            Panel(24, 22, 324, live ? 133 : 76, Ink, 19);
+            Panel(24, 22, 324, live ? 133 : 76, Paper, 19);
             bool ranked = place > 0 && place <= ranks.Length;
             if (ranked)
             {
-                ui.Text(32, 26, 82, 41, ranks[place - 1], 32, Gold);
-                ui.Text(32, 67, 82, 24, live ? Copy.Live : Copy.Finished, 16, Paper);
+                Panel(32, 29, 82, 62, place == 1 ? SelectedRow : MyRow, 14);
+                ui.Text(32, 26, 82, 41, ranks[place - 1], 32, Ink);
+                ui.Text(32, 67, 82, 24, live ? Copy.Live : Copy.Finished, 16, Ink);
             }
             float playerX = ranked ? 126 : 42;
-            Panel(playerX, 39, 16, 16, RunnerColors.Get(local.Player.Color), 8);
-            ui.Text(playerX + 24, 29, 309 - playerX, 34, local.Player.Name, 20, Paper, true);
-            ui.Text(playerX, 63, 333 - playerX, 28, points, 16, Mint, true);
+            RunnerDot(playerX, 39, 16, local.Player.Color);
+            ui.Text(playerX + 24, 29, 309 - playerX, 34, local.Player.Name, 20, Ink, true);
+            ui.Text(playerX, 63, 333 - playerX, 28, points, 16, Teal, true);
             if (live)
             {
                 Panel(40, 97, 292, 2, Well, 1);
                 DrawRecovery(w, h, local.Player);
             }
-            Panel(w - 321, 22, 297, 76, Ink, 19);
-            ui.Text(w - 321, 24, 297, 32, roundText, 20, Paper);
-            ui.Text(w - 321, 56, 297, 25, progress, 16, Paper);
+            Panel(w - 321, 22, 297, 76, Cloud, 19);
+            ui.Text(w - 321, 24, 297, 32, roundText, 20, Ink);
+            ui.Text(w - 321, 56, 297, 25, progress, 16, Ink);
             int rounds = room.Options.Rounds;
             float step = 246f / rounds;
             for (int i = 0; i < rounds; ++i)
-                Panel(w - 293 + step * i, 84, step - 5, 5, i == round - 1 ? Gold : i < round ? Mint : Well, 3);
+                Panel(w - 293 + step * i, 84, step - 5, 5, i == round - 1 ? Gold : i < round ? Teal : Well, 3);
 
             if (state == RoomState.Countdown)
             {
                 float mid = w * .5f, y = h * .37f;
                 float pulse = 93 + 10 * Mathf.Repeat((float)room.Remaining, 1);
-                Panel(mid - pulse, y - pulse, pulse * 2, pulse * 2, Mint, pulse);
-                Panel(mid - 90, y - 90, 180, 180, Ink, 90);
-                ui.Text(0, y - 81, w, 107, clock, 82, Gold);
-                ui.Text(0, y + 26, w, 32, Copy.Ready, 20, Mint);
-                Panel(mid - 288, y + 104, 576, 40, Ink, 17);
-                ui.Text(mid - 288, y + 104, 576, 40, countdownHint, 18, Paper);
+                Panel(mid - pulse, y - pulse, pulse * 2, pulse * 2, Gold, pulse);
+                Panel(mid - 90, y - 90, 180, 180, Paper, 90);
+                ui.Text(0, y - 81, w, 107, clock, 82, Ink);
+                ui.Text(0, y + 26, w, 32, Copy.Ready, 20, Teal);
+                Panel(mid - 288, y + 104, 576, 40, Cloud, 17);
+                ui.Text(mid - 288, y + 104, 576, 40, countdownHint, 18, Ink);
             }
             else
             {
@@ -250,8 +261,8 @@ namespace WhoPutThatThere
                 }
                 if (live && room.BoostActive)
                 {
-                    Panel(w / 2 - 230, 154, 460, 36, Ink, 15);
-                    ui.Text(w / 2 - 230, 154, 460, 36, Copy.Boost, 18, Mint);
+                    Panel(w / 2 - 230, 154, 460, 36, MyRow, 15);
+                    ui.Text(w / 2 - 230, 154, 460, 36, Copy.Boost, 18, Teal);
                 }
                 if (local.Player.Done) DrawSpectator(w, h, local.State);
                 if (!game.Captured && !local.Player.Done)
@@ -281,10 +292,10 @@ namespace WhoPutThatThere
                 if (leader == null) continue;
                 float y = 250 + 40 * visible++;
                 bool self = room.Players[room.LocalSlot] == leader;
-                Panel(24, y, 278, 36, self ? Paper : Ink, 9);
-                ui.Text(30, y, 40, 36, ranks[i], 18, self ? Ink : i == 0 ? Gold : Paper, right: true);
-                Panel(80, y + 11, 14, 14, RunnerColors.Get(leader.Color), 7);
-                ui.Text(104, y, 186, 36, leader.Name, 16, self ? Ink : Paper, true);
+                Panel(24, y, 278, 36, self ? MyRow : i == 0 ? SelectedRow : Paper, 9);
+                ui.Text(30, y, 40, 36, ranks[i], 18, i == 0 ? Honey : Ink, right: true);
+                RunnerDot(80, y + 11, 14, leader.Color);
+                ui.Text(104, y, 186, 36, leader.Name, 16, Ink, true);
             }
         }
 
@@ -294,10 +305,10 @@ namespace WhoPutThatThere
             bool chase = chaseSeconds > 0 && room.FinishCount > 0;
             int limit = chase ? chaseSeconds : room.Options.RaceSeconds;
             float fraction = Mathf.Clamp01((float)room.Remaining / limit);
-            Color tint = seconds <= 10 ? Coral : chase ? Gold : Mint;
-            Panel(mid - 168, 22, 336, 76, Ink, 20);
+            Color tint = seconds <= 10 ? Danger : chase ? Honey : Teal;
+            Panel(mid - 168, 22, 336, 76, Paper, 20);
             ui.Text(mid - 162, 29, 180, 48, chase ? Copy.LastChase : Copy.RaceClock, 18, tint);
-            ui.Text(mid + 19, 26, 130, 51, clock, 32, seconds <= 10 ? Coral : Paper, right: true);
+            ui.Text(mid + 19, 26, 130, 51, clock, 32, seconds <= 10 ? Danger : Ink, right: true);
             Panel(mid - 140, 79, 280, 7, Well, 4);
             if (fraction > 0) Panel(mid - 140, 79, 280 * fraction, 7, tint, 4);
         }
@@ -306,7 +317,7 @@ namespace WhoPutThatThere
         {
             if (room.EliminationRace)
             {
-                ui.Text(40, 103, 292, 46, Copy.DropOut, 16, Coral);
+                ui.Text(40, 103, 292, 46, Copy.DropOut, 16, Danger);
                 return;
             }
             int duration = room.IsMatch ? room.Options.RecoverySeconds * RoomSession.TickRate : RoomSession.RecoveryTicks;
@@ -317,9 +328,9 @@ namespace WhoPutThatThere
                 retryHeight = recovery.Height;
                 retryCount = Copy.RespawnCount(retries, retryHeight);
             }
-            if (!room.IsMatch) Panel(24, 106, 324, 49, Ink, 17);
-            ui.Text(40, 106, 126, 44, recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint, 16, Mint, true);
-            ui.Text(172, 106, 160, 44, retryCount, 16, Paper, right: true);
+            if (!room.IsMatch) Panel(24, 106, 324, 49, Paper, 17);
+            ui.Text(40, 106, 126, 44, recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint, 16, Teal, true);
+            ui.Text(172, 106, 160, 44, retryCount, 16, Ink, right: true);
 
             if (recovery.SecondsLeft != protectionSeconds)
             {
@@ -337,14 +348,14 @@ namespace WhoPutThatThere
             bool both = notice != null && protection != null;
             float span = both ? 452 : 250;
             float x = (w - span) * .5f, y = h - 137;
-            Panel(x, y, span, 48, Ink, 17);
-            if (notice != null) ui.Text(x, y, both ? 232 : span, 48, notice, 18, Mint);
+            Panel(x, y, span, 48, Paper, 17);
+            if (notice != null) ui.Text(x, y, both ? 232 : span, 48, notice, 18, Teal);
             if (protection == null) return;
             float start = both ? x + 232 : x;
             float size = both ? 220 : span;
-            ui.Text(start, y + 1, size, 32, protection, 18, Gold);
+            ui.Text(start, y + 1, size, 32, protection, 18, Honey);
             Panel(start + 22, y + 35, size - 44, 5, Well, 3);
-            Panel(start + 22, y + 35, (size - 44) * recovery.Fraction, 5, Gold, 3);
+            Panel(start + 22, y + 35, (size - 44) * recovery.Fraction, 5, Honey, 3);
         }
 
         private void DrawLog(float width)
@@ -356,9 +367,9 @@ namespace WhoPutThatThere
                 if (row == null || Time.unscaledTime >= eventExpiry[i]) continue;
                 float x = width - 345, y = 112 + 65 * visible++;
                 bool detail = row.Cause != Copy.None;
-                Panel(x, y, 321, detail ? 57 : 33, Ink, 14);
-                ui.Text(x + 14, y, 189, 30, row.Player.Name, 16, Paper, true);
-                ui.Text(x + 203, y, 111, 30, row.State, 16, row.Eliminated ? Coral : Mint);
+                Panel(x, y, 321, detail ? 57 : 33, Paper, 14);
+                ui.Text(x + 14, y, 189, 30, row.Player.Name, 16, Ink, true);
+                ui.Text(x + 203, y, 111, 30, row.State, 16, row.Eliminated ? Danger : Teal);
                 if (detail) ui.Text(x + 14, y + 30, 295, 25, row.Cause, 16, Muted, true);
             }
         }
@@ -370,18 +381,18 @@ namespace WhoPutThatThere
             if (target == null)
             {
                 string hint = room.IsMatch ? Copy.Settling : room.IsHost ? Copy.PracticeOverHost : Copy.PracticeOver;
-                Panel(w / 2 - 277, y + 19, 554, 55, Ink, 21);
-                ui.Text(w / 2 - 277, y + 19, 554, 55, hint, 18, Mint);
+                Panel(w / 2 - 277, y + 19, 554, 55, Paper, 21);
+                ui.Text(w / 2 - 277, y + 19, 554, 55, hint, 18, Teal);
                 return;
             }
             int active = 0;
             foreach (var player in room.Players)
                 if (player != null && !player.Done) active++;
-            Panel(w / 2 - 277, y, 554, 74, Ink, 21);
-            ui.Text(w / 2 - 269, y, 158, 74, outcome, 20, room.Players[room.LocalSlot].Eliminated ? Coral : Mint);
-            ui.Text(w / 2 - 109, y + 6, 87, 35, Copy.Spectating, 18, Gold);
-            Panel(w / 2 - 15, y + 14, 18, 18, RunnerColors.Get(target.Color), 9);
-            ui.Text(w / 2 + 10, y + 6, 249, 35, target.Name, 20, Paper, true);
+            Panel(w / 2 - 277, y, 554, 74, Cloud, 21);
+            ui.Text(w / 2 - 269, y, 158, 74, outcome, 20, room.Players[room.LocalSlot].Eliminated ? Danger : Teal);
+            ui.Text(w / 2 - 109, y + 6, 87, 35, Copy.Spectating, 18, Honey);
+            RunnerDot(w / 2 - 15, y + 14, 18, target.Color);
+            ui.Text(w / 2 + 10, y + 6, 249, 35, target.Name, 20, Ink, true);
             ui.Text(w / 2 - 108, y + 41, 362, 27, active > 1 ? Copy.ChangeTarget : Copy.LastRunner, 16, Muted);
         }
 
@@ -447,30 +458,30 @@ namespace WhoPutThatThere
             var layout = new BoardLayout(w, h, order.Length, settled);
             float x = layout.Frame.x, y = layout.Frame.y, footer = layout.Footer;
             Panel(0, 0, w, h, Shade, 0);
-            Panel(x, y, layout.Frame.width, layout.Frame.height, Ink, 22);
-            ui.Text(x + 32, y + 8, 402, 48, title, 32, Paper, true);
+            Panel(x, y, layout.Frame.width, layout.Frame.height, Cloud, 22);
+            ui.Text(x + 32, y + 8, 402, 48, title, 32, Ink, true);
             string hovered = DrawStandings(layout, settled, final);
             if (settled)
             {
                 ui.Text(x + 480, y + 10, 308, 42, hovered ?? Copy.Inspect, 16, Muted, true);
-                ui.Text(x + 788, y + 10, 236, 42, personal, 20, Mint, right: true);
+                ui.Text(x + 788, y + 10, 236, 42, personal, 20, Teal, right: true);
                 if (order.Length > 0) DrawPodium(layout, final);
             }
             else
             {
-                ui.Text(x + 434, y + 10, 284, 42, personal, 20, Mint);
-                ui.Text(x + 718, y + 10, 306, 42, roundText, 20, Paper, right: true);
+                ui.Text(x + 434, y + 10, 284, 42, personal, 20, Teal);
+                ui.Text(x + 718, y + 10, 306, 42, roundText, 20, Ink, right: true);
             }
             if (settled) DrawBreakdown(x + 24, footer, final);
             else
             {
                 ui.Text(x + 32, footer, 814, 52, room.IsHost ? Copy.NotSettled : Connection(), 18, Muted, true);
-                ui.Text(x + 850, footer, 170, 52, clock, 24, Paper, right: true);
+                ui.Text(x + 850, footer, 170, 52, clock, 24, Ink, right: true);
             }
             if (tied) ui.Text(x + 32, footer + 54, 610, 28, Copy.Ties, 16, Muted, true);
             if (!final)
             {
-                ui.Text(x, footer + 82, RoomLayout.Width, 55, settled ? next : Copy.Close, 20, Mint);
+                ui.Text(x, footer + 82, RoomLayout.Width, 55, settled ? next : Copy.Close, 20, Teal);
                 return;
             }
 
@@ -486,7 +497,7 @@ namespace WhoPutThatThere
             }
             else
             {
-                ui.Text(x + 210, footer + 82, 810, 29, Copy.Waiting, 18, Mint);
+                ui.Text(x + 210, footer + 82, 810, 29, Copy.Waiting, 18, Teal);
                 ui.Text(x + 210, footer + 111, 810, 29, Connection(), 16, Muted);
             }
             if (leave) game.Leave();
@@ -501,8 +512,8 @@ namespace WhoPutThatThere
             int count = Mathf.Min(3, order.Length);
             var leader = rows[order[0]];
             float head = (area.y + scene.y) * .5f;
-            ui.Text(area.x, head - 34, area.width, 26, Copy.Leader(final), 18, Paper);
-            ui.Text(area.x, head - 8, area.width, 40, leader.Player.Name, 32, Gold);
+            ui.Text(area.x, head - 34, area.width, 26, Copy.Leader(final), 18, Ink);
+            ui.Text(area.x, head - 8, area.width, 40, leader.Player.Name, 32, Honey);
 
             // 카메라와 명패가 같은 순서를 사용해야 세 명일 때 1등이 가운데 선다.
             ui.Stage.Draw(room, scene, order, 0);
@@ -513,8 +524,8 @@ namespace WhoPutThatThere
                 int place = Showroom.StageSlot(true, i, count);
                 int slot = order[place];
                 float left = area.x + width * i;
-                ui.Text(left, foot - 31, width, 33, ranks[place], place == 0 ? 24 : 20, place == 0 ? Gold : Mint);
-                ui.Text(left, foot + 2, width, 28, ui.RosterName(slot, rows[slot].Player.Name), 16, Paper);
+                ui.Text(left, foot - 31, width, 33, ranks[place], place == 0 ? 24 : 20, place == 0 ? Honey : Teal);
+                ui.Text(left, foot + 2, width, 28, ui.RosterName(slot, rows[slot].Player.Name), 16, Ink);
             }
         }
 
@@ -544,54 +555,53 @@ namespace WhoPutThatThere
                 bool self = slot == room.LocalSlot;
                 Rect cell = layout.Row(i);
                 bool highlighted = settled ? inspected == slot : self;
-                Color fill = highlighted ? Paper : i % 2 == 0 ? Well : Ink;
+                Color fill = settled && highlighted ? SelectedRow : self ? MyRow : i % 2 == 0 ? Paper : Cloud;
                 if (settled)
                 {
                     if (ui.Button(cell.x, cell.y, cell.width, cell.height, string.Empty, fill)) Inspect(slot);
                 }
                 else Panel(cell.x, cell.y, cell.width, cell.height, fill, 9);
-                Color text = highlighted ? Ink : Paper;
-                Color secondary = highlighted ? Ink : Muted;
+                Color secondary = highlighted || self ? Ink : Muted;
                 bool details = settled && cell.height >= 62;
                 float center = cell.center.y - (details ? 13 : 0);
                 float top = center - 12;
                 int size = cell.height >= 34 ? 18 : 16;
                 int emphasis = cell.height >= 56 ? 24 : size;
-                ui.Text(x + 4, cell.y, 40, cell.height, ranks[i], emphasis, i == 0 && !highlighted ? Gold : text, right: true);
+                ui.Text(x + 4, cell.y, 40, cell.height, ranks[i], emphasis, i == 0 ? Honey : Ink, right: true);
                 ui.Text(x + 48, cell.y, 34, cell.height, ui.Seat(slot), 16, secondary, right: true);
-                Panel(x + 92, center - 6, 12, 12, RunnerColors.Get(row.Player.Color), 6);
+                RunnerDot(x + 92, center - 6, 12, row.Player.Color);
                 string name = settled ? ui.RosterName(slot, row.Player.Name) : row.Player.Name;
                 if (name != row.Player.Name && cell.Contains(Event.current.mousePosition)) hovered = row.Player.Name;
-                ui.Text(x + 108, top, nameWidth, 24, name, size, text, true);
-                if (self) ui.Text(x + status - 30, top, 30, 24, MultiplayerText.Me, 16, text);
+                ui.Text(x + 108, top, nameWidth, 24, name, size, Ink, true);
+                if (self) ui.Text(x + status - 30, top, 30, 24, MultiplayerText.Me, 16, Teal);
                 ui.Text(x + status, top, 92, 24, state == RoomState.Countdown ? Copy.Ready : row.State,
-                    16, !highlighted && row.Eliminated ? Coral : text);
+                    16, row.Eliminated ? Danger : Ink);
                 if (!settled) ui.Text(x + 468, top, 308, 24, row.Cause, 16, secondary);
                 if (details)
                     ui.Text(x + 108, top + 26, 340, 24, row.Cause != Copy.None ? row.Cause : row.Summary, 16, secondary, true);
                 int gained = settled ? row.Points : row.Hits;
                 ui.Text(x + gain, top, gainWidth, 24, settled ? row.Change : row.HitChange, size,
-                    highlighted ? Ink : gained < 0 ? Coral : gained > 0 ? Mint : Muted, right: true);
-                ui.Text(x + total, cell.y, 86, cell.height, row.Total, emphasis, text, right: true);
+                    gained < 0 ? Danger : gained > 0 ? Teal : secondary, right: true);
+                ui.Text(x + total, cell.y, 86, cell.height, row.Total, emphasis, Ink, right: true);
             }
             return hovered;
         }
 
         private void DrawBreakdown(float x, float y, bool final)
         {
-            Panel(x, y, RoomLayout.Width - 48, 52, Well, 14);
+            Panel(x, y, RoomLayout.Width - 48, 52, Paper, 14);
             var selected = rows[inspected];
             string label = inspected == room.LocalSlot ? (final ? Copy.LastBreakdown : Copy.MyBreakdown) :
                 selected.Player.Name;
             bool cause = selected.Cause != Copy.None;
-            ui.Text(x + 16, y, 292, cause ? 24 : 52, label, 18, Paper, true);
+            ui.Text(x + 16, y, 292, cause ? 24 : 52, label, 18, Ink, true);
             if (cause) ui.Text(x + 16, y + 24, 292, 26, selected.Cause, 16, Muted, true);
             for (int i = 0; i < Breakdown.Count; i++)
             {
                 float left = x + 318 + i * 96;
                 var amount = Breakdown[i];
-                Color tint = amount[0] == '-' ? Coral : i == Breakdown.Count - 1 ? Mint :
-                    amount == "0" ? Muted : Paper;
+                Color tint = amount[0] == '-' ? Danger : i == Breakdown.Count - 1 ? Teal :
+                    amount == "0" ? Muted : Ink;
                 ui.Text(left, y + 2, 92, 20, Copy.BreakdownLabels[i], 16, Muted, right: true);
                 ui.Text(left, y + 22, 92, 28, amount, 18, tint, right: true);
             }

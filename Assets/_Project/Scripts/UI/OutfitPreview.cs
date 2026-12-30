@@ -42,7 +42,7 @@ namespace WhoPutThatThere
             pivot.SetParent(stage.transform, false);
             model = Object.Instantiate(visual, pivot, false);
             model.gameObject.SetActive(true);
-            model.PreparePreview();
+            Showroom.PrepareRobot(model);
             model.SetTint(RunnerColors.Get(color));
             Show(style);
 
@@ -59,6 +59,7 @@ namespace WhoPutThatThere
             lens.clearFlags = CameraClearFlags.SolidColor;
             lens.backgroundColor = Showroom.Sky;
             lens.targetTexture = Texture;
+            Showroom.AddFill(stage.transform, false);
         }
 
         internal void Draw(Rect frame, float radius)

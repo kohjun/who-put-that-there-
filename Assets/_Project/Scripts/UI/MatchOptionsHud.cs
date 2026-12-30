@@ -18,7 +18,7 @@ namespace WhoPutThatThere
 
         internal bool Draw(RoomSession room)
         {
-            ui.Text(48, 24, 250, 54, Copy.Settings, 32, Paper, true);
+            ui.Text(48, 24, 250, 54, Copy.Settings, 32, Ink, true);
             if (ui.Button(340, 27, 172, 46, Copy.Standard, draft.Equals(MatchOptions.Default) ? Mint : Well))
                 draft = MatchOptions.Default;
             if (ui.Button(526, 27, 255, 46, Copy.FinishPriority, draft.Equals(MatchOptions.FinishPriority) ? Mint : Well))
@@ -72,10 +72,10 @@ namespace WhoPutThatThere
                 priorityHint = Copy.FinishPriorityHint + limits;
             }
             ui.Text(68, 488, 918, 29, draft.Equals(MatchOptions.FinishPriority) ? priorityHint :
-                draft.UseCredits ? shopHint : Copy.CardRule, 16, Paper, true);
-            ui.Text(68, 517, 918, 29, draft.Elimination ? Copy.EliminationHint : Copy.RespawnHint, 16, Paper, true);
-            ui.Text(68, 546, 918, 29, draft.FinalBoost ? Copy.Boost : Copy.NoBoost, 16, Paper, true);
-            ui.Text(48, 585, 480, 28, Copy.TimeHint, 16, Paper, true);
+                draft.UseCredits ? shopHint : Copy.CardRule, 16, Ink, true);
+            ui.Text(68, 517, 918, 29, draft.Elimination ? Copy.EliminationHint : Copy.RespawnHint, 16, Ink, true);
+            ui.Text(68, 546, 918, 29, draft.FinalBoost ? Copy.Boost : Copy.NoBoost, 16, Ink, true);
+            ui.Text(48, 585, 480, 28, Copy.TimeHint, 16, Ink, true);
             ui.Text(48, 613, 480, 29, Copy.OptionsHint, 16, Muted, true);
             if (ui.Button(551, 585, 210, 57, Copy.Cancel, Well)) return true;
             return ui.Button(776, 585, 230, 57, Copy.Apply, Gold, draft.Valid) && room.SetOptions(draft);
@@ -83,7 +83,7 @@ namespace WhoPutThatThere
 
         private bool Choice(float y, string title, string yes, string no, bool current)
         {
-            ui.Text(48, y, 300, 47, title, 20, Paper, true);
+            ui.Text(48, y, 300, 47, title, 20, Ink, true);
             if (ui.Button(365, y, 312, 47, yes, current ? Mint : Well)) return true;
             if (ui.Button(694, y, 312, 47, no, current ? Well : Mint)) return false;
             return current;
@@ -93,12 +93,12 @@ namespace WhoPutThatThere
             bool time = false, bool enabled = true)
         {
             Panel(x, y, 470, 60, Well, 16);
-            ui.Text(x + 19, y, 204, 60, title, 18, enabled ? Paper : Muted, true);
+            ui.Text(x + 19, y, 204, 60, title, 18, enabled ? Ink : Muted, true);
             ui.Text(x + 284, y, 94, 60, !enabled ? Copy.None : time ? Copy.Remaining(n) : n.ToString(),
-                20, enabled ? Paper : Muted, right: true);
-            if (ui.Button(x + 227, y + 8, 50, 43, "-", Ink, enabled && n > min))
+                20, enabled ? Ink : Muted, right: true);
+            if (ui.Button(x + 227, y + 8, 50, 43, "-", Paper, enabled && n > min))
                 return System.Math.Max(min, n - delta);
-            if (ui.Button(x + 398, y + 8, 51, 43, "+", Ink, enabled && n < max))
+            if (ui.Button(x + 398, y + 8, 51, 43, "+", Paper, enabled && n < max))
                 return System.Math.Min(max, n + delta);
             return n;
         }

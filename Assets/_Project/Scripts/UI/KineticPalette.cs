@@ -12,15 +12,15 @@ namespace WhoPutThatThere
             int count = 0;
             foreach (var tile in build.Room.Layout.Tiles)
                 if (tile.IsKinetic) count++;
-            Box(26, 258, 196, 203, Well, 13);
+            Box(26, 258, 196, 203, Paper, 13);
             Text(29, 265, 190, 27, UiLanguage.English ? $"Moving   {count} of {CourseLayout.MaxKineticTiles}" :
-                $"가동 지형 {count}개 (최대 {CourseLayout.MaxKineticTiles}개)", 15, Gold);
+                $"가동 지형 {count}개 (최대 {CourseLayout.MaxKineticTiles}개)", 15, Honey);
             if (lab.Tool < 0)
             {
-                Text(30, 302, 188, 31, UiLanguage.T("1~3으로 조각 선택", "Choose a tile with 1–3"), 15, Paper);
-                Text(30, 344, 188, 30, UiLanguage.T("움직일 공간도 비워요", "Leave its path clear"), 14, Mint);
-                Text(30, 377, 188, 30, UiLanguage.T("장치는 고정 지형 위에", "Devices on fixed tiles"), 14, Paper);
-                Text(30, 420, 188, 30, UiLanguage.T("F5   주행으로 확인", "F5   Test the course"), 15, Gold);
+                Text(30, 302, 188, 31, UiLanguage.T("1~3으로 조각 선택", "Choose a tile with 1–3"), 15, Ink);
+                Text(30, 344, 188, 30, UiLanguage.T("움직일 공간도 비워요", "Leave its path clear"), 14, Teal);
+                Text(30, 377, 188, 30, UiLanguage.T("장치는 고정 지형 위에", "Devices on fixed tiles"), 14, Ink);
+                Text(30, 420, 188, 30, UiLanguage.T("F5   주행으로 확인", "F5   Test the course"), 15, Honey);
                 return;
             }
             var piece = lab.TileAt(lab.Tool);
@@ -34,9 +34,9 @@ namespace WhoPutThatThere
                 KineticKind.Train => turn % 2 == 0 ? UiLanguage.T("세로 왕복", "Along Z") : UiLanguage.T("가로 왕복", "Along X"),
                 _ => UiLanguage.English ? $"Timing   {turn + 1} of 4" : $"시작 타이밍 {turn + 1}번"
             };
-            Text(30, 381, 188, 25, detail, 15, Mint);
-            Text(30, 408, 188, 23, WorkshopText.MotionAction(piece), 14, Paper);
-            Text(30, 432, 188, 22, UiLanguage.T("F5   실제 주행", "F5   Test the course"), 13, Gold);
+            Text(30, 381, 188, 25, detail, 15, Teal);
+            Text(30, 408, 188, 23, WorkshopText.MotionAction(piece), 14, Ink);
+            Text(30, 432, 188, 22, UiLanguage.T("F5   실제 주행", "F5   Test the course"), 13, Honey);
         }
 
         private static void MotionIcon(KineticKind kind, Vector2 center, float size, int turn, int tick)
@@ -46,7 +46,7 @@ namespace WhoPutThatThere
             Vector2 axis = new Vector2(Mathf.Sin(angle), -Mathf.Cos(angle)) * size;
             if (kind == KineticKind.Rotor)
             {
-                Line(center - axis * .84f, center + axis * .84f, Mint, size * .34f);
+                Line(center - axis * .84f, center + axis * .84f, Teal, size * .34f);
                 Box(center.x - size * .41f, center.y - size * .41f, size * .82f, size * .82f, Gold, size * .41f);
                 Box(center.x - size * .16f, center.y - size * .16f, size * .32f, size * .32f, Ink, size * .16f);
                 Line(center + axis * .72f, center + axis * .85f, Paper, size * .26f);

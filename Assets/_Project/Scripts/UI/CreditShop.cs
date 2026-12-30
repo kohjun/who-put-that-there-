@@ -55,7 +55,7 @@ namespace WhoPutThatThere
 
         private void DrawWallet(float x, float y)
         {
-            Text(x, y, 190, 30, Balance(), 18, Paper, TextAnchor.MiddleLeft);
+            Text(x, y, 190, 30, Balance(), 18, Ink, TextAnchor.MiddleLeft);
             if (lastPreview != previewPrice)
             {
                 lastPreview = previewPrice;
@@ -64,22 +64,22 @@ namespace WhoPutThatThere
                     (english ? $"{after} after placing" : $"설치 후 {after}개") :
                     (english ? $"Need {-after} more" : $"{-after}개 부족");
             }
-            Text(x + 192, y, 152, 30, previewBalance, 18, previewPrice > credits ? Red : Mint, TextAnchor.MiddleRight);
+            Text(x + 192, y, 152, 30, previewBalance, 18, previewPrice > credits ? Danger : Teal, TextAnchor.MiddleRight);
             // 장치별 작은 잔액 막대 대신 지갑에서 현재 수량과 설치할 때 쓰는 수량을 함께 보여 준다.
             float pitch = 350f / allowance;
             for (int i = 0; i < allowance; ++i)
                 Box(x + i * pitch, y + 38, pitch - 6, 10,
-                    i >= credits ? Well : i < credits - previewPrice ? Mint : Paper, 5);
+                    i >= credits ? Well : i < credits - previewPrice ? Mint : Gold, 5);
         }
 
         private bool DrawShopHeader(int seconds)
         {
             var layout = new ShopLayout(w, h);
             float x = layout.X, y = layout.Y;
-            Text(x + 36, y + 10, 250, 42, BuildText.Shop, 32, Paper, TextAnchor.MiddleLeft);
+            Text(x + 36, y + 10, 250, 42, BuildText.Shop, 32, Ink, TextAnchor.MiddleLeft);
             Text(x + 36, y + 52, 250, 26, progress, 16, Muted, TextAnchor.MiddleLeft);
             DrawWallet(x + 315, y + 20);
-            Text(x + 687, y + 21, 137, 52, timer, 24, seconds <= 5 ? Red : Paper, TextAnchor.MiddleRight);
+            Text(x + 687, y + 21, 137, 52, timer, 24, seconds <= 5 ? Danger : Ink, TextAnchor.MiddleRight);
             var done = layout.Done;
             return Chip(done.x, done.y, done.width, done.height, BuildText.Done, Gold, true, 20);
         }
@@ -88,7 +88,7 @@ namespace WhoPutThatThere
         {
             var layout = new ShopLayout(w, h);
             Box(0, 0, w, h, Shade, 0);
-            Box(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height, Ink, 22);
+            Box(layout.X, layout.Y, RoomLayout.Width, RoomLayout.Height, Cloud, 22);
             var shelf = build.Shelf;
             // 카테고리 변경과 페이지 이동의 소리는 단축키와 같은 BuildController에서 한 번만 낸다.
             bool Action(Rect r, string name, bool selected = false, bool active = true) =>
@@ -102,7 +102,7 @@ namespace WhoPutThatThere
             previewPrice = 0;
             if (shelf.Count == 0)
             {
-                Text(layout.X + 36, layout.Y + 286, RoomLayout.Width - 72, 54, BuildText.EmptyGroup, 20, Paper);
+                Text(layout.X + 36, layout.Y + 286, RoomLayout.Width - 72, 54, BuildText.EmptyGroup, 20, Ink);
                 if (Action(new Rect(w / 2 - 115, layout.Y + 358, 230, 50), BuildText.ShowAll))
                     build.FilterShop(ShopGroup.All, false);
             }
@@ -125,7 +125,7 @@ namespace WhoPutThatThere
             Text(layout.X + 164, layout.Y + 603, 126, 48, pageCaption, 16, Muted);
             bool warning = Time.unscaledTime < denialUntil;
             Text(layout.X + 440, layout.Y + 598, 580, 28, warning ? denial : BuildText.ShopTip,
-                16, warning ? Red : Paper, TextAnchor.MiddleRight);
+                16, warning ? Danger : Ink, TextAnchor.MiddleRight);
             Text(layout.X + 440, layout.Y + 628, 580, 26, build.Room.IsHost ? BuildText.Host : BuildText.Guest,
                 16, Muted, TextAnchor.MiddleRight);
             return choice;
@@ -138,14 +138,14 @@ namespace WhoPutThatThere
             bool hover = rect.Contains(Event.current.mousePosition);
             if (hover) previewPrice = price;
             float x = rect.x, y = rect.y;
-            Box(x, y, rect.width, rect.height, ControlFill(Well, enabled, hover, GUIUtility.hotControl != 0), 16);
+            Box(x, y, rect.width, rect.height, ControlFill(Paper, enabled, hover, GUIUtility.hotControl != 0), 16);
             DeviceIcons.Draw(new Rect(x + 15, y + 6, 80, 80), kind, enabled);
-            Text(x + 106, y + 14, 166, 31, BuildText.Names[(int)kind], 20, enabled ? Paper : Muted, TextAnchor.MiddleLeft);
+            Text(x + 106, y + 14, 166, 31, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
             Text(x + 276, y + 14, 26, 31, BuildText.ShopKeys[slot], 16, Muted, TextAnchor.MiddleRight);
             priceTags[(int)kind] ??= english ? $"{price} coins" : $"{price}코인";
-            Text(x + 106, y + 47, 70, 27, priceTags[(int)kind], 18, enabled ? Mint : Red, TextAnchor.MiddleLeft);
+            Text(x + 106, y + 47, 70, 27, priceTags[(int)kind], 18, enabled ? Teal : Danger, TextAnchor.MiddleLeft);
             Text(x + 184, y + 47, 120, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 16, Muted);
-            Text(x + 12, y + 86, 296, 44, BuildText.Descriptions[(int)kind], 16, enabled ? Paper : Muted);
+            Text(x + 12, y + 86, 296, 44, BuildText.Descriptions[(int)kind], 16, enabled ? Ink : Muted);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
             if (!enabled) ShowNotice(BuildText.TooExpensive);
             return enabled;

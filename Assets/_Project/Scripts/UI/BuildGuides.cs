@@ -44,20 +44,22 @@ namespace WhoPutThatThere
             if (build.Lab != null) return;
             if (build.Room.Layout?.IsCustom == true)
             {
-                Box(w / 2 - 246, 97, 492, 36, Ink, 14);
+                Box(w / 2 - 246, 97, 492, 36, Paper, 14);
                 string mode = build.SingleLayer ? UiLanguage.T("현재 층만", "Current floor") :
                     float.IsInfinity(build.Ceiling) ? UiLanguage.T("전체 층", "All floors") : UiLanguage.T("위층 숨김", "Overhead off");
-                Text(w / 2 - 246, 97, 130, 36, mode, 16, Mint);
-                Text(w / 2 - 116, 97, 192, 36, UiLanguage.T("H 위층    J 현재 층", "H Above    J Floor"), 16, Paper);
-                Text(w / 2 + 76, 97, 170, 36, $"PgUp PgDn   {build.LayerHeight} m", 16, Paper);
+                Text(w / 2 - 246, 97, 130, 36, mode, 16, Teal);
+                Text(w / 2 - 116, 97, 192, 36, UiLanguage.T("H 위층    J 현재 층", "H Above    J Floor"), 16, Ink);
+                Text(w / 2 + 76, 97, 170, 36, $"PgUp PgDn   {build.LayerHeight} m", 16, Ink);
             }
-            Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
+            Box(24, 97, 302, tracks ? 64 : 36, Paper, 16);
             // 글자색을 판독하지 않아도 실제 설치 격자와 이동 범위를 대조할 수 있게 한다.
+            Dot(new Vector2(52, 115), 6, Ink);
             Dot(new Vector2(52, 115), 4, Mint);
-            Text(78, 97, 234, 36, BuildText.Cells, 16, Paper, TextAnchor.MiddleLeft);
+            Text(78, 97, 234, 36, BuildText.Cells, 16, Ink, TextAnchor.MiddleLeft);
             if (!tracks) return;
+            Line(new Vector2(40, 143), new Vector2(64, 143), Ink, 6);
             Line(new Vector2(41, 143), new Vector2(63, 143), Gold, 3);
-            Text(78, 125, 234, 36, BuildText.Tracks, 16, Paper, TextAnchor.MiddleLeft);
+            Text(78, 125, 234, 36, BuildText.Tracks, 16, Ink, TextAnchor.MiddleLeft);
         }
 
         private void DrawCells()
@@ -82,7 +84,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < cellCount; ++i)
             {
                 var point = ScreenPoint(cells[i]);
-                Dot(point, radius, Shade);
+                Dot(point, radius, Ink);
                 Dot(point, radius * .64f, Mint);
             }
         }
@@ -91,7 +93,7 @@ namespace WhoPutThatThere
         {
             var kind = build.Kind;
             var spec = build.Room.Spec(kind);
-            var color = build.Valid ? Mint : Red;
+            var color = build.Valid ? Mint : Coral;
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(build.Rotation));
             var right = Vector3.Cross(Vector3.up, forward);
             var at = build.Target;
