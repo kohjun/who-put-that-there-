@@ -52,8 +52,12 @@ namespace WhoPutThatThere
                 Text(w / 2 + 76, 97, 170, 36, $"PgUp PgDn   {build.LayerHeight} m", 16, Paper);
             }
             Box(24, 97, 302, tracks ? 64 : 36, Ink, 16);
-            Text(24, 97, 302, 36, BuildText.Cells, 16, Mint);
-            if (tracks) Text(24, 125, 302, 36, BuildText.Tracks, 16, Gold);
+            // 글자색을 판독하지 않아도 실제 설치 격자와 이동 범위를 대조할 수 있게 한다.
+            Dot(new Vector2(52, 115), 4, Mint);
+            Text(78, 97, 234, 36, BuildText.Cells, 16, Paper, TextAnchor.MiddleLeft);
+            if (!tracks) return;
+            Line(new Vector2(41, 143), new Vector2(63, 143), Gold, 3);
+            Text(78, 125, 234, 36, BuildText.Tracks, 16, Paper, TextAnchor.MiddleLeft);
         }
 
         private void DrawCells()

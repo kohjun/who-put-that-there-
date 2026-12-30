@@ -9,6 +9,44 @@ namespace WhoPutThatThere.Tests
     public sealed class RoomLayoutTests
     {
         [Test]
+        public void TitleKeepsCharacterAndAllFourActionsSeparate()
+        {
+            var areas = new List<Rect> { RoomLayout.TitleStage };
+            for (int i = 0; i < 4; ++i)
+            {
+                Rect option = RoomLayout.TitleMode(i);
+                Assert.That(option.xMax, Is.EqualTo(RoomLayout.Width - 36));
+                Assert.That(option.yMax, Is.LessThanOrEqualTo(452));
+                areas.Add(option);
+            }
+            Assert.That(RoomLayout.TitleMode(0).height, Is.GreaterThan(RoomLayout.TitleMode(1).height));
+            AssertSeparate(areas, 36, RoomLayout.TitleHeight - 36);
+            CheckContrast(Showroom.Sky, Ink);
+        }
+
+        [Test]
+        public void EveryRosterSizeReservesRoomForNamesAndTheStage()
+        {
+            for (int count = 1; count <= RoomSession.Capacity; ++count)
+            {
+                var areas = new List<Rect> { RoomLayout.Stage };
+                bool wide = count <= 8;
+                for (int index = 0; index < count; ++index)
+                {
+                    var seat = RoomLayout.Seat(index, wide);
+                    Assert.That(seat.width, Is.GreaterThanOrEqualTo(wide ? 478 : 239));
+                    areas.Add(seat);
+                }
+                AssertSeparate(areas, 222, 562);
+                var image = RoomLayout.Lineup(count > 4);
+                Assert.That(image.xMin, Is.GreaterThanOrEqualTo(RoomLayout.Stage.xMin));
+                Assert.That(image.xMax, Is.LessThanOrEqualTo(RoomLayout.Stage.xMax));
+                Assert.That(image.yMin, Is.GreaterThanOrEqualTo(count > 4 ? 264 : 222));
+                Assert.That(image.yMax, Is.LessThanOrEqualTo(483));
+            }
+        }
+
+        [Test]
         public void RoomFormHasSpaceForSixteenColorsAndTheRobotInBothTabs()
         {
             Assert.AreEqual(OutfitMenu.Width, RoomLayout.Width);

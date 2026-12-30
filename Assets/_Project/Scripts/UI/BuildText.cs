@@ -2,11 +2,20 @@ namespace WhoPutThatThere
 {
     internal static class BuildText
     {
+        internal static string Shop => UiLanguage.T("장치 상점", "Device shop");
+        internal static string OpenShop => UiLanguage.T("장치 목록 열기   Tab", "Show devices   Tab");
+        internal static string Previous => UiLanguage.T("이전   [", "Previous   [");
+        internal static string Next => UiLanguage.T("다음   ]", "Next   ]");
+        internal static string Page(int current, int count) =>
+            UiLanguage.English ? $"{current} of {count}" : $"{count}쪽 중 {current}쪽";
+        internal static string ShowAll => UiLanguage.T("전체 장치 보기", "All devices");
+        internal static string Affordable(bool enabled) => enabled ?
+            UiLanguage.T("구매 가능만   켬", "Affordable only   On") : UiLanguage.T("구매 가능만   끔", "Affordable only   Off");
         internal static string Pick => UiLanguage.T("장치 선택", "Pick a device");
         internal static string Skip => UiLanguage.T("설치 건너뛰기", "Skip");
         internal static string Done => UiLanguage.T("설치 완료", "Done building");
         internal static string TooExpensive => UiLanguage.T("설치 코인이 부족합니다. 더 저렴한 장치를 선택하세요.", "Not enough coins. Choose a cheaper device.");
-        internal static string ShopTip => UiLanguage.T("1~9  선택    [ ]  페이지 이동    남은 코인은 다음 라운드로 넘어가지 않습니다.", "1–9   Choose    [ ]   Page    Coins expire each round.");
+        internal static string ShopTip => UiLanguage.T("1~9  장치 선택     남은 코인은 다음 라운드로 넘어가지 않습니다.", "1–9   Choose a device     Unspent coins expire each round.");
         internal static string ShopControls => UiLanguage.T("F 비행    WASD 이동    Space 상승    Z 하강    휠 드래그 시점    R 회전    좌클릭 확정    우클릭 또는 Esc 취소    Tab 목록", "F Fly    WASD Move    Space Up    Z Down    Middle drag Look    R Rotate    Click Place    Right click or Esc Back    Tab Devices");
         internal static string[] Groups => UiLanguage.English ? GroupsEn : GroupsKo;
         private static readonly string[] GroupsEn =
@@ -30,8 +39,8 @@ namespace WhoPutThatThere
         internal static string Aim => UiLanguage.T("민트색 경계 안에서 위치를 고르세요.", "Choose a point inside the mint lines.");
         internal static string Controls => UiLanguage.T("F 비행    WASD 이동    Space 상승    Z 하강    휠 드래그 시점    R 회전    좌클릭 확정    우클릭 또는 Esc 취소    1~3 카드 변경", "F Fly    WASD Move    Space Up    Z Down    Middle drag Look    R Rotate    Click Place    Right click or Esc Back    1–3 Change card");
         internal static string Tip => UiLanguage.T("클릭 또는 1~3 키로 설치 전까지 변경할 수 있습니다.", "Click or press a number. Change cards before placing.");
-        internal static string Cells => UiLanguage.T("민트색 점   설치 가능한 칸", "Mint dots   Buildable cells");
-        internal static string Tracks => UiLanguage.T("노란 선   발판과 벽의 왕복 경로", "Yellow line   Travel path");
+        internal static string Cells => UiLanguage.T("설치 가능한 칸", "Buildable cells");
+        internal static string Tracks => UiLanguage.T("발판과 벽의 왕복 경로", "Platform and wall travel");
         internal static string Guest => UiLanguage.T("F2   방 나가기", "F2   Leave");
         internal static string Host => UiLanguage.T("F2   방 나가기      F3   대기실 복귀", "F2   Leave     F3   Lobby");
         internal static string Deck => UiLanguage.T("상판 위", "On deck");

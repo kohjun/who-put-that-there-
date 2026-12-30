@@ -12,6 +12,7 @@ namespace WhoPutThatThere
 
         private const float Width = RoomLayout.Width;
         private const float Left = (Width - 584) / 2, Right = Left + 300;
+        private const float Section = (Width - 808) / 2, Option = Section + 224;
         private readonly GamePreferences preferences = new GamePreferences();
         private SoloTrial solo;
         private LocalPlayerInput input;
@@ -27,7 +28,7 @@ namespace WhoPutThatThere
         private bool language;
         private int focusCycle;
         private bool title, frozeTime;
-        private float savedTimeScale;
+        private float savedTimeScale, greeting;
         private (float master, float music, float effects) savedMix;
         private string reaction, sensitivity, volume, music, effects, resolution, pauseStatus;
         private int pauseSeconds;
@@ -129,14 +130,17 @@ namespace WhoPutThatThere
         {
             if (title && page == Page.Home && outfit == null && solo && solo.Runner)
             {
-                turntable ??= new OutfitPreview(solo.Runner, 0, solo.Outfit);
+                if (turntable == null)
+                {
+                    greeting = Time.unscaledTime;
+                    turntable = new OutfitPreview(solo.Runner, 0, solo.Outfit, RoomLayout.TitleStage, true);
+                }
                 if (turntable.Texture)
                 {
-                    float t = Time.unscaledTime;
+                    float t = Time.unscaledTime - greeting;
                     turntable.Front();
-                    turntable.Turn(20 * Mathf.Sin(t * .86f));
-                    float phase = t % 7;
-                    turntable.Animate(phase < 1.75f ? RobotGesture.Wave : RobotGesture.Idle, phase);
+                    turntable.Turn(-11 + 6 * Mathf.Sin(t * .72f));
+                    turntable.Animate(t < RoomSession.GestureDuration ? RobotGesture.Wave : RobotGesture.Idle, t);
                 }
             }
             else if (turntable != null) ReleasePreview();
@@ -155,7 +159,8 @@ namespace WhoPutThatThere
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false, clipping = TextClipping.Clip };
             float w = Screen.width / scale, h = Screen.height / scale;
-            float height = page == Page.Settings ? 702 : page == Page.Home ? (multiplayer ? 512 : 596) : 300;
+            float height = page == Page.Settings ? 702 : page != Page.Home ? 300 :
+                title ? RoomLayout.TitleHeight : multiplayer ? 492 : 588;
             if (outfit != null) height = OutfitMenu.Height;
             var matrix = GUI.matrix;
             int depth = GUI.depth;
@@ -189,20 +194,17 @@ namespace WhoPutThatThere
             bool resume = false, practice, rooms, lab, editor;
             if (title)
             {
-                // 프리뷰가 늦게 준비돼도 제목과 선택 행의 자리는 바뀌지 않는다.
-                if (turntable?.Texture)
-                {
-                    Panel(36, 28, 452, 540, Well, 20);
-                    GUI.DrawTexture(new Rect(92, 112, 340, 364), turntable.Texture);
-                }
-                else WindupBadge.Draw(36, 28);
-                Text(36, 55, 452, 54, UiLanguage.T(TrialText.Title, Copy.Title), 32, Paper);
-                Text(36, 486, 452, 42, UiLanguage.T(TrialText.Motto, Copy.Motto), 18, Paper);
+                var stage = RoomLayout.TitleStage;
+                if (turntable?.Texture) turntable.Draw(stage, 18);
+                else WindupBadge.Draw(stage);
+                Text(stage.x, 56, stage.width, 58, UiLanguage.T(TrialText.Title, Copy.Title), 40, Ink);
+                Text(stage.x, 114, stage.width, 32, UiLanguage.T(TrialText.Motto, Copy.Motto), 18, Ink);
 
-                practice = Mode(42, Copy.Solo, Copy.SoloHint, Well);
-                rooms = Mode(142, Copy.Multi, solo.Steam?.Offered == true ? Copy.Invitation : Copy.MultiHint, Gold);
-                lab = Mode(242, WorkshopText.Lab, Copy.LabHint, Well);
-                editor = Mode(342, WorkshopText.Editor, Copy.EditorHint, Well);
+                // 제목 옆의 첫째 행을 패드와 키보드에서도 먼저 선택한다.
+                rooms = Mode(0, Copy.Multi, solo.Steam?.Offered == true ? Copy.Invitation : Copy.MultiHint);
+                practice = Mode(1, Copy.Solo, Copy.SoloHint);
+                lab = Mode(2, WorkshopText.Lab, Copy.LabHint);
+                editor = Mode(3, WorkshopText.Editor, Copy.EditorHint);
             }
             else
             {
@@ -226,8 +228,8 @@ namespace WhoPutThatThere
                 lab = !multiplayer && Button(Left, 333, 284, WorkshopText.Lab, Well);
                 editor = !multiplayer && Button(Right, 333, 284, WorkshopText.Editor, Well);
             }
-            float bottom = title ? 452 : multiplayer ? 333 : 417;
-            float start = title ? 532 : Left, width = title ? 236 : 284;
+            float bottom = title ? 468 : multiplayer ? 333 : 417;
+            float start = title ? RoomLayout.TitleMode(0).x : Left, width = title ? 234 : 284;
             float total = width * 2 + 16;
             float item = multiplayer ? width : (total - 32) / 3;
             bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, Well);
@@ -256,15 +258,17 @@ namespace WhoPutThatThere
                 }
             }
             else if (customize) { ReleasePreview(); outfit = new OutfitMenu(solo, font); }
-            else if (settings)
-            {
-                language = UiLanguage.English;
-                preferences.ReadCurrent(cameraRig);
-                savedMix = (preferences.Volume, preferences.Music, preferences.Effects);
-                UpdateValues();
-                page = Page.Settings;
-            }
+            else if (settings) OpenSettings();
             else if (quit) page = Page.Quit;
+        }
+
+        internal void OpenSettings()
+        {
+            language = UiLanguage.English;
+            preferences.ReadCurrent(cameraRig);
+            savedMix = (preferences.Volume, preferences.Music, preferences.Effects);
+            UpdateValues();
+            page = Page.Settings;
         }
 
         private void DrawConfirm()
@@ -275,8 +279,8 @@ namespace WhoPutThatThere
                 multiplayer.Room.IsHost ? Copy.HostWarning : Copy.GuestWarning;
             if (quit && Application.isEditor) warning = Copy.EditorStop;
             string prompt = quit ? Copy.QuitPrompt : toSolo ? Copy.SoloPrompt : Copy.LeavePrompt;
-            Text(0, warning.Length == 0 ? 72 : 47, Width, 61, prompt, 32, Paper);
-            Text(0, 112, Width, 48, warning, 18, Muted);
+            Text(0, warning.Length == 0 ? 62 : 39, Width, 61, prompt, 32, Paper);
+            if (warning.Length > 0) Text(0, 103, Width, 45, warning, 18, Muted);
             bool cancel = Button(Left, 188, 284, Copy.Cancel, Well);
             bool confirm = Button(Right, 188, 284, quit ? Copy.Quit : Copy.Leave, Coral, !quit || !Application.isEditor);
             if (cancel) page = Page.Home;
@@ -289,10 +293,13 @@ namespace WhoPutThatThere
 
         private void DrawSettings()
         {
-            Text(Left, 19, 280, 50, Copy.Settings, 32, Paper, true);
-            bool languagePressed = Button(Right, 23, 284, Copy.Language, Well, true, 44);
+            Text(Section, 19, 280, 50, Copy.Settings, 32, Paper, true);
+            bool languagePressed = Button(Option + 300, 23, 284, Copy.Language, Well, true, 44);
 
             // 카메라, 음량, 화면 순서. 언어를 바꿔도 그룹 간격과 조작 위치는 고정한다.
+            Text(Section, 84, 200, 46, Copy.View, 24, Paper, true);
+            Text(Section, 256, 200, 46, Copy.Audio, 24, Paper, true);
+            Text(Section, 428, 200, 46, Copy.Display, 24, Paper, true);
             int mouse = Stepper(84, Copy.Sensitivity, sensitivity, true);
             int kick = Stepper(138, Copy.Reaction, reaction, true);
             preferences.InvertY = Toggle(192, Copy.InvertY, preferences.InvertY, true);
@@ -315,9 +322,9 @@ namespace WhoPutThatThere
                 preferences.Size = (preferences.Size + size + count) % count;
                 UpdateValues();
             }
-            if (!canResize) Text(Left, 588, 584, 30, Copy.Editor, 16, Muted);
-            bool cancel = Button(Left, 627, 284, Copy.Cancel, Well, true, 52);
-            bool apply = Button(Right, 627, 284, Copy.Apply, Gold, true, 52);
+            if (!canResize) Text(Option, 588, 584, 30, Copy.Editor, 16, Muted);
+            bool cancel = Button(Option, 627, 284, Copy.Cancel, Well, true, 52);
+            bool apply = Button(Option + 300, 627, 284, Copy.Apply, Gold, true, 52);
             if (languagePressed) UiLanguage.English = !UiLanguage.English;
             if (apply)
             {
@@ -357,33 +364,38 @@ namespace WhoPutThatThere
         private int Stepper(float y, string caption, string value, bool active)
         {
             const float half = 292;
-            bool less = Control(new Rect(Left, y, half, 46), Well, active);
-            bool more = Control(new Rect(Left + half, y, half, 46), Well, active);
+            bool less = Control(new Rect(Option, y, half, 46), Well, active);
+            bool more = Control(new Rect(Option + half, y, half, 46), Well, active);
             var color = active ? Paper : Muted;
-            Text(Left, y, 52, 46, "−", 24, color);
-            Text(Left + 58, y, 222, 46, caption, 18, color, true);
-            Text(Right + 4, y, 220, 46, value, 20, color);
-            Text(Left + 532, y, 52, 46, "+", 24, color);
+            Text(Option, y, 52, 46, "−", 24, color);
+            Text(Option + 58, y, 222, 46, caption, 18, color, true);
+            Text(Option + 304, y, 220, 46, value, 20, color);
+            Text(Option + 532, y, 52, 46, "+", 24, color);
             return less ? -1 : more ? 1 : 0;
         }
 
         private bool Toggle(float y, string caption, bool value, bool active)
         {
-            bool pressed = Control(new Rect(Left, y, 584, 46), Well, active);
-            Text(Left + 58, y, 354, 46, caption, 18, active ? Paper : Muted, true);
-            Text(Left + 430, y, 78, 46, value ? Copy.On : Copy.Off, 16, active ? Paper : Muted);
+            bool pressed = Control(new Rect(Option, y, 584, 46), Well, active);
+            Text(Option + 58, y, 354, 46, caption, 18, active ? Paper : Muted, true);
+            Text(Option + 430, y, 78, 46, value ? Copy.On : Copy.Off, 16, active ? Paper : Muted);
             // 위치와 글자로도 상태를 표시해 색만으로 판단할 필요가 없다.
             var track = !active ? Muted : value ? Mint : Paper;
-            Panel(Left + 517, y + 10, 50, 26, track, 13);
-            Panel(Left + (value ? 544 : 520), y + 13, 20, 20, Ink, 10);
+            Panel(Option + 517, y + 10, 50, 26, track, 13);
+            Panel(Option + (value ? 544 : 520), y + 13, 20, 20, Ink, 10);
             return pressed ? !value : value;
         }
 
-        private bool Mode(float top, string caption, string description, Color color)
+        private bool Mode(int index, string caption, string description)
         {
-            bool pressed = Control(new Rect(532, top, 488, 86), color, true);
-            Text(556, top + 9, 440, 36, caption, 24, color == Well ? Paper : Ink, true);
-            Text(556, top + 45, 440, 30, description, 16, color == Well ? Paper : Ink, true);
+            var row = RoomLayout.TitleMode(index);
+            bool primary = index == 0;
+            bool pressed = Control(row, primary ? Gold : Well, true);
+            float x = row.x + 24, width = row.width - 48;
+            Text(x, row.y + (primary ? 12 : 8), width, primary ? 44 : 36, caption, primary ? 32 : 24,
+                primary ? Ink : Paper, true);
+            Text(x, row.y + (primary ? 58 : 44), width, 30, description, primary ? 18 : 16,
+                primary ? Ink : Muted, true);
             return pressed;
         }
 
@@ -400,7 +412,7 @@ namespace WhoPutThatThere
             bool selected = focus.Visit(rect, active);
             bool hover = active && rect.Contains(Event.current.mousePosition);
             Color fill = ControlFill(color, active, hover, GUIUtility.hotControl != 0);
-            Panel(rect.x, rect.y, rect.width, rect.height, fill, 11);
+            Panel(rect.x, rect.y, rect.width, rect.height, fill, rect.height >= 65 ? 15 : 11);
             if (!active || (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected)) return false;
             solo.GetComponent<RaceAudio>()?.Select();
             return true;

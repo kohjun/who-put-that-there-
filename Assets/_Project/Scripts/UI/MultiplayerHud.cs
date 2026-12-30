@@ -37,6 +37,7 @@ namespace WhoPutThatThere
         private bool copied, hideMessage;
         private OutfitPreview robot;
         private int shownPaint = -1;
+        private float paintedAt;
         private MatchHud match;
         private Showroom stage;
         private int first;
@@ -65,15 +66,25 @@ namespace WhoPutThatThere
             if (game && game.enabled && !game.Busy && !game.MenuOpen && outfit == null &&
                 game.Room.State == RoomState.Menu && game.Practice && game.Practice.Runner)
             {
-                robot ??= new OutfitPreview(game.Practice.Runner, colorIndex, game.Practice.Outfit);
+                robot ??= new OutfitPreview(game.Practice.Runner, colorIndex, game.Practice.Outfit, RoomLayout.Robot);
                 if (shownPaint != colorIndex)
                 {
                     shownPaint = colorIndex;
                     robot.SetPaint(colorIndex);
+                    paintedAt = Time.unscaledTime;
                 }
-                robot.Animate(RobotGesture.Idle, Time.unscaledTime);
+                float elapsed = Time.unscaledTime - paintedAt;
+                robot.Front();
+                robot.Turn(10);
+                robot.Animate(elapsed < RoomSession.GestureDuration ? RobotGesture.Wave : RobotGesture.Idle, elapsed);
             }
             else if (robot != null) ReleaseRobot();
+            if (game && game.enabled && game.Room.State == RoomState.Lobby && coursePicker == null && options == null)
+            {
+                // 카메라가 그려지기 전 한 프레임 먼저 좌석과 옷을 맞춘다.
+                first = Mathf.Min(first, Mathf.Max(0, (game.Room.Count - 1) / 4 * 4));
+                Stage.PrepareLobby(game.Room, first);
+            }
             if (stage == null) return;
             if (!game || !game.enabled || coursePicker != null || options != null ||
                 game.Room.State is not (RoomState.Lobby or RoomState.RoundResult or RoomState.FinalResult))
@@ -89,7 +100,8 @@ namespace WhoPutThatThere
         private string courseWarning;
         private GUIStyle label, field;
         private readonly GUIContent measure = new GUIContent();
-        private readonly Rect[] nameplates = new Rect[RoomSession.Capacity];
+        private readonly RaceNameplates nameplates = new RaceNameplates();
+        private static RaceNameplates drawingHud;
         private readonly string[] seats = new string[RoomSession.Capacity];
         private readonly string[] measuredNames = new string[RoomSession.Capacity];
         private readonly string[] rosterNames = new string[RoomSession.Capacity];
@@ -171,14 +183,21 @@ namespace WhoPutThatThere
                 {
                     bool board = room.IsMatch && Application.isFocused && ControllerInput.Board;
                     int target = !board ? trapAction.Target(game) : -1;
-                    if (!board) DrawNames(room, w, h, scale, target);
-                    if (room.IsMatch) match.DrawRace(w, h);
-                    else DrawPractice(room, w, h);
-                    if (room.State == RoomState.Racing && !board)
+                    nameplates.Clear();
+                    var previousHud = drawingHud;
+                    drawingHud = board ? null : nameplates;
+                    try
                     {
-                        DrawDeviceContact(room);
-                        trapAction.Draw(this, game, h, target);
+                        if (room.IsMatch) match.DrawRace(w, h);
+                        else DrawPractice(room, w, h);
+                        if (room.State == RoomState.Racing && !board)
+                        {
+                            DrawDeviceContact(room);
+                            trapAction.Draw(this, game, h, target);
+                        }
                     }
+                    finally { drawingHud = previousHud; }
+                    if (!board) DrawNames(room, w, h, scale, target);
                     return;
                 }
                 if (room.State == RoomState.RoundResult || room.State == RoomState.FinalResult)
@@ -255,13 +274,12 @@ namespace WhoPutThatThere
         private void DrawMenu()
         {
             var preview = RoomLayout.Robot;
-            RoomLayout.Placeholder(preview);
-            if (robot?.Texture)
+            if (robot?.Texture) robot.Draw(preview, 16);
+            else
             {
-                if (Event.current.type == EventType.Repaint)
-                    GUI.DrawTexture(new Rect(preview.x + 8, preview.center.y - 128, 240, 256), robot.Texture);
+                RoomLayout.Placeholder(preview);
+                WindupBadge.DrawMark(preview.center.x - 60, preview.center.y - 60, 120);
             }
-            else WindupBadge.DrawMark(preview.center.x - 60, preview.center.y - 60, 120);
             Text(36, 36, 240, 46, MatchText.Menu, 32, Paper, true);
             bool localTab = Button(305, 38, 119, 45, MatchText.Local, online ? Well : Mint);
             bool onlineTab = Button(434, 38, 119, 45, MatchText.Internet, online ? Mint : Well);
@@ -385,7 +403,7 @@ namespace WhoPutThatThere
                 RoomLayout.Placeholder(RoomLayout.Course);
                 RoomLayout.Placeholder(RoomLayout.Match);
                 RoomLayout.Placeholder(RoomLayout.Stage);
-                for (int i = 0; i < 4; ++i) RoomLayout.Placeholder(RoomLayout.Seat(i));
+                for (int i = 0; i < 4; ++i) RoomLayout.Placeholder(RoomLayout.Seat(i, true));
             }
             bool cancel = Button(810, 579, 210, 64, Copy.Cancel, Well);
             bool solo = Button(624, 579, 173, 64, Copy.Solo, Well);
@@ -394,7 +412,7 @@ namespace WhoPutThatThere
         }
 
         // 원격 이름 원문은 그대로 둔다. 최소 글자 크기에서도 넘치는 경우에만 명단용 이름을 한 번 만든다.
-        private string RosterName(int slot, string full)
+        internal string RosterName(int slot, string full)
         {
             if (measuredNames[slot] == full) return rosterNames[slot];
             if (Event.current.type != EventType.Repaint) return full;
@@ -424,9 +442,9 @@ namespace WhoPutThatThere
             }
             Text(36, 18, 117, 50, Copy.Lobby, 32, Paper, true);
             Text(158, 24, 89, 38, room.IsOnline ? MatchText.Internet : MatchText.Local, 18, Muted);
-            Text(246, 18, 148, 50, occupancy, 16, Paper, right: true);
-            Text(400, 18, 132, 50, readiness, 16, Paper, right: true);
-            Text(36, 69, 508, 36, roomInfo, 20, Mint, true);
+            Text(36, 64, 508, 36, roomInfo, 20, Paper, true);
+            Text(540, 222, 252, 36, occupancy, 18, Paper, true);
+            Text(806, 222, 202, 36, readiness, 18, Muted, right: true);
 
             bool copyNotice = room.IsOnline && Time.unscaledTime < copyUntil;
             bool copy = room.IsOnline && Button(548, 38, 148, 46,
@@ -456,10 +474,15 @@ namespace WhoPutThatThere
             first = Mathf.Min(first, Mathf.Max(0, (room.Count - 1) / 4 * 4));
             var area = RoomLayout.Stage;
             Panel(area.x, area.y, area.width, area.height, Well, 14);
-            Text(52, 228, 226, 34, UiLanguage.T("참가자", "Players"), 18, Paper, true);
-            if (Button(288, 228, 102, 36, UiLanguage.T("이전 무대", "Previous"), Ink, first > 0)) first -= 4;
-            if (Button(398, 228, 102, 36, UiLanguage.T("다음 무대", "Next"), Ink, first + 4 < room.Count)) first += 4;
-            Stage.Draw(room, new Rect(40, 270, 472, 210), null, first);
+            bool paged = room.Count > 4;
+            bool wide = room.Count <= 8;
+            if (paged)
+            {
+                Text(52, 228, 226, 34, UiLanguage.T("참가자", "Players"), 18, Paper, true);
+                if (Button(288, 228, 102, 36, UiLanguage.T("이전 무대", "Previous"), Ink, first > 0)) first -= 4;
+                if (Button(398, 228, 102, 36, UiLanguage.T("다음 무대", "Next"), Ink, first + 4 < room.Count)) first += 4;
+            }
+            Stage.Draw(room, RoomLayout.Lineup(paged), null, first);
             string stageHint = UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow");
             int filled = 0, nextPage = first;
             float stand = 472f / Mathf.Clamp(room.Count - first, 1, 4);
@@ -467,7 +490,7 @@ namespace WhoPutThatThere
             {
                 var player = room.Players[i];
                 if (player == null) continue;
-                var seat = RoomLayout.Seat(i);
+                var seat = RoomLayout.Seat(filled, wide);
                 string displayName = RosterName(i, player.Name);
                 if (displayName != player.Name && seat.Contains(Event.current.mousePosition))
                     stageHint = player.Name;
@@ -476,7 +499,7 @@ namespace WhoPutThatThere
                 var paint = RunnerColors.Get(player.Color);
                 int col = filled++ - first;
                 // 4인보다 많을 때 참가자 행 전체를 선택하면 그 로봇이 서 있는 무대로 넘어간다.
-                if (room.Count > 4)
+                if (paged)
                 {
                     if (Button(x, y, seat.width, seat.height, string.Empty, self ? Well : Ink))
                         nextPage = (filled - 1) / 4 * 4;
@@ -484,17 +507,22 @@ namespace WhoPutThatThere
                 else if (self) Panel(x, y, seat.width, seat.height, Well, 9);
                 if (col >= 0 && col < 4)
                 {
-                    float u = 40 + stand * col;
-                    Panel(u + 11, 478, stand - 22, 5, paint, 2);
                     // 네 명의 최대 길이 닉네임도 최소 12px로 표시한다. 이웃한 두 이름은 높이를 나눈다.
                     Rect labelArea = RoomLayout.StageName(col, stand);
-                    Text(labelArea.x, labelArea.y, labelArea.width, labelArea.height, displayName, 16, Paper);
+                    Text(labelArea.x, labelArea.y, labelArea.width, labelArea.height,
+                        labelArea.width >= 210 ? player.Name : displayName, 16, Paper);
                 }
-                Panel(x + 6, y + 6, 27, 27, Ink, 14);
-                Panel(x + 9, y + 9, 21, 21, paint, 11);
-                Text(x + 32, y, 146, 39, displayName, 16, Paper, true);
+                Panel(x + 8, y + 8, 20, 20, paint, 10);
+                // 넓은 명단은 최대 폭의 문자도 생략하지 않는다. 무대 쪽에만 짧은 이름이 남을 수 있다.
+                if (wide)
+                {
+                    Text(x + 40, y, 300, seat.height, player.Name, 18, Paper, true);
+                    if (self) Text(x + 342, y, 44, seat.height, Copy.Me, 16, Muted);
+                }
+                else Text(x + 32, y, 146, seat.height, displayName, 16, Paper, true);
                 string state = i == 0 ? Copy.Leader : player.Ready ? Copy.Ready : Copy.Waiting;
-                Text(x + 178, y, 61, 39, state, 16, i == 0 ? Gold : player.Ready ? Mint : Muted);
+                Text(x + (wide ? 387 : 178), y, wide ? 91 : 61, seat.height, state, 16,
+                    i == 0 ? Paper : player.Ready ? Mint : Muted, right: true);
             }
             Text(46, 530, 460, 30, stageHint, 16, Muted);
             first = nextPage;
@@ -698,9 +726,11 @@ namespace WhoPutThatThere
         {
             var camera = game.Lens;
             if (!camera) return;
-            int visible = 0;
-            for (int i = 0; i < room.Players.Length; i++)
+            // 구조·방해 대상이 밀집한 다른 주자보다 먼저 자리를 얻는다.
+            for (int pass = target >= 0 ? -1 : 0; pass < room.Players.Length; pass++)
             {
+                if (pass >= 0 && pass == target) continue;
+                int i = pass < 0 ? target : pass;
                 var player = room.Players[i];
                 if (player == null || i == room.LocalSlot || player.Eliminated || i == game.Spectating) continue;
                 var runner = game.Runner(i);
@@ -714,15 +744,7 @@ namespace WhoPutThatThere
                 if (screen.x < 0 || screen.x >= Screen.width ||
                     box.yMax > h - (game.Spectating >= 0 ? 163 : 78)) continue;
                 box.x = Mathf.Clamp(box.x, 8, w - width - 8);
-                // 출발할 때 몰려 있는 로봇의 이름표를 위쪽 빈 줄로 민다.
-                for (int j = 0; j < visible; j++)
-                {
-                    if (!box.Overlaps(nameplates[j])) continue;
-                    box.y = nameplates[j].y - 30;
-                    j = -1;
-                }
-                if (box.y < 100) continue;
-                nameplates[visible++] = box;
+                if (!nameplates.Place(ref box)) continue;
                 if (i == target) Panel(box.x - 2, box.y - 2, width + 4, 32, Gold, 15);
                 Panel(box.x, box.y, width, 28, Ink, 13);
                 Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
@@ -754,7 +776,9 @@ namespace WhoPutThatThere
         internal static void Panel(float x, float y, float w, float h, Color color, float radius)
         {
             if (Event.current.type != EventType.Repaint) return;
-            GUI.DrawTexture(new Rect(x, y, w, h), Texture2D.whiteTexture, ScaleMode.StretchToFill,
+            var rect = new Rect(x, y, w, h);
+            drawingHud?.Reserve(rect);
+            GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill,
                 true, 0, color, 0, radius);
         }
 
@@ -764,18 +788,6 @@ namespace WhoPutThatThere
             label.fontSize = size;
             label.normal.textColor = color;
             label.alignment = left ? TextAnchor.MiddleLeft : right ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
-            // 최대 길이 닉네임과 점수가 옆 열을 침범하지 않도록 긴 문자열만 실측한다.
-            if (text.Length * size * 1.5f >= w)
-            {
-                measure.text = text;
-                float measured = label.CalcSize(measure).x;
-                if (measured > w)
-                {
-                    label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (w - 2) / measured));
-                    // 폰트 임포터의 글자별 반올림 때문에 비례식만으로는 마지막 글자가 넘칠 수 있다.
-                    while (label.fontSize > 12 && label.CalcSize(measure).x > w) label.fontSize--;
-                }
-            }
             UiLabel.Draw(new Rect(x, y, w, h), text, label);
         }
     }

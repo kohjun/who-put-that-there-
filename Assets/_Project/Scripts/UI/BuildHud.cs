@@ -12,8 +12,7 @@ namespace WhoPutThatThere
         private readonly Font font;
         private GUIStyle label;
         private bool english;
-        private readonly GUIContent measureCard = new GUIContent();
-        private int lastTime = -1, lastCount = -1, lastDone = -1;
+        private int lastTime = -1, lastCount = -1, lastDone = -1, lastRound = -1;
         private string timer, progress, denial, lastMessage;
         private float scale, w, h, denialUntil;
 
@@ -49,7 +48,7 @@ namespace WhoPutThatThere
             if (english != UiLanguage.English)
             {
                 english = UiLanguage.English;
-                lastTime = lastCount = credits = -1;
+                lastTime = lastCount = credits = pageNumber = lastTiles = -1;
                 System.Array.Clear(priceTags, 0, priceTags.Length);
             }
             scale = Scale;
@@ -100,37 +99,25 @@ namespace WhoPutThatThere
                 lastTime = seconds;
                 timer = BuildText.Timer(seconds);
             }
-            if (lastCount != room.Count || lastDone != room.BuiltCount)
+            if (lastCount != room.Count || lastDone != room.BuiltCount || lastRound != room.Round)
             {
                 lastCount = room.Count;
                 lastDone = room.BuiltCount;
-                progress = BuildText.Progress(lastDone, lastCount, room.Round);
+                lastRound = room.Round;
+                progress = BuildText.Progress(lastDone, lastCount, lastRound);
             }
+            if (editing && room.CreditBuild && build.Choosing) return DrawShopHeader(seconds);
             Box(24, 20, 302, 69, Ink, 19);
             Text(24, 23, 302, 34, progress, 20, Paper);
             Text(24, 55, 302, 27, room.IsHost ? BuildText.Host : BuildText.Guest, 16, Muted);
             Box(w - 321, 20, 108, 64, seconds <= 5 ? Red : Ink, 19);
             Text(w - 321, 20, 108, 64, timer, 24, seconds <= 5 ? Ink : Paper);
             if (!editing) return false;
-            if (room.CreditBuild)
-            {
-                if (build.Choosing)
-                {
-                    Box(w / 2 - 250, 20, 500, 69, Ink, 20);
-                    DrawWallet(w / 2);
-                }
-                else
-                {
-                    var list = new Rect(w - 321, 97, 297, 43);
-                    bool over = list.Contains(Event.current.mousePosition);
-                    Box(list.x, list.y, list.width, list.height, ControlFill(Ink, true, over, GUIUtility.hotControl != 0), 15);
-                    Text(list.x, list.y, list.width, list.height, UiLanguage.T("장치 목록 열기   Tab", "Show devices   Tab"), 18, Paper);
-                    if (GUI.Button(list, GUIContent.none, GUIStyle.none) && Application.isFocused) build.ClearPreview();
-                }
-            }
+            if (room.CreditBuild && Chip(w - 321, 97, 297, 43, BuildText.OpenShop, Ink) && Application.isFocused)
+                build.ClearPreview();
             var skip = new Rect(w - 201, 20, 177, 64);
             bool hover = skip.Contains(Event.current.mousePosition);
-            Box(skip.x, skip.y, skip.width, skip.height, ControlFill(room.CreditBuild ? Mint : Ink, true, hover, GUIUtility.hotControl != 0), 19);
+            Box(skip.x, skip.y, skip.width, skip.height, ControlFill(room.CreditBuild ? Gold : Ink, true, hover, GUIUtility.hotControl != 0), 19);
             Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, room.CreditBuild ? Ink : Paper);
             return GUI.Button(skip, GUIContent.none, GUIStyle.none);
         }
@@ -139,23 +126,25 @@ namespace WhoPutThatThere
         {
             Box(0, 0, w, h, Shade, 0);
             float top = h / 2 - 125;
-            Text(0, top - 90, w, 62, BuildText.Pick, 32, Paper);
-            Text(0, top + 321, w, 40, BuildText.Tip, 18, Paper);
+            float left = (w - RoomLayout.Width) * .5f;
+            Box(left, top - 88, RoomLayout.Width, 462, Ink, 22);
+            Text(left + 36, top - 80, RoomLayout.Width - 72, 72, BuildText.Pick, 32, Paper);
+            Text(left + 36, top + 302, RoomLayout.Width - 72, 66, BuildText.Tip, 18, Muted);
             int chosen = -1;
             var cards = build.Local.Cards;
             for (int i = 0; i < cards.Length; ++i)
             {
                 DeviceKind kind = cards[i];
-                var rect = new Rect(w / 2 - 510 + i * 350, top, 320, 298);
+                var rect = new Rect(left + 36 + i * 332, top, 320, 298);
                 bool hover = rect.Contains(Event.current.mousePosition);
                 float x = rect.x, y = rect.y;
                 bool gap = DeviceShelf.NeedsGap(kind);
-                Box(x, y, 320, 298, ControlFill(Ink, true, hover, GUIUtility.hotControl != 0), 18);
-                Text(x + 19, y + 19, 36, 36, BuildText.Keys[i], 18, Muted);
-                DeviceIcons.Draw(new Rect(x + 103, y + 6, 114, 114), kind);
-                Text(x, y + 117, 320, 39, BuildText.Names[(int)kind], 24, Paper);
-                Text(x, y + 164, 320, 56, BuildText.Descriptions[(int)kind], 18, Paper);
-                Text(x + 78, y + 239, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 16, Muted);
+                Box(x, y, 320, 298, ControlFill(Well, true, hover, GUIUtility.hotControl != 0), 18);
+                Text(x + 12, y + 12, 36, 36, BuildText.Keys[i], 18, Muted);
+                DeviceIcons.Draw(new Rect(x + 96, y + 12, 128, 128), kind);
+                Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Paper);
+                Text(x + 12, y + 182, 296, 50, BuildText.Descriptions[(int)kind], 16, Paper);
+                Text(x + 78, y + 242, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 16, Muted);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) chosen = i;
             }
             return chosen;
@@ -183,8 +172,9 @@ namespace WhoPutThatThere
             bool rejected = Time.unscaledTime < denialUntil;
             Text(w / 2 - 223, 55, 508, 27, rejected ? denial : status, 16,
                 rejected || build.HasTarget && !build.Valid ? Red : Muted);
-            Box(w / 2 - 543, h - 69, 1086, 49, Ink, 22);
-            Text(w / 2 - 543, h - 69, 1086, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Paper);
+            float left = (w - RoomLayout.Width) * .5f;
+            Box(left, h - 69, RoomLayout.Width, 49, Ink, 22);
+            Text(left + 12, h - 69, RoomLayout.Width - 24, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Paper);
         }
 
         private void Outline(Vector3 center, Vector3 right, Vector3 forward, Color color)
@@ -224,17 +214,13 @@ namespace WhoPutThatThere
                 ScaleMode.StretchToFill, true, 0, tint, 0, radius);
         }
 
-        private void Text(float x, float y, float width, float height, string value, int size, Color tint)
+        private void Text(float x, float y, float width, float height, string value, int size, Color tint,
+            TextAnchor alignment = TextAnchor.MiddleCenter)
         {
-            if (Event.current.type != EventType.Repaint) return;
+            if (Event.current.type != EventType.Repaint || string.IsNullOrEmpty(value)) return;
+            label.alignment = alignment;
             label.normal.textColor = tint;
             label.fontSize = size;
-            if (value != null && value.Length * size > width)
-            {
-                measureCard.text = value;
-                float measured = label.CalcSize(measureCard).x;
-                if (measured > width) label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (width - 2) / measured));
-            }
             UiLabel.Draw(new Rect(x, y, width, height), value, label);
         }
     }

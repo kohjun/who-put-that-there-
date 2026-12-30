@@ -1,5 +1,13 @@
 # Who Put That There? 구조
 
+## 0.34 화면 표시와 검증
+
+`RoomLayout`, `BuildHud.ShopLayout`, `MatchHud.BoardLayout`이 각각 메뉴·상점·순위의 표시와 클릭에 쓸 좌표를 만든다. `OutfitPreview`는 한 명, `Showroom`은 대기실이나 시상대의 주자를 렌더한다. 미리보기의 회전판은 `Showroom.Plinth`가 만들어 해제한다. 플레이어의 이동·장치 충돌에는 관여하지 않는다.
+
+`UiLabel`은 기존 IMGUI 스타일에서 폭과 줄 높이를 확인한다. `MultiplayerHud`는 주행 중 그리는 패널을 해당 프레임의 `RaceNameplates`에 등록한다. 상호작용 대상부터 이름표 자리를 확보한다. 빈 공간이 멀면 그 프레임의 이름표를 생략한다. 점수판을 열면 이름표를 그리지 않는다. 게임 상태나 방 통신을 바꾸지 않는다.
+
+`Tools/Capture/UiReel.cs`는 직접 선택한 촬영 검사에서만 PlayMode 테스트에 넣는다. 에디터용 측정 콜백은 `Repaint`가 끝나면 해제한다. 배포용 코드에는 에디터 API와 저장 경로를 넣지 않는다.
+
 ## 의존 방향
 
 - `Assets/_Project/Scripts/WhoPutThatThere.asmdef`는 런타임 코드다. UnityEditor는 참조하지 않는다. 온라인 어댑터에서만 Unity Transport, Collections, Core, Authentication과 Multiplayer Services API를 사용한다.

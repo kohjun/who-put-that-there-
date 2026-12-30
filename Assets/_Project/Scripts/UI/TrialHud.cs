@@ -23,7 +23,8 @@ namespace WhoPutThatThere
         private string time;
         private string falls;
         private string best;
-        private double? lastBest;
+        private double? lastBest, previousBest;
+        private bool improved;
 
         public void Configure(SoloTrial session, Font korean)
         {
@@ -49,10 +50,14 @@ namespace WhoPutThatThere
             {
                 float progress = trial.Progress;
                 bool finished = clock.State == TrialClock.Stage.Finished;
-                DrawHeader(w, TrialText.ProgressPercent(progress, finished));
+                if (finished)
+                {
+                    DrawResult(h);
+                    return;
+                }
+                DrawHeader(w, TrialText.ProgressPercent(progress, false));
                 float mid = w / 2;
-                if (finished) DrawResult(mid, Mathf.Max(243, h * .43f));
-                else if (!trial.Captured) Banner(mid, 116, 490, UiLanguage.T(TrialText.Resume, "Click to resume    Esc for menu"), true);
+                if (!trial.Captured) Banner(mid, 116, 490, UiLanguage.T(TrialText.Resume, "Click to resume    Esc for menu"), true);
                 else if (trial.Runner.IsHanging) Banner(mid, h - 136, 465, UiLanguage.T(TrialText.Hanging, "Hanging    Space   Climb    Ctrl   Drop"));
                 else if (clock.State == TrialClock.Stage.Ready) Banner(mid, h - 136, 400, UiLanguage.T(TrialText.Ready, "Leave the plaza to start the clock!"));
                 else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    Still timing"));
@@ -71,7 +76,11 @@ namespace WhoPutThatThere
                 lastBest = null;
                 bestTime = UiLanguage.T(TrialText.NoRecord, "No time");
             }
-            if (clock.State != TrialClock.Stage.Finished) finishAt = -1;
+            if (clock.State != TrialClock.Stage.Finished)
+            {
+                finishAt = -1;
+                previousBest = clock.Best;
+            }
             int tenths = (int)(clock.Seconds * 10);
             if (tenths != lastTime)
             {
@@ -84,13 +93,21 @@ namespace WhoPutThatThere
                 lastFalls = clock.Falls;
                 falls = UiLanguage.T(TrialText.Falls, "Falls  ") + clock.Falls;
             }
-            if (lastBest != clock.Best)
+            // 보이는 기록은 0.1초 단위다. 같은 기록에 신기록 안내가 뜨지 않게 한다.
+            bool record = clock.State == TrialClock.Stage.Finished && IsImprovement(previousBest, clock.Seconds);
+            if (lastBest != clock.Best || improved != record)
             {
+                improved = record;
                 lastBest = clock.Best;
                 bestTime = TrialText.FormatTime(clock.Best.GetValueOrDefault());
-                best = UiLanguage.T(TrialText.Best, "Best   ") + bestTime;
+                best = improved ? UiLanguage.T("이전 최고   ", "Previous best   ") +
+                    TrialText.FormatTime(previousBest.GetValueOrDefault()) :
+                    UiLanguage.T(TrialText.Best, "Best   ") + bestTime;
             }
         }
+
+        internal static bool IsImprovement(double? before, double now) =>
+            before.HasValue && (int)(now * 10) < (int)(before.Value * 10);
 
         private void DrawHeader(float w, int progress)
         {
@@ -101,7 +118,7 @@ namespace WhoPutThatThere
             }
             Panel(24, 24, 248, 76, Ink, 21);
             Text(24, 29, 248, 35, UiLanguage.T(TrialText.Title, "Who Put That There?"), english ? 20 : 24, Paper);
-            Text(24, 62, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Mint);
+            Text(24, 64, 248, 28, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 16, Mint);
 
             float x = w / 2 - 190;
             Panel(x, 24, 380, 76, Ink, 21);
@@ -117,41 +134,33 @@ namespace WhoPutThatThere
 
             Panel(w - 330, 24, 306, 76, Ink, 21);
             Text(w - 322, 26, 130, 41, time, time.Length <= 7 ? 32 : 24, Paper, true);
-            Text(w - 322, 63, 130, 26, falls, 16, Muted, true);
+            Text(w - 322, 67, 130, 26, falls, 16, Muted, true);
             Panel(w - 176, 40, 2, 44, Well, 1);
             Text(w - 162, 32, 118, 26, UiLanguage.T(TrialText.PersonalBest, "Session best"), 16, Muted, true);
-            Text(w - 162, 55, 118, 34, bestTime, 20, Mint, true);
+            Text(w - 162, 58, 118, 34, bestTime, 20, Mint, true);
         }
 
         private void DrawKeys(float center, float y)
         {
-            float x = center - 503;
-            Panel(x - 15, y, 1036, 50, Ink, 18);
-            if (english)
-            {
-                Text(x - 15, y, 1036, 50, "WASD   Move      Mouse   Look      Space   Jump      Shift   Run      Ctrl   Dive      T   Restart      Esc   Menu      F2   Rooms", 16, Paper);
-                return;
-            }
-            foreach (var (key, action, width) in TrialText.Shortcuts)
-            {
-                float cap = width - action.Length * 16 - 30;
-                Panel(x, y + 10, cap, 30, Well, 8);
-                Text(x, y + 10, cap, 30, key, 16, Mint);
-                Text(x + cap, y, width - cap - 9, 50, action, 16, Paper);
-                x += width;
-            }
+            Panel(center - 500, y, 1000, 50, Ink, 18);
+            Text(center - 484, y, 968, 50, UiLanguage.T(TrialText.Controls,
+                "WASD   Move      Mouse   Look      Space   Jump      Shift   Run      Ctrl   Dive      T   Restart      Esc   Menu      F2   Rooms"), 16, Paper);
         }
 
-        private void DrawResult(float x, float y)
+        private void DrawResult(float h)
         {
+            // 중앙의 로봇이 승리 동작을 하는 동안 왼쪽에서 기록만 보여 준다.
             if (finishAt < 0) finishAt = Time.unscaledTime;
-            float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .36f);
-            y += 42 * (1 - t) * (1 - t);
-            Panel(x - 208, y - 126, 416, 252, Ink, 22);
-            Text(x - 192, y - 109, 384, 40, UiLanguage.T(TrialText.Finish, "Finish!"), 24, Mint);
-            Text(x - 192, y - 69, 384, 58, time, 32, Paper);
-            Text(x - 192, y - 10, 384, 36, best, 20, Muted);
-            Banner(x, y + 52, 220, UiLanguage.T(TrialText.Retry, "T   Try again"), true);
+            float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .3f);
+            float y = h * .44f - 144 + 18 * (1 - t) * (1 - t);
+            Panel(24, y, 400, 288, Ink, 22);
+            Text(44, y + 18, 360, 36, improved ? UiLanguage.T("이번 연습 신기록!", "New session best!") :
+                UiLanguage.T(TrialText.Finish, "Finish!"), 24, Mint);
+            Text(44, y + 56, 360, 68, time, 48, Paper);
+            Text(44, y + 126, 232, 34, best, 18, Muted);
+            Text(276, y + 126, 128, 34, falls, 18, Muted);
+            Banner(224, y + 178, 220, UiLanguage.T(TrialText.Retry, "T   Try again"), true);
+            Text(44, y + 234, 360, 32, UiLanguage.T("Esc   메뉴      F2   멀티플레이", "Esc   Menu      F2   Rooms"), 16, Muted);
         }
 
         private void Banner(float x, float y, float width, string message, bool action = false)

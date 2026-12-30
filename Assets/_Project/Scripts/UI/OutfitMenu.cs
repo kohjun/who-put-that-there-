@@ -57,7 +57,7 @@ namespace WhoPutThatThere
                 if (elapsed >= RoomSession.GestureDuration) gesture = RobotGesture.Idle;
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
-                GUI.DrawTexture(new Rect(54, 96, 348, 372), preview.Texture, ScaleMode.ScaleToFit);
+                preview.Draw(new Rect(54, 96, 348, 372), 14);
                 if (Button(54, 488, 108, T("왼쪽", "Left"), Ink)) preview.Turn(-45);
                 if (Button(174, 488, 108, T("정면", "Front"), Ink)) preview.Front();
                 if (Button(294, 488, 108, T("오른쪽", "Right"), Ink)) preview.Turn(45);

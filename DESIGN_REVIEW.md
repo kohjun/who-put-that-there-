@@ -1,5 +1,32 @@
 # Who Put That There? 화면 검토
 
+## 0.34.0 게임 UI
+
+화면의 중심은 태엽 로봇이다. 게임을 시작하기 전에는 큰 로봇 한 대를, 대기실에서는 같이 달릴 로봇들을, 정산 때는 가장 높은 점수를 받은 세 명을 보여 준다. 레이스와 맵 편집에서는 시야를 비워 실제 코스와 주자가 중심에 남도록 했다.
+
+| 화면 | 기준 |
+| --- | --- |
+| 메인 메뉴 | 실제 로봇과 첫 인사를 왼쪽에 배치한다. 오른쪽의 첫 동작은 멀티플레이다. 모드 설명까지 한 행으로 누른다. 설정·종료 확인이 열리면 기존 화면은 그리지 않는다. |
+| 대기실 | 8명까지는 이름을 넓게, 9명부터는 두 열로 배치한다. 다섯 명부터는 이름 행으로 무대에 보여 줄 조를 선택한다. |
+| 장치 상점 | 3열 3행에 장치 그림, 이름, 설치 비용, 설치할 곳과 단축키를 고정한다. 커서를 올리면 지갑에 설치 후 잔액 또는 부족분을 보여 준다. 비용은 호스트가 승인할 때만 차감된다. |
+| 맵 에디터 | 지형과 장치 도구의 번호, 그림, 이름, 단축키를 별도 칸에 둔다. 맵 이름과 저장 여부는 따로 표시한다. 금색은 시험 주행에 쓴다. |
+| 레이스 | 순위·점수와 복귀 지점은 왼쪽, 시계는 가운데 위, 라운드는 오른쪽이다. 이름표는 표시 중인 창과 다른 주자를 피한다. 구조·방해 대상을 먼저 배치한다. |
+| 결과 | 16명까지 시상대와 점수표를 함께 표시한다. 순위 행을 누르면 아래 한 줄에서 완주·타격 등 점수 근거를 확인한다. 분석 화면이 정산표를 교체한다. |
+
+### 공개 게임의 구현에서 참고한 방식
+
+- [Mindustry 배치 도구](https://github.com/Anuken/Mindustry/blob/40da0047a1b78bd11d384ca5ea82e5722b84e0b5/core/src/mindustry/ui/fragments/PlacementFragment.java#L360-L421)에서 가리킨 건물에 필요한 수량과 보유량을 비교하는 방식을 살폈다. 장치 비용과 별개로 구매 후 달라지는 개인 잔액을 보여 준다.
+- [shapez 도구 모음](https://github.com/tobspr-games/shapez.io/blob/8a79de5255fb6756f3a1d26579b1e9bc36e0c811/src/css/ingame_hud/buildings_toolbar.scss#L85-L165)과 [대화창](https://github.com/tobspr-games/shapez.io/blob/8a79de5255fb6756f3a1d26579b1e9bc36e0c811/src/css/ingame_hud/dialogs.scss#L199-L275)의 선택·단축키·행동 영역을 검토했다. 도구를 바꿀 때 사용 가능한 조작과 현재 선택 상태가 가까이 붙어 있게 했다.
+- [SuperTuxKart 순위 표시](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/states_screens/race_gui.cpp#L1011-L1050)와 [결과 행 간격](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/states_screens/race_result_gui.cpp#L1022-L1065)을 확인했다. 주행 중 필요한 정보와 전체 순위표를 분리했다. 16명일 때는 상세 정보를 선택한 주자에게 집중한다.
+
+[공개 디자인 자료 10종](#참고한-공개-자료)의 기준을 다시 적용했다. Impeccable과 UI UX Pro Max로 대비·포커스·표시 영역을 검토하고 Emil Kowalski와 AffectUI의 고정 영역 원칙으로 가격과 연결 대기 중 자리를 확보했다. no-slop-ui, design-anti-slop, Hallmark로 설명·장식·작은 클릭 영역을 줄였다. Taste, frontend-design, no-slop-design의 시각적 우선순위는 게임 속 태엽, 실제 모델과 무대, 행동 색에 적용했다. 웹 컴포넌트나 타사 게임의 코드, 글꼴, 로고와 이미지는 가져오지 않았다.
+
+### 글자와 배치 검사
+
+- `UiLabel`은 화면에 사용하는 프리텐다드의 `GUIStyle.CalcSize`로 가로·세로를 함께 확인한다. 문구가 들어가면 원래 크기를 유지한다. 긴 문구는 픽셀 반올림을 고려해 다시 재며 다음 행에 영향을 주지 않도록 원래 스타일로 복원한다.
+- `UiLabelTests`, `BuildLayoutTests`, `RoomLayoutTests`, `MatchBoardTests`, `OutfitPlayTests`에서 최대 폭 이름, 두 줄 설명, 카메라 프레임, 1~16인 결과표와 버튼 충돌을 검사한다. 대표 해상도는 1280×720, 1920×1080, 1024×768, 2560×1080이다. 배치 계산과 실제 렌더링 검사는 구분한다.
+- [게임 UI 촬영](Tools/Capture/README.md#게임-ui-촬영)은 카메라에 자막을 얹는 기존 영상과 별도로 실행한다. 표시 영역과 문자 크기를 수치로 대조하고 3D 오브젝트, 배경 대비와 촬영 순간의 이름표 위치를 원본에서 확인한다.
+
 ## 0.33.0 화면에서 먼저 보여 줄 것
 
 [태엽 로봇과 공장](ART_DIRECTION.md)의 동작과 표식을 가리지 않는다. 메뉴에서는 다음에 할 일, 대기실에서는 누가 준비했는지, 레이스에서는 누구에게 어떤 행동을 할 수 있는지가 먼저 읽혀야 한다.

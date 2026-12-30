@@ -59,8 +59,8 @@ namespace WhoPutThatThere
         internal static string RetryAtStart => UiLanguage.T("떨어지면 출발점에서 다시 시작해요. 시간 안에 완주하세요!", "Fall and retry from the start.");
         internal static string RetryAtCheckpoint => UiLanguage.T("체크포인트를 밟아 두면 떨어져도 거기서 다시 시작해요.", "Touch a checkpoint to save your respawn spot.");
         internal static string DropOut => UiLanguage.T("추락 시 탈락", "Eliminated on fall");
-        internal static string StartPoint => UiLanguage.T("출발점 복귀", "Retry at start");
-        internal static string SavedPoint => UiLanguage.T("체크포인트 복귀", "Retry at checkpoint");
+        internal static string StartPoint => UiLanguage.T("출발점 복귀", "Start line");
+        internal static string SavedPoint => UiLanguage.T("체크포인트 복귀", "Checkpoint");
         internal static string RespawnCount(int count, int? height) =>
             UiLanguage.English
                 ? (height.HasValue ? $"{height} m    Retries {count}" : $"Retries  {count}")
@@ -111,6 +111,7 @@ namespace WhoPutThatThere
         internal static string Modifiers(MatchOptions options, CourseLayout course) =>
             $"{Pursuit(options, course)}    {Recovery(options)}    {Combo(options)}";
         internal static string Ready => UiLanguage.T("출발 준비", "Get ready");
+        internal static string Finished => UiLanguage.T("완주", "Finished");
         internal static string Racing => UiLanguage.T("달리는 중", "Running");
         internal static string Eliminated => UiLanguage.T("탈락", "Out");
         internal static string TimedOut => UiLanguage.T("시간 초과", "Time up");
@@ -139,7 +140,7 @@ namespace WhoPutThatThere
         internal static string Points => UiLanguage.T("이번 점수", "Round");
         internal static string LastStatus => UiLanguage.T("마지막 레이스", "Last race");
         internal static string LastDevice => UiLanguage.T("마지막 라운드 탈락 원인", "Last elimination");
-        internal static string LastPoints => UiLanguage.T("마지막 점수", "Last points");
+        internal static string LastPoints => UiLanguage.T("마지막 점수", "Last pts");
         internal static string MyBreakdown => UiLanguage.T("내 점수 내역", "My points");
         internal static string LastBreakdown => UiLanguage.T("내 마지막 라운드", "Last round");
         internal static string NotSettled => UiLanguage.T("라운드 점수는 레이스가 끝나면 반영됩니다.", "Round points are applied after the race.");
@@ -174,8 +175,11 @@ namespace WhoPutThatThere
             UiLanguage.English ? $"Round {round} of {count}" : $"{round}라운드    총 {count}라운드";
         internal static string Result(int round) =>
             UiLanguage.English ? $"Round {round} results" : $"{round}라운드 결과";
-        internal static string Winner(string name) =>
-            UiLanguage.English ? $"Winner   {name}" : $"우승   {name}";
+        internal static string Leader(bool final) => final ? UiLanguage.T("우승", "Winner") : UiLanguage.T("누적 선두", "Leader");
+        internal static string Inspect => UiLanguage.T("주자를 선택하면 점수 내역이 보입니다.", "Select a runner to see their points.");
+        internal static string RunnerScore(ScoreBreakdown score) =>
+            UiLanguage.English ? $"Finish {score.Base:+0;-0;0}     Hits {score.Hit:+0;-0;0}" :
+                $"완주 {score.Base:+0;-0;0}     타격 {score.Hit:+0;-0;0}";
         internal static string Next(int seconds) =>
             UiLanguage.English ? $"Next build phase in {seconds}s" : $"{seconds}초 후 다음 라운드의 장치를 고릅니다.";
         internal static string FinalIn(int seconds) =>

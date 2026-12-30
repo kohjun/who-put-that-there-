@@ -24,14 +24,18 @@ namespace WhoPutThatThere.Tests
         private SoloTrial trial;
         private LocalMultiplayer host;
         private bool oldLanguage;
-        private int fontErrors;
+        private int fontErrors, missingPanels;
         private RenderTexture target;
+        private Camera lens;
+        private int viewportWidth, viewportHeight;
         private Texture2D image;
         private MethodInfo render;
         private string shot;
 
         private void Measure(Rect area, string text, GUIStyle style)
         {
+            viewportWidth = Screen.width;
+            viewportHeight = Screen.height;
             if (!style.font || !style.font.name.Contains("Pretendard")) fontErrors++;
             var content = new GUIContent(text);
             var size = style.CalcSize(content);
@@ -58,18 +62,34 @@ namespace WhoPutThatThere.Tests
         private void Draw()
         {
             var old = RenderTexture.active;
+            var previous = lens.targetTexture;
             try
             {
+                // 배치 모드의 기본 디스플레이는 640×480이다. 카메라도 Game View와 동일한
+                // 전체 크기 버퍼에 그려 이전 화면의 일부가 다음 사진에 남지 않게 한다.
+                lens.targetTexture = target;
+                RenderTexture.active = target;
+                GL.Clear(true, true, Color.black);
+                RenderTexture.active = old;
+                lens.Render();
+                foreach (var camera in Camera.allCameras)
+                {
+                    if (camera == lens || !camera.targetTexture) continue;
+                    if (camera.targetTexture.name is "RobotLineup" or "OutfitPreview") camera.Render();
+                }
                 render.Invoke(null, new object[] { target, 0, new Vector2(-50, -50), false, true });
             }
-            finally { RenderTexture.active = old; }
+            finally
+            {
+                lens.targetTexture = previous;
+                RenderTexture.active = old;
+            }
         }
 
-        private void Save(string name)
+        private void Save(string name, bool publish = true)
         {
             shot = name;
             // 카메라가 다음 렌더에서 사용할 실제 프리뷰 모델과 글꼴 아틀라스를 준비한다.
-            Draw();
             Draw();
             lines.Clear();
             UiLabel.Measure = Measure;
@@ -77,16 +97,28 @@ namespace WhoPutThatThere.Tests
             try
             {
                 Draw();
-                RenderTexture.active = target;
-                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
-                File.WriteAllBytes($"{Folder}/{name}.png", image.EncodeToPNG());
-                File.AppendAllText(Folder + "/audit.txt", $"{name} {Screen.width}x{Screen.height} labels {lines.Count} fontErrors {fontErrors}\n");
+                if (lines.Count < 3) missingPanels++;
+                if (publish)
+                {
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                    File.WriteAllBytes($"{Folder}/{name}.png", image.EncodeToPNG());
+                }
+                File.AppendAllText(Folder + "/audit.txt", $"{name} {viewportWidth}x{viewportHeight} labels {lines.Count} fontErrors {fontErrors}\n");
             }
             finally
             {
                 UiLabel.Measure = null;
                 RenderTexture.active = old;
             }
+        }
+
+        private void Both(string name)
+        {
+            Save(name);
+            UiLanguage.English = true;
+            try { Save(name + "En", false); }
+            finally { UiLanguage.English = false; }
         }
 
         private IEnumerator Until(Func<bool> ready)
@@ -126,11 +158,21 @@ namespace WhoPutThatThere.Tests
             yield return null;
             foreach (var root in scene.GetRootGameObjects()) if (root.TryGetComponent(out trial)) break;
             Assert.IsTrue(trial && trial.didStart);
+            foreach (var camera in Camera.allCameras)
+                if (camera.gameObject.scene == scene && camera.CompareTag("MainCamera")) lens = camera;
+            Assert.IsTrue(lens);
             UiLanguage.English = false;
             var menu = trial.GetComponent<PauseMenu>();
             if (!menu.IsOpen) menu.ShowTitle();
             yield return null;
-            Save("01_Menu");
+            // 첫 번째 글자 아틀라스와 GPU 작업이 다음 프레임에 반영될 때까지 기다린다.
+            Draw();
+            yield return null;
+            Draw();
+            yield return null;
+            Both("01_Menu");
+            menu.OpenSettings();
+            Both("07_Settings");
             menu.Close();
             trial.OpenMultiplayer();
             host = trial.GetComponent<LocalMultiplayer>();
@@ -140,46 +182,86 @@ namespace WhoPutThatThere.Tests
             Assert.IsTrue(lab.Replace(OfficialCourses.Create(CourseTheme.Candy), false));
             yield return null;
             yield return null;
-            Save("04_Editor");
+            var build = host.GetComponent<BuildController>();
+            build.CenterView(new Vector3(-6, 8, 60), 31, -26);
+            Both("04_Editor");
             host.Leave();
             yield return null;
-            host.Host("태엽", 0, 0);
+            yield return PlayRound(false);
+            foreach (var guest in guests) guest.Dispose();
+            guests.Clear();
+            host.Leave();
+            yield return null;
+            yield return PlayRound(true);
+            Assert.AreEqual(target.width, viewportWidth);
+            Assert.AreEqual(target.height, viewportHeight);
+            Assert.That(fontErrors, Is.Zero);
+            Assert.That(missingPanels, Is.Zero, "Game View IMGUI");
+        }
+
+        private IEnumerator PlayRound(bool full)
+        {
+            // 실제 방에 로컬 TCP 참가자를 연결한다. 개인 계정이나 초대 코드는 읽지 않는다.
+            host.Host(full ? "WWWWVVVVVVVV" : "태엽", 0, 0);
             var room = host.Room;
             var options = MatchOptions.Default;
             options.Rounds = 1;
             Assert.IsTrue(room.SetOptions(options));
-            foreach (string name in new [] { "단추", "소다", "호두" })
+            string[] names = { "단추", "소다", "호두", "다람쥐", "나사", "붕어빵", "아이스크림", "구름위태엽공장의자동인형",
+                "WWWWWWWWWWWW", "카스텔라", "푸딩", "도넛", "시계공", "솜사탕", "머랭" };
+            int count = full ? RoomSession.Capacity : 4;
+            for (int i = 1; i < count; i++)
             {
                 var guest = new RoomSession();
                 guests.Add(guest);
-                guest.SelectOutfit((byte)(guests.Count * 13));
-                guest.Join(name, guests.Count, room.Port);
+                guest.SelectOutfit((byte)(i * 13));
+                guest.Join(names[i - 1], i, room.Port);
                 yield return Until(() => guest.State == RoomState.Lobby);
                 guest.ToggleReady();
             }
-            yield return Until(() => room.CanStart && room.Count == 4);
-            Save("02_Lobby");
+            yield return Until(() => room.CanStart && room.Count == count);
+            yield return Until(() => true);
+            Draw();
+            yield return Until(() => true);
+            if (full) Both("08_LobbyFull");
+            else Both("02_Lobby");
             host.StartMatch();
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Building));
-            Save("03_Shop");
+            if (!full)
+            {
+                var build = host.GetComponent<BuildController>();
+                Both("03_Shop");
+                // 마지막 구매 칸과 다음 페이지도 카드 번호와 금액을 실제로 그려 검사한다.
+                for (int i = 1; i < build.Shelf.PageCount; i++)
+                {
+                    build.TurnPage(1);
+                    Save($"1{i}_Shop", false);
+                    UiLanguage.English = true;
+                    Save($"1{i}_ShopEn", false);
+                    UiLanguage.English = false;
+                }
+            }
             foreach (var guest in guests) guest.SkipBuild();
             room.SkipBuild();
-            yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Countdown));
+            yield return Until(() => guests.TrueForAll(g => g.State is RoomState.Countdown or RoomState.Racing));
             Advance(RoomSession.CountdownDuration);
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Racing));
-            for (int i = 0; i < 18; ++i) yield return Until(() => true);
-            Save("05_Race");
-            for (int i = 0; i < room.Count; ++i)
+            for (int i = 0; i < 12; ++i) yield return Until(() => true);
+            if (!full) Both("05_Race");
+            else Save("10_RaceFull", false);
+            // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
+            for (int i = 0; i < count; ++i)
             {
                 host.Runner(i).GetComponentInParent<PlayerMotor>().Respawn(trial.Course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
                 yield return Until(() => room.Players[i].Done);
             }
-            yield return Until(() => room.State == RoomState.RoundResult);
-            Advance(RoomSession.ResultsDuration);
+            yield return Until(() => room.State is RoomState.RoundResult or RoomState.FinalResult);
+            if (room.State == RoomState.RoundResult) Advance(RoomSession.ResultsDuration);
             yield return Until(() => room.State == RoomState.FinalResult);
-            Save("06_Result");
-            Assert.That(fontErrors, Is.Zero);
-            Assert.That(lines.Count, Is.GreaterThan(0));
+            Draw();
+            yield return Until(() => true);
+            if (full) Both("09_ResultFull");
+            else Both("06_Result");
         }
 
         [UnityTearDown]

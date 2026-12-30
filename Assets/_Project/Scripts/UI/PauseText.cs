@@ -19,6 +19,9 @@ namespace WhoPutThatThere
         internal static string Solo => UiLanguage.T("혼자 연습", "Solo practice");
         internal static string Retry => UiLanguage.T("다시 시작", "Restart trial");
         internal static string Multi => UiLanguage.T("멀티플레이", "Multiplayer");
+        internal static string View => UiLanguage.T("카메라", "Camera");
+        internal static string Audio => UiLanguage.T("음량", "Audio");
+        internal static string Display => UiLanguage.T("화면", "Display");
         internal static string Reaction => UiLanguage.T("카메라 반동", "Camera kick");
         internal static string Economy => UiLanguage.T("성능 우선", "Performance mode");
         internal static string Settings => UiLanguage.T("설정", "Settings");

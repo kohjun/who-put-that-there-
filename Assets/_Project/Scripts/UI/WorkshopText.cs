@@ -30,6 +30,17 @@ namespace WhoPutThatThere
         private static readonly string[] TintsKo = { "기본", "민트", "하늘", "노랑", "주황", "빨강", "보라", "흰색" };
         internal static string Lab => UiLanguage.T("장치 실험실", "Device lab");
         internal static string Editor => UiLanguage.T("맵 만들기", "Map studio");
+        internal static string MapSummary(CourseLayout map, bool dirty)
+        {
+            string tiles = map.IsCustom ? map.Tiles.Count.ToString() : UiLanguage.T("기본", "stock");
+            return UiLanguage.English ?
+                $"Tiles {tiles}    Devices {map.Devices.Count}" + (dirty ? "    Unsaved edits" : "") :
+                $"조각 {tiles}    장치 {map.Devices.Count}" + (dirty ? "    저장 안 됨" : "");
+        }
+
+        internal static string GroupCount(int tiles, int devices) =>
+            UiLanguage.English ? $"Tiles {tiles}    Devices {devices}" : $"조각 {tiles}    장치 {devices}";
+
         internal static string Neutral => UiLanguage.T("맵 장치", "Map device");
         internal static string Testing => UiLanguage.T("테스트 주행", "Test run");
         internal static string TestKeys => UiLanguage.T("F5 또는 Esc   편집으로 돌아가기       T   다시 출발       Space   점프", "F5   Edit      T   Reset      Esc   Back");

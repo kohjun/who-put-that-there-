@@ -44,6 +44,43 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void TitleAndRoomCamerasLeaveRoomForHatFeetAndStand()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/_Project/Prefabs/Characters/WhoPutThatThereRunner.prefab");
+            Assert.That(prefab, Is.Not.Null, "Setup Project를 실행하세요.");
+            var runner = Object.Instantiate(prefab).GetComponent<PlayerMotor>();
+            try
+            {
+                foreach (var frame in new[] { RoomLayout.TitleStage, RoomLayout.Robot })
+                {
+                    bool cover = frame == RoomLayout.TitleStage;
+                    using var preview = new OutfitPreview(runner, 0, 2, frame, cover);
+                    if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null)
+                    {
+                        Assert.IsNull(preview.Texture, "그래픽 장치가 없을 때는 대체 로고가 사용됩니다.");
+                        continue;
+                    }
+                    var stage = StageFor(preview);
+                    var camera = stage.GetComponentInChildren<Camera>();
+                    Assert.That(camera.targetTexture.width / (float)camera.targetTexture.height,
+                        Is.EqualTo(frame.width / frame.height).Within(.001f));
+                    Assert.IsNull(stage.GetComponentInChildren<Collider>(true));
+                    Assert.IsNotNull(stage.transform.Find("WindupStand"));
+                    Vector3 top = camera.WorldToViewportPoint(stage.transform.position + Vector3.up * 2f);
+                    Vector3 bottom = camera.WorldToViewportPoint(stage.transform.position + new Vector3(0, -.15f, .66f));
+                    Assert.That(top.y, Is.LessThan(cover ? .80f : .95f));
+                    Assert.That(bottom.y, Is.GreaterThan(0f));
+                }
+            }
+            finally
+            {
+                runner.gameObject.SetActive(false);
+                Object.Destroy(runner.gameObject);
+            }
+        }
+
+        [Test]
         public void PreviewUsesOnlyVisualsAndLeavesTheLiveRunnerUntouched()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(

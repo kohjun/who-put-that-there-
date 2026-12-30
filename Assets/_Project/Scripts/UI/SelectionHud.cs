@@ -16,33 +16,36 @@ namespace WhoPutThatThere
             {
                 lastTiles = group.TileCount;
                 lastDevices = group.DeviceCount;
-                groupCount = $"조각 {lastTiles}     장치 {lastDevices}";
+                groupCount = Copy.GroupCount(lastTiles, lastDevices);
             }
             bool active = !lab.SelectionHeld && group.Count > 0;
             bool moving = lab.Transforming;
-            Box(26, 129, 196, 68, Well, 13);
-            string title = lab.Drag.Dragging ? "영역 선택 중" : !moving ? "선택한 항목" :
-                lab.Copies > 1 ? "반복 복사" : lab.Copying ? "복사 위치 선택" : "이동 위치 선택";
-            Text(26, 132, 196, 30, title, 17, Gold);
-            Text(26, 161, 196, 30, groupCount, 16, Paper);
-            bool move = Chip(26, 203, 94, 39, "이동  M", moving && !lab.Copying ? Mint : Well, active);
-            bool copy = Chip(128, 203, 94, 39, "복사  C", lab.Copying && lab.Copies == 1 ? Mint : Well, active && lab.CopyLimit >= 1);
-            bool rotate = Chip(26, 248, 94, 39, "회전  R", Well, active);
-            bool repeat = Chip(128, 248, 94, 39, "반복  N", lab.Copies > 1 ? Mint : Well, active && lab.CopyLimit >= 2);
-            bool lower = Chip(26, 293, 94, 39, "높이 -1", Well, active && group.TileCount > 0);
-            bool raise = Chip(128, 293, 94, 39, "높이 +1", Well, active && group.TileCount > 0);
-            bool delete = Chip(26, 338, 94, 39, "삭제  Del", Red, active && !moving);
-            bool cancel = Chip(128, 338, 94, 39, moving ? "변경 취소" : "선택 해제", Well, active);
+            string title = lab.Drag.Dragging ? UiLanguage.T("영역 선택 중", "Selecting area") :
+                !moving ? UiLanguage.T("선택한 항목", "Selection") :
+                lab.Copies > 1 ? UiLanguage.T("반복 복사", "Repeat copies") :
+                lab.Copying ? UiLanguage.T("복사 위치 선택", "Place copy") : UiLanguage.T("이동 위치 선택", "Move selection");
+            Text(26, 132, 196, 30, title, 18, Paper);
+            Text(26, 162, 196, 30, groupCount, 16, Muted);
+            bool move = Chip(26, 203, 94, 39, UiLanguage.T("이동  M", "Move  M"), moving && !lab.Copying ? Mint : Well, active);
+            bool copy = Chip(128, 203, 94, 39, UiLanguage.T("복사  C", "Copy  C"), lab.Copying && lab.Copies == 1 ? Mint : Well, active && lab.CopyLimit >= 1);
+            bool rotate = Chip(26, 248, 94, 39, UiLanguage.T("회전  R", "Rotate  R"), Well, active);
+            bool repeat = Chip(128, 248, 94, 39, UiLanguage.T("반복  N", "Repeat  N"), lab.Copies > 1 ? Mint : Well, active && lab.CopyLimit >= 2);
+            bool lower = Chip(26, 293, 94, 39, UiLanguage.T("높이 -1", "Lower 1 m"), Well, active && group.TileCount > 0);
+            bool raise = Chip(128, 293, 94, 39, UiLanguage.T("높이 +1", "Raise 1 m"), Well, active && group.TileCount > 0);
+            bool delete = Chip(26, 338, 94, 39, UiLanguage.T("삭제  Del", "Delete  Del"), Red, active && !moving);
+            bool cancel = Chip(128, 338, 94, 39, moving ? UiLanguage.T("변경 취소", "Cancel") : UiLanguage.T("선택 해제", "Deselect"), Well, active);
             if (lab.Copying)
             {
-                bool fewer = Chip(26, 384, 38, 36, "-", Well, lab.Copies > 1, 22);
-                Text(64, 384, 120, 36, $"복사본 {lab.Copies}개", 16, Gold);
-                bool more = Chip(184, 384, 38, 36, "+", Well, lab.Copies < lab.CopyLimit, 22);
+                bool fewer = Chip(26, 384, 38, 36, "−", Well, lab.Copies > 1, 20);
+                Text(64, 384, 120, 36, english ? $"Copies {lab.Copies}" : $"복사본 {lab.Copies}개", 16, Paper);
+                bool more = Chip(184, 384, 38, 36, "+", Well, lab.Copies < lab.CopyLimit, 20);
                 if (fewer || more) lab.AdjustCopies(fewer ? -1 : 1);
-                Text(26, 425, 196, 36, $"조각 +{group.TileCount * lab.Copies}     장치 +{group.DeviceCount * lab.Copies}", 15, Mint);
+                Text(26, 425, 196, 36, english ?
+                    $"Tiles +{group.TileCount * lab.Copies}    Devices +{group.DeviceCount * lab.Copies}" :
+                    $"조각 +{group.TileCount * lab.Copies}     장치 +{group.DeviceCount * lab.Copies}", 16, Mint);
             }
             else if (lab.GetSizeTarget(out var tile)) DrawDimensions(lab, tile);
-            else if (!moving) Text(26, 397, 196, 36, "조각 한 개를 골라 크기 변경", 14, Muted);
+            else if (!moving) Text(26, 397, 196, 36, UiLanguage.T("크기 변경은 조각 하나만", "Resize one tile at a time"), 16, Muted);
             if (repeat) lab.BeginTransform(true, 3);
             else if (move || copy) lab.BeginTransform(copy);
             else if (rotate) lab.RotateSelection();

@@ -6,14 +6,24 @@ namespace WhoPutThatThere
     internal static class RoomLayout
     {
         internal const float Width = 1056, Height = 680;
+        internal const float TitleHeight = 636;
+        internal static readonly Rect TitleStage = new Rect(36, 36, 480, 564);
+        internal static Rect TitleMode(int index) => index == 0
+            ? new Rect(536, 36, 484, 108)
+            : new Rect(536, 60 + index * 100, 484, 84);
+
         internal const float FieldSplit = 378;
         internal static readonly Rect Robot = new Rect(764, 36, 256, 382);
         internal static readonly Rect Course = new Rect(36, 110, 984, 48);
         internal static readonly Rect Match = new Rect(36, 164, 984, 48);
         internal static readonly Rect Stage = new Rect(36, 222, 480, 340);
 
-        internal static Rect Seat(int index) =>
-            new Rect(530 + index / 8 * 248, 222 + index % 8 * 43, 242, 39);
+        // 8명까지는 이름을 한 열로 넓게 보여 주고 이후 두 열을 쓴다. 퇴장한 자리는 건너뛴다.
+        internal static Rect Seat(int index, bool singleColumn = false) =>
+            new Rect(530 + index / 8 * 248, 260 + index % 8 * 38, singleColumn ? 490 : 242, 36);
+
+        internal static Rect Lineup(bool paged) => paged
+            ? new Rect(40, 270, 472, 208) : new Rect(40, 226, 472, 252);
 
         internal static Rect StageName(int column, float stand)
         {

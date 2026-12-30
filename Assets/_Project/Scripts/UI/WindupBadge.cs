@@ -6,10 +6,10 @@ namespace WhoPutThatThere
     // 3D 미리보기를 지원하지 않는 환경에서도 같은 공간에 태엽 로고를 표시한다.
     internal static class WindupBadge
     {
-        internal static void Draw(float x, float y)
+        internal static void Draw(Rect area)
         {
-            Panel(x, y, 452, 540, Well, 20);
-            DrawMark(x + 146, y + 190, 160);
+            Panel(area.x, area.y, area.width, area.height, Showroom.Sky, 18);
+            DrawMark(area.center.x - 92, area.center.y - 40, 184);
         }
 
         internal static void DrawMark(float x, float y, float size)
@@ -23,7 +23,7 @@ namespace WhoPutThatThere
             foreach (int side in Sides)
             {
                 Shape(16 + side * 7, 1, 16, 16, Gold, 8);
-                Shape(20 + side * 7, 5, 8, 8, Well, 4);
+                Shape(20 + side * 7, 5, 8, 8, Ink, 4);
             }
             Shape(2, 19, 44, 28, Gold, 10);
             Shape(8, 25, 32, 16, Ink, 6);

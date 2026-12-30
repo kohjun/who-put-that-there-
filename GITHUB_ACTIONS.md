@@ -9,6 +9,16 @@
 3. 독립 검사에서 기본 설치 코인 대전과 클래식 카드전을 모두 시험한다. 그다음 Unity Editor의 **Setup Project**, **Validate Project**, EditMode와 PlayMode를 실행한다. GameCI가 설정 단계에서 호출하는 메서드는 `ProjectSetup.Setup`이다. 이 메서드는 에디터용 씬과 프리팹을 준비한다.
 4. Windows용 Cloud 설정, **Windows x64 Mono 빌드**, 실행 파일 검사, 플레이어 ZIP 보관은 모두 건너뛰어야 한다. 결과물은 테스트 XML만 생긴다. 기존 게임 ZIP은 변경되지 않는다.
 
+### 실제 UI를 포함한 원본 사진
+
+**Actions → Unity Windows → Run workflow**에서 Windows 빌드를 끄고 **게임 빌드 없이 연출한 게임 UI 원본을 gallery 브랜치에 공개**만 선택한다. 기존 게임 영상 촬영과 Relay 검사를 동시에 선택할 수 없다. Project ID는 비워 둔다.
+
+```sh
+gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=false -f capture_ui=true
+```
+
+[Game View 촬영 순서](Tools/Capture/README.md#게임-ui-촬영)를 따른다. **UI 글꼴과 글자 영역 측정 결과**에서 실제로 그린 문구 수와 폰트를 확인한다. 사진은 **Artifacts → Game-UI-실행번호**에 14일 보관한다. 원본 PNG만 `gallery/<run ID>`에 공개한다. 촬영 결과와 테스트 통과 여부를 따로 확인한다.
+
 ### PlayMode 영상과 스크린샷
 
 촬영은 기본으로 꺼져 있다. 수동 실행에서 **Windows x64 빌드**를 해제하고 **게임 빌드 없이 로컬 PlayMode 장면을 촬영해 저장소의 gallery 브랜치에 공개**를 선택하면 [촬영용 검사](Tools/Capture/README.md)를 추가한다. 공개 저장소이므로 테스트용 이름과 게임 데이터만 사용한다. 비공개 촬영은 로컬 에디터에서 진행한다.

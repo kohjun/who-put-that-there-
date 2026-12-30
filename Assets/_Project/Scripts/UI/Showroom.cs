@@ -6,6 +6,57 @@ namespace WhoPutThatThere
     // 별도 카메라 한 대로 대기실 세트와 시상대를 그린다. 실제 주자의 상태는 건드리지 않는다.
     internal sealed class Showroom : System.IDisposable
     {
+        // 실제 플레이어와 분리한 촬영 세트다. 한 카메라의 받침 네 개는 같은 메시와 도료를 쓴다.
+        internal sealed class Plinth : System.IDisposable
+        {
+            private readonly Mesh mesh;
+            private readonly Material enamel;
+            private readonly Texture2D palette;
+
+            internal Plinth()
+            {
+                var mould = new ToyMould();
+                mould.Ring(0, Vector3.down * .106f, .63f, 0, .078f, sides: 40);
+                mould.Ring(1, Vector3.down * .066f, .69f, 0, .065f, sides: 40);
+                mould.Ring(2, Vector3.down * .023f, .69f, 0, .042f, sides: 40);
+                mould.Ring(3, Vector3.zero, .615f, .595f, .005f, sides: 40);
+                // 발밑의 접지 타원은 실시간 그림자 설정을 꺼도 남긴다.
+                mould.Oval(4, Vector3.zero, new Vector3(.44f, .007f, .31f), 24, 4);
+                mesh = mould.Finish("WindupStand");
+                palette = new Texture2D(8, 1, TextureFormat.RGBA32, false)
+                    { name = "StandPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
+                palette.SetPixels(new Color[] { MultiplayerHud.Ink, new Color32(251, 125, 40, 255),
+                    MultiplayerHud.Paper, MultiplayerHud.Gold, new Color32(132, 171, 196, 255),
+                    Color.white, Color.white, Color.white });
+                palette.Apply(false, true);
+                enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "StandEnamel" };
+                enamel.SetTexture("_BaseMap", palette);
+                enamel.SetFloat("_Smoothness", .24f);
+            }
+
+            internal void Place(Transform parent)
+            {
+                var baseObject = new GameObject("WindupStand");
+                baseObject.transform.SetParent(parent, false);
+                baseObject.AddComponent<MeshFilter>().sharedMesh = mesh;
+                var display = baseObject.AddComponent<MeshRenderer>();
+                display.sharedMaterial = enamel;
+                display.shadowCastingMode = ShadowCastingMode.Off;
+                display.receiveShadows = false;
+            }
+
+            public void Dispose()
+            {
+                Object.Destroy(enamel);
+                Object.Destroy(palette);
+                Object.Destroy(mesh);
+            }
+        }
+
+        internal static readonly Color Sky = new Color32(155, 222, 247, 255);
+        private static readonly System.Collections.Generic.HashSet<int> Occupied = new System.Collections.Generic.HashSet<int>();
+        private int berth = -1;
+        private readonly Plinth plinth;
         private readonly GameObject stage;
         private readonly RunnerVisual template;
         private readonly RunnerVisual[] cast = new RunnerVisual[4];
@@ -21,13 +72,18 @@ namespace WhoPutThatThere
             if (!template) return;
             image = new RenderTexture(1024, 448, 24) { name = "RobotLineup", antiAliasing = 1 };
             if (!image.Create()) return;
+            plinth = new Plinth();
             stage = new GameObject("Showroom");
-            stage.transform.position = Vector3.up * 3000;
+            // 한 에디터에서 두 클라이언트를 실행해도 서로의 무대가 보이지 않게 한다.
+            int slot = 0;
+            while (!Occupied.Add(slot)) ++slot;
+            berth = slot;
+            stage.transform.position = new Vector3(20 * slot, 3000, 0);
             camera = stage.AddComponent<Camera>();
             camera.orthographic = true;
             camera.orthographicSize = 1.35f;
             camera.clearFlags = CameraClearFlags.SolidColor;
-            camera.backgroundColor = new Color32(37, 66, 100, 255);
+            camera.backgroundColor = Sky;
             camera.targetTexture = image;
             camera.nearClipPlane = .1f;
             camera.farClipPlane = 16;
@@ -39,10 +95,21 @@ namespace WhoPutThatThere
             return col;
         }
 
-        // 대기실은 최대 네 명씩 앞줄에 올리고 모든 참가자 정보는 옆 명단에 계속 표시한다.
+        internal void PrepareLobby(RoomSession room, int first)
+        {
+            if (stage) Arrange(room, RoomLayout.Lineup(room.Count > 4), null, first);
+        }
+
         internal void Draw(RoomSession room, Rect bounds, int[] places, int first)
         {
             if (!stage || Event.current.type != EventType.Repaint) return;
+            // 순위는 정산 화면에서 확정하고, 대기실의 프리뷰는 LateUpdate에서 갱신한다.
+            if (places != null) Arrange(room, bounds, places, first);
+            GUI.DrawTexture(bounds, image, ScaleMode.StretchToFill, false, 0, Color.white, 0, 14);
+        }
+
+        private void Arrange(RoomSession room, Rect bounds, int[] places, int first)
+        {
             bool result = places != null;
             int count = result ? Mathf.Min(3, places.Length) : Mathf.Min(4, room.Count - first);
             if (count <= 0) return;
@@ -62,12 +129,13 @@ namespace WhoPutThatThere
                 {
                     var stand = new GameObject("Stand").transform;
                     stand.SetParent(stage.transform, false);
+                    plinth.Place(stand);
                     bot = cast[n] = Object.Instantiate(template, stand, false);
                     bot.gameObject.SetActive(true);
                     bot.PreparePreview();
                     paint[n] = outfits[n] = -1;
                 }
-                if (!bot.gameObject.activeSelf) bot.gameObject.SetActive(true);
+                if (!bot.transform.parent.gameObject.activeSelf) bot.transform.parent.gameObject.SetActive(true);
                 if (paint[n] != player.Color) bot.SetTint(RunnerColors.Get(paint[n] = player.Color));
                 if (outfits[n] != player.Outfit)
                 {
@@ -76,10 +144,10 @@ namespace WhoPutThatThere
                 }
                 float x = (n + .5f - count * .5f) * span / count;
                 // 머리 장식과 승리 점프의 여백을 남기고 양옆 두 자리를 살짝 내린다.
-                float height = result && rank != 0 ? -.14f : 0;
-                float size = Mathf.Min(.99f, camera.orthographicSize * (result ? .69f : .75f));
-                bot.transform.parent.SetLocalPositionAndRotation(new Vector3(x, -1.12f * size + height, 5),
-                    Quaternion.Euler(0, 180 + x * 5, 0));
+                float height = result && rank != 0 ? -.14f * camera.orthographicSize : 0;
+                float size = Mathf.Min(span / (count * 1.69f), camera.orthographicSize * (result ? .69f : .75f));
+                bot.transform.parent.SetLocalPositionAndRotation(new Vector3(x, -.96f * size + height, 5),
+                    Quaternion.Euler(8, 0, 0) * Quaternion.Euler(0, 180 + x * 5, 0));
                 bot.transform.parent.localScale = Vector3.one * size;
                 var gesture = room.Gesture(slot, out float age);
                 if (result)
@@ -88,22 +156,29 @@ namespace WhoPutThatThere
                         : Mathf.Repeat(Time.unscaledTime + rank * .23f, RoomSession.GestureDuration + .45f);
                     gesture = rank == 0 ? RobotGesture.Victory : RobotGesture.Cheer;
                 }
+                // 대기 동작의 시점만 나눈다. 실제 손짓과 순위 연출은 정해진 시계를 따른다.
+                if (gesture == RobotGesture.Idle) age += slot * .73f;
                 bot.PreviewPose(gesture, age);
                 n++;
             }
             for (int i = n; i < 4; i++)
-                if (cast[i] && cast[i].gameObject.activeSelf) cast[i].gameObject.SetActive(false);
-            GUI.DrawTexture(bounds, image, ScaleMode.StretchToFill, false);
+                if (cast[i] && cast[i].transform.parent.gameObject.activeSelf) cast[i].transform.parent.gameObject.SetActive(false);
         }
 
         public void Dispose()
         {
+            if (berth >= 0)
+            {
+                Occupied.Remove(berth);
+                berth = -1;
+            }
             if (stage)
             {
                 stage.SetActive(false);
                 camera.targetTexture = null;
                 Object.Destroy(stage);
             }
+            plinth?.Dispose();
             if (!image) return;
             image.Release();
             Object.Destroy(image);
