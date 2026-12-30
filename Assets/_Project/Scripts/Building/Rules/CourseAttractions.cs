@@ -38,6 +38,11 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.Banana, 41, 17, 8);
             m.Tiles.Add(CourseTile.At(TileKind.Pinwheel, 49, 7, 8));
 
+            // 빙판 뒤에서 리본 안쪽의 설탕 조각을 뛰어오르면 두 굽이를 가로지른다.
+            for (int i = 0; i < 6; i++)
+                Floor(m, 9 + 4 * i, 42 + 3 * i, 1 + i, 4, 4, i % 2 == 0 ? 1 : 5, TileKind.Step);
+            Floor(m, 29, 61, 7, 4, 4, 1, TileKind.Step);
+            m.Tiles.Add(CourseTile.At(TileKind.Taffy, 21, 51, 4, 1));
             m.Tiles.Add(CourseTile.At(TileKind.Taffy, 0, 28, 0, 2));
             m.Tiles.Add(CourseTile.At(TileKind.Taffy, -36, 93, 16, 2));
         }
@@ -71,9 +76,9 @@ namespace WhoPutThatThere
             for (int i = 0; i < 5; i++)
             {
                 int z = 20 + i * 11, y = i == 0 || i == 4 ? 9 : 10;
-                Floor(m, 14, z, y, 8, 6, i % 2 == 0 ? 6 : 1, TileKind.Step);
+                Floor(m, 14, z, y, 8, 8, i % 2 == 0 ? 6 : 1, TileKind.RoundIsland);
                 Put(m, DeviceKind.JumpPad, 14, z + 2, y);
-                m.Tiles.Add(CourseTile.At(TileKind.Balloon, 17, z - 2, y));
+                m.Tiles.Add(CourseTile.At(TileKind.Balloon, 16, z - 1, y));
             }
             Put(m, DeviceKind.JumpPad, 14, 13, 8);
             Put(m, DeviceKind.Fan, 16, 74, 8, 3);
@@ -88,6 +93,10 @@ namespace WhoPutThatThere
         // 한밤의 작업장 — 양쪽의 발사구와 등을 떠미는 벽. 빔을 보고 한 칸씩 돌파한다.
         internal static void LaserTunnel(CourseLayout m)
         {
+            // S자 도로의 첫 굽이에서 오른쪽 덕트를 밟으면 벽 뒤로 진입한다.
+            Floor(m, 10, 6, 0, 8, 8, 6, TileKind.RoundIsland);
+            Floor(m, 16, 15, 0, 8, 8, 2, TileKind.RoundIsland);
+            m.Tiles.Add(CourseTile.At(TileKind.Neon, 16, 15, 0, 3));
             Floor(m, 14, 24, 0, 16, 8, 5, turn: 1);
             Floor(m, 20, 34, 0, 10, 12, 6);
             Floor(m, 20, 46, 0, 10, 12, 5);
@@ -145,6 +154,10 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.Saw, 36, 76, 6);
             Sign(m, 8, 35, 26, 1);
 
+            // 산맥 안쪽의 폐드럼은 체크포인트를 건너뛰는 편도 낙하로다.
+            for (int i = 0; i < 4; ++i)
+                Floor(m, -42 + i * 6, 48 + i * 10, 17 - i * 3, 8, 8, 7 - i, TileKind.RoundIsland);
+            m.Tiles.Add(CourseTile.At(TileKind.Magnet, -36, 59, 14, 2));
             m.Tiles.Add(CourseTile.At(TileKind.Magnet, -38, 38, 20, 1));
             m.Tiles.Add(CourseTile.At(TileKind.Magnet, 0, 54, 21, 2));
         }
@@ -174,7 +187,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < 5; i++)
             {
                 int x = i * 7, z = 79 + 10 * i, y = 62 - 10 * i;
-                Floor(m, x, z, y, 10, 8, i % 2 == 0 ? 3 : 7, TileKind.Step);
+                Floor(m, x, z, y, 8, 8, i % 2 == 0 ? 3 : 7, TileKind.RoundIsland);
                 Put(m, i % 2 == 0 ? DeviceKind.Lava : DeviceKind.Crusher, x, z, y);
             }
             Sign(m, -5, 70, 72, 0);
@@ -240,7 +253,10 @@ namespace WhoPutThatThere
         // 와르르 빌딩숲 — 타워 붕괴를 기다리지 않고 계단식 옥상을 타는 고가 횡단로.
         internal static void Rooftops(CourseLayout m)
         {
-            for (int i = 0; i < 6; ++i)
+            // 철거 추를 지나 옆 골목을 돌면 2층 옥상의 평평한 출구로 이어진다.
+            m.Tiles.Add(CourseTile.At(TileKind.Spiral, 16, 49, 0, 1, 3));
+            Floor(m, 25, 54, 6, 2, 6, 7);
+            for (int i = 3; i < 6; ++i)
                 Floor(m, 11 + i * 6, 54, i * 2, 6, 6, i % 2 == 0 ? 3 : 7, TileKind.Stairs, 1);
             Floor(m, 50, 54, 12, 12, 12, 3);
             Put(m, DeviceKind.JumpPad, 50, 59, 12);

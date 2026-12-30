@@ -4,9 +4,10 @@ namespace WhoPutThatThere
 {
     internal static partial class LandmarkMesh
     {
-        private static void Biplane(ToyMould m)
+        private static void Biplane(ToyMould m, LandmarkMotion rig)
         {
             // 구름 사이에 떠 있는 우편 복엽기. 착륙 바퀴와 두 겹의 날개로 열차와 구별한다.
+            int first = m.VertexCount;
             m.Oval(4, Vector3.zero, new Vector3(4.1f, 4.1f, 8.36f), 20, 10);
             m.Oval(0, new Vector3(0, 3.33f, -1), new Vector3(3, 2.7f, 4));
             m.Oval(3, new Vector3(0, 3.35f, -.5f), new Vector3(2.78f, 2.53f, 4.11f));
@@ -29,6 +30,8 @@ namespace WhoPutThatThere
             }
             m.Ring(1, Vector3.forward * 5.45f, 4.57f, 0, 4, Front);
             m.Ring(2, Vector3.forward * 7.29f, 4.72f, 0, 1.12f, Front);
+            rig.Add(m, first, LandmarkJoint.Fuselage);
+            first = m.VertexCount;
             for (int i = 0; i < 3; i++)
             {
                 float a = i * 120 - 26;
@@ -38,9 +41,10 @@ namespace WhoPutThatThere
                     new Vector3(1.07f, 2.36f, 1.52f), Vector3.forward * a, true);
             }
             m.Oval(7, Vector3.forward * 9.12f, new Vector3(1.88f, 1.88f, 2.62f));
+            rig.Add(m, first, LandmarkJoint.Propeller);
         }
 
-        private static void Locomotive(ToyMould m)
+        private static void Locomotive(ToyMould m, LandmarkMotion rig)
         {
             // 하늘 환승역 입구의 기관차. 뒤로 갈수록 넓어지는 연기로 방향을 표시한다.
             Plinth(m, -11, 4);
@@ -69,10 +73,14 @@ namespace WhoPutThatThere
             m.Ring(0, new Vector3(0, 5.6f, 4), 1.86f, 0, 4);
             m.Ring(7, new Vector3(0, 7.5f, 4), 2.65f, 0, 1.17f);
             for (int i = 0; i < 3; i++)
+            {
+                int first = m.VertexCount;
                 m.Oval(6, new Vector3(-i * 3, 10 + i * 1.13f, 4 - i), Vector3.one * (1.45f + i * .56f));
+                rig.Add(m, first, LandmarkJoint.Steam, id: i);
+            }
         }
 
-        private static void Magnet(ToyMould m)
+        private static void Magnet(ToyMould m, LandmarkMotion rig)
         {
             // 자석 아래로 볼트와 고철이 냉각탑 위에 매달린다.
             Plinth(m, -12, 4);
@@ -93,16 +101,20 @@ namespace WhoPutThatThere
                 for (int j = 0; j < 3; j++)
                 {
                     var p = new Vector3(s * (3.1f + j * 2.9f), -7.21f - j * .46f, 1);
+                    int first = m.VertexCount;
                     m.Ring(j == 1 ? 5 : 1, p, 1.74f, .86f, 1.86f, new Vector3(75, 10 * s, j * 20), 6);
+                    rig.Add(m, first, LandmarkJoint.Nut, p, (j + 1) * s);
+                    first = m.VertexCount;
                     m.Box(4, new Vector3(s * (10 + j), 6 - j * 3, 0),
                         new Vector3(3, .94f, 1), Vector3.forward * s * (25 - j * 18));
+                    rig.Add(m, first, LandmarkJoint.Spark, id: s);
                 }
             }
             m.Ring(0, Vector3.up * 7.5f + Vector3.forward * 2.85f, 3.63f, 0, 1.3f, Front);
             m.Ring(4, Vector3.up * 7.5f + Vector3.forward * 3.54f, 2.61f, 1.28f, 1.35f, Front, 6);
         }
 
-        private static void Volcano(ToyMould m)
+        private static void Volcano(ToyMould m, LandmarkMotion rig)
         {
             // 불덩이가 솟는 용광로의 층마다 지름과 틈을 달리한다.
             var p = Vector3.up * 2;
@@ -128,7 +140,9 @@ namespace WhoPutThatThere
                 var root = new Vector3(i * 2, 4.5f, 0);
                 var top = new Vector3(i * 3.39f, 11 - Mathf.Abs(i) * 1.6f, 0);
                 m.Spar(i % 2 == 0 ? 4 : 7, root, top, 2);
+                int first = m.VertexCount;
                 m.Oval(i == 0 ? 6 : 5, top + Vector3.up * 1.81f, Vector3.one * 1.25f, 8, 4);
+                rig.Add(m, first, LandmarkJoint.Lava, id: i);
             }
         }
     }

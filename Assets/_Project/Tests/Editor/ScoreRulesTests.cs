@@ -10,6 +10,22 @@ namespace WhoPutThatThere.Tests
             new PlacedDevice { Kind = DeviceKind.RotatingHammer, Owner = owner, Round = 1 };
 
         [Test]
+        public void NoPrizeForMissingResultOrDuplicateWinner()
+        {
+            var players = new[] { new RoomPlayer(), new RoomPlayer() };
+            int[] order = { 0, 1 };
+            Assert.AreEqual(PrizeKind.None, SpecialPrize.Pick(players, order).Kind);
+            players[0].Breakdown = new ScoreBreakdown { Hit = 10, Solo = 50 };
+            players[0].Score = 60;
+            players[0].FinishPlace = 1;
+            var first = SpecialPrize.Pick(players, order);
+            Assert.AreEqual(PrizeKind.Traps, first.Kind);
+            Assert.AreEqual(PrizeKind.None, SpecialPrize.Pick(players, order, first).Kind);
+            players[1].FinishPlace = 2;
+            Assert.AreEqual(PrizeKind.Last, SpecialPrize.Pick(players, order, first).Kind);
+        }
+
+        [Test]
         public void FinishPlacePaysThroughSixteenthAndFailurePaysZero()
         {
             var racers = new[] { new Entry(10, 1), new Entry(20, 2), new Entry(0, 3), new Entry(0, 4),

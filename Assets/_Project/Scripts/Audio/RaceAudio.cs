@@ -38,6 +38,11 @@ namespace WhoPutThatThere
         public void Select() => voices?.Play(bank.Cue(Accent.Select), SoundPriority.Personal, .43f, null, .04f);
         internal void Rotate() => voices?.Play(bank.Cue(Accent.Rotate), SoundPriority.Personal, .47f, null, .05f);
 
+        internal void PlayAward(CeremonyCue cue, float gain)
+        {
+            if (isActiveAndEnabled) voices?.Play(bank.Cue(cue), SoundPriority.Personal, gain);
+        }
+
         private void Alert(SoundCue cue) => voices.Play(bank.Cue(cue), SoundPriority.Alert, .85f);
 
         private void LateUpdate()

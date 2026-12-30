@@ -16,9 +16,9 @@ namespace WhoPutThatThere.Tests
             Assert.That(map.Tiles.Count(t => t.Kind == kind), Is.EqualTo(count));
             Assert.That(map.Tiles.Count(t => t.Kind == TileKind.Checkpoint), Is.EqualTo(2));
             var bytes = CourseCodec.Encode(map);
-            Assert.That(bytes[4], Is.EqualTo(7));
+            Assert.That(bytes[4], Is.EqualTo(8));
             string text = Convert.ToBase64String(bytes);
-            Assert.That(CourseWorkshop.TryReadCode("WPTT7-" + text, out var copy), Is.True);
+            Assert.That(CourseWorkshop.TryReadCode("WPTT8-" + text, out var copy), Is.True);
             Assert.That(CourseWorkshop.TryReadCode("WPTT6-" + text, out _), Is.False);
             Assert.That(CourseWorkshop.TryReadCode("WPTT5-" + text, out _), Is.False);
             Assert.That(copy.Tiles, Is.EqualTo(map.Tiles));

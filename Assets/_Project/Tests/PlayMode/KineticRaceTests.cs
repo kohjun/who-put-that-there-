@@ -268,6 +268,38 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void GroundShoveOnCourseWithoutTrapsPredictsFromApprovedVelocity()
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Plaza, 0, 30));
+            var wait = StartSocketRace(host, guest, Layout(map));
+            using var server = new NetworkRace(host, course, Runner());
+            using var client = new NetworkRace(guest, course, Runner());
+            int target = guest.LocalSlot;
+            var start = new Vector3(Offset, .05f, 30);
+            server.Runner(target).Respawn(start, Quaternion.identity);
+            server.Runner(host.LocalSlot).Respawn(start + Vector3.back * 1.5f, Quaternion.identity);
+            Physics.SyncTransforms();
+            for (int tick = 1; tick <= 60; ++tick) server.Simulate(default, false);
+            wait(() => guest.SnapshotTick == 60);
+            client.Synchronize();
+            server.Simulate(new PlayerCommand(Vector3.zero, false, false, false, false, true), false);
+            wait(() => guest.SnapshotTick == 61);
+            client.Synchronize();
+            Assert.That(guest.Players[target].Contact.BodyShove, Is.True);
+            var before = client.Runner(target).CapturePose();
+            Assert.That(before.Stun, Is.Positive);
+            Assert.That(before.Planar.Z, Is.GreaterThan(6));
+            client.Simulate(default, false);
+            server.Simulate(default, false);
+            var predicted = client.Runner(target).transform.position;
+            Assert.That(predicted.z, Is.GreaterThan(start.z + .08f));
+            Assert.That(Vector3.Distance(predicted, server.Runner(target).transform.position), Is.LessThan(.02f));
+        }
+
+        [Test]
         public void SocketBubbleTracksBothRunnersAndReplaysUnconfirmedEscape()
         {
             using var host = new RoomSession();

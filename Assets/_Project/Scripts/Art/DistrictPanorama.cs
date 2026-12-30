@@ -12,6 +12,7 @@ namespace WhoPutThatThere
         private readonly MeshFilter front;
         private CourseProfile profile;
         private Mesh signature;
+        private LandmarkMotion motion;
         private readonly bool liquid;
         private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
             monuments = new Transform[3], airships = new Transform[3];
@@ -55,7 +56,9 @@ namespace WhoPutThatThere
             if (!signature || profile != style)
             {
                 profile = style;
-                var replacement = LandmarkMesh.Create(theme, profile);
+                motion = new LandmarkMotion();
+                var replacement = LandmarkMesh.Create(theme, profile, motion);
+                motion.Bind(replacement);
                 front.sharedMesh = replacement;
                 if (signature) Object.Destroy(signature);
                 signature = replacement;
@@ -109,8 +112,9 @@ namespace WhoPutThatThere
             return berth;
         }
 
-        internal void Tick(float time)
+        internal void Tick(float time, in LandmarkSignal signal)
         {
+            motion?.Pose(signal, VisualBudget.Economy);
             int count = VisualBudget.Economy ? 1 : airships.Length;
             for (int i = 0; i < count; ++i)
             {

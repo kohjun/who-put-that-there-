@@ -5,6 +5,8 @@ namespace WhoPutThatThere
     // 원경용 구름과 기구를 한 메시 안에서 만든다. 비균일 축을 쓸 때도 법선은 표면에 수직이다.
     internal sealed partial class ToyMould
     {
+        internal int VertexCount => points.Count;
+
         internal void Oval(int paint, Vector3 center, Vector3 radius, int sides = 10, int rows = 6)
         {
             int south = points.Count;

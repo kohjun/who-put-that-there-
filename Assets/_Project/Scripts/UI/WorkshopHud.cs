@@ -98,11 +98,11 @@ namespace WhoPutThatThere
                 int last = Mathf.Min(lab.ToolCount, lab.FirstTool + WorkshopControls.PageSize);
                 for (int i = lab.FirstTool; i < last; ++i)
                     if (DrawTool(lab, i)) selected = i;
-                if (lab.Tab == Palette.Devices || lab.Tab == Palette.Traps)
+                if (lab.PageCount > 1)
                 {
-                    int pages = (lab.ToolCount + WorkshopControls.PageSize - 1) / WorkshopControls.PageSize;
+                    if (lab.Tab == Palette.Ground) DrawGroundPanel(lab);
                     int current = lab.FirstTool / WorkshopControls.PageSize + 1;
-                    string page = BuildText.Page(current, pages) + UiLanguage.T("    다음  Tab", "    Next  Tab");
+                    string page = BuildText.Page(current, lab.PageCount) + UiLanguage.T("    다음  Tab", "    Next  Tab");
                     if (Chip(26, 422, 196, 39, page, Well, true, 16)) lab.SwitchDevices();
                 }
                 else if (lab.Tab == Palette.Kinetic) DrawMotionGuide(lab);
@@ -169,7 +169,8 @@ namespace WhoPutThatThere
 
             string status = lab.Hint ?? (lab.Transforming ? Copy.PositionHelp : lab.Selecting ? Copy.GroupHelp :
                 lab.Tab == Palette.Structures ? Copy.StructureHelp : lab.Tab == Palette.Decorations ? Copy.DecorHelp :
-                lab.Tab == Palette.Traps ? Copy.TrapHelp : lab.Tab == Palette.Kinetic ? Copy.KineticHelp : lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
+                lab.Tab == Palette.Traps ? Copy.TrapHelp : lab.Tab == Palette.Kinetic ? Copy.KineticHelp :
+                !lab.TerrainTab ? Copy.DeviceHelp : lab.FirstTool == 0 ? Copy.TerrainHelp : Copy.ShapeHelp);
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
@@ -244,6 +245,8 @@ namespace WhoPutThatThere
                     TrapIcon(tile.Kind, new Vector2(51, center));
                 else if (lab.Tab == Palette.Structures || lab.Tab == Palette.Decorations)
                     DrawPieceIcon(tile.Kind, new Vector2(51, center));
+                else if (lab.TerrainTab && tile.IsShaped)
+                    ShapeIcon(tile, new Vector2(51, center), 14);
                 else if (lab.TerrainTab)
                 {
                     float width = Mathf.Min(32, tile.Width * 3f), length = Mathf.Min(27, tile.Depth * 3f);

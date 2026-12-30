@@ -39,13 +39,16 @@ namespace WhoPutThatThere
                     int span = (int)(across ? source.Depth : source.Width) / 2;
                     if (source.IsBarrier)
                     {
-                        if (floor.IsGate || floor.IsIncline || tip != 0 || span > half) continue;
+                        if (floor.IsGate || floor.IsShaped || floor.IsIncline || tip != 0 || span > half) continue;
                         along = Math.Clamp(along, tangent - half + span, tangent + half - span);
                     }
                     else
                     {
-                        if (floor.IsIncline && floor.Rotation % 2 != edge % 2 ||
-                            source.IsIncline && source.Rotation % 2 != edge % 2) continue;
+                        if (floor.EndOnly && floor.Rotation % 2 != edge % 2 ||
+                            source.EndOnly && source.Rotation % 2 != edge % 2) continue;
+                        tangent += floor.PortOffset - source.PortOffset;
+                        if (floor.IsShaped) half = floor.Kind == TileKind.RoundIsland ? 1 : 2;
+                        if (source.IsShaped) span = source.Kind == TileKind.RoundIsland ? 1 : 2;
                         if (Math.Abs(along - tangent) >= half + span) continue;
                     }
 

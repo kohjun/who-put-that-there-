@@ -41,7 +41,20 @@ namespace WhoPutThatThere.Tests
             byte previous = (byte)(index < 9 ? 5 : 6);
             string prefix = $"WPTT{previous}-";
             var bytes = CourseCodec.Encode(map);
+            Assert.That(bytes[4], Is.EqualTo(8));
+            Assert.That(CourseWorkshop.TryReadCode("WPTT8-" + Convert.ToBase64String(bytes), out _), Is.True);
+            Assert.That(CourseWorkshop.TryReadCode("WPTT7-" + Convert.ToBase64String(bytes), out _), Is.False);
+            bytes[4] = 7;
+            Assert.Throws<InvalidDataException>(() => CourseCodec.Decode(bytes));
+            for (int i = 0; i < map.Tiles.Count; ++i)
+            {
+                var t = map.Tiles[i];
+                if (t.IsShaped)
+                    map.Tiles[i] = CourseTile.At(TileKind.Deck, t.X, t.Z, t.Height, t.Rotation, t.Tint).Sized(t.Breadth, t.Length);
+            }
+            bytes = CourseCodec.Encode(map);
             Assert.That(bytes[4], Is.EqualTo(7));
+            Assert.That(CourseWorkshop.TryReadCode("WPTT7-" + Convert.ToBase64String(bytes), out _), Is.True);
             Assert.That(CourseWorkshop.TryReadCode(prefix + Convert.ToBase64String(bytes), out _), Is.False);
             bytes[4] = previous;
             Assert.Throws<InvalidDataException>(() => CourseCodec.Decode(bytes));

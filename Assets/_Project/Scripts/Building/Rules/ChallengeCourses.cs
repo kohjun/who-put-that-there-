@@ -47,7 +47,14 @@ namespace WhoPutThatThere
                 int dx = turn == 1 ? 1 : turn == 3 ? -1 : 0, dz = turn == 0 ? 1 : turn == 2 ? -1 : 0;
                 int X(int distance, int across = 0) => x + distance * dx + across * dz;
                 int Z(int distance, int across = 0) => z + distance * dz - across * dx;
-                for (int j = 0; j < 4; ++j)
+                // 한 바퀴마다 출발 광장 위에서 나선에 진입한다. 다음 도약대 앞의 직선은 유지한다.
+                if (i % 4 == 0)
+                {
+                    map.Tiles.Add(CourseTile.At(TileKind.Spiral, X(16, 5), Z(16, 5), y, turn, 7));
+                    map.Tiles.Add(CourseTile.At(TileKind.Ramp, X(28), Z(28), y + 6, turn, 3).Sized(8, 8));
+                    y += 8;
+                }
+                else for (int j = 0; j < 4; ++j)
                 {
                     int d = 11 + j * 6;
                     var kind = (j + i) % 3 == 0 ? TileKind.Stairs : TileKind.Ramp;
@@ -207,7 +214,7 @@ namespace WhoPutThatThere
                 for (int n = 0; n < 4; n++)
                     map.Tiles.Add(CourseTile.At(n == 1 ? TileKind.Stairs : TileKind.Ramp,
                         sign*26, z+15+n*6, n*2, 0, n%2 == 0 ? 1 : 6).Sized(8, 6));
-                map.Tiles.Add(CourseTile.At(TileKind.Deck, sign*26, z+40, 8, 0, 1).Sized(8, 8));
+                map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, sign*26, z+40, 8, 0, 1));
                 for (int n = 0; n < 3; ++n)
                     map.Tiles.Add(CourseTile.At(TileKind.Bridge, sign*(15-14*n), z+40, 8,
                         sign > 0 ? 3 : 1, n == 1 ? 7 : 6).Sized(n == 1 ? 4 : 6, 14));

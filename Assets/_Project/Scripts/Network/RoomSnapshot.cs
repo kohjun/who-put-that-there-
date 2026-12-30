@@ -170,17 +170,19 @@ namespace WhoPutThatThere
                 int actor = source & 15;
                 var kind = (TileKind)reader.ReadByte();
                 int ticks = reader.ReadByte();
-                if (source >= 32 || Players[actor] == player || !CourseTile.IsTrapKind(kind) ||
+                bool shove = (source & 16) != 0;
+                bool valid = CourseTile.IsTrapKind(kind) || (shove && kind == TrapContact.Body);
+                if (source >= 32 || Players[actor] == player || !valid ||
                     ticks == 0 || ticks > TrapInteraction.SignalTicks) throw new InvalidDataException();
                 // 입력자가 직전에 나간 경우, 이미 적용된 물리는 보존하고 연결선만 생략한다.
                 if (Players[actor] != null)
-                    player.Contact = new TrapContact(actor, kind, (source & 16) != 0, ticks);
+                    player.Contact = new TrapContact(actor, kind, shove, ticks);
             }
             player.ActionCooldown = 0;
             if ((traversal & Traversal.ActionCooldown) != 0)
             {
                 player.ActionCooldown = reader.ReadByte();
-                if (player.ActionCooldown == 0 || player.ActionCooldown > TrapInteraction.SignalTicks)
+                if (player.ActionCooldown == 0 || player.ActionCooldown > TrapInteraction.ShoveCooldown)
                     throw new InvalidDataException();
             }
             float ledge = (traversal & Traversal.Ledge) != 0 ? RoomProtocol.ReadFloat(reader) : 0;

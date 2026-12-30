@@ -21,8 +21,9 @@ namespace WhoPutThatThere
 
         // 클립보드 공유 전에 지금 지형과 장치로 직접 완주했는지 확인한다.
         // 이름을 바꿔 저장해도 통과 기록을 유지하고, 실행 취소로 같은 맵으로 돌아오면 다시 공유할 수 있다.
-        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-", MotionPrefix = "WPTT6-", TrapPrefix = "WPTT7-";
+        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-", MotionPrefix = "WPTT6-", TrapPrefix = "WPTT7-", ShapePrefix = "WPTT8-";
         private static string Prefix(CourseLayout map) =>
+            map.Tiles.Exists(t => t.IsShaped) ? ShapePrefix :
             map.Tiles.Exists(t => t.IsTrap) ? TrapPrefix :
             map.Tiles.Exists(t => t.IsKinetic) ? MotionPrefix :
             map.Theme == CourseTheme.Sky ? CodePrefix : ThemePrefix;
@@ -57,7 +58,7 @@ namespace WhoPutThatThere
             text = text.Trim();
             if (text.Length <= CodePrefix.Length) return false;
             string prefix = text.Substring(0, CodePrefix.Length);
-            if (prefix != CodePrefix && prefix != ThemePrefix && prefix != MotionPrefix && prefix != TrapPrefix) return false;
+            if (prefix != CodePrefix && prefix != ThemePrefix && prefix != MotionPrefix && prefix != TrapPrefix && prefix != ShapePrefix) return false;
             try
             {
                 var decoded = CourseCodec.Decode(Convert.FromBase64String(text.Substring(CodePrefix.Length)));

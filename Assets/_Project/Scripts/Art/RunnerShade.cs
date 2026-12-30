@@ -68,16 +68,17 @@ namespace WhoPutThatThere
         {
             if (!Physics.Raycast(runner.position + Vector3.up * .28f, Vector3.down, out var hit,
                 1.78f, layers, QueryTriggerInteraction.Ignore) || hit.normal.y < .6f ||
-                hit.collider is not BoxCollider box) return;
+                hit.collider is not (BoxCollider or MeshCollider)) return;
+            var box = hit.collider as BoxCollider;
 
             // 회전교·경사판의 로컬 상자 안으로 타원을 잘라 내면 절벽 너머에 떠 있는 잔상이 생기지 않는다.
-            var deck = box.transform;
+            var deck = hit.collider.transform;
             var toBox = deck.worldToLocalMatrix;
             var toMesh = local * deck.localToWorldMatrix;
             var center = toBox.MultiplyPoint3x4(hit.point);
-            var half = box.size * .5f;
-            var low = box.center - half;
-            var high = box.center + half;
+            var half = box ? box.size * .5f : Vector3.zero;
+            var low = box ? box.center - half : Vector3.zero;
+            var high = box ? box.center + half : Vector3.zero;
             float lift = Mathf.Clamp01((hit.distance - .28f) / 1.5f);
             float size = .61f + lift * .13f;
             float alpha = 1 - Mathf.SmoothStep(0, 1, lift);
@@ -92,15 +93,24 @@ namespace WhoPutThatThere
             for (int i = 0; i < Segments; ++i)
             {
                 var radial = x * circle[i].x + z * circle[i].z;
-                points.Add(toMesh.MultiplyPoint3x4(Clip(center + radial * .51f, low, high) + bias));
+                // 곡면에서는 같은 조각의 가까운 표면까지만 드리운다. 나선의 아래층을 잘못 칠하지 않는다.
+                Vector3 extent = box ? Clip(center + radial, low, high) : Edge(hit, deck, radial, center);
+                var inner = box ? Clip(center + radial * .51f, low, high) : Vector3.Lerp(center, extent, .51f);
+                points.Add(toMesh.MultiplyPoint3x4(inner + bias));
                 colors.Add(new Color32(17, 34, 66, (byte)(111 * alpha)));
-                points.Add(toMesh.MultiplyPoint3x4(Clip(center + radial, low, high) + bias));
+                points.Add(toMesh.MultiplyPoint3x4(extent + bias));
                 colors.Add(new Color32(18, 44, 82, 0));
                 int a = first + 1 + i * 2, b = first + 1 + (i + 1) % Segments * 2;
                 Face(first, a, b);
                 Face(a, a + 1, b);
                 Face(b, a + 1, b + 1);
             }
+        }
+
+        private static Vector3 Edge(RaycastHit hit, Transform deck, Vector3 radial, Vector3 center)
+        {
+            var ray = new Ray(hit.point + deck.TransformVector(radial) + Vector3.up * .32f, Vector3.down);
+            return hit.collider.Raycast(ray, out var edge, .64f) ? deck.InverseTransformPoint(edge.point) : center;
         }
 
         private static Vector3 Clip(Vector3 point, Vector3 low, Vector3 high) =>

@@ -8,24 +8,24 @@ namespace WhoPutThatThere
     {
         private static readonly Vector3 Front = Vector3.right * 90;
 
-        internal static Mesh Create(CourseTheme theme, CourseProfile profile)
+        internal static Mesh Create(CourseTheme theme, CourseProfile profile, LandmarkMotion rig)
         {
             var m = new ToyMould();
             switch (theme)
             {
-                case CourseTheme.Candy when profile == CourseProfile.Sprint: Popcorn(m); break;
-                case CourseTheme.Candy: Shortcake(m); break;
-                case CourseTheme.Clockwork when profile == CourseProfile.Ascent: Hourglass(m); break;
-                case CourseTheme.Clockwork when profile == CourseProfile.Transit: FerrisWheel(m); break;
-                case CourseTheme.Clockwork: Alarm(m); break;
-                case CourseTheme.Bubble: Octopus(m); break;
-                case CourseTheme.Midnight when profile == CourseProfile.Transit: WreckingBall(m); break;
-                case CourseTheme.Midnight: Owl(m); break;
-                case CourseTheme.Express when profile == CourseProfile.Transit: Locomotive(m); break;
-                case CourseTheme.Express: Biplane(m); break;
-                case CourseTheme.Scrap when profile == CourseProfile.Descent: Volcano(m); break;
-                case CourseTheme.Scrap: Magnet(m); break;
-                default: Foreman(m); break;
+                case CourseTheme.Candy when profile == CourseProfile.Sprint: Popcorn(m, rig); break;
+                case CourseTheme.Candy: Shortcake(m, rig); break;
+                case CourseTheme.Clockwork when profile == CourseProfile.Ascent: Hourglass(m, rig); break;
+                case CourseTheme.Clockwork when profile == CourseProfile.Transit: FerrisWheel(m, rig); break;
+                case CourseTheme.Clockwork: Alarm(m, rig); break;
+                case CourseTheme.Bubble: Octopus(m, rig); break;
+                case CourseTheme.Midnight when profile == CourseProfile.Transit: WreckingBall(m, rig); break;
+                case CourseTheme.Midnight: Owl(m, rig); break;
+                case CourseTheme.Express when profile == CourseProfile.Transit: Locomotive(m, rig); break;
+                case CourseTheme.Express: Biplane(m, rig); break;
+                case CourseTheme.Scrap when profile == CourseProfile.Descent: Volcano(m, rig); break;
+                case CourseTheme.Scrap: Magnet(m, rig); break;
+                default: Foreman(m, rig); break;
             }
             return m.Finish("Landmark_" + theme + "_" + profile);
         }
@@ -33,15 +33,19 @@ namespace WhoPutThatThere
         private static Vector3 Radial(float degrees) =>
             new Vector3(Mathf.Cos(degrees * Mathf.Deg2Rad), Mathf.Sin(degrees * Mathf.Deg2Rad), 0);
 
-        private static void Wings(ToyMould m, float root, float y)
+        private static void Wings(ToyMould m, float root, float y, LandmarkMotion rig)
         {
             for (int side = -1; side <= 1; side += 2)
-            for (int i = 0; i < 3; i++)
             {
-                var p = new Vector3((root + 3 - i) * side, y + 3 - i * 2, -1);
-                var turn = Vector3.forward * (side * 21);
-                m.Box(0, p, new Vector3(9 - i * 1.7f, 2.65f, 2), turn, true);
-                m.Box(i == 0 ? 6 : 4, p + Vector3.forward, new Vector3(8.3f - i * 1.7f, 1.83f, .55f), turn, true);
+                int first = m.VertexCount;
+                for (int i = 0; i < 3; i++)
+                {
+                    var p = new Vector3((root + 3 - i) * side, y + 3 - i * 2, -1);
+                    var turn = Vector3.forward * (side * 21);
+                    m.Box(0, p, new Vector3(9 - i * 1.7f, 2.65f, 2), turn, true);
+                    m.Box(i == 0 ? 6 : 4, p + Vector3.forward, new Vector3(8.3f - i * 1.7f, 1.83f, .55f), turn, true);
+                }
+                rig.Add(m, first, LandmarkJoint.Wing, new Vector3(root * side, y, -1), side);
             }
         }
 
@@ -55,7 +59,7 @@ namespace WhoPutThatThere
             m.Ring(accent, p + Vector3.up * 1.67f, 8.13f, 0, .63f, sides: 16);
         }
 
-        private static void Foreman(ToyMould m)
+        private static void Foreman(ToyMould m, LandmarkMotion rig)
         {
             // 공장장이 커다란 안전모를 쓰고 두 굴뚝 사이에서 출하를 지켜본다.
             Plinth(m, -8, 4);
@@ -70,16 +74,20 @@ namespace WhoPutThatThere
             {
                 m.Oval(3, new Vector3(s * 3, -.8f, 5.4f), new Vector3(.77f, 1.47f, .49f));
                 m.Box(7, new Vector3(s * 4.8f, -2.8f, 5.4f), new Vector3(2, .68f, .42f), default, true);
+                int first = m.VertexCount;
                 m.Ring(4, new Vector3(s * 2, 9, 0), 2.42f, 1.3f, 1.65f, Front);
+                rig.Add(m, first, LandmarkJoint.Winder);
                 m.Ring(1, new Vector3(s * 9, -6, -2), 1.75f, 0, 15, sides: 12);
                 m.Ring(4, new Vector3(s * 9, 0, -2), 1.93f, 0, 1.3f, sides: 12);
                 m.Ring(0, new Vector3(s * 9, 2, -2), 2, 1.3f, 1.3f, sides: 12);
+                first = m.VertexCount;
                 m.Oval(6, new Vector3(s * 9, 4.5f, -2), Vector3.one * 1.3f);
                 m.Oval(6, new Vector3(s * 9.65f, 7.8f, -2), Vector3.one * 1.8f);
+                rig.Add(m, first, LandmarkJoint.Exhaust, id: s);
             }
         }
 
-        private static void Shortcake(ToyMould m)
+        private static void Shortcake(ToyMould m, LandmarkMotion rig)
         {
             // 시트 사이의 잼과 부채꼴로 흐르는 생크림, 겹겹이 쌓은 딸기 케이크.
             Plinth(m, -9, 4);
@@ -100,10 +108,12 @@ namespace WhoPutThatThere
                         m.Oval(2, icing + Vector3.up * 1.45f, Vector3.one * 1.1f, 8, 6);
                 }
             }
+            int first = m.VertexCount;
             m.Oval(1, new Vector3(0, 7, 1), new Vector3(3.95f, 3.4f, 3.65f), 16, 10);
             m.Oval(6, new Vector3(1.4f, 8.4f, 3.9f), new Vector3(.7f, .6f, .48f));
             m.Spar(0, Vector3.up * 9, new Vector3(-2.7f, 13, 0), .72f);
             m.Oval(4, new Vector3(1.6f, 11.4f, .4f), new Vector3(3, 1.39f, 1.67f));
+            rig.Add(m, first, LandmarkJoint.Strawberry, Vector3.up * 5);
             for (int s = -1; s <= 1; s += 2)
             {
                 var basePoint = new Vector3(s * 6.2f, 0, -2);
@@ -113,7 +123,7 @@ namespace WhoPutThatThere
             }
         }
 
-        private static void Popcorn(ToyMould m)
+        private static void Popcorn(ToyMould m, LandmarkMotion rig)
         {
             // 폭죽처럼 튀어오르는 옥수수 알갱이와 줄무늬 종이컵.
             Plinth(m, -11, 5);
@@ -135,12 +145,14 @@ namespace WhoPutThatThere
                 var p = Quaternion.Euler(0, 100 * i, 0) * Vector3.forward * (i < 10 ? 6 : 2.8f);
                 p.y = i < 10 ? 4 : 6.6f;
                 if (i >= 15) p = new Vector3((i - 16) * 9.6f, i == 15 ? 9 : i == 16 ? 12 : 7, -1);
+                int first = m.VertexCount;
                 m.Oval(i % 3 == 0 ? 5 : 3, p, Vector3.one * 2.42f, 8, 5);
                 m.Oval(6, p + new Vector3(1, .8f, 1.2f), Vector3.one * 1.74f, 8, 4);
+                if (i >= 15) rig.Add(m, first, LandmarkJoint.Kernel, p, i);
             }
         }
 
-        private static void Octopus(ToyMould m)
+        private static void Octopus(ToyMould m, LandmarkMotion rig)
         {
             // 비눗방울을 부는 문어 잠수정. 다리 끝이 양옆으로 말린다.
             m.Oval(5, Vector3.up * 1.5f, new Vector3(7.55f, 6.85f, 6), 22, 12);
@@ -152,6 +164,7 @@ namespace WhoPutThatThere
                 m.Oval(0, new Vector3(s * 3.1f, 1, 7.55f), new Vector3(.9f, 1.23f, 1.08f));
                 for (int arm = 0; arm < 4; arm++)
                 {
+                    int first = m.VertexCount;
                     for (int i = 0; i < 7; i++)
                     {
                         var a = (i * 23 - 130) * Mathf.Deg2Rad;
@@ -161,6 +174,7 @@ namespace WhoPutThatThere
                         p.z = arm * 2 - 3;
                         m.Oval(i == 6 ? 7 : 5, p, Vector3.one * (2.8f - i * .23f), 8, 5);
                     }
+                    rig.Add(m, first, LandmarkJoint.Tentacle, new Vector3(s * 3.4f, -3, 0), (arm + 1) * s);
                 }
                 m.Oval(7, new Vector3(s * 7.05f, 1, 0), new Vector3(1.37f, 2.65f, 1.6f));
             }
@@ -172,8 +186,10 @@ namespace WhoPutThatThere
             for (int i = 0; i < 5; i++)
             {
                 var p = new Vector3(-10 + i * 4.9f, i % 2 == 0 ? 8 + i * .99f : 10, 3);
+                int first = m.VertexCount;
                 m.Oval(4, p, Vector3.one * (i % 2 == 0 ? 1.76f : .96f));
                 m.Oval(6, p + new Vector3(.39f, .38f, 1.21f), Vector3.one * .53f);
+                rig.Add(m, first, LandmarkJoint.Bubble, id: i);
             }
         }
     }

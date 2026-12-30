@@ -36,6 +36,31 @@ namespace WhoPutThatThere
             new Rect(w * .5f + position.x * 100 - 142, h * .5f - position.y * 100 + 20, 284, 80);
     }
 
+    // 무대를 기준으로 승강대를 따라 올라갔다가 우승컵이 들어올 때 뒤로 물러난다.
+    // 네트워크의 정산 시각만 사용해 늦게 도착해도 같은 구도로 진입한다.
+    internal readonly struct AwardCamera
+    {
+        internal readonly Quaternion Rotation;
+        internal readonly Vector3 Position;
+        internal readonly float Zoom, Age;
+
+        internal AwardCamera(float age)
+        {
+            Age = age;
+            float lift = Mathf.SmoothStep(0, 1, age / 1.85f);
+            float wide = Mathf.SmoothStep(0, 1, (age - 1.7f) / 1.02f);
+            float turn = Mathf.SmoothStep(0, 1, (age - 2f) / 4.8f);
+            Rotation = Quaternion.Euler(4 * (1 - lift), 8 - 13 * lift + 9 * turn, 0);
+            var aim = new Vector3(.45f * (1 - lift), -1.55f * (1 - lift), 5.4f);
+            Position = aim - Rotation * Vector3.forward * aim.z;
+            Zoom = 1.14f - .14f * lift - .04f * wide + .018f * turn;
+        }
+
+        // 카메라의 직교 투영과 같은 좌표계로 바꿔 명패가 받침에서 벗어나지 않게 한다.
+        internal Rect Plate(Vector3 point, float w, float h) =>
+            AwardShow.Plate((Quaternion.Inverse(Rotation) * (point - Position)) * Zoom, w, h);
+    }
+
     // 배경의 대형 태엽, 손잡이 달린 우승컵과 세 단의 승강대는 시상식 안에서만 존재한다.
     internal sealed class TrophyStage : System.IDisposable
     {
@@ -48,12 +73,12 @@ namespace WhoPutThatThere
         internal RenderTexture Screen => screen;
         private static readonly Vector3 Face = new Vector3(90, 0, 0);
 
-        internal TrophyStage(Transform camera)
+        internal TrophyStage(Transform stage)
         {
             screen = new RenderTexture(1280, 720, 24) { name = "TrophyTheatre" };
             screen.Create();
             root = new GameObject("TrophyTheatre").transform;
-            root.SetParent(camera, false);
+            root.SetParent(stage, false);
             palette = new Texture2D(8, 1, TextureFormat.RGBA32, false)
                 { name = "MedalPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             palette.SetPixels32(new Color32[]

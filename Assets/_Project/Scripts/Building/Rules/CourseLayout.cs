@@ -9,7 +9,8 @@ namespace WhoPutThatThere
         Plaza, Deck, Bridge, Step, Start, Finish,
         Ramp, Stairs, Truss, Piston,
         Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint, Rotor, Train, Tower,
-        Taffy, ClockLock, Bubble, Neon, Jet, Magnet, Downdraft, Geyser, Popcorn, Vortex, Switch, Wreck
+        Taffy, ClockLock, Bubble, Neon, Jet, Magnet, Downdraft, Geyser, Popcorn, Vortex, Switch, Wreck,
+        RoundIsland, Curve, Spiral
     }
 
     // 각 조각의 원점은 상판 중앙이다. 좌표와 높이는 1 m, 회전은 90도 단위로 저장한다.
@@ -21,17 +22,20 @@ namespace WhoPutThatThere
         public bool IsKinetic => Kind >= TileKind.Rotor && Kind <= TileKind.Tower;
         public KineticKind MotionKind => (KineticKind)(Kind - TileKind.Rotor);
         public bool IsGate => Kind == TileKind.Start || Kind == TileKind.Finish;
-        public bool IsIncline => Kind == TileKind.Ramp || Kind == TileKind.Stairs;
+        public bool IsShaped => Kind >= TileKind.RoundIsland && Kind <= TileKind.Spiral;
+        public bool IsIncline => Kind is TileKind.Ramp or TileKind.Stairs or TileKind.Spiral;
+        internal bool EndOnly => IsIncline || Kind == TileKind.Curve;
+        internal int PortOffset => Kind != TileKind.Spiral ? 0 : Rotation is 0 or 3 ? -5 : 5;
         // 코스에 속한 함정이다. 장식처럼 지지면을 점유하지만 주자의 발판이 되지 않는다.
         internal static bool IsTrapKind(TileKind kind) => kind >= TileKind.Taffy && kind <= TileKind.Wreck;
         public bool IsTrap => IsTrapKind(Kind);
         public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon ||
             Kind == TileKind.Checkpoint || IsTrap;
-        public int Rise => IsIncline ? 2 : 0;
+        public int Rise => Kind == TileKind.Spiral ? 6 : IsIncline ? 2 : 0;
         public bool IsBarrier => Kind == TileKind.Wall || Kind == TileKind.Railing;
         public bool IsProp => IsDecoration || IsBarrier;
         public float BarrierHeight => Kind == TileKind.Wall ? 2.8f : Kind == TileKind.Railing ? 1.1f : 0;
-        public bool CanResize => Kind <= TileKind.Step || IsIncline || Kind == TileKind.Truss || IsBarrier;
+        public bool CanResize => Kind <= TileKind.Step || IsIncline && !IsShaped || Kind == TileKind.Truss || IsBarrier;
         public const int MaxSpan = 16;
         public int MinLength => IsIncline ? 6 : 2;
         // 회전 전 치수다. 변경하지 않은 조각은 종전 규격을 따르고 벽·난간은 길이만 바꾼다.
@@ -97,6 +101,9 @@ namespace WhoPutThatThere
             TileKind.Vortex => (2, 2, "소용돌이"),
             TileKind.Switch => (2, 2, "선로 전환기"),
             TileKind.Wreck => (2, 2, "철거 추"),
+            TileKind.RoundIsland => (8, 8, "원형 섬"),
+            TileKind.Curve => (12, 16, "곡선 도로"),
+            TileKind.Spiral => (16, 16, "나선 경사로"),
             _ => (0, 0, string.Empty)
         };
 
@@ -104,7 +111,7 @@ namespace WhoPutThatThere
         public static CourseTile At(TileKind kind, int x, int z, int height = 0, int rotation = 0, int tint = 0) =>
             new CourseTile { Kind = kind, X = x, Z = z, Height = height, Rotation = rotation, Tint = tint };
 
-        internal bool InBounds() => ValidSize && Kind <= TileKind.Wreck && (uint)Rotation < 4 && (uint)Tint < 8 &&
+        internal bool InBounds() => ValidSize && Kind <= TileKind.Spiral && (uint)Rotation < 4 && (uint)Tint < 8 &&
             Height >= (IsGate ? 0 : CourseLayout.MinHeight) && Height <= CourseLayout.MaxHeight - Rise &&
             X >= CourseLayout.MinX + Width / 2 && X <= CourseLayout.MaxX - Width / 2 &&
             Z >= CourseLayout.MinZ + Depth / 2 && Z <= CourseLayout.MaxZ - Depth / 2;
@@ -141,13 +148,23 @@ namespace WhoPutThatThere
         {
             if (!IsIncline) return Height;
             float along = Rotation switch { 0 => z - Z, 1 => x - X, 2 => Z - z, _ => X - x };
+            if (Kind == TileKind.Spiral)
+            {
+                float side = Rotation switch { 0 => x - X, 1 => Z - z, 2 => X - x, _ => z - Z };
+                // 위에서 본 가장 높은 면. 겹치는 진입부의 발밑 판정에는 메시 광선을 쓴다.
+                if (side <= -3 && along >= 0) return Height + Rise;
+                if (side <= -3 && side * side + along * along > 49) return Height;
+                float angle = MathF.Atan2(along, -side);
+                return Height + Rise * (angle < 0 ? 1 + angle / CurvedPath.Tau : angle / CurvedPath.Tau);
+            }
             return Height + Rise * Math.Clamp(.5f + along / Length, 0f, 1f);
         }
 
         // 난간과 벽의 중심선은 바닥 가장자리에 딱 붙여 놓을 수 있다.
         internal bool CanCarry(CourseTile prop) => !IsKinetic && !IsIncline && !IsGate && !IsProp &&
             Math.Abs(prop.X - X) * 2 + (int)prop.Width <= Width &&
-            Math.Abs(prop.Z - Z) * 2 + (int)prop.Depth <= Depth;
+            Math.Abs(prop.Z - Z) * 2 + (int)prop.Depth <= Depth &&
+            CurvedPath.Supports(Kind, Rotation, prop.X - X, prop.Z - Z, prop.Width / 2, prop.Depth / 2);
 
         internal bool Joins(CourseTile other) => IsBarrier && other.IsBarrier &&
             Rotation % 2 != other.Rotation % 2 && Height == other.Height &&
@@ -301,7 +318,7 @@ namespace WhoPutThatThere
         private bool CheckTile(CourseTile tile, int count, out string reason, bool replaceGate = false)
         {
             reason = tile.IsIncline && tile.Height > MaxHeight - tile.Rise
-                ? "경사로와 계단은 낮은 끝의 높이를 198m 이하로 설정하세요."
+                ? $"경사로와 계단은 낮은 끝의 높이를 {MaxHeight - tile.Rise}m 이하로 설정하세요."
                 : "조각의 크기, 높이 또는 맵 경계를 확인하세요.";
             if (!tile.InBounds()) return false;
             if (tile.IsBarrier || tile.Kind == TileKind.Checkpoint || tile.IsTrap)
@@ -385,7 +402,8 @@ namespace WhoPutThatThere
             for (int i = 0; i < Tiles.Count; ++i)
             {
                 var tile = Tiles[i];
-                if (Math.Abs(x - tile.X) <= tile.Width * .5f && Math.Abs(z - tile.Z) <= tile.Depth * .5f)
+                if (Math.Abs(x - tile.X) <= tile.Width * .5f && Math.Abs(z - tile.Z) <= tile.Depth * .5f &&
+                    CurvedPath.Covers(tile, x - tile.X, z - tile.Z))
                     return i;
             }
             return -1;
@@ -436,7 +454,7 @@ namespace WhoPutThatThere
                 if (tile.IsProp || tile.IsIncline || tile.IsGate || tile.IsKinetic)
                     field.Exclude(left, right, back, front, tile.Height, tile.Rise, tile.Kind, tile.IsKinetic ? tile.Underhang : 1);
                 if (!tile.IsProp && !tile.IsIncline && !tile.IsKinetic)
-                    field.AddDeck(left, right, back, front, tile.Height, tile.Underhang);
+                    field.AddDeck(left, right, back, front, tile.Height, tile.Underhang, tile.Kind, tile.Rotation);
             }
             return field;
         }

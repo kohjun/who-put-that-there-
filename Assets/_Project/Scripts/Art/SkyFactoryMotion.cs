@@ -53,7 +53,7 @@ namespace WhoPutThatThere
             }
         }
 
-        public void Tick(float time, bool building, CourseLayout layout = null)
+        public void Tick(float time, bool building, CourseLayout layout = null, LandmarkSignal? signal = null)
         {
             // 쿼터뷰에서 공장과 구름이 설치 영역을 가리지 않게 한다.
             var next = layout?.Theme ?? CourseTheme.Sky;
@@ -68,7 +68,7 @@ namespace WhoPutThatThere
                 skyline = new CourseSkyline(horizon.parent, enamel, theme);
             bool showHorizon = !building && skyline == null;
             if (horizon && horizon.gameObject.activeSelf != showHorizon) horizon.gameObject.SetActive(showHorizon);
-            skyline?.Tick(layout, time, !building);
+            skyline?.Tick(layout, time, !building, signal);
             daylight?.Tick(building, theme);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
             bool baseCourse = original && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
@@ -77,7 +77,7 @@ namespace WhoPutThatThere
             docks?.Tick(time, showFactory);
             if (showFactory && enamel && horizon && skyPort == null)
                 skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky);
-            skyPort?.Tick(null, time, showFactory);
+            skyPort?.Tick(null, time, showFactory, signal);
             if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)
             {

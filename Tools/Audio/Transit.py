@@ -47,7 +47,7 @@ class Sound:
         for partial, length, level in [(1, 228, .55), (2.36, 144, .31), (4.83, 88, .16)]:
             self.layer(at, length, level * gain, body * partial, .986 * body * partial)
 
-    def save(self, check):
+    def save(self, check, bank=BANK):
         # DC 차단 후 처음과 끝을 0으로 맞춘다. 기존 현장음과 비슷한 피크 여유를 둔다.
         baseline = 0.
         for i, sample in enumerate(self.pcm):
@@ -59,7 +59,7 @@ class Sound:
         print(self.name, len(frames) // 48, 'ms, RMS', round(sqrt(sum(v*v for v in frames) / len(frames))))
         if sys.byteorder != 'little':
             frames.byteswap()
-        target = BANK / (self.name + '.wav')
+        target = bank / (self.name + '.wav')
         if check:
             with wave.open(str(target), 'rb') as actual:
                 fmt = (actual.getframerate(), actual.getsampwidth(), actual.getnchannels())

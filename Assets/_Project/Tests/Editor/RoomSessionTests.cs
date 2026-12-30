@@ -404,6 +404,55 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SixteenSimultaneousShovesKeepBothEndsOfEachPairOverTcp()
+        {
+            for (int i = 1; i < RoomSession.Capacity; ++i) Join("주자" + i);
+            Until(() => sessions.TrueForAll(s => s.Count == RoomSession.Capacity && s.State == RoomState.Lobby));
+            for (int i = 1; i < RoomSession.Capacity; ++i) sessions[i].ToggleReady();
+            Until(() => host.CanStart);
+            host.StartRace();
+            SkipCards();
+            Until(() => sessions.TrueForAll(s => s.State == RoomState.Racing));
+            var interaction = new TrapInteraction(host, (a, b) => true);
+            // 모든 참가자의 입력을 먼저 실제 TCP로 받은 뒤 호스트의 같은 틱에 판정한다.
+            for (int i = 1; i < sessions.Count; ++i)
+                sessions[i].Submit(new MoveInput(1, 0, 0, MoveButtons.Shove));
+            var commands = new MoveButtons[RoomSession.Capacity];
+            commands[host.LocalSlot] = MoveButtons.Shove;
+            Until(() =>
+            {
+                for (int i = 1; i < commands.Length; ++i)
+                {
+                    if (commands[i] == MoveButtons.None) commands[i] = host.Players[i].Consume().Buttons;
+                    if (commands[i] != MoveButtons.Shove) return false;
+                }
+                return true;
+            });
+            for (int i = 0; i < RoomSession.Capacity; ++i)
+            {
+                bool right = (i & 1) != 0;
+                host.Players[i].Pose = new RunnerPose
+                {
+                    Grounded = true, Yaw = right ? 180 : 0,
+                    Position = new Vector3((i / 2) * 4, 0, right ? 1.4f : 0)
+                };
+                interaction.Record(i, commands[i], 61, false);
+            }
+            Assert.That(interaction.Resolve(61), Is.EqualTo(65535));
+            host.Publish(61);
+            Until(() => sessions.TrueForAll(s => s.SnapshotTick == 61));
+            foreach (var session in sessions)
+            for (int i = 0; i < RoomSession.Capacity; ++i)
+            {
+                var player = session.Players[i];
+                Assert.That(player.Contact.Actor, Is.EqualTo(i ^ 1));
+                Assert.That(player.Contact.BodyShove, Is.True);
+                Assert.That(player.Pose, Is.EqualTo(host.Players[i].Pose));
+                Assert.That(player.ActionCooldown, Is.EqualTo(TrapInteraction.ShoveCooldown));
+            }
+        }
+
+        [Test]
         public void DepartureDoesNotRenumberPlayersOrEndThreePlayerRace()
         {
             var first = Join("첫째");

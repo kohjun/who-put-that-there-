@@ -26,8 +26,8 @@ namespace WhoPutThatThere.Tests
             var copy = room.Layout.Clone();
             copy.Name = "다른 이름";
             var encoded = CourseCodec.Encode(copy);
-            Assert.That(encoded[4], Is.EqualTo(7));
-            Assert.That(CourseWorkshop.TryReadCode("WPTT7-" + Convert.ToBase64String(encoded), out var shared), Is.True);
+            Assert.That(encoded[4], Is.EqualTo(8));
+            Assert.That(CourseWorkshop.TryReadCode("WPTT8-" + Convert.ToBase64String(encoded), out var shared), Is.True);
             Assert.That(shared.Theme, Is.EqualTo(theme));
             Assert.That(shared.Tiles, Is.EqualTo(map.Tiles));
             Assert.That(room.SetLabLayout(shared, out reason), Is.True, reason);
@@ -51,8 +51,8 @@ namespace WhoPutThatThere.Tests
             Assert.That(map.Devices.Select(d => d.Kind).Distinct().Count(), Is.AtLeast(7));
             Assert.That(map.Validate(out string reason), Is.True, reason);
             var bytes = CourseCodec.Encode(map);
-            Assert.That(bytes[4], Is.EqualTo(7));
-            Assert.That(CourseWorkshop.TryReadCode("WPTT7-" + Convert.ToBase64String(bytes), out var copy), Is.True);
+            Assert.That(bytes[4], Is.EqualTo(8));
+            Assert.That(CourseWorkshop.TryReadCode("WPTT8-" + Convert.ToBase64String(bytes), out var copy), Is.True);
             using var lab = new RoomSession();
             Assert.That(lab.StartLab(copy, out reason), Is.True, reason);
             // 지형 높이 보정 때문에 저장 후 발판의 위치가 달라지지 않아야 한다.
@@ -155,6 +155,7 @@ namespace WhoPutThatThere.Tests
             Assert.That(CourseCodec.Decode(CourseCodec.Encode(map)).Theme, Is.EqualTo(CourseTheme.Sky));
             // 형식 5는 테마 필수, 형식 7은 하늘 테마인 사용자 코스에도 함정을 추가할 수 있다.
             var themed = OfficialCourses.Create(CourseTheme.Candy);
+            themed.Tiles.RemoveAll(t => t.IsShaped);
             var trapCode = CourseCodec.Encode(themed);
             trapCode[6] = (byte)CourseTheme.Sky;
             Assert.That(CourseCodec.Decode(trapCode).Theme, Is.EqualTo(CourseTheme.Sky));

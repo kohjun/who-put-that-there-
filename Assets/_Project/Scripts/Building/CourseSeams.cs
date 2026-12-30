@@ -15,7 +15,7 @@ namespace WhoPutThatThere
             foreach (var tile in map.Tiles)
             {
                 if (tile.IsProp || tile.IsKinetic) continue;
-                for (int local = 0; local < 4; local += tile.IsIncline ? 2 : 1)
+                for (int local = 0; local < 4; local += tile.EndOnly ? 2 : 1)
                     ends.Add(End(tile, local, false));
             }
         }
@@ -26,6 +26,7 @@ namespace WhoPutThatThere
             int span = ((local & 1) == 0 ? tile.Length : tile.Breadth) / 2;
             int x = tile.X + (world == 1 ? span : world == 3 ? -span : 0);
             int z = tile.Z + (world == 0 ? span : world == 2 ? -span : 0);
+            if (world % 2 == 0) x += tile.PortOffset; else z += tile.PortOffset;
             int height = tile.Height + (local == 0 ? tile.Rise : 0);
             return (x, height, z, opposite ? world ^ 2 : world);
         }
@@ -36,7 +37,7 @@ namespace WhoPutThatThere
         {
             if (tile.IsProp || tile.IsKinetic) return 0;
             byte result = 0;
-            for (int local = 0; local < 4; local += tile.IsIncline ? 2 : 1)
+            for (int local = 0; local < 4; local += tile.EndOnly ? 2 : 1)
                 if (ends.Contains(End(tile, local, true))) result |= (byte)(1 << local);
             if (result == 0 && tile.Kind is (TileKind.Plaza or TileKind.Step or TileKind.Deck))
             {

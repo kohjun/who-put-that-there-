@@ -2,47 +2,59 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
-    // 기절한 동안 몸통을 기준으로 머리와 팔다리만 물리로 푼다. 충돌체 없는 관절을 따로 두어
-    // PhysX 결과가 호스트의 이동 캡슐이나 다른 플레이어를 밀지 않도록 한다.
+    // 몸통 기준 공간에 충돌체 없는 별도 관절을 둔다. PhysX는 표시용 관절만 풀고
+    // 코스·장치·다른 주자와의 충돌은 기존 이동 캡슐만 처리한다.
     internal sealed class ImpactRig
     {
         private readonly GameObject root = new GameObject("ImpactRig");
         private readonly Rigidbody torso;
         private readonly Transform[] bones;
-        private readonly Rigidbody[] bodies;
+        private readonly Rigidbody[] bodies, parents;
         public bool Active => root && root.activeSelf;
+        internal bool Articulated => bodies.Length > 5;
+        internal Transform Root => root.transform;
 
-        public ImpactRig(Transform head, Transform armL, Transform armR, Transform legL, Transform legR)
+        public ImpactRig(Transform head, Transform armL, Transform armR, Transform legL, Transform legR, WindupRig rig)
         {
-            bones = new[] { head, armL, armR, legL, legR };
+            bones = rig ? rig.ImpactBones() : new[] { head, armL, armR, legL, legR };
             bodies = new Rigidbody[bones.Length];
+            parents = new Rigidbody[bones.Length];
             torso = NewBody("Anchor");
             torso.isKinematic = true;
+            // 머리, 양팔, 양다리, 팔꿈치, 손목, 무릎, 발목 순으로 항상 부모부터 생성한다.
             for (int i = 0; i < bones.Length; i++)
             {
                 var body = bodies[i] = NewBody(bones[i].name);
-                body.position = bones[i].localPosition;
+                int parentIndex = System.Array.IndexOf(bones, bones[i].parent, 0, i);
+                var parent = parents[i] = parentIndex < 0 ? torso : bodies[parentIndex];
+                body.position = parent.position + bones[i].localPosition;
                 bool neck = i == 0;
                 bool shoulder = i == 1 || i == 2;
-                body.mass = neck ? 1.25f : .5f;
-                body.centerOfMass = Vector3.up * (neck ? .09f : -.16f);
-                body.inertiaTensor = Vector3.one * (neck ? .065f : .014f);
-                body.angularDamping = 2.4f;
+                bool elbow = i == 5 || i == 6;
+                bool knee = i == 9 || i == 10;
+                bool tip = i == 7 || i == 8 || i >= 11;
+                body.mass = neck ? 1.25f : tip ? .18f : i >= 5 ? .32f : .5f;
+                body.centerOfMass = Vector3.up * (neck ? .09f : tip ? -.06f : i >= 5 ? -.095f : -.13f);
+                body.inertiaTensor = Vector3.one * (neck ? .065f : tip ? .003f : i >= 5 ? .006f : .014f);
+                body.angularDamping = tip ? 4.2f : 2.4f;
                 body.interpolation = RigidbodyInterpolation.Interpolate;
                 body.maxAngularVelocity = 14;
                 var joint = body.gameObject.AddComponent<CharacterJoint>();
-                joint.connectedBody = torso;
                 joint.autoConfigureConnectedAnchor = false;
+                joint.connectedBody = parent;
                 joint.connectedAnchor = bones[i].localPosition;
                 joint.axis = Vector3.right;
                 joint.swingAxis = Vector3.forward;
-                float limit = neck ? 21 : shoulder ? 92 : 53;
-                joint.lowTwistLimit = new SoftJointLimit { limit = -limit };
-                joint.highTwistLimit = new SoftJointLimit { limit = limit };
-                joint.swing1Limit = new SoftJointLimit { limit = limit * .75f };
-                joint.swing2Limit = new SoftJointLimit { limit = limit * .5f };
+                // 팔꿈치와 무릎은 반대 방향으로 접히고, 측면으로는 거의 꺾이지 않는다.
+                float limit = neck ? 21 : shoulder ? 92 : tip ? 30 : 53;
+                joint.lowTwistLimit = new SoftJointLimit { limit = elbow ? -85 : knee ? 0 : -limit };
+                joint.highTwistLimit = new SoftJointLimit { limit = elbow ? 0 : knee ? 82 : limit };
+                joint.swing1Limit = new SoftJointLimit { limit = elbow || knee ? 9 : limit * .75f };
+                joint.swing2Limit = new SoftJointLimit { limit = elbow || knee ? 6 : limit * .5f };
+                joint.enableProjection = true;
+                joint.projectionDistance = .015f;
+                joint.projectionAngle = 5f;
             }
-            // 첫 피격은 이어 맞은 충격으로 계산하지 않는다.
             root.SetActive(false);
         }
 
@@ -64,20 +76,23 @@ namespace WhoPutThatThere
             for (int i = 0; i < bones.Length; ++i)
             {
                 var body = bodies[i];
-                // 연속 피격에는 직전 관절 운동량 일부를 이어받고, 기절이 풀린 뒤에는 초기화한다.
+                var parent = parents[i];
+                // 충격 첫 프레임부터 관절 중심을 일치시킨다. 연속 피격은 이전 움직임 일부를 이어받는다.
                 var followThrough = chained ? body.angularVelocity * .32f : Vector3.zero;
-                body.position = bones[i].localPosition;
-                body.rotation = Quaternion.RotateTowards(Quaternion.identity, bones[i].localRotation, i == 0 ? 18 : 48);
-                body.linearVelocity = Vector3.zero;
-                // 관절에 전달된 충격을 질량 중심 기준의 회전으로 바꾼다.
+                var offset = parent.rotation * bones[i].localPosition;
+                body.position = parent.position + offset;
+                body.rotation = parent.rotation * Quaternion.RotateTowards(Quaternion.identity,
+                    bones[i].localRotation, i == 0 ? 18 : i >= 5 ? 29 : 48);
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
                 Vector3 twist = Vector3.Cross(body.rotation * body.centerOfMass, -kick) * 4f;
                 body.angularVelocity = Vector3.ClampMagnitude(followThrough + twist + side * spread, 14);
+                // 중심점 속도를 맞춰 관절이 벌어졌다가 갑자기 당겨지는 현상을 줄인다.
+                body.linearVelocity = parent.GetPointVelocity(body.position)
+                    + Vector3.Cross(body.angularVelocity, body.rotation * body.centerOfMass);
                 body.WakeUp();
             }
         }
 
-        // 기절 중 부딪힌 경우도 기존 회전 방향을 보존해 팔꿈치와 다리가 한 번 더 튕긴다.
         public void Touchdown(float force)
         {
             if (!Active) return;
@@ -85,7 +100,8 @@ namespace WhoPutThatThere
             {
                 var body = bodies[i];
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
-                var impulse = new Vector3(i == 0 ? 3 : i < 3 ? -6 : 5, 0, side * 4);
+                bool arm = i == 1 || i == 2 || (i >= 5 && i <= 8);
+                var impulse = new Vector3(i == 0 ? 3 : arm ? -6 : 5, 0, side * 4);
                 body.angularVelocity = Vector3.ClampMagnitude(body.angularVelocity * .58f + force * impulse,
                     body.maxAngularVelocity);
             }
@@ -93,8 +109,12 @@ namespace WhoPutThatThere
 
         public void Blend(float amount)
         {
+            // 물리 프록시는 평평한 계층이다. 부모 회전을 제거해야 팔꿈치와 무릎이 두 번 회전하지 않는다.
             for (int i = 0; i < bones.Length; ++i)
-                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, bodies[i].transform.localRotation, amount);
+            {
+                var local = Quaternion.Inverse(parents[i].transform.rotation) * bodies[i].transform.rotation;
+                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, local, amount);
+            }
         }
 
         public void Release()
@@ -104,6 +124,7 @@ namespace WhoPutThatThere
 
         public void Dispose()
         {
+            Release();
             if (root) Object.Destroy(root);
         }
     }

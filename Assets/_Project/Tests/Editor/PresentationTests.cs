@@ -21,6 +21,33 @@ namespace WhoPutThatThere.Tests
             Assert.That(code, Is.EqualTo(expected));
         }
 
+        [TestCase(1, 0)]
+        [TestCase(2, 1)]
+        [TestCase(3, 2)]
+        public void CeremonySoundsSkipAbsentSeatsAndLatePackets(int seats, int prizes)
+        {
+            var sounds = new CeremonySound();
+            int lifts = 0, medals = 0, total = 0;
+            for (int frame = 0; frame < 420; frame++)
+            {
+                float age = frame / 60f;
+                if (!sounds.Advance(age, seats, prizes, out var cue, out float gain)) continue;
+                Assert.IsFalse(sounds.Advance(age, seats, prizes, out _, out _));
+                Assert.That(gain, Is.InRange(.1f, 1f));
+                if (cue == CeremonyCue.PodiumLift) lifts++;
+                if (cue == CeremonyCue.MedalPress) medals++;
+                total++;
+            }
+            Assert.AreEqual(seats, lifts);
+            Assert.AreEqual(prizes, medals);
+            Assert.AreEqual(seats + prizes + 3, total);
+            sounds = default;
+            Assert.IsFalse(sounds.Advance(2.56f, seats, prizes, out _, out _));
+            Assert.IsTrue(sounds.Advance(2.7f, seats, prizes, out var latch, out _));
+            Assert.AreEqual(CeremonyCue.CupLatch, latch);
+            Assert.IsFalse(sounds.Advance(1.7f, seats, prizes, out _, out _));
+        }
+
         [Test]
         public void EveryEffectHasBoundedSamplesAndSilentEdges()
         {

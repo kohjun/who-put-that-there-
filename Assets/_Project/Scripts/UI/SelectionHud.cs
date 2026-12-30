@@ -108,6 +108,11 @@ namespace WhoPutThatThere
 
         private void TraceTile(CourseTile tile, Color tint, bool preview)
         {
+            if (tile.IsShaped)
+            {
+                TraceShape(tile, tint);
+                return;
+            }
             // 회전 후에도 로컬 +Z 가장자리가 높은 쪽이다.
             var center = new Vector3(tile.X, tile.Height + tile.Rise * .5f + tile.BarrierHeight, tile.Z);
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(tile.Rotation));

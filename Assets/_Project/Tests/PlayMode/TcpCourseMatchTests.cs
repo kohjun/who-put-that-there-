@@ -178,6 +178,56 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Devices[1].Owner, Is.EqualTo(1));
         }
 
+        [Test]
+        public void TwoDriversFinishACurveIslandAndSpiralOverTcpWithoutRespawning()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles[1] = CourseTile.At(TileKind.Finish, 0, 56, 6);
+            map.Tiles.Add(CourseTile.At(TileKind.Curve, 0, 16));
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, 28));
+            map.Tiles.Add(CourseTile.At(TileKind.Spiral, 5, 40));
+            Open(map, 1);
+            WaitForShop(1);
+            host.SkipBuild();
+            guest.SkipBuild();
+            Await(() => guest.State == RoomState.Countdown);
+            using var server = new NetworkRace(host, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            using var client = new NetworkRace(guest, course, Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner"));
+            Physics.SyncTransforms();
+            host.Poll(RoomSession.CountdownDuration);
+            Await(() => guest.State == RoomState.Racing);
+            var turns = new[] { new TrackDriver(host.Layout.Tiles[2]), new TrackDriver(guest.Layout.Tiles[2]) };
+            var climbs = new[] { new TrackDriver(host.Layout.Tiles[4]), new TrackDriver(guest.Layout.Tiles[4]) };
+            PlayerCommand Move(int slot, Vector3 feet)
+            {
+                if (!turns[slot].Finished) return turns[slot].Next(feet);
+                if (!climbs[slot].Finished) return climbs[slot].Next(feet);
+                return new PlayerCommand(Vector3.forward, true, false, false);
+            }
+            receivedInputs = 0;
+            for (int tick = 1; tick <= 30 * RoomSession.TickRate && host.FinishCount < 2; ++tick)
+            {
+                guest.Poll(NetworkRace.Step);
+                host.Poll(NetworkRace.Step);
+                client.Simulate(Move(1, client.Runner(1).transform.position), false);
+                Await(() => receivedInputs == tick);
+                server.Simulate(Move(0, server.Runner(0).transform.position), false);
+                if (host.SnapshotTick != tick) continue;
+                Await(() => guest.SnapshotTick == tick);
+                client.Synchronize();
+                client.Interpolate(NetworkRace.Step);
+            }
+            Assert.AreEqual(2, host.FinishCount, $"{server.Runner(0).transform.position}, {server.Runner(1).transform.position}");
+            Await(() => guest.State == RoomState.RoundResult);
+            for (int i = 0; i < 2; ++i)
+            {
+                Assert.IsTrue(turns[i].Finished && climbs[i].Finished);
+                Assert.AreEqual(0, guest.Players[i].Falls);
+                Assert.AreEqual(host.Players[i].FinishPlace, guest.Players[i].FinishPlace);
+                Assert.IsTrue(course.ContainsGoal(server.Runner(i).Center));
+            }
+        }
+
         private void RunCourse(NetworkRace server, NetworkRace client, bool tower)
         {
             receivedInputs = 0;

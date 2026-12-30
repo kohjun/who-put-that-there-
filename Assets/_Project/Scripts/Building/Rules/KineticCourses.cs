@@ -56,8 +56,8 @@ namespace WhoPutThatThere
             map.Tiles[1] = CourseTile.At(TileKind.Finish, 48, 112);
             // 첫 회전교에 늦었을 때 안쪽 빈틈을 이용하는 작은 디딤돌 길.
             map.Tiles.Add(CourseTile.At(TileKind.Step, 10, 4, 1, 1, 3).Sized(4, 6));
-            map.Tiles.Add(CourseTile.At(TileKind.Step, 17, 5, 2, 0, 1).Sized(4, 4));
-            map.Tiles.Add(CourseTile.At(TileKind.Step, 20, 11, 1, 0, 3).Sized(4, 4));
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 19, 4, 2, 0, 1));
+            map.Tiles.Add(CourseTile.At(TileKind.Step, 21, 12, 1, 0, 3).Sized(4, 4));
             Put(map, DeviceKind.Turntable, 28, 20);
             Put(map, DeviceKind.ElectricFloor, 43, 45);
             Put(map, DeviceKind.RotatingHammer, 50, 96);
@@ -79,6 +79,9 @@ namespace WhoPutThatThere
             Put(map, DeviceKind.StickyFloor, -4, 58);
             Put(map, DeviceKind.Conveyor, 63, 66);
             Put(map, DeviceKind.SpeedPad, 62, 132);
+            // 첫 열차를 놓치면 역 뒤의 수하물 부표를 건너갈 수 있다.
+            for (int i = 0; i <= 5; ++i)
+                map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, -10 - i % 2 * 2, 5 + 11 * i, i % 2, 0, 2 + i % 2));
         }
 
         private static void Downtown(CourseLayout map)

@@ -38,10 +38,15 @@ namespace WhoPutThatThere
             if (!practice || !practice.Runner) return;
             if (!practice.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
             var room = !practice.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
-            factory.Tick(Time.time, room?.State == RoomState.Building, room?.Layout);
-
             bool running = room != null ? room.State == RoomState.Racing
                 : practice.enabled && practice.Clock.State != TrialClock.Stage.Ready;
+            var landmark = !running ? LandmarkSignal.Ambient(Time.time) :
+                room != null ? LandmarkSignal.Race(room.IsHost ? multiplayer.DeviceTick : room.SnapshotTick,
+                    room.Players, room.Layout) :
+                LandmarkSignal.Solo(Time.time, practice.Runner.CapturePose(),
+                    practice.Clock.State == TrialClock.Stage.Finished);
+            factory.Tick(Time.time, room?.State == RoomState.Building, room?.Layout, landmark);
+
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
             if (room == null ? practice.enabled : running || room.State == RoomState.Countdown)
                 shade?.Tick(practice.Runner, room, multiplayer);

@@ -54,7 +54,7 @@ namespace WhoPutThatThere
         private readonly MenuFocus focus = new MenuFocus();
         private bool english;
 
-        internal Showroom Stage => stage ??= new Showroom(game.Practice.Runner);
+        internal Showroom Stage => stage ??= new Showroom(game.Practice.Runner, game.GetComponent<RaceAudio>());
         private void ReleaseStage()
         {
             stage?.Dispose();
@@ -178,6 +178,7 @@ namespace WhoPutThatThere
             if (outfit != null && (room.State != RoomState.Menu || game.Busy)) CloseOutfit();
             if (room.State != RoomState.Connecting && !game.Busy) connectingSince = -1f;
             if (room.State == RoomState.Building || game.MenuOpen) return;
+            buttonArt.Outlined = room.State == RoomState.Lobby;
             int page = match.ShowAwards ? 7 : match.InspectingReport ? 6 : coursePicker != null ? 1 : options != null ? 2 : outfit != null ? 3 : game.Busy ? 4 : online ? 5 : 0;
             // 방 참가 화면에서는 화살표와 Enter를 닉네임·참가 코드 입력기에서만 쓴다.
             focus.Begin((int)room.State * 10 + page, room.State != RoomState.Menu);
@@ -348,9 +349,10 @@ namespace WhoPutThatThere
                 }
                 bool over = cell.Contains(Event.current.mousePosition);
                 bool chosen = i == colorIndex;
-                if (focus.IsFocused(cell)) Panel(cell.x, 282, 44, 44, Gold, 15);
-                Panel(cell.x + 2, 284, 40, 40, chosen || over ? Ink : ToyUi.Edge, 20);
-                Panel(cell.x + 4, 286, 36, 36, ControlFill(RunnerColors.Get(i), true, over, GUIUtility.hotControl != 0), 18);
+                bool highlight = over || focus.IsFocused(cell);
+                float radius = highlight ? 21 : chosen ? 19 : 17;
+                Panel(cell.center.x - radius, cell.center.y - radius, radius * 2, radius * 2,
+                    ControlFill(RunnerColors.Get(i), true, highlight, GUIUtility.hotControl != 0), radius);
                 if (chosen)
                 {
                     Panel(cell.x + 13, 295, 18, 18, Paper, 9);

@@ -3,7 +3,7 @@ using static WhoPutThatThere.MultiplayerHud;
 
 namespace WhoPutThatThere
 {
-    // 창, 카드, 계기판은 같은 외곽선을 사용한다. 부피는 모두 원래 사각형 안쪽으로 만든다.
+    // 창과 계기판은 배경에서 분리하고, 버튼의 외곽선은 해당 화면에서만 켠다.
     internal static class ToyUi
     {
         internal static readonly Color Blue = new Color32(74, 165, 225, 255);
@@ -87,6 +87,10 @@ namespace WhoPutThatThere
             }
         }
 
+        // 인스턴스별로 현재 화면의 스타일을 보관한다. 다른 창으로 전파하지 않는다.
+        internal bool Outlined { get; set; }
+        internal float Stroke(float height) => !Outlined ? 0 : height >= 65 ? 3 : 2;
+
         private Contact pointer, selection;
         private Rect held, released;
         private float releaseTime;
@@ -125,13 +129,31 @@ namespace WhoPutThatThere
             Color face = ControlFill(color, enabled, hover || focused, press);
             bool compact = area.height < 42 || row;
             float r = compact ? 9 : area.height >= 65 ? 17 : 13;
-            float rim = compact ? 2 : area.height >= 65 ? 3 : 2;
+            float rim = Stroke(area.height);
             float depth = !enabled ? 1 : compact ? 2 : area.height >= 65 ? 5 : 3;
             float travel = press ? depth * .82f : -Mathf.Clamp(pulse, -.3f, 1.2f) * depth * .48f;
 
             // 증감 버튼 가운데의 시각적 간격도 클릭할 수 있도록 입력 후에만 간격을 둔다.
             if (seam < 0) area.xMax += seam;
             else if (seam > 0) area.xMin += seam;
+            if (!Outlined)
+            {
+                // 키보드·패드 포커스도 장식선 없이 윗면의 밝기와 색으로 구별한다.
+                if (focused && enabled)
+                {
+                    var focus = color == Ink ? Muted : color == Gold ? ToyUi.Apricot : Mint;
+                    face = Color.Lerp(face, focus, .63f);
+                }
+                if (!row && enabled)
+                {
+                    var baseRect = area;
+                    baseRect.yMin += Mathf.Max(0, travel);
+                    ToyUi.Paint(baseRect, Color.Lerp(face, ToyUi.Rim(color), .56f), r);
+                    area = Face(area, 0, depth, travel);
+                }
+                ToyUi.Paint(area, face, r);
+                return;
+            }
             if (focused && enabled)
             {
                 // 표 안쪽의 좁은 간격에서는 다른 행의 글자까지 침범하지 않는다.

@@ -65,6 +65,9 @@ namespace WhoPutThatThere
                     lastMessage = build.Room.BuildMessage;
                     if (!string.IsNullOrEmpty(lastMessage)) ShowNotice(lastMessage);
                 }
+                // 상점 필터와 상품 카드는 한 묶음이다. 설치 화면이나 에디터로
+                // 돌아오는 순간 같은 버튼 객체의 외곽선을 끈다.
+                buttonArt.Outlined = build.Lab == null && build.CanEdit && build.Choosing && build.Room.CreditBuild;
                 if (build.Lab != null)
                 {
                     DrawWorkshop(build.Lab);

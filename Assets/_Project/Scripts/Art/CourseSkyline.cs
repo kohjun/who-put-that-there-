@@ -121,7 +121,7 @@ namespace WhoPutThatThere
             positioned = layout;
         }
 
-        internal void Tick(CourseLayout layout, float time, bool visible)
+        internal void Tick(CourseLayout layout, float time, bool visible, LandmarkSignal? signal = null)
         {
             if (!Root) return;
             visible &= theme == CourseTheme.Sky || layout != null && layout.Tiles.Count > 0;
@@ -133,7 +133,7 @@ namespace WhoPutThatThere
             }
             // 첫 프레임부터 코스 외곽의 비행 궤도를 쓰도록 배치를 먼저 확정한다.
             if (theme != CourseTheme.Sky && positioned != layout) Arrange(layout);
-            panorama.Tick(time);
+            panorama.Tick(time, signal ?? LandmarkSignal.Ambient(time));
             if (theme == CourseTheme.Sky) return;
             if (theme == CourseTheme.Clockwork)
             {

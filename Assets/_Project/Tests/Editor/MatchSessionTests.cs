@@ -162,6 +162,18 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Players[0].EliminatedBy, Is.Zero);
             Assert.That(guest.Players[0].Score, Is.EqualTo(-10));
             Assert.That(guest.Players[1].Score, Is.EqualTo(150));
+            // 호스트와 손님이 동일한 정산 패킷으로 두 특별상을 재현한다.
+            foreach (var room in rooms)
+            {
+                var first = SpecialPrize.Pick(room.Players, room.Standings);
+                var second = SpecialPrize.Pick(room.Players, room.Standings, first);
+                Assert.AreEqual(PrizeKind.Self, first.Kind);
+                Assert.AreEqual(-10, first.Value);
+                Assert.AreEqual(0, first.Slot);
+                Assert.AreEqual(PrizeKind.Solo, second.Kind);
+                Assert.AreEqual(50, second.Value);
+                Assert.AreEqual(1, second.Slot);
+            }
         }
 
         [Test]

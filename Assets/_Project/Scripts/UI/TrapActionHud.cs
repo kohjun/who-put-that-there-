@@ -15,7 +15,7 @@ namespace WhoPutThatThere
             var room = game.Room;
             if (room.IsLab || room.State != RoomState.Racing || game.Spectating >= 0 || !game.Captured ||
                 room.Count < 2 || !game.Practice || !game.Practice.Runner) return -1;
-            int target = TrapInteraction.FindTarget(room, room.LocalSlot, room.SnapshotTick);
+            int target = TrapInteraction.FindTarget(room, room.LocalSlot, room.SnapshotTick, true);
             return target >= 0 && NetworkRace.ClearPath(game.Practice.Runner,
                 PlayerMotor.ToUnity(room.Players[target].Pose.Position)) ? target : -1;
         }
@@ -44,13 +44,12 @@ namespace WhoPutThatThere
         internal void Draw(MultiplayerHud ui, LocalMultiplayer game, float height, int target)
         {
             var room = game.Room;
-            if (room.IsLab || room.Count < 2 || room.Layout == null) return;
+            if (room.IsLab || room.Count < 2) return;
             if (map != room.Layout)
             {
                 map = room.Layout;
-                hasTraps = map.Tiles.Exists(t => t.IsTrap);
+                hasTraps = map != null && map.Tiles.Exists(t => t.IsTrap);
             }
-            if (!hasTraps) return;
             int me = game.Spectating >= 0 ? game.Spectating : room.LocalSlot;
             if ((uint)me >= room.Players.Length || room.Players[me] == null || room.Players[me].Done) return;
 
@@ -59,6 +58,11 @@ namespace WhoPutThatThere
             if (target >= 0)
             {
                 var player = room.Players[target];
+                if (player.Pose.TrapTicks == 0)
+                {
+                    BodyRow(ui, room, target, UiLanguage.T("F 또는 B 밀치기", "F or B  Push"));
+                    return;
+                }
                 var kind = player.Pose.Trap;
                 bool pushed = player.Pose.TrapPushed;
                 ToyUi.Gauge(Left, top, Width, Height, Paper, 18);
@@ -81,6 +85,13 @@ namespace WhoPutThatThere
             {
                 var effect = room.Players[id].Contact;
                 var color = effect.Shove ? Danger : Teal;
+                if (effect.BodyShove)
+                {
+                    bool received = id == me;
+                    BodyRow(ui, room, received ? effect.Actor : id, received
+                        ? UiLanguage.T("나를 밀침", "Pushed you") : UiLanguage.T("내가 밀침", "You pushed"));
+                    return;
+                }
                 string action = effect.Shove ? MapTrapText.Shove(effect.Trap) : MapTrapText.Rescue(effect.Trap);
                 ToyUi.Gauge(Left, top, Width, Height, Cloud, 18);
                 Action(ui, top + 4, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
@@ -90,9 +101,28 @@ namespace WhoPutThatThere
                 return;
             }
             if (game.Spectating >= 0 || !game.Captured || room.Players[me].Pose.TrapTicks > 0) return;
+            int ticks = room.Players[me].ActionCooldown;
+            if (ticks > 0)
+            {
+                ToyUi.Gauge(Left, top, Width, 48, Paper, 18);
+                ui.Text(40, top + 9, 136, 30, UiLanguage.T("다시 준비 중", "Recharging"), 16, Muted, true);
+                Panel(185, top + 22, 147, 4, Well, 2);
+                Panel(185, top + 22, 147 * (1 - ticks / (float)TrapInteraction.ShoveCooldown), 4, Teal, 2);
+                return;
+            }
+            if (!hasTraps) return;
             Panel(24, height - 72, 287, 48, Ink, 18);
             ui.Text(32, height - 72, 132, 48, UiLanguage.T("E 또는 Y  구조", "E or Y  Help"), 16, Mint);
             ui.Text(165, height - 72, 137, 48, UiLanguage.T("F 또는 B  방해", "F or B  Shove"), 16, Coral);
+        }
+
+        private static void BodyRow(MultiplayerHud ui, RoomSession room, int slot, string hint)
+        {
+            var player = room.Players[slot];
+            ToyUi.Gauge(Left, Top, Width, 48, Paper, 18);
+            MatchHud.RunnerDot(40, Top + 16, 16, player.Color);
+            ui.Text(66, Top + 9, 146, 30, ui.RosterName(slot, player.Name), 18, Ink, true);
+            ui.Text(218, Top + 9, 114, 30, hint, 16, Danger, right: true);
         }
 
         private static void Action(MultiplayerHud ui, float y, Color color, string key, string label)

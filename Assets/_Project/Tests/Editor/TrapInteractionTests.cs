@@ -117,6 +117,115 @@ namespace WhoPutThatThere.Tests
             Assert.That(interaction.Resolve(25 + elapsed), Is.EqualTo(expected));
         }
 
+        private static RunnerPose Standing(float x, float z, float yaw = 0) =>
+            new RunnerPose { Grounded = true, Position = new Vector3(x, 0, z), Yaw = yaw };
+
+        [Test]
+        public void BodyShoveUsesFrontConeAndSingleHitCooldownWithoutAwardingTrapPoints()
+        {
+            room.Players[1].Pose = Standing(0, 30, 90);
+            target.Pose = Standing(1.8f, 30);
+            target.LastDevice = 2;
+            target.LastDeviceTick = 55;
+            room.Players[2].Pose = Standing(-.8f, 30);
+            room.Players[3].Pose = Standing(.1f, 31);
+            interaction.Record(1, MoveButtons.Shove, 60, false);
+            Assert.That(interaction.Resolve(60), Is.Zero);
+            Assert.That(interaction.Resolve(61), Is.Zero, "출발 보호 중 누른 밀치기를 자동 적용하면 안 된다");
+            interaction.Record(1, MoveButtons.Rescue, 62, false);
+            Assert.That(interaction.Resolve(62), Is.Zero);
+            interaction.Record(1, MoveButtons.Shove, 63, false);
+            Assert.That(interaction.Resolve(63), Is.EqualTo(1));
+            Assert.That(target.Pose.Grounded, Is.False);
+            Assert.That(target.Pose.Planar.X, Is.GreaterThan(6));
+            Assert.That(target.Pose.Vertical, Is.Positive);
+            Assert.That(target.Pose.Stun, Is.Positive);
+            Assert.That(target.Contact.BodyShove, Is.True);
+            Assert.That(target.LastDevice, Is.EqualTo(-1));
+            Assert.That(room.Players[1].HitPoints, Is.Zero);
+            Assert.That(room.Players[1].ActionCooldown, Is.EqualTo(TrapInteraction.ShoveCooldown));
+
+            target.Pose = Standing(1.8f, 30);
+            room.Players[2].Pose = Standing(.2f, 30, 90);
+            interaction.Record(2, MoveButtons.Shove, 64, false);
+            Assert.That(interaction.Resolve(64), Is.Zero, "다른 상대가 연달아 밀 수 없다");
+            for (int t = 64; t < 63 + TrapInteraction.ShoveCooldown; ++t)
+            {
+                interaction.Record(0, 0, t, false);
+                interaction.Record(1, MoveButtons.Shove, t, false);
+                Assert.That(interaction.Resolve(t), Is.Zero);
+            }
+            room.Players[2].Pose = default;
+            int tick = 63 + TrapInteraction.ShoveCooldown;
+            interaction.Record(1, MoveButtons.Shove, tick, false);
+            Assert.That(interaction.Resolve(tick), Is.EqualTo(1));
+        }
+
+        [Test]
+        public void IgnoreWarpTickThenCarryTrainMomentumOnce()
+        {
+            room.Players[1].Pose = Standing(0, 28.5f);
+            target.Pose = Standing(0, 30);
+            interaction.Record(1, MoveButtons.Shove, 80, false);
+            interaction.Record(0, 0, 80, true);
+            Assert.That(interaction.Resolve(80), Is.Zero);
+            interaction.Record(0, 0, 81, false, Vector3.UnitX * 4);
+            interaction.Record(1, MoveButtons.Shove, 81, false);
+            Assert.That(interaction.Resolve(81), Is.EqualTo(1));
+            Assert.That(target.Pose.Planar.X, Is.EqualTo(4f));
+            Assert.That(target.Pose.Velocity.X, Is.EqualTo(4f));
+            Assert.That(interaction.Resolve(82), Is.Zero);
+            Assert.That(target.Pose.Planar.X, Is.EqualTo(4f));
+        }
+
+        [Test]
+        public void TrappedPlayerHasPriorityOverCloserOrdinaryOpponent()
+        {
+            room.Players[1].Pose = Standing(2.8f, 30, -90);
+            room.Players[2].Pose = Standing(1.4f, 30);
+            interaction.Record(1, MoveButtons.Shove, 80, false);
+            Assert.That(interaction.Resolve(80), Is.EqualTo(1));
+            Assert.That(target.Pose.TrapPushed, Is.True);
+            Assert.That(target.Contact.BodyShove, Is.False);
+            Assert.That(room.Players[2].Pose.Stun, Is.Zero);
+        }
+
+        [Test]
+        public void BodyShoveRejectsObstructionsHeightAirAndProtectedRunners()
+        {
+            room.Players[1].Pose = Standing(0, 28.5f);
+            foreach (var pose in new[] { Standing(0, 31), new RunnerPose { Position = new Vector3(0, 0, 30) },
+                         new RunnerPose { Position = new Vector3(0, 1, 30), Grounded = true } })
+            {
+                target.Pose = pose;
+                Assert.That(TrapInteraction.FindTarget(room, 1, 80, true), Is.EqualTo(-1));
+            }
+            target.Pose = Standing(0, 30);
+            target.ProtectedUntil = 80;
+            Assert.That(TrapInteraction.FindTarget(room, 1, 80, true), Is.EqualTo(-1));
+            blocked = 1;
+            interaction.Record(1, MoveButtons.Shove, 81, false);
+            Assert.That(interaction.Resolve(81), Is.Zero);
+            blocked = -1;
+            Assert.That(interaction.Resolve(82), Is.Zero);
+            Assert.That(TrapInteraction.FindTarget(room, 1, 82, true), Is.EqualTo(0));
+        }
+
+        [Test]
+        public void HeadOnShovesResolveTogetherAndNearestAttackerWins()
+        {
+            target.Pose = Standing(0, 30, 180);
+            room.Players[1].Pose = Standing(-.45f, 28.1f);
+            room.Players[2].Pose = Standing(.45f, 29);
+            for (int i = 0; i < 3; ++i) interaction.Record(i, MoveButtons.Shove, 90, false);
+            Assert.That(interaction.Resolve(90), Is.EqualTo(1 | (1 << 2)));
+            Assert.That(target.Contact.Actor, Is.EqualTo(2));
+            Assert.That(room.Players[2].Contact.Actor, Is.EqualTo(0));
+            Assert.That(room.Players[1].ActionCooldown, Is.Zero);
+            Assert.That(target.Pose.Planar.Z, Is.Positive);
+            Assert.That(room.Players[2].Pose.Planar.Z, Is.Negative);
+        }
+
         [Test]
         public void ButtonEdgesAreNotRepeatedDuringNetworkGaps()
         {

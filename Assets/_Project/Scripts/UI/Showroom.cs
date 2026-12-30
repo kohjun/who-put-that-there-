@@ -97,8 +97,16 @@ namespace WhoPutThatThere
         private readonly Camera camera;
         private readonly RenderTexture image;
 
-        internal Showroom(PlayerMotor source)
+        private readonly RaceAudio audio;
+        private CeremonySound sounds;
+        private int[] prizeOrder;
+        internal AwardCamera Shot { get; private set; }
+        internal PrizeCard FirstPrize { get; private set; }
+        internal PrizeCard SecondPrize { get; private set; }
+
+        internal Showroom(PlayerMotor source, RaceAudio sound = null)
         {
+            audio = sound;
             if (!source || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             template = source.GetComponentInChildren<RunnerVisual>(true);
             if (!template) return;
@@ -111,7 +119,8 @@ namespace WhoPutThatThere
             while (!Occupied.Add(slot)) ++slot;
             berth = slot;
             stage.transform.position = new Vector3(20 * slot, 3000, 0);
-            camera = stage.AddComponent<Camera>();
+            camera = new GameObject("ShowroomCamera").AddComponent<Camera>();
+            camera.transform.SetParent(stage.transform, false);
             camera.orthographic = true;
             camera.orthographicSize = 1.35f;
             camera.clearFlags = CameraClearFlags.SolidColor;
@@ -130,12 +139,30 @@ namespace WhoPutThatThere
 
         internal void PrepareAwards(RoomSession room, float age)
         {
+            if (prizeOrder != room.Standings)
+            {
+                prizeOrder = room.Standings;
+                var first = SpecialPrize.Pick(room.Players, prizeOrder);
+                FirstPrize = new PrizeCard(first);
+                SecondPrize = first.Kind == PrizeKind.None ? default :
+                    new PrizeCard(SpecialPrize.Pick(room.Players, prizeOrder, first));
+            }
+            int count = Mathf.Min(3, room.Standings.Length);
+            int prizes = !FirstPrize.Present ? 0 : SecondPrize.Present ? 2 : 1;
+            if (audio)
+            {
+                while (sounds.Advance(age, count, prizes, out var cue, out var gain))
+                    audio.PlayAward(cue, gain);
+            }
+
+            Shot = new AwardCamera(age);
             if (!stage) return;
             theatre ??= new TrophyStage(stage.transform);
             camera.targetTexture = theatre.Screen;
-            int count = Mathf.Min(3, room.Standings.Length);
             theatre.Pose(count, age);
             Arrange(room, new Rect(0, 0, 1280, 720), room.Standings, 0, age);
+            camera.transform.SetLocalPositionAndRotation(Shot.Position, Shot.Rotation);
+            camera.orthographicSize /= Shot.Zoom;
         }
 
         internal void DrawAwards(Rect scene)
@@ -146,7 +173,10 @@ namespace WhoPutThatThere
 
         internal void FinishAwards()
         {
+            sounds = default;
+            prizeOrder = null;
             if (theatre == null) return;
+            camera.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
             camera.targetTexture = image;
             theatre.Dispose();
             theatre = null;

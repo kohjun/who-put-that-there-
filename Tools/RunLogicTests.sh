@@ -29,5 +29,5 @@ elif [[ $# -gt 0 ]]; then
 fi
 "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/LogicTests.exe" \
     "${tests[@]}" "$src"/Network/{IRoomTransport,LocalPair,Room*,LoopbackTransport,RunnerPose}.cs \
-    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Platform/RoomInvite,Platform/SteamParty}.cs
+    "$src"/{Building/Rules/*,Devices/Logic/*,Scoring/ScoreRules,Scoring/SpecialPrize,UI/TrialText,UI/RecoveryStatus,GameModes/TrialClock,GameModes/RaceOrder,Art/RunnerMotion,Audio/EffectSamples,Audio/CeremonySound,Platform/RoomInvite,Platform/SteamParty}.cs
 "$mono/bin/mono" "$work/LogicTests.exe"

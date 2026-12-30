@@ -18,7 +18,9 @@ namespace WhoPutThatThere
             var kind = tile.Kind;
             if (!tile.IsProp && !tile.IsKinetic)
                 PreparePrint(tile, theme, pattern);
-            if (tile.IsKinetic) Guideway(tile);
+            if (kind == TileKind.RoundIsland) Island();
+            else if (tile.IsShaped) Trackway(kind);
+            else if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind);

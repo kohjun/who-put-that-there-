@@ -3,6 +3,41 @@ using static WhoPutThatThere.MultiplayerHud;
 
 namespace WhoPutThatThere
 {
+    // 정산 시 숫자 문자열만 미리 만든다. 같은 프레임에 언어를 바꿔도 즉시 반영한다.
+    internal readonly struct PrizeCard
+    {
+        internal readonly int Slot;
+        private readonly PrizeKind kind;
+        private readonly string korean, english;
+        internal bool Present => kind != PrizeKind.None;
+        internal string Result => UiLanguage.T(korean, english);
+
+        internal PrizeCard(SpecialPrize prize)
+        {
+            Slot = prize.Slot;
+            kind = prize.Kind;
+            int value = prize.Value;
+            (korean, english) = kind switch
+            {
+                PrizeKind.Comeback => ($"{value}명 추월", $"Passed {value}"),
+                PrizeKind.Last or PrizeKind.First => ($"{value}등", $"#{value}"),
+                PrizeKind.None => (null, null),
+                _ => ($"{value}점", $"{value} pts")
+            };
+        }
+
+        internal string Title => kind switch
+        {
+            PrizeKind.Traps => UiLanguage.T("함정왕", "Trap ace"),
+            PrizeKind.Comeback => UiLanguage.T("역전상", "Comeback"),
+            PrizeKind.Self => UiLanguage.T("자업자득상", "Self-trapped"),
+            PrizeKind.Solo => UiLanguage.T("단독 완주", "Solo finish"),
+            PrizeKind.First => UiLanguage.T("첫 완주", "First across"),
+            PrizeKind.Last => UiLanguage.T("막차 탑승", "Last across"),
+            _ => null
+        };
+    }
+
     internal sealed partial class MatchHud
     {
         private int dismissedRace = -1;
@@ -14,15 +49,17 @@ namespace WhoPutThatThere
 
         private void DrawAwards(float w, float h)
         {
-            float age = AwardShow.Age(room.Remaining);
+            float age = ui.Stage.Shot.Age;
             var scene = new Rect((w - 1280) / 2, (h - 720) / 2, 1280, 720);
             Panel(0, 0, w, h, Showroom.Sky, 0);
             ui.Stage.DrawAwards(scene);
             PaperStream(scene, age);
+            DrawPrize(scene, ui.Stage.FirstPrize, false, age);
+            DrawPrize(scene, ui.Stage.SecondPrize, true, age);
             int count = Mathf.Min(3, order.Length);
             for (int rank = count - 1; rank >= 0; rank--)
             {
-                var plate = AwardShow.Plate(AwardShow.Position(rank, count, age), w, h);
+                var plate = ui.Stage.Shot.Plate(AwardShow.Position(rank, count, age), w, h);
                 if (plate.yMax > scene.yMax - 80) continue;
                 var row = rows[order[rank]];
                 var colour = rank == 0 ? Gold : rank == 1 ? Cloud : new Color32(255, 173, 112, 255);
@@ -47,6 +84,27 @@ namespace WhoPutThatThere
             // 1차 누름은 내 화면에만 작용한다. 다른 주자와 방장의 정산은 방해하지 않는다.
             if (ui.Button(scene.xMax - 234, footer, 200, 54, MatchText.Scores, Gold))
                 dismissedRace = room.RaceId;
+        }
+
+        // 중앙의 우승컵과 두 명일 때 오른쪽으로 옮긴 컵 손잡이도 가리지 않는다.
+        internal static Rect PrizePanel(Rect scene, bool right, float elapsed)
+        {
+            float y = scene.y + 105 + Mathf.SmoothStep(12, 0, elapsed / .14f);
+            return new Rect(right ? scene.xMax - 338 : scene.x + 34, y, 304, 84);
+        }
+
+        private void DrawPrize(Rect scene, PrizeCard prize, bool right, float age)
+        {
+            float elapsed = age - (right ? 3.1f : 2.9f);
+            if (!prize.Present || elapsed < 0) return;
+            var player = room.Players[prize.Slot];
+            if (player == null) return;
+            var r = PrizePanel(scene, right, elapsed);
+            Panel(r.x, r.y, r.width, r.height, Ink, 18);
+            ui.Text(r.x + 17, r.y + 7, 151, 32, prize.Title, 20, Gold, true);
+            ui.Text(r.x + 170, r.y + 7, 117, 32, prize.Result, 18, Mint, right: true);
+            RunnerDot(r.x + 18, r.y + 50, 16, player.Color);
+            ui.Text(r.x + 43, r.y + 39, 245, 36, player.Name, 22, Paper, true);
         }
 
         private static void PaperStream(Rect scene, float age)

@@ -391,15 +391,25 @@ namespace WhoPutThatThere.Tests
                 lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
                 lens.fieldOfView = 57;
                 Save($"6{i}_Route");
-                for (int n = 0; n < (i == 2 ? 100 : 86); ++n)
+                var drive = i == 2 ? null : new TrackDriver(host.Room.Layout.Tiles.Find(t => t.IsShaped));
+                int end = i == 1 ? 208 : i == 2 ? 100 : 160;
+                for (int n = 0; n < end; ++n)
                 {
                     var p = motor.transform.position;
                     var move = i != 2 && p.z > 19 ? Vector3.zero : Vector3.forward;
-                    input.RecordMovement(new PlayerCommand(move, true, false, false));
+                    input.RecordMovement(drive != null && !drive.Finished
+                        ? drive.Next(p) : new PlayerCommand(move, true, false, false));
                     yield return null;
                     if (n % 2 == 0) continue;
                     var focus = motor.transform.position + Vector3.up * .9f;
-                    eye = focus + (i == 1 ? new Vector3(-8, 7, -11) : new Vector3(5, 6, -9));
+                    eye = focus + new Vector3(5, 6, -9);
+                    if (i == 1)
+                    {
+                        // 시계탑의 위쪽 도로가 하단 주자를 가리지 않도록 바깥에서 따라간다.
+                        float angle = Mathf.Clamp01((focus.y - .9f) / 6) * 360;
+                        var arm = Quaternion.Euler(0, angle, 0) * new Vector3(-10, 5, -4);
+                        eye = focus + arm;
+                    }
                     lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus + Vector3.forward * 2 - eye));
                     Draw();
                     var old = RenderTexture.active;
@@ -411,7 +421,8 @@ namespace WhoPutThatThere.Tests
                     }
                     finally { RenderTexture.active = old; }
                 }
-                Assert.Greater(motor.transform.position.z, i == 2 ? 14 : 2, $"코스 {i} 주행");
+                Assert.Greater(motor.transform.position.z, i == 2 ? 14 : 16, $"코스 {i} 주행");
+                if (i == 1) Assert.Greater(motor.transform.position.y, 5.8f);
             }
             finally
             {

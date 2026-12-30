@@ -13,7 +13,7 @@
     <Compile Include="CiChecks.cs;KineticSmoke.cs;BalanceSmoke.cs;WorkshopSmoke.cs;../LogicTestRunner.cs;../RoomSmoke.cs;../DeviceSmoke.cs;../MatchSmoke.cs;../CreditSmoke.cs" />
     <Compile Include="../../Assets/_Project/Tests/Editor/*Tests.cs" Exclude="../../Assets/_Project/Tests/Editor/SetupTests.cs" />
     <Compile Include="$(Scripts)/Network/IRoomTransport.cs;$(Scripts)/Network/LocalPair.cs;$(Scripts)/Network/Room*.cs;$(Scripts)/Network/LoopbackTransport.cs;$(Scripts)/Network/RunnerPose.cs" />
-    <Compile Include="$(Scripts)/Building/Rules/*.cs;$(Scripts)/Devices/Logic/*.cs;$(Scripts)/Scoring/ScoreRules.cs" />
+    <Compile Include="$(Scripts)/Building/Rules/*.cs;$(Scripts)/Devices/Logic/*.cs;$(Scripts)/Scoring/ScoreRules.cs;$(Scripts)/Scoring/SpecialPrize.cs;$(Scripts)/Audio/CeremonySound.cs" />
     <Compile Include="$(Scripts)/Art/RunnerMotion.cs" />
     <Compile Include="$(Scripts)/UI/TrialText.cs;$(Scripts)/UI/RecoveryStatus.cs;$(Scripts)/GameModes/TrialClock.cs;$(Scripts)/GameModes/RaceOrder.cs;$(Scripts)/Audio/EffectSamples.cs;$(Scripts)/Platform/RoomInvite.cs;$(Scripts)/Platform/SteamParty.cs" />
   </ItemGroup>

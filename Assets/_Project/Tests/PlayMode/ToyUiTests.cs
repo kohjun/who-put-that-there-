@@ -21,6 +21,28 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void OutlinesStayLocalAndSoftButtonsKeepTheirFullWidth()
+        {
+            var art = new ToyControls();
+            var other = new ToyControls { Outlined = true };
+            foreach (int height in new[] { 26, 44, 65, 136, 298 })
+            {
+                var rect = new Rect(12, 32, 160, height);
+                Assert.AreEqual(0f, art.Stroke(height));
+                Assert.Greater(other.Stroke(height), 0f);
+                foreach (float travel in new[] { -1f, 0f, 2.5f })
+                {
+                    var top = ToyControls.Face(rect, art.Stroke(height), 3, travel);
+                    Assert.AreEqual(rect.xMin, top.xMin);
+                    Assert.AreEqual(rect.xMax, top.xMax);
+                    Assert.IsTrue(top.Contains(rect.center));
+                }
+            }
+            other.Outlined = false;
+            Assert.AreEqual(0f, other.Stroke(136));
+        }
+
+        [Test]
         public void PressAndReleaseKeepTheSameHitAreaAndSettleOnce()
         {
             Assert.AreEqual(0f, ToyControls.Kick(0));

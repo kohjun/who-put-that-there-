@@ -107,6 +107,47 @@ namespace WhoPutThatThere.Tests
             Assert.That(guest.Players[0].Pose, Is.EqualTo(default(RunnerPose)));
         }
 
+        [Test]
+        public void GuestShoveReachesHostAndReturnsAsAuthorizedContactOverTcp()
+        {
+            StartRace();
+            var actor = host.Players[guest.LocalSlot];
+            host.Players[0].Pose = new RunnerPose { Position = Vector3.UnitZ * 1.5f, Grounded = true };
+            actor.Pose = new RunnerPose { Grounded = true };
+            guest.Submit(new MoveInput(1, 0, 0, MoveButtons.Shove));
+            MoveInput input = default;
+            Until(() => (input = actor.Consume()).Sequence == 1);
+            var interaction = new TrapInteraction(host, (a, b) => true);
+            interaction.Record(guest.LocalSlot, input.Buttons, 61, false);
+            Assert.That(interaction.Resolve(61), Is.EqualTo(1));
+            host.Publish(61);
+            Until(() => guest.SnapshotTick == 61);
+            Assert.That(guest.Players[0].Pose, Is.EqualTo(host.Players[0].Pose));
+            Assert.That(guest.Players[0].Contact.BodyShove, Is.True);
+            Assert.That(guest.Players[0].Contact.Actor, Is.EqualTo(guest.LocalSlot));
+            Assert.That(guest.Players[guest.LocalSlot].ActionCooldown, Is.EqualTo(TrapInteraction.ShoveCooldown));
+            Assert.That(guest.Players[guest.LocalSlot].HitPoints, Is.Zero);
+            guest.Players[0].Pose = new RunnerPose { Grounded = true, Position = -Vector3.UnitZ * 1.5f };
+            var untrusted = new TrapInteraction(guest, (a, b) => true);
+            untrusted.Record(0, MoveButtons.Shove, 62, false);
+            Assert.That(TrapInteraction.FindTarget(guest, 0, 62, true), Is.EqualTo(guest.LocalSlot));
+            Assert.That(untrusted.Resolve(62), Is.Zero);
+            Assert.That(guest.Players[0].Contact.Ticks, Is.EqualTo(TrapInteraction.SignalTicks));
+        }
+
+        [TestCase(false, 24, 0)]
+        [TestCase(true, 25, 0)]
+        [TestCase(true, 24, 46)]
+        public void InvalidBodyContactOrCooldownIsRejected(bool shove, int ticks, int cooldown)
+        {
+            StartRace();
+            host.Players[0].Contact = new TrapContact(1, TrapContact.Body, shove, ticks);
+            host.Players[1].ActionCooldown = cooldown;
+            host.Publish(62);
+            Until(() => guest.State == RoomState.Menu);
+            Assert.That(guest.Message, Does.Contain("호환"));
+        }
+
         [TestCase(40000)]
         [TestCase(65530)]
         public void RespawnProtectionTickIsUnsignedAndSaturatesInsteadOfWrapping(int tick)

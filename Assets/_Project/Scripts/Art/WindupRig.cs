@@ -34,6 +34,13 @@ namespace WhoPutThatThere
         internal Transform LeftSole => leftSole;
         internal Transform RightSole => rightSole;
 
+        // 몸통과 태엽은 기존 애니메이션을 유지한다. 순서는 모델의 스킨 바인딩과 같다.
+        internal Transform[] ImpactBones() => new[]
+        {
+            joints[1], joints[3], joints[4], joints[5], joints[6],
+            joints[7], joints[8], joints[9], joints[10], joints[11], joints[12], joints[13], joints[14]
+        };
+
         public bool Valid()
         {
             if (!skin || !skin.Ready || !eyes || !hat || !patch || !leftSole || !rightSole ||

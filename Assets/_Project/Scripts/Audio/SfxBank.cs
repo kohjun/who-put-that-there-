@@ -11,7 +11,7 @@ namespace WhoPutThatThere
     {
         private readonly AudioClip[] standards, fallback;
         private readonly AudioClip[] devices = new AudioClip[DeviceSpec.Count];
-        private readonly AudioClip[] accents, transit;
+        private readonly AudioClip[] accents, transit, ceremony;
         private readonly AudioClip[] locks, steps;
         private int lockIndex, stepIndex;
 
@@ -75,6 +75,14 @@ namespace WhoPutThatThere
                     _ => standards[(int)SoundCue.Lock]
                 };
             }
+            var awards = (CeremonyCue[])Enum.GetValues(typeof(CeremonyCue));
+            ceremony = new AudioClip[awards.Length];
+            foreach (var cue in awards)
+            {
+                var clip = Resources.Load<AudioClip>("Ceremony/" + cue);
+                ceremony[(int)cue] = clip ? clip : cue == CeremonyCue.TrophyFlight ?
+                    accents[(int)Accent.Whoosh] : standards[(int)SoundCue.Lock];
+            }
             locks = Variants("Lock", standards[(int)SoundCue.Lock]);
             steps = Variants("Step", accents[(int)Accent.Step]);
         }
@@ -90,6 +98,7 @@ namespace WhoPutThatThere
 
         public AudioClip Cue(SoundCue cue) => cue == SoundCue.Lock ? locks[lockIndex++ & 3] : standards[(int)cue];
         public AudioClip Cue(Accent cue) => cue == Accent.Step ? steps[stepIndex++ & 3] : accents[(int)cue];
+        public AudioClip Cue(CeremonyCue cue) => ceremony[(int)cue];
         public AudioClip Cue(TransitCue cue) => transit[(int)cue];
         public AudioClip Device(DeviceKind kind) => devices[(int)kind];
 

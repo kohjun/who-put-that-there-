@@ -16,6 +16,7 @@ namespace WhoPutThatThere
             public readonly MeshRenderer Renderer;
             public readonly BoxCollider Floor;
             private MeshRenderer rotor;
+            private MeshCollider surface;
             private Bounds pickBounds;
             private bool isBarrier;
             public CourseTile Tile { get; private set; }
@@ -63,7 +64,18 @@ namespace WhoPutThatThere
                     pickBounds = mesh.bounds;
                     if (Floor)
                     {
-                        Floor.enabled = !tile.IsDecoration && !tile.IsKinetic;
+                        Floor.enabled = !tile.IsDecoration && !tile.IsKinetic && !tile.IsShaped;
+                        if (tile.IsShaped)
+                        {
+                            if (!surface) surface = Root.gameObject.AddComponent<MeshCollider>();
+                            surface.sharedMesh = mesh;
+                            surface.enabled = true;
+                        }
+                        else if (surface)
+                        {
+                            surface.enabled = false;
+                            surface.sharedMesh = null;
+                        }
                         if (tile.IsKinetic)
                             pickBounds = new Bounds(Vector3.down * .4f, new Vector3(tile.Breadth, .8f, tile.Length));
                         // 윗면 중심과 두 끝을 메시와 일치시킨다. 계단도 발끝이 걸리지 않는 연속 경사를 쓴다.
@@ -116,6 +128,12 @@ namespace WhoPutThatThere
             // 장식은 물리 레이어를 점유하지 않는다. 선택할 때만 로컬 메시의 범위를 검사한다.
             public bool Hit(Ray ray, bool groundOnly, ref float distance)
             {
+                if (Tile.IsShaped)
+                {
+                    if (!surface.Raycast(ray, out var contact, distance)) return false;
+                    distance = contact.distance;
+                    return true;
+                }
                 if (Floor.enabled)
                 {
                     if (groundOnly && isBarrier || !Floor.Raycast(ray, out var hit, distance)) return false;
@@ -363,6 +381,9 @@ namespace WhoPutThatThere
             colors[TileKind.Deck] = new[] { mint, teal, ink, white };
             colors[TileKind.Bridge] = new[] { sky, blue, ink, red };
             colors[TileKind.Step] = new[] { gold, orange, ink, white };
+            colors[TileKind.RoundIsland] = colors[TileKind.Deck];
+            colors[TileKind.Spiral] = colors[TileKind.Plaza];
+            colors[TileKind.Curve] = colors[TileKind.Bridge];
             colors[TileKind.Start] = new[] { white, orange, ink, teal };
             colors[TileKind.Finish] = new[] { mint, red, ink, white };
 

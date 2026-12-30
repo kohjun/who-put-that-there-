@@ -60,7 +60,7 @@ namespace WhoPutThatThere
         public NetworkRace(RoomSession session, RaceCourse map, PlayerMotor localRunner, CourseDevices placed = null)
         {
             room = session;
-            if (room.IsHost && room.Layout != null && room.Layout.Tiles.Exists(t => t.IsTrap))
+            if (room.IsHost)
                 interaction = new TrapInteraction(room, HasReach);
             devices = placed ?? new CourseDevices(session);
             devices.BeginRace();
@@ -270,7 +270,8 @@ namespace WhoPutThatThere
                     var next = i == local ? input : player.Consume();
                     int before = player.Warps + player.Respawns;
                     HostStep(i, next);
-                    interaction?.Record(i, next.Buttons, tick, before != player.Warps + player.Respawns);
+                    interaction?.Record(i, next.Buttons, tick, before != player.Warps + player.Respawns,
+                        PlayerMotor.ToNumerics(runners[i].SupportMomentum));
                     resolved |= !done && (player.Done || player.Respawns != respawns[i]);
                     respawns[i] = player.Respawns;
                 }

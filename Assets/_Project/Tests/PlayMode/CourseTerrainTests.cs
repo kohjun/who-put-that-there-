@@ -43,6 +43,39 @@ namespace WhoPutThatThere.Tests
             Physics.Raycast(ray, 12, 1, QueryTriggerInteraction.Ignore);
 
         [Test]
+        public void CurvedColliderAndEditorPickAgreeEvenAfterReplacingTheTile()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, 32));
+            terrain.Apply(map);
+            void Check(float x, float z, bool inside, float height = 0)
+            {
+                var ray = Down(x, z + 32);
+                Assert.That(terrain.Pick(ray, true), Is.EqualTo(inside ? 2 : -1));
+                Assert.That(Physics.Raycast(ray, out var hit, 12, 1, QueryTriggerInteraction.Ignore), Is.EqualTo(inside));
+                if (!inside) return;
+                Assert.That(hit.point.y, Is.EqualTo(height).Within(.04f));
+                Assert.That(hit.normal.y, Is.GreaterThan(.9f));
+            }
+            Check(3.8f, 0, true);
+            Check(3, 3, false);
+            map.Tiles[2] = CourseTile.At(TileKind.Curve, 0, 32, 0, 1);
+            terrain.Apply(map);
+            Check(-4, -3, true);
+            Check(-4, 2, false);
+            map.Tiles[2] = CourseTile.At(TileKind.Spiral, 0, 32);
+            terrain.Apply(map);
+            Check(0, 0, false);
+            Check(-5, -7, true);
+            Check(5, 0, true, 3);
+            Check(-5, 7, true, 6);
+            map.Tiles[2] = CourseTile.At(TileKind.Step, 0, 32);
+            terrain.Apply(map);
+            Check(-5, 7, false);
+            Check(0, 0, true);
+        }
+
+        [Test]
         public void EditingTwiceAndRestoringDoesNotLeaveFloorOrPreviewCollision()
         {
             var start = course.Spawn;
@@ -327,6 +360,14 @@ namespace WhoPutThatThere.Tests
             int previousEdge = 0;
             foreach (var tile in map.Tiles)
             {
+                if (tile.Kind is TileKind.Curve or TileKind.Spiral)
+                {
+                    var track = new TrackDriver(tile, stage.transform.position, theme == CourseTheme.Scrap);
+                    for (int t = 0; t < 900 && !track.Finished; ++t)
+                        runner.Simulate(track.Next(runner.transform.position), Dt);
+                    Assert.IsTrue(track.Finished, theme + " " + runner.transform.position);
+                    continue;
+                }
                 if (tile.Kind != TileKind.Plaza) continue;
                 if (theme == CourseTheme.Midnight && tile.Z == 116)
                 {
@@ -397,7 +438,16 @@ namespace WhoPutThatThere.Tests
             {
                 // 모퉁이까지 21m 남았을 때 발판 유무와 관계없이 빈틈을 뛰어넘는다.
                 foreach (var tile in map.Tiles)
+                {
+                    if (tile.Kind == TileKind.Spiral)
+                    {
+                        var track = new TrackDriver(tile);
+                        for (int t = 0; t < 450 && !track.Finished; ++t)
+                            race.Simulate(track.Next(runner.transform.position), false);
+                        Assert.IsTrue(track.Finished, runner.transform.position.ToString());
+                    }
                     if (tile.Kind == TileKind.Plaza) Run(tile.X - offset, tile.Z, 21);
+                }
                 Run(0, -8, 21);
             }
             else if (index == 1)

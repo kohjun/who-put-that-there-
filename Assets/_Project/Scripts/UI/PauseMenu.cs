@@ -177,6 +177,7 @@ namespace WhoPutThatThere
                     return;
                 }
                 // 확인과 설정은 현재 메뉴를 교체한다. 배경과 입력 영역을 하나씩만 유지한다.
+                buttonArt.Outlined = page == Page.Settings;
                 ToyUi.Window(0, 0, Width, height);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();

@@ -70,6 +70,14 @@ namespace WhoPutThatThere
                 if (dx * dz != 0 || (difference & 1) != 0 || limit - at < Math.Abs(difference) * 3 ||
                     (limit - at) % 2 != 0)
                     throw new InvalidOperationException($"공식 코스 {map.Name}의 {i + 1}구간 치수를 확인하세요.");
+                // 시계탑은 바깥을 돌아 올라가고 고철 산맥은 같은 나선을 거꾸로 내려간다.
+                if (i == 0 && map.Theme is CourseTheme.Clockwork or CourseTheme.Scrap)
+                {
+                    int lower = height + Math.Min(0, rise * 6);
+                    map.Tiles.Add(CourseTile.At(TileKind.Spiral, rise * 5, 8, lower, rise > 0 ? 0 : 2, b.tint));
+                    height += rise * 6;
+                    at += 16;
+                }
                 while (height != b.height)
                 {
                     int d = at + 3;
@@ -83,7 +91,12 @@ namespace WhoPutThatThere
                 {
                     int length = Math.Min(16, limit - at), d = at + length / 2;
                     var kind = b.width <= 4 ? TileKind.Truss : TileKind.Deck;
-                    Tile(map, kind, a.x + d * dx, a.z + d * dz, height, b.tint, b.width, length, turn);
+                    int x = a.x + d * dx, z = a.z + d * dz;
+                    bool bend = length == 16 && (map.Theme == CourseTheme.Midnight && i == 0 ||
+                        map.Theme == CourseTheme.Candy && x == -36 && z == 112 ||
+                        map.Theme == CourseTheme.Express && x == 14 && z == 66);
+                    if (bend) map.Tiles.Add(CourseTile.At(TileKind.Curve, x, z, height, turn, b.tint));
+                    else Tile(map, kind, x, z, height, b.tint, b.width, length, turn);
                     at += length;
                 }
             }

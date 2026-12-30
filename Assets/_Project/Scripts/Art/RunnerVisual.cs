@@ -443,14 +443,15 @@ namespace WhoPutThatThere
             var reach = new Vector3(1, motion.Hanging ? 1.23f : 1, 1);
             leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, reach), blend);
             rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, reach), blend);
-            if (RagdollActive)
-            {
-                float weight = Mathf.Clamp01(pose.Stun / .10f);
-                impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
-            }
             if (rig)
                 rig.Animate(motion, pace, phase, swing, kick,
                     wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
+            if (RagdollActive)
+            {
+                // 손·발까지 기본 자세를 계산한 뒤 물리를 섞고 마지막 0.12초 동안 제어권을 돌려준다.
+                float weight = Mathf.SmoothStep(0, 1, Mathf.Clamp01(pose.Stun / .12f));
+                impact.Blend(weight * (1f - Mathf.Exp(-36f * dt)));
+            }
             float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
             var mood = RobotAct.Reaction(motion, pose, act.Mood, reaching, pushing);
@@ -526,7 +527,14 @@ namespace WhoPutThatThere
             hitCompression = .132f * Mathf.Clamp01(hit.magnitude / 14);
             if (Application.isPlaying)
             {
-                impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg);
+                var detail = VisualBudget.Economy ? null : rig;
+                // 절약 모드는 5관절로 제한한다. 피격 중 설정이 바뀌면 다음 충격부터 교체한다.
+                if (impact != null && !impact.Active && impact.Articulated != (detail != null))
+                {
+                    impact.Dispose();
+                    impact = null;
+                }
+                impact ??= new ImpactRig(head, leftArm, rightArm, leftLeg, rightLeg, detail);
                 impact.Begin(hit);
             }
             // 진행 방향의 충격은 앞뒤, 측면 충격은 좌우로 전달한다. 위로만 뜨면 좌우로 꺾이지 않는다.

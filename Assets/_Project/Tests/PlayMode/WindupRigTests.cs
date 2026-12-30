@@ -58,6 +58,58 @@ namespace WhoPutThatThere.Tests
             Assert.That(rig.Skin.frameFar.vertexCount, Is.LessThan(rig.Skin.frame.vertexCount));
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator ImpactSolvesElbowsWristsKneesAndBootsWithoutMovingMotor()
+        {
+            var bones = rig.ImpactBones();
+            model.enabled = false;
+            var impact = new ImpactRig(bones[0], bones[1], bones[2], bones[3], bones[4], rig);
+            try
+            {
+                var pose = runner.CapturePose();
+                impact.Begin(new Vector3(9, 5, -6));
+                var links = impact.Root.GetComponentsInChildren<CharacterJoint>();
+                Assert.That(links.Length, Is.EqualTo(13));
+                Assert.That(impact.Root.GetComponentsInChildren<Collider>(), Is.Empty);
+                var hand = impact.Root.Find(bones[7].name).GetComponent<CharacterJoint>();
+                Assert.That(hand.connectedBody.name, Is.EqualTo(bones[5].name));
+                Assert.That(hand.connectedBody.GetComponent<CharacterJoint>().highTwistLimit.limit, Is.Zero.Within(.01f));
+                var boot = impact.Root.Find(bones[11].name).GetComponent<CharacterJoint>();
+                Assert.That(boot.connectedBody.name, Is.EqualTo(bones[9].name));
+                Assert.That(boot.connectedBody.GetComponent<CharacterJoint>().lowTwistLimit.limit, Is.Zero.Within(.01f));
+                var first = hand.GetComponent<Rigidbody>().rotation;
+                yield return new WaitForFixedUpdate();
+                impact.Touchdown(.7f);
+                yield return new WaitForFixedUpdate();
+                yield return new WaitForFixedUpdate();
+                Assert.That(Quaternion.Angle(first, hand.GetComponent<Rigidbody>().rotation), Is.GreaterThan(.1f));
+                impact.Blend(1);
+                var expected = Quaternion.Inverse(hand.connectedBody.transform.rotation) * hand.transform.rotation;
+                Assert.That(Quaternion.Angle(expected, bones[7].localRotation), Is.LessThan(.1f));
+                Assert.That(runner.CapturePose(), Is.EqualTo(pose));
+                impact.Release();
+                Assert.That(impact.Active, Is.False);
+            }
+            finally { impact.Dispose(); }
+        }
+
+        [Test]
+        public void SimpleImpactUsesOnlyFiveJointsAndCanRestartAfterRecovery()
+        {
+            var bones = rig.ImpactBones();
+            var impact = new ImpactRig(bones[0], bones[1], bones[2], bones[3], bones[4], null);
+            try
+            {
+                impact.Begin(Vector3.right * 9);
+                Assert.That(impact.Root.GetComponentsInChildren<CharacterJoint>().Length, Is.EqualTo(5));
+                impact.Release();
+                impact.Begin(-Vector3.forward * 7);
+                Assert.That(impact.Active, Is.True);
+                Assert.That(runner.GetComponentsInChildren<Rigidbody>(), Is.Empty);
+            }
+            finally { impact.Dispose(); }
+        }
+
         [Test]
         public void BakedHandTracksTheWristAtBothDistances()
         {

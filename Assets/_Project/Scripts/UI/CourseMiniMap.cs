@@ -51,6 +51,19 @@ namespace WhoPutThatThere
                         continue;
                     }
                     var color = Color.Lerp(new Color32(87, 143, 208, 255), Color.white, tile.Height / 200f);
+                    if (tile.IsShaped)
+                    {
+                        var at = Point(tile.X, tile.Z);
+                        GUI.color = Color.white;
+                        if (tile.Kind == TileKind.RoundIsland)
+                        {
+                            float r = Mathf.Max(.5f, 4 * ratio);
+                            GUI.DrawTexture(new Rect(at.x - r, at.y - r, 2 * r, 2 * r), Texture2D.whiteTexture,
+                                ScaleMode.StretchToFill, true, 0, color, 0, r);
+                        }
+                        else BuildHud.DrawRoad(tile, at, ratio, color, false);
+                        continue;
+                    }
                     if (tile.IsProp && area.width < 100) continue;
                     Mark(Point(tile.X, tile.Z), Mathf.Max(1, tile.Width * ratio), Mathf.Max(1, tile.Depth * ratio),
                         tile.IsProp ? new Color32(255, 186, 81, 255) : color);
