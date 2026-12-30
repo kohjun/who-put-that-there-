@@ -17,7 +17,7 @@
 gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=false -f capture_ui=true
 ```
 
-[Game View 촬영 순서](Tools/Capture/README.md#게임-ui-촬영)를 따른다. **UI 글꼴과 글자 영역 측정 결과**에서 실제로 그린 문구 수와 폰트를 확인한다. 사진은 **Artifacts → Game-UI-실행번호**에 14일 보관한다. 원본 PNG만 `gallery/<run ID>`에 공개한다. 촬영 결과와 테스트 통과 여부를 따로 확인한다.
+[Game View 촬영 순서](Tools/Capture/README.md#게임-ui-촬영)를 따른다. **UI 글꼴과 글자 영역 측정 결과**에서 문구 수, 영역 초과·겹침 경고와 화면별 측정 수를 확인한다. 프리텐다드 누락은 PlayMode 검사에서 실패한다. 사진은 **Artifacts → Game-UI-실행번호**에 14일 보관한다. 원본 PNG만 `gallery/<run ID>`에 공개한다. 촬영 결과와 테스트 통과 여부를 따로 확인한다.
 
 ### PlayMode 영상과 스크린샷
 

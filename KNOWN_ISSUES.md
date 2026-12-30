@@ -1,13 +1,22 @@
 # Who Put That There? 검증과 제한
 
+## 0.34.0 개발본 · 밝은 UI와 촬영
+
+[Unity #48](https://github.com/kohjun/who-put-that-there-/actions/runs/52689265055)의 `346db14`가 Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 524건과 촬영 포함 PlayMode 323건을 통과했다. [한국어 PNG 원본 10장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52689265055)을 확인했다.
+
+- 1280×720에서 한국어와 영어, 상점 3페이지, 4인·16인 대기실과 정산을 포함해 25개 상태를 그렸다. 16인 주행은 한국어만 측정했다. `UiLabel`로 표시한 문구 1,220개에는 프리텐다드 누락과 [측정 범위](Tools/Capture/README.md#게임-ui-촬영)를 벗어난 크기·겹침 경고가 없었다. 같은 문구를 다시 그려 측정한 횟수를 포함한다.
+- 처음에는 Unity 배치 모드의 기본 640×480 카메라와 1280×720 UI가 섞여 이전 프레임 일부가 남았다. 카메라와 게임 뷰의 대상 크기를 맞추고 렌더 대상을 비운 뒤 무대와 글꼴을 준비해 [남색 버전](https://github.com/kohjun/who-put-that-there-/actions/runs/52687799350)에서 재촬영했다. 이 버전에서는 시험용 씬의 환경광이 적용되어 상판이 너무 밝았다. #48은 Sky Factory를 시작 전에 활성 씬으로 지정해 원래 씬의 태양과 하늘을 사용한다. 설정에 보이는 비활성 해상도 640×480은 배치 모드의 기본 디스플레이 크기다.
+- Mono·.NET으로 같은 독립 검사 각 514건, Python 36건, TCP 2인·16인 모의 대전, 30개 저장 슬롯과 포털 118쌍, 코인 조합 504가지, 음원 7개의 형식 검사를 통과했다. 런타임에서 사용한 한글 528종을 글꼴에서 확인했다. 외부 Roslyn으로 에디터, Windows·Linux, 로컬 조건과 선택형 Steamworks.NET 어댑터를 컴파일했다.
+- 테스트에서는 로컬 TCP 참가자를 연결하고 시간을 앞당겨 결승으로 이동시켰다. **실제 친구 16명**, 이번 변경 후의 인터넷 대전, 한글 IME 조합창, 패드 조작과 다른 해상도의 실기 판독성은 확인이 남았다. Windows 게임 빌드와 실제 Relay 검사를 실행하지 않았다.
+
 ## 0.33.0 개발본 · 플레이어 간 구조·방해
 
-**최신 검증**은 [Unity #45](https://github.com/kohjun/who-put-that-there-/actions/runs/52684471344)의 `0838f7f`에서 진행했다. Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 524건과 PlayMode 300건이 통과했다. Pretendard Bold의 GUID, 동적 폰트 임포트와 한글·영문·숫자가 포함된 표본을 확인했다. 이 실행에서 Windows 빌드와 실제 Relay 검사는 건너뛰었다.
+**0.33.0의 마지막 검증**은 [Unity #45](https://github.com/kohjun/who-put-that-there-/actions/runs/52684471344)의 `0838f7f`에서 진행했다. Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 524건과 PlayMode 300건이 통과했다. Pretendard Bold의 GUID, 동적 폰트 임포트와 한글·영문·숫자가 포함된 표본을 확인했다. 이 실행에서 Windows 빌드와 실제 Relay 검사는 건너뛰었다.
 
 - [Unity #42](https://github.com/kohjun/who-put-that-there-/actions/runs/52680622694)에서 게임 코드 `09ab6a7`의 Setup·Validate, EditMode 523건과 PlayMode 296건을 통과했다. [촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52680622694)은 공장·코스 883프레임, 함정 720프레임, 2인 상호작용 780프레임과 사진 원본 82장이다. 위치와 카메라, 입력 시점을 지정하고 실제 TCP 두 세션의 판정을 비교했다. 밀치기 이후 추락은 영상 구간 뒤에도 시뮬레이션해 두 세션에서 확인했다.
 - [Unity #43](https://github.com/kohjun/who-put-that-there-/actions/runs/52682454156)의 `4d5c2d2`는 Setup·Validate, EditMode 523건과 PlayMode 299건이 통과했다. 메뉴 닫기와 방해 입력 분리, 슬롯, 코스와 함정 매핑, 색상 대비 검사를 포함한다. 촬영용 검사는 이 실행에서 제외했다.
 - [Unity #44](https://github.com/kohjun/who-put-that-there-/actions/runs/52683493085)의 `7217ea7`에서 Setup·Validate, EditMode 523건과 PlayMode 300건이 통과했다. 로봇 프리뷰의 색 변경과 호스트 결과표에서 참가자별 점수 내역을 읽는 검사를 포함했다.
-- [메뉴 변경](DESIGN_REVIEW.md) 이후의 실제 IMGUI 화면, 한글 IME와 패드 조작, 16명 전체 명단 클릭, 실물 디스플레이의 대비는 수동 확인이 남았다. 촬영본은 UI 변경 전에 별도 카메라로 렌더링했다. 오프라인 가이드는 스크립트와 내장 미디어를 검사했고 브라우저별 재생·저장 동작은 미확인이다.
+- 0.33.0 당시 [메뉴 변경](DESIGN_REVIEW.md) 이후의 실제 IMGUI 화면, 한글 IME와 패드 조작, 16명 전체 명단 클릭, 실물 디스플레이의 대비는 수동 확인이 남았다. 촬영본은 UI 변경 전에 별도 카메라로 렌더링했다. 오프라인 가이드는 스크립트와 내장 미디어를 검사했고 브라우저별 재생·저장 동작은 미확인이다.
 
 - Mono와 .NET의 같은 독립 검사 각 514건, Python 검사 36건, 최종 UI 런타임 한글 528종(글꼴 누락 0종), 기존 30슬롯·포털 118쌍과 코인 조합 504가지 및 지형 음원 7개를 확인했다. 외부 Roslyn에서 Unity 6000.0.75f1의 에디터·테스트·온라인·로컬 조건과 선택한 Steam 어댑터를 컴파일했다.
 - `Tools/CI/KineticSmoke.cs`는 접촉 위치를 합성하고 각 참가자가 한 번씩 누른 버튼을 로컬 TCP로 보낸다. 24가지 구조·방해 직후, 3틱 뒤, 24틱 뒤에 수신한 주자별 효과·속도·재사용 대기를 비교했다. 2인 72건, 16인 8,640건이 일치했다. 한 프로세스의 세션 수로 인터넷 품질이나 렌더링 성능을 평가할 수 없다.
