@@ -43,6 +43,7 @@ namespace WhoPutThatThere
         private bool movementEnabled = true;
         private bool externalSimulation;
         private bool skipLook;
+        private int menuClosedFrame = -1;
 
         public bool MovementEnabled
         {
@@ -77,6 +78,7 @@ namespace WhoPutThatThere
         // 메뉴를 여는 순간 누적된 단발 명령까지 버린다. 멀티플레이 틱은 계속 빈 입력을 소비한다.
         internal void SetMenuOpen(bool open)
         {
+            if (MenuOpen && !open) menuClosedFrame = Time.frameCount;
             MenuOpen = open;
             SetCaptured(CanCapture);
         }
@@ -138,11 +140,19 @@ namespace WhoPutThatThere
             Vector2 pad = ControllerInput.Move;
             if (x == 0 && z == 0) { x = pad.x; z = pad.y; }
             Vector3 direction = Quaternion.Euler(0f, view.Yaw, 0f) * new Vector3(x, 0f, z);
-            pending.Record(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton5),
+            RecordMovement(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton5),
                 Input.GetKeyDown(KeyCode.Space) || ControllerInput.Jump,
                 Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.JoystickButton2),
                 ExternalSimulation && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.JoystickButton3)),
                 ExternalSimulation && (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton1))));
+        }
+
+        internal void RecordMovement(PlayerCommand sample)
+        {
+            // 한 프레임의 B가 메뉴 닫기와 방해를 동시에 일으키지 않도록 단발 입력만 버린다.
+            if (Time.frameCount == menuClosedFrame)
+                sample = new PlayerCommand(sample.Direction, sample.Sprint, false, false);
+            pending.Record(sample);
         }
 
         private static float Axis(KeyCode positive, KeyCode negative) =>

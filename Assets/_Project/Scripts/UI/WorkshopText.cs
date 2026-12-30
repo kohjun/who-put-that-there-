@@ -2,15 +2,9 @@ namespace WhoPutThatThere
 {
     internal static class WorkshopText
     {
-        private static readonly string[] MovingKo = {
-            "움직이는 맵  ·  " + KineticCourses.Name(0), "움직이는 맵  ·  " + KineticCourses.Name(1),
-            "움직이는 맵  ·  " + KineticCourses.Name(2)
-        };
-        private static readonly string[] MovingEn = {
-            "Motion  /  " + KineticCourses.EnglishName(0), "Motion  /  " + KineticCourses.EnglishName(1),
-            "Motion  /  " + KineticCourses.EnglishName(2)
-        };
-        internal static string Kinetic(int index) => (UiLanguage.English ? MovingEn : MovingKo)[index];
+        internal static string Kinetic(int index) =>
+            UiLanguage.English ? KineticCourses.EnglishName(index) : KineticCourses.Name(index);
+
         private static readonly string[] ChallengesKo = {
             "등반 96m  ·  " + ChallengeCourses.Name(0), "낙하 96m  ·  " + ChallengeCourses.Name(1),
             "5레인  ·  " + ChallengeCourses.Name(2)
@@ -39,7 +33,7 @@ namespace WhoPutThatThere
         internal static string Neutral => UiLanguage.T("맵 장치", "Map device");
         internal static string Testing => UiLanguage.T("테스트 주행", "Test run");
         internal static string TestKeys => UiLanguage.T("F5 / Esc   편집으로 돌아가기       T   다시 출발       Space   점프", "F5   Edit      T   Reset      Esc   Back");
-        internal static string Complete => UiLanguage.T("완주!  F5 → 새 맵 → 맵 코드 복사    ·    T 다시 도전", "Course cleared!");
+        internal static string Complete => UiLanguage.T("완주!  F5 → 새 맵 → 맵 코드 복사    ·    T 다시 도전", "Finished!   F5 → New → Copy map code     T   Retry");
         internal static string EraseTip => UiLanguage.T("지울 조각이나 장치를 클릭하세요. 출발과 결승은 옮길 수 있어요.", "Click a device to remove it.");
         internal static string GroupHelp => UiLanguage.T("클릭하거나 드래그해서 선택하세요. Shift로 추가하고 Alt로 바닥만 고를 수 있어요.", "Drag to select. Hold Alt for floors only.");
         internal static string DragHelp => UiLanguage.T("조각과 장치의 중심을 감싸세요.   ·   버튼을 놓으면 확정   /   Esc 취소", "Release to select objects. Esc cancels.");
@@ -87,12 +81,11 @@ namespace WhoPutThatThere
         internal static string TerrainHelp => UiLanguage.T("왼쪽에서 조각을 고르세요. 빈 맵은 ‘새 맵’을 누르세요.", "Choose a piece on the left, or start a new map.");
         internal static string StructureHelp => UiLanguage.T("경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.", "Ramps and stairs rise 2 m. Put walls on flat decks.");
         internal static string DecorHelp => UiLanguage.T("체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.", "Checkpoints need a flat deck. Decorations may float.");
-        internal static string DeviceHelp => UiLanguage.T("왼쪽에서 장치를 고르세요. ‘F5 주행’으로 직접 달려 보세요.", "Choose a device on the left. Press F5 to try it.");
+        internal static string DeviceHelp => UiLanguage.T("장치를 선택하세요. F5로 시험 주행합니다.", "Choose a device. Press F5 to test.");
         internal static string Empty => UiLanguage.T("빈 맵", "Empty map");
         internal static string Template => UiLanguage.T("구름 조립 라인", "Cloud line");
         internal static string Festival => UiLanguage.T("하늘 축제길", "Sky festival");
         internal const string Sky = "Sky Factory";
-        internal static string LobbyTip => UiLanguage.T("선택한 코스와 장치가 모두에게 전송됩니다. 변경 후 다시 준비해 주세요.", "Your selection is shared with everyone. Ready up again after changes.");
         internal static string DeviceLabel(PlacedDevice device) => device.Kind == DeviceKind.TeleportPortal
             ? UiLanguage.English ? $"Portal pair    Entry {device.Position.Y:0.#}m → Exit {device.Exit.Y:0.#}m"
             : $"포털 한 쌍    입구 {device.Position.Y:0.#}m → 출구 {device.Exit.Y:0.#}m"

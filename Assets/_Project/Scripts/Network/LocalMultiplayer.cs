@@ -219,7 +219,8 @@ namespace WhoPutThatThere
         private void Update()
         {
             if (!Application.isFocused || controls.MenuOpen) reset = false;
-            if (Room.State == RoomState.Lobby && !Room.IsHost && Application.isFocused && Input.GetKeyDown(KeyCode.E))
+            if (!controls.MenuOpen && Room.State == RoomState.Lobby && !Room.IsHost && Application.isFocused &&
+                Input.GetKeyDown(KeyCode.E))
                 Room.ToggleReady();
             if (!controls.MenuOpen && Room.State >= RoomState.Building && Application.isFocused)
             {

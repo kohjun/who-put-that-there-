@@ -6,14 +6,14 @@ namespace WhoPutThatThere
         internal static string Local => UiLanguage.T("로컬", "Local");
         internal static string Internet => UiLanguage.T("인터넷", "Online");
         internal static string Code => UiLanguage.T("참가 코드", "Join code");
-        internal static string Help => UiLanguage.T("방을 만들 때는 코드가 필요 없어요. 참가할 때는 방장이 보낸 코드를 입력하세요.", "Create a room without a code or enter the code from your host.");
+        internal static string Help => UiLanguage.T("참가할 때만 방장이 보낸 코드를 입력하세요.", "Only guests need a room code.");
         internal static string Create => UiLanguage.T("인터넷 방 만들기", "Create online room");
         internal static string Join => UiLanguage.T("코드로 참가", "Join with code");
         internal static string Paste => UiLanguage.T("붙여넣기", "Paste");
         internal static string Clear => UiLanguage.T("지우기", "Clear");
-        internal static string InvalidClipboard => UiLanguage.T("클립보드에 올바른 참가 코드가 없어요. 입력 중인 코드는 그대로 두었어요.", "No valid code found. Your input is unchanged.");
+        internal static string InvalidClipboard => UiLanguage.T("클립보드에 유효한 참가 코드가 없습니다.", "No valid code found. Your input is unchanged.");
         internal static string InvalidCode => UiLanguage.T("참가 코드는 영문과 숫자로 1~16자까지 입력하세요.", "Enter 1–16 letters and numbers.");
-        internal static string Pasted => UiLanguage.T("코드를 붙여넣었어요. 닉네임을 확인하고 ‘코드로 참가’를 누르세요.", "Code pasted. Check your name and join.");
+        internal static string Pasted => UiLanguage.T("코드를 붙여넣었습니다.", "Code pasted.");
         internal static string CopyCode => UiLanguage.T("코드 복사", "Copy code");
         internal static string Copied => UiLanguage.T("복사 완료", "Copied");
         internal static string CopyFailed => UiLanguage.T("복사할 수 없어요. 표시된 코드를 직접 알려 주세요.", "Copy failed. Share the code manually.");
@@ -22,7 +22,7 @@ namespace WhoPutThatThere
         internal static string Settings => UiLanguage.T("대전 설정", "Match settings");
         internal static string Standard => UiLanguage.T("기본값", "Default");
         internal static string FinishPriority => UiLanguage.T("완주 우선  ·  2인 추천", "Two-player sprint");
-        internal static string FinishPriorityHint => UiLanguage.T("6코인에 콤보 없이 달려요. 다른 종류를 섞어 보세요.", "6 coins, no combos. Try mixing devices.");
+        internal static string FinishPriorityHint => UiLanguage.T("6코인, 콤보 없음", "6 coins, no combos");
         internal static string TimeHint => UiLanguage.T("첫 완주·복귀 보호·콤보 버튼을 눌러 시간을 바꾸세요.", "Select a timing rule to change it.");
         internal static string Classic => UiLanguage.T("클래식 5라운드", "Classic · 5 rounds");
         internal static string Credits => UiLanguage.T("설치 코인 자유 설치", "Build coins");
@@ -38,7 +38,7 @@ namespace WhoPutThatThere
         internal static string RaceTime => UiLanguage.T("레이스 제한 시간", "Race duration");
         internal static string BuildTime => UiLanguage.T("설치 시간", "Build time");
         internal static string Budget => UiLanguage.T("매 라운드 1인 설치 코인", "Coins per player");
-        internal static string ShopRule => UiLanguage.T("설치 코인은 매 라운드 새로 받아요. 남은 코인은 사라져요.", "Unspent coins expire at the end of each round.");
+        internal static string ShopRule => UiLanguage.T("설치 코인은 매 라운드 초기화", "Unspent coins expire at the end of each round.");
         internal static string HitLimits(ScoreRules rules) =>
             UiLanguage.English
                 ? (rules.HitKindCap > 0 ? $"   ·   {rules.HitKindCap} pts per trap type and rival" : string.Empty) +
@@ -46,13 +46,13 @@ namespace WhoPutThatThere
                 : (rules.HitKindCap > 0 ? $"   ·   같은 상대·같은 종류 최대 {rules.HitKindCap}점" : string.Empty) +
                     $"   ·   타격 합계 최대 {rules.HitCap}점";
         internal static string CardRule => UiLanguage.T("매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.", "Pick one device from three random cards.");
-        internal static string RespawnHint => UiLanguage.T("떨어지면 마지막 체크포인트 또는 출발점에서 다시 달려요. 시간 안에 완주하세요!", "Fall and retry from your last checkpoint or start.");
-        internal static string EliminationHint => UiLanguage.T("한 번 떨어지면 이번 라운드는 끝나요. 살아남은 친구를 관전할 수 있어요.", "One fall ends your run. Watch your friends race.");
+        internal static string RespawnHint => UiLanguage.T("추락하면 마지막 체크포인트나 출발점에서 다시 시작합니다.", "Fall and retry from your last checkpoint or start.");
+        internal static string EliminationHint => UiLanguage.T("추락하면 라운드가 끝날 때까지 관전합니다.", "One fall ends your run. Watch your friends race.");
         internal static string Boost => UiLanguage.English ? BoostEn : BoostKo;
         private static readonly string BoostEn = $"Final minute   ·   Speed +{PlayerMotor.BoostSpeedPercent}%    Jump height +{PlayerMotor.BoostHeightPercent}%";
         private static readonly string BoostKo = $"마지막 1분   ·   이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";
         internal static string NoBoost => UiLanguage.T("마지막 1분에도 이동 속도와 점프 높이가 그대로예요.", "Normal speed and jump height throughout.");
-        internal static string OptionsHint => UiLanguage.T("설정이 바뀌면 참가자들이 다시 준비해야 해요.", "Players must ready up again after changes.");
+        internal static string OptionsHint => UiLanguage.T("변경 후에는 참가자가 다시 준비해야 합니다.", "Players must ready up again after changes.");
         internal static string Cancel => UiLanguage.T("취소", "Cancel");
         internal static string Apply => UiLanguage.T("적용", "Apply");
         internal static string RaceClock => UiLanguage.T("남은 시간", "Time left");

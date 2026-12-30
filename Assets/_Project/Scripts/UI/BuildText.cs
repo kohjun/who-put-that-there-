@@ -2,11 +2,11 @@ namespace WhoPutThatThere
 {
     internal static class BuildText
     {
-        internal static string Pick => UiLanguage.T("이번에 설치할 장치를 고르세요", "Pick a device");
+        internal static string Pick => UiLanguage.T("장치 선택", "Pick a device");
         internal static string Skip => UiLanguage.T("설치 건너뛰기", "Skip");
         internal static string Done => UiLanguage.T("설치 완료", "Done building");
         internal static string TooExpensive => UiLanguage.T("남은 설치 코인이 부족해요.", "Not enough coins.");
-        internal static string ShopTip => UiLanguage.T("1~9  선택    ·    [  ]  페이지 이동    ·    다 놓으면 ‘설치 완료’를 누르세요. 남은 설치 코인은 이월되지 않아요.", "1–9   Choose    [ ]   Page    Finish with Done building. Coins expire at the end of the round.");
+        internal static string ShopTip => UiLanguage.T("1~9  선택    ·    [  ]  페이지 이동    ·    남은 코인은 라운드가 끝나면 사라집니다.", "1–9   Choose    [ ]   Page    Unused coins expire each round.");
         internal static string ShopControls => UiLanguage.T("F  비행 전환   WASD  이동   Space / Z  상하   휠 클릭 드래그  시점     R  회전     좌클릭  확정     우클릭 / Esc  한 단계 취소     Tab  장치 목록", "F   Fly    WASD   Move    Space / Z   Up / Down    Middle drag   Look    R   Rotate    Click   Place    Esc   Back    Tab   Shop");
         internal static string[] Groups => UiLanguage.English ? GroupsEn : GroupsKo;
         private static readonly string[] GroupsEn =
@@ -17,7 +17,7 @@ namespace WhoPutThatThere
             "Strikers"
         };
         private static readonly string[] GroupsKo = { "전체", "이동 장치", "바닥 함정", "공격 장치" };
-        internal static string EmptyGroup => UiLanguage.T("이 분류에는 남은 설치 코인으로 살 수 있는 장치가 없어요.", "Nothing matches this filter.");
+        internal static string EmptyGroup => UiLanguage.T("조건에 맞는 장치가 없습니다.", "Nothing matches this filter.");
         internal static readonly string[] ShopKeys = { "1", "2", "3", "4", "5", "6", "7", "8", "9" };
         internal static string Wait => UiLanguage.T("다른 플레이어의 설치를 기다리고 있어요.", "Waiting for other players to finish building.");
         internal static string Dealing => UiLanguage.T("장치 카드를 받고 있어요.", "Drawing cards…");
@@ -29,7 +29,7 @@ namespace WhoPutThatThere
         internal static string ConfirmEntry => UiLanguage.T("좌클릭으로 입구를 정한 뒤 출구를 고르세요.", "Set an entrance, then choose the exit.");
         internal static string Aim => UiLanguage.T("민트색 경계 안에서 위치를 고르세요.", "Choose a point inside the mint lines.");
         internal static string Controls => UiLanguage.T("F  비행 전환   WASD  이동   Space / Z  상하   휠 클릭 드래그  시점     R  회전     좌클릭  확정     우클릭 / Esc  취소     1 / 2 / 3  카드 변경", "F   Fly    WASD   Move    R   Rotate    Click   Confirm    Esc   Back    1 / 2 / 3   Change card");
-        internal static string Tip => UiLanguage.T("숫자 키 또는 클릭으로 선택하세요. 설치 전까지 카드를 바꿀 수 있어요.", "Click or press a number. Change cards before placing.");
+        internal static string Tip => UiLanguage.T("클릭 또는 1~3 키로 설치 전까지 변경할 수 있습니다.", "Click or press a number. Change cards before placing.");
         internal static string Cells => UiLanguage.T("민트색 점   설치 가능한 칸", "Mint dots   Buildable cells");
         internal static string Tracks => UiLanguage.T("노란 선   발판과 벽의 왕복 경로", "Yellow line   Travel path");
         internal static string Guest => UiLanguage.T("F2   방 나가기", "F2   Leave");
@@ -78,7 +78,7 @@ namespace WhoPutThatThere
         {
             "Ride across a gap to open a shortcut.",
             "Sweeps runners off the deck.",
-            "Place both ends. Keep them 3 m apart on the same level.",
+            "Place both ends. On the same floor,\nkeep them at least 3 m apart.",
             "Collapses after a short delay.",
             "Launch upwards and forwards.",
             "Slide past a tight turn.",

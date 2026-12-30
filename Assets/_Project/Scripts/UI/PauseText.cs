@@ -4,31 +4,34 @@ namespace WhoPutThatThere
     {
         internal const string Title = "Who Put That There?";
         internal const string Motto = "Build together. Regret together.";
-        internal static string Choose => UiLanguage.T("무엇부터 할까요?", "Choose your shift");
-        internal static string SoloHint => UiLanguage.T("스카이 팩토리에서 혼자 기록에 도전하세요.", "Beat your best time at Sky Factory.");
-        internal static string MultiHint => UiLanguage.T("친구와 방을 만들거나 참가 코드로 입장하세요.", "Host a room or join friends with a code.");
-        internal static string LabHint => UiLanguage.T("장치를 자유롭게 놓고 직접 뛰어 보세요.", "Place any device and try it yourself.");
-        internal static string EditorHint => UiLanguage.T("나만의 코스를 만들고 맵 코드로 공유하세요.", "Build a course and share its code.");
+        internal static string Language => UiLanguage.T("언어    한국어", "Language    English");
+        internal static string TitleScreen => UiLanguage.T("타이틀 화면", "Title screen");
+        internal static string Invitation => UiLanguage.T("Steam 초대 확인", "View Steam invitation");
+        internal static string SoloHint => UiLanguage.T("Sky Factory 기록 도전", "Sky Factory time trial");
+        internal static string MultiHint => UiLanguage.T("방 만들기 또는 코드로 참가", "Host a room or join with a code");
+        internal static string LabHint => UiLanguage.T("장치 배치와 주행 테스트", "Place devices and test your route");
+        internal static string EditorHint => UiLanguage.T("코스 편집과 맵 코드 공유", "Build and share a course");
         internal static string Paused => UiLanguage.T("일시정지", "Paused");
         internal static string Menu => UiLanguage.T("게임 메뉴", "Game menu");
-        internal static string Hint => UiLanguage.T("F2   멀티플레이      ·      Esc   종료 확인", "F2   Multiplayer       Esc   Quit");
+        internal static string Hint => UiLanguage.T("F2   멀티플레이         Esc   종료 확인", "F2   Multiplayer       Esc   Quit");
         internal static string Return => UiLanguage.T("Esc   계속하기", "Esc   Resume");
         internal static string Resume => UiLanguage.T("계속하기", "Resume");
         internal static string Solo => UiLanguage.T("혼자 연습", "Solo practice");
-        internal static string Retry => UiLanguage.T("혼자 연습 다시 시작", "Restart trial");
+        internal static string Retry => UiLanguage.T("다시 시작", "Restart trial");
         internal static string Multi => UiLanguage.T("멀티플레이", "Multiplayer");
         internal static string Reaction => UiLanguage.T("카메라 반동", "Camera kick");
         internal static string Economy => UiLanguage.T("성능 우선", "Performance mode");
         internal static string Settings => UiLanguage.T("설정", "Settings");
         internal static string Quit => UiLanguage.T("게임 종료", "Quit");
         internal static string QuitPrompt => UiLanguage.T("게임을 종료할까요?", "Quit the game?");
+        internal static string SoloPrompt => UiLanguage.T("방을 나가고 혼자 연습할까요?", "Leave this room for solo practice?");
         internal static string LeavePrompt => UiLanguage.T("방을 나갈까요?", "Leave this room?");
         internal static string Leave => UiLanguage.T("방 나가기", "Leave room");
         internal static string HostWarning => UiLanguage.T("방장이 나가면 다른 참가자와의 연결도 종료됩니다.", "Leaving as host disconnects everyone.");
-        internal static string GuestWarning => UiLanguage.T("현재 레이스에는 다시 참가할 수 없습니다.", "You cannot rejoin this race.");
+        internal static string GuestWarning => UiLanguage.T("이번 레이스에는 다시 참가할 수 없습니다.", "You cannot rejoin this race.");
         internal static string SoloWarning => UiLanguage.T("이번 연습 기록은 저장되지 않습니다.", "Your current run will not be saved.");
         internal static string EditorStop => UiLanguage.T("에디터에서는 상단 Play 버튼을 눌러 종료하세요.", "Stop Play mode in the editor to quit.");
-        internal static string Online => UiLanguage.T("메뉴를 열어도 멀티플레이 경기는 계속됩니다.", "Your race continues while this menu is open.");
+        internal static string Online => UiLanguage.T("메뉴가 열려 있어도 경기는 계속됩니다.", "Your race continues while this menu is open.");
         internal static string Cancel => UiLanguage.T("취소", "Cancel");
         internal static string Apply => UiLanguage.T("저장하고 적용", "Save and apply");
         internal static string Volume => UiLanguage.T("전체 음량", "Master volume");
@@ -40,7 +43,7 @@ namespace WhoPutThatThere
         internal static string Fullscreen => UiLanguage.T("전체 화면", "Fullscreen");
         internal static string On => UiLanguage.T("켜짐", "On");
         internal static string Off => UiLanguage.T("꺼짐", "Off");
-        internal static string Editor => UiLanguage.T("화면 설정은 PC 빌드에서 변경할 수 있어요.", "Display options are available on PC.");
+        internal static string Editor => UiLanguage.T("해상도와 전체 화면은 PC 빌드에서 변경할 수 있습니다.", "Resolution and fullscreen are available in the PC build.");
         internal static string Saved => UiLanguage.T("설정을 저장했습니다.", "Settings saved.");
     }
 }

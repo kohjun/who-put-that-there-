@@ -41,6 +41,29 @@ namespace WhoPutThatThere.Tests
             Assert.That(buffer.Consume(), Is.EqualTo(default(PlayerCommand)));
         }
 
+        [UnityEngine.TestTools.UnityTest]
+        public System.Collections.IEnumerator ClosingMenuDoesNotShoveOrJumpOnTheSameFrame()
+        {
+            var runner = new GameObject("MenuInput");
+            try
+            {
+                var input = runner.AddComponent<LocalPlayerInput>();
+                input.enabled = false;
+                var command = new PlayerCommand(Vector3.right, true, true, false, false, true);
+                input.SetMenuOpen(true);
+                input.SetMenuOpen(false);
+                input.RecordMovement(command);
+                var first = input.ConsumeCommand();
+                Assert.IsFalse(first.ShovePressed || first.JumpPressed);
+                Assert.IsTrue(first.Sprint);
+                Assert.AreEqual(Vector3.right, first.Direction);
+                yield return null;
+                input.RecordMovement(command);
+                Assert.IsTrue(input.ConsumeCommand().ShovePressed);
+            }
+            finally { Object.Destroy(runner); }
+        }
+
         [Test]
         public void InputWithoutAnOwnerCannotReleaseAnotherWindowsCursor()
         {

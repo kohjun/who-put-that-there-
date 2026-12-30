@@ -93,29 +93,24 @@ namespace WhoPutThatThere
             bool over = rect.Contains(Event.current.mousePosition);
             bool hover = enabled && over;
             var accent = !enabled ? Disabled : hover ? Gold : Mint;
-            if (hover) y += GUIUtility.hotControl == 0 ? -4 : 2;
             if (over && !enabled) accent = Red;
-            Box(x, y + 4, 286, 140, Shade, 20);
-            Box(x, y, 286, 140, accent, 20);
-            Box(x + 3, y + 3, 280, 134, Ink, 17);
-            DeviceIcons.Draw(new Rect(x + 26, y + 5, 82, 82), kind, enabled);
-            Box(x + 7, y + 8, 26, 26, accent, 9);
-            Text(x + 7, y + 8, 26, 26, BuildText.ShopKeys[slot], 16, Ink);
+            if (over) Box(x - 2, y - 2, 290, 144, accent, 16);
+            Box(x, y, 286, 140, ControlFill(Ink, true, hover, GUIUtility.hotControl != 0), 14);
+            DeviceIcons.Draw(new Rect(x + 28, y + 5, 78, 78), kind, enabled);
+            Text(x + 4, y + 8, 26, 26, BuildText.ShopKeys[slot], 16, Muted);
             Text(x + 108, y + 11, 171, 32, BuildText.Names[(int)kind], 19, enabled ? Paper : Disabled);
-            priceTags[(int)kind] ??= english ? $"{price} c" : $"{price} 코인";
-            Box(x + 110, y + 49, 67, 27, accent, 12);
-            Text(x + 110, y + 49, 67, 27, priceTags[(int)kind], 15, Ink);
-            Text(x + 178, y + 49, 101, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 14, accent);
-            if (over && !enabled)
-                Text(x + 6, y + 83, 274, 51, BuildText.TooExpensive, 16, Red);
-            else if (hover)
+            priceTags[(int)kind] ??= english ? $"{price} coins" : $"{price} 코인";
+            Text(x + 110, y + 49, 67, 27, priceTags[(int)kind], 16, accent);
+            Text(x + 178, y + 49, 101, 27, DeviceShelf.NeedsGap(kind) ? BuildText.Gap : BuildText.Deck, 14, Muted);
+            bool denied = over && !enabled;
+            Text(x + 6, y + 78, 274, 44, denied ? BuildText.TooExpensive : BuildText.Descriptions[(int)kind],
+                15, denied ? Red : enabled ? Paper : Disabled);
+            if (hover)
             {
-                Text(x + 6, y + 78, 274, 44, BuildText.Descriptions[(int)kind], 14, Paper);
                 float step = 204f / Mathf.Max(1, build.Room.Options.Credits);
                 for (int i = 0; i < build.Local.Credits; ++i)
                     Box(x + 41 + i * step, y + 125, step - 2, 6, i < build.Local.Credits - price ? Mint : Gold, 3);
             }
-            else Text(x + 6, y + 83, 274, 51, BuildText.Descriptions[(int)kind], 15, enabled ? Paper : Disabled);
             if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
             if (!enabled) ShowNotice(BuildText.TooExpensive);
             return enabled;

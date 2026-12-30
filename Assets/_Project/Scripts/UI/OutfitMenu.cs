@@ -23,6 +23,7 @@ namespace WhoPutThatThere
         private readonly OutfitPreview preview;
         private readonly System.Random random = new System.Random();
         private byte draft;
+        private readonly MenuFocus focus = new MenuFocus();
         private string id;
         private RobotGesture gesture;
         private float start;
@@ -38,17 +39,16 @@ namespace WhoPutThatThere
         private void Show(byte style)
         {
             draft = style;
-            id = "NO. " + (style + 1).ToString("000") + "   /   " + RoomOutfit.Count;
+            id = (style + 1).ToString("000") + " / " + RoomOutfit.Count;
             preview.Show(style);
         }
 
         internal bool Draw()
         {
-            Panel(0, 0, Width, Height, Ink, 32);
+            focus.Begin(0);
+            Panel(0, 0, Width, Height, Ink, 24);
             Panel(22, 22, 420, 610, Well, 23);
-            Panel(41, 40, 113, 33, Gold, 12);
-            Text(41, 31, 113, T("미리보기", "PREVIEW"), 16, Ink);
-            Text(255, 31, 166, id, 17, Paper);
+            Text(41, 31, 380, id, 17, Muted);
             if (preview.Texture)
             {
                 float elapsed = Time.unscaledTime - start;
@@ -110,11 +110,10 @@ namespace WhoPutThatThere
         {
             var rect = new Rect(x, y, width, 50);
             bool hover = rect.Contains(Event.current.mousePosition);
-            int top = hover && GUIUtility.hotControl != 0 ? y + 3 : y;
-            Panel(x, y + 4, width, 50, Shade, 15);
-            Panel(x, top, width, 50, hover ? Color.Lerp(color, Paper, .18f) : color, 15);
-            Text(x, top, width, caption, width < 100 ? 16 : 18, color == Well || color == Ink ? Paper : Ink);
-            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none)) return false;
+            bool selected = focus.Visit(rect, true);
+            Panel(x, y, width, 50, ControlFill(color, true, hover, GUIUtility.hotControl != 0), 11);
+            Text(x, y, width, caption, width < 100 ? 16 : 18, color == Well || color == Ink ? Paper : Ink);
+            if (!GUI.Button(rect, GUIContent.none, GUIStyle.none) && !selected) return false;
             practice.GetComponent<RaceAudio>()?.Select();
             return true;
         }

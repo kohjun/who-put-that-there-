@@ -14,7 +14,19 @@ namespace WhoPutThatThere
         private string courseName;
         private int saveSlot;
         internal bool DialogOpen => dialog != Dialog.Closed;
-        internal void CloseDialog() => dialog = Dialog.Closed;
+        internal void CloseDialog()
+        {
+            // 덮어쓰기를 취소해도 이름과 현재 페이지는 잃지 않는다.
+            if (dialog == Dialog.Replace) { ClearNotice(); dialog = Dialog.Save; }
+            else FinishDialog();
+        }
+
+        private void FinishDialog()
+        {
+            dialog = Dialog.Closed;
+            shelf = null;
+            ClearNotice();
+        }
 
         internal void RequestSave() => OpenDialog(Dialog.Save);
         internal void RequestExit()
@@ -25,6 +37,7 @@ namespace WhoPutThatThere
 
         private void OpenDialog(Dialog next)
         {
+            ClearNotice();
             build.Lab.Deselect();
             dialog = next;
             if (next == Dialog.Save || next == Dialog.Load) shelf = new CourseShelf(build.Lab.Library);
@@ -36,12 +49,11 @@ namespace WhoPutThatThere
         {
             var rect = new Rect(x, y, width, height);
             bool hover = active && rect.Contains(Event.current.mousePosition);
-            float offset = hover && GUIUtility.hotControl != 0 ? 2 : 0;
-            Color fill = !active ? Well : hover ? Color.Lerp(color, Paper, .18f) : color;
+            Color fill = ControlFill(color, active, hover, GUIUtility.hotControl != 0);
             float radius = Mathf.Min(15, height * .4f);
-            Box(x, y + 3, width, height, Shade, radius);
-            Box(x, y + offset, width, height, fill, radius);
-            Text(x, y + offset, width, height, text, size, !active ? Muted : color == Well || color == Ink ? Paper : Ink);
+            Box(x, y, width, height, fill, radius);
+            if (!string.IsNullOrEmpty(text))
+                Text(x, y, width, height, text, size, !active ? Muted : color == Well || color == Ink ? Paper : Ink);
             // 비활성 도구도 ID를 소비해야 편집 상태가 바뀐 프레임에 탭 클릭이 이웃 버튼으로 넘어가지 않는다.
             bool previous = GUI.enabled;
             GUI.enabled = previous && active;
@@ -60,7 +72,6 @@ namespace WhoPutThatThere
             if (DialogOpen)
             {
                 DrawDialog(lab);
-                DrawNotice();
                 return;
             }
 
@@ -78,10 +89,10 @@ namespace WhoPutThatThere
                 lab.SnapEnabled ? Mint : Well, !lab.SelectionHeld, 14)) lab.ToggleSnap();
             bool devices = Chip(26, 55, 62, 31, UiLanguage.T("장치", "Devices"), lab.Tab == Palette.Devices ? Mint : Well, true, 15);
             bool tiles = Chip(93, 55, 60, 31, UiLanguage.T("지형", "Terrain"), lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom, 15);
-            bool kinetic = Chip(158, 55, 64, 31, UiLanguage.T("움직임", "Motion"), lab.Tab == Palette.Kinetic ? Gold : Well, layout.IsCustom, 15);
+            bool kinetic = Chip(158, 55, 64, 31, UiLanguage.T("움직임", "Motion"), lab.Tab == Palette.Kinetic ? Mint : Well, layout.IsCustom, 15);
             bool structures = Chip(26, 90, 62, 31, UiLanguage.T("구조물", "Parts"), lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom, 15);
             bool decorations = Chip(93, 90, 60, 31, UiLanguage.T("장식", "Decor"), lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom, 15);
-            bool traps = Chip(158, 90, 64, 31, UiLanguage.T("함정", "Traps"), lab.Tab == Palette.Traps ? Gold : Well, layout.IsCustom, 15);
+            bool traps = Chip(158, 90, 64, 31, UiLanguage.T("함정", "Traps"), lab.Tab == Palette.Traps ? Mint : Well, layout.IsCustom, 15);
             int selected = -1;
             if (lab.Selecting) DrawSelectionPanel(lab);
             else
@@ -135,7 +146,7 @@ namespace WhoPutThatThere
                 $"조각 {(layout.IsCustom ? layout.Tiles.Count.ToString() : "기본")}    ·    장치 {layout.Devices.Count}", 15, Mint);
             bool create = Chip(bar, 27, 104, 48, UiLanguage.T("새 맵", "New"), Well);
             bool load = Chip(bar + 113, 27, 117, 48, UiLanguage.T("불러오기", "Open"), Well);
-            bool save = Chip(bar + 239, 27, 106, 48, UiLanguage.T("저장", "Save"), Mint);
+            bool save = Chip(bar + 239, 27, 106, 48, UiLanguage.T("저장", "Save"), Well);
             bool play = Chip(bar + 354, 27, 167, 48, UiLanguage.T("F5   주행", "F5   Test run"), Gold, true, 20);
             bool leave = Chip(bar + 530, 27, 148, 48, UiLanguage.T("메인 메뉴", "Main menu"), Well);
 
@@ -143,7 +154,7 @@ namespace WhoPutThatThere
                 build.ToggleFlight();
             if (layout.IsCustom)
             {
-                if (Chip(377, 94, 129, 36, $"{UiLanguage.T("색상  ", "")}{Copy.Tints[lab.Tint]}  B", Gold, !lab.Transforming, 16)) lab.CycleTint();
+                if (Chip(377, 94, 129, 36, $"{UiLanguage.T("색상  ", "")}{Copy.Tints[lab.Tint]}  B", Ink, !lab.Transforming, 16)) lab.CycleTint();
                 bool sliced = !build.SingleLayer && !float.IsInfinity(build.Ceiling);
                 if (Chip(513, 94, 127, 36, UiLanguage.T("위층 숨김  H", "Cutaway  H"), sliced ? Mint : Ink)) build.ToggleLayers();
                 if (Chip(647, 94, 127, 36, UiLanguage.T("현재 층만  J", "One floor  J"), build.SingleLayer ? Mint : Ink)) build.ToggleLayers(true);
@@ -221,7 +232,7 @@ namespace WhoPutThatThere
             Rect area = new Rect(26, y, 196, step - 3);
             bool chosen = lab.Tool == i;
             bool hover = area.Contains(Event.current.mousePosition);
-            var tint = chosen ? Gold : hover ? Mint : Well;
+            var tint = chosen ? Mint : hover ? Color.Lerp(Well, Paper, .12f) : Well;
             Box(area.x, area.y, area.width, area.height, tint, 11);
             float center = area.center.y;
             Box(30, center - 17, 42, 34, Ink, 8);
@@ -245,9 +256,9 @@ namespace WhoPutThatThere
             }
             string name = lab.TerrainTab ? Copy.TileLabel(tile) : BuildText.Names[i];
             Text(74, center - 19, 146, 21, Copy.Keys[key] + "  " + name,
-                15, chosen || hover ? Ink : Paper);
+                15, chosen ? Ink : Paper);
             Text(74, center, 146, 19, lab.TerrainTab ? Copy.TileHints[(int)tile.Kind] : Copy.DeviceHints[i],
-                12, chosen || hover ? Ink : Muted);
+                12, chosen ? Ink : Muted);
             return GUI.Button(area, GUIContent.none, GUIStyle.none);
         }
 
@@ -327,9 +338,15 @@ namespace WhoPutThatThere
         private void DrawNotice()
         {
             if (Time.unscaledTime >= denialUntil) return;
-            float y = DialogOpen ? h - 70 : h - 151;
-            Box(w / 2 - 310, y, 812, 42, Gold, 15);
-            Text(w / 2 - 310, y, 812, 42, denial, 16, Ink);
+            Box(w / 2 - 310, h - 151, 812, 42, Ink, 15);
+            Text(w / 2 - 310, h - 151, 812, 42, denial, 16, Gold);
+        }
+
+        // 안내와 오류가 같은 줄을 사용한다. 버튼을 가리거나 입력 위치를 밀지 않는다.
+        private void DialogHint(float x, float y, string hint)
+        {
+            bool notice = Time.unscaledTime < denialUntil;
+            Text(x + 47, y, 702, 36, notice ? denial : hint, 16, notice ? Gold : Muted);
         }
 
         private void DrawDialog(WorkshopControls lab)
@@ -348,35 +365,43 @@ namespace WhoPutThatThere
                 Dialog.Load => UiLanguage.T("내 맵 불러오기", "Load a map"),
                 _ => UiLanguage.T("내 맵 저장", "Save your map")
             };
-            Text(x, y + 20, 796, 60, title, 28, Gold);
+            Text(x, y + 12, 796, 56, title, 27, Paper);
             if (Chip(x + 300, y + 420 + extra, 196, 52, UiLanguage.T("취소   Esc", "Cancel   Esc"), Well)) { CloseDialog(); return; }
             if (dialog == Dialog.Exit || dialog == Dialog.Replace)
             {
                 bool exit = dialog == Dialog.Exit;
-                Text(x, y + 132, 796, 66, exit ? UiLanguage.T("저장 후 메인 메뉴로 돌아갈 수 있어요.", "Save your changes before returning to the main menu.") : shelf.Labels[saveSlot], 21, Paper);
-                if (Chip(x + 168, y + 252, 460, 55, exit ? UiLanguage.T("저장 화면 열기", "Open save menu") : UiLanguage.T("덮어쓰기", "Overwrite"), Mint))
+                Text(x, y + 132, 796, 66, exit ? UiLanguage.T("저장하지 않고 나가면 변경 내용이 사라집니다.", "Leaving without saving will discard your edits.") : shelf.Labels[saveSlot] + "   →   " + courseName, 21, Paper);
+                if (Chip(x + 168, y + 252, 460, 55, exit ? UiLanguage.T("저장할 슬롯 선택", "Choose a save slot") : UiLanguage.T("덮어쓰기", "Overwrite"), exit ? Mint : Red))
                 {
                     if (exit) RequestSave();
                     else Save(lab, true);
                 }
-                else if (exit && Chip(x + 168, y + 322, 460, 55, UiLanguage.T("저장하지 않고 나가기", "Leave without saving"), Red)) lab.Exit();
+                else if (exit && Chip(x + 168, y + 322, 460, 55, UiLanguage.T("저장하지 않고 나가기", "Leave without saving"), Well)) lab.Exit();
                 return;
             }
             if (dialog == Dialog.New)
             {
-                Text(x, y + 78, 796, 38, UiLanguage.T("새 코스도 원래대로 되돌릴 수 있어요. 저장 파일은 그대로 유지됩니다.",
-                    "You can undo a course change. Saved files are kept."), 17, Paper);
+                DialogHint(x, y + 78, UiLanguage.T("Ctrl+Z로 맵 변경을 취소할 수 있습니다.", "Press Ctrl+Z to undo a map change."));
+                // 같은 분류를 버튼마다 반복하지 않고 한 번만 표시한다.
+                void Group(int row, string ko, string en) =>
+                    Text(x + 22, y + 123 + row * 56, 112, 46, UiLanguage.T(ko, en), 16, Muted);
+                Group(0, "움직이는 맵", "Motion");
+                Group(1, "도전", "Challenge");
+                Group(2, "테마", "Themes");
+                Group(4, "경주", "Race");
+                Group(5, "편집 예제", "Templates");
+                Group(6, "기타", "More");
                 // 대기실과 같은 순서로 움직이는 맵, 도전 코스, 테마 코스를 보여 준다.
                 for (int i = 0; i < KineticCourses.Count; i++)
                 {
-                    if (!Chip(x + 47 + i * 238, y + 123, 226, 48, Copy.Kinetic(i), Mint, true, 16)) continue;
+                    if (!Chip(x + 145 + i * 208, y + 123, 198, 48, Copy.Kinetic(i), Well, true, 16)) continue;
                     Replace(lab, KineticCourses.Create(i));
                     return;
                 }
                 y += 56;
                 for (int i = 0; i < ChallengeCourses.Count; i++)
                 {
-                    if (!Chip(x + 47 + i * 238, y + 123, 226, 48, WorkshopText.Challenge(i), Coral)) continue;
+                    if (!Chip(x + 145 + i * 208, y + 123, 198, 48, WorkshopText.Challenge(i), Well)) continue;
                     Replace(lab, ChallengeCourses.Create(i));
                     return;
                 }
@@ -384,32 +409,32 @@ namespace WhoPutThatThere
                 for (int i = 0; i < OfficialCourses.Count; i++)
                 {
                     var theme = (CourseTheme)(i + 1);
-                    if (Chip(x + 47 + (i % 3) * 238, y + 123 + (i / 3) * 55, 226, 48,
-                        UiLanguage.T(OfficialCourses.Name(theme), OfficialCourses.EnglishName(theme)), Mint))
+                    if (Chip(x + 145 + (i % 3) * 208, y + 123 + (i / 3) * 55, 198, 48,
+                        UiLanguage.T(OfficialCourses.Name(theme), OfficialCourses.EnglishName(theme)), Well))
                     {
                         Replace(lab, OfficialCourses.Create(theme));
                         return;
                     }
                 }
-                if (Chip(x + 47, y + 247, 226, 46, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Gold)) Replace(lab, CourseRoutes.Climb());
-                if (Chip(x + 285, y + 247, 226, 46, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Gold)) Replace(lab, CourseRoutes.Descent());
-                if (Chip(x + 523, y + 247, 226, 46, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Gold)) Replace(lab, CourseRoutes.Straight());
-                if (Chip(x + 47, y + 301, 226, 46, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
-                if (Chip(x + 285, y + 301, 226, 46, Copy.Template, Mint)) Replace(lab, CourseLayout.Template());
-                if (Chip(x + 523, y + 301, 226, 46, Copy.Festival, Mint)) Replace(lab, CourseLayout.Festival());
-                if (Chip(x + 47, y + 355, 226, 46, Copy.Sky, Well)) Replace(lab, new CourseLayout());
-                if (Chip(x + 285, y + 355, 226, 46, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Gold)) Replace(lab, CourseRoutes.Tower());
-                if (Chip(x + 523, y + 355, 226, 46, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
-                if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("맵 코드 복사", "Copy map code"), Mint))
+                if (Chip(x + 145, y + 235, 198, 46, UiLanguage.T(CourseRoutes.ClimbName, "Cloud climb"), Well)) Replace(lab, CourseRoutes.Climb());
+                if (Chip(x + 353, y + 235, 198, 46, UiLanguage.T(CourseRoutes.DescentName, "Starfall"), Well)) Replace(lab, CourseRoutes.Descent());
+                if (Chip(x + 561, y + 235, 198, 46, UiLanguage.T(CourseRoutes.StraightName, "Assembly line"), Well)) Replace(lab, CourseRoutes.Straight());
+                if (Chip(x + 145, y + 291, 198, 46, Copy.Empty, Mint)) Replace(lab, CourseLayout.Empty());
+                if (Chip(x + 353, y + 291, 198, 46, Copy.Template, Well)) Replace(lab, CourseLayout.Template());
+                if (Chip(x + 561, y + 291, 198, 46, Copy.Festival, Well)) Replace(lab, CourseLayout.Festival());
+                if (Chip(x + 145, y + 347, 198, 46, Copy.Sky, Well)) Replace(lab, new CourseLayout());
+                if (Chip(x + 353, y + 347, 198, 46, UiLanguage.T(CourseRoutes.TowerName, "Windup spire"), Well)) Replace(lab, CourseRoutes.Tower());
+                if (Chip(x + 561, y + 347, 198, 46, Copy.Lab, Well)) Replace(lab, CourseLibrary.Showcase());
+                if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("맵 코드 복사", "Copy map code"), Well))
                 {
                     if (lab.Edits.TryExport(out string code))
                     {
                         GUIUtility.systemCopyBuffer = code;
-                        ShowNotice(UiLanguage.T("맵 코드를 복사했습니다. 친구에게 그대로 붙여넣어 보내세요.", "Map code copied. Paste it into a message to a friend."));
+                        ShowNotice(UiLanguage.T("맵 코드를 복사했습니다.", "Map code copied."));
                     }
-                    else ShowNotice(UiLanguage.T("지금 만든 맵을 F5로 완주한 뒤 코드를 복사하세요.", "Press F5 and finish this map to copy its code."));
+                    else ShowNotice(UiLanguage.T("F5로 맵을 완주한 뒤 코드를 복사하세요.", "Press F5 and finish this map to copy its code."));
                 }
-                if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("코드 붙여넣기", "Paste code"), Mint))
+                if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("코드 붙여넣기", "Paste code"), Well))
                 {
                     if (CourseWorkshop.TryReadCode(GUIUtility.systemCopyBuffer, out var decoded)) Replace(lab, decoded);
                     else ShowNotice(Copy.InvalidCode);
@@ -420,26 +445,32 @@ namespace WhoPutThatThere
             {
                 nameField ??= new GUIStyle(GUI.skin.textField)
                 {
-                    font = font, fontSize = 21, richText = false, alignment = TextAnchor.MiddleCenter
+                    font = font, fontSize = 19, richText = false, alignment = TextAnchor.MiddleLeft
                 };
-                courseName = GUI.TextField(new Rect(x + 50, y + 83, 696, 52), courseName,
+                Text(x + 42, y + 63, 100, 42, UiLanguage.T("맵 이름", "Map name"), 16, Paper);
+                courseName = GUI.TextField(new Rect(x + 152, y + 63, 594, 42), courseName,
                     CourseLayout.MaxNameLength, nameField);
             }
-            Text(x, y + 137, 796, 40, saving ? UiLanguage.T("맵 이름을 입력하고 저장할 슬롯을 선택하세요.", "Name your map and choose a save slot.") :
-                UiLanguage.T("불러온 뒤에도 이전 편집으로 되돌릴 수 있습니다.", "You can undo loading and return to your edits."), 17, Paper);
-            if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("이전 6개", "Previous 6"), Well)) shelf.Turn(-1);
-            if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("다음 6개", "Next 6"), Well)) shelf.Turn(1);
+            DialogHint(x, y + 108, saving ? UiLanguage.T("저장할 슬롯을 선택하세요.", "Choose a save slot.") :
+                UiLanguage.T("Ctrl+Z로 불러오기를 취소할 수 있습니다.", "Press Ctrl+Z to undo loading."));
+            if (Chip(x + 47, y + 420, 226, 52, UiLanguage.T("이전", "Previous"), Well)) shelf.Turn(-1);
+            if (Chip(x + 523, y + 420, 226, 52, UiLanguage.T("다음", "Next"), Well)) shelf.Turn(1);
             for (int j = 0; j < CourseShelf.PageSize; j++)
             {
                 int i = shelf.First + j;
-                float left = x + 43 + j % 2 * 362, top = y + 186 + j / 2 * 74;
-                bool click = Chip(left, top, 348, 58, shelf.Labels[i], Well, saving || shelf.Available[i], 14);
-                CourseMiniMap.Draw(new Rect(left + 5, top + 5, 43, 48), shelf.Maps[i]);
+                var row = new Rect(x + 47, y + 146 + j * 44, 702, 40);
+                bool active = saving || shelf.Available[i];
+                bool click = Chip(row.x, row.y, row.width, row.height, string.Empty, Well, active);
+                var name = shelf.DrawPreview(row, i);
+                Text(row.x, row.y, 42, row.height, shelf.Numbers[i], 15, Muted);
+                label.alignment = TextAnchor.MiddleLeft;
+                Text(name.x, name.y, name.width, name.height, shelf.Labels[i], 17, active ? Paper : Muted);
+                label.alignment = TextAnchor.MiddleCenter;
                 if (!click) continue;
                 if (saving)
                 {
                     saveSlot = i;
-                    if (lab.Library.Exists(i)) dialog = Dialog.Replace;
+                    if (lab.Library.Exists(i)) OpenDialog(Dialog.Replace);
                     else Save(lab, false);
                 }
                 else if (!lab.Library.Read(i, out var map, out string reason)) ShowNotice(reason);
@@ -461,9 +492,8 @@ namespace WhoPutThatThere
                 ShowNotice(failure);
                 return;
             }
-            CloseDialog();
-            ShowNotice(UiLanguage.English ? $"Saved to slot {saveSlot + 1}. Create a room and choose this map in the lobby." :
-                $"{saveSlot + 1}번 슬롯에 저장했습니다. 방을 만들고 ‘맵 선택’에서 불러오세요.");
+            FinishDialog();
+            ShowNotice(UiLanguage.English ? $"Saved to slot {saveSlot + 1}." : $"{saveSlot + 1}번 슬롯에 저장했습니다.");
         }
     }
 }

@@ -56,7 +56,7 @@ namespace WhoPutThatThere
             if (scale <= 0) return;
             w = Screen.width / scale;
             h = Screen.height / scale;
-            label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false };
+            label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false, clipping = TextClipping.Clip };
             var previous = GUI.matrix;
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             try
@@ -148,19 +148,16 @@ namespace WhoPutThatThere
                 DeviceKind kind = cards[i];
                 var rect = new Rect(w / 2 - 510 + i * 350, top, 320, 298);
                 bool hover = rect.Contains(Event.current.mousePosition);
-                float x = rect.x, y = rect.y - (hover ? 7 : 0);
+                float x = rect.x, y = rect.y;
                 Color accent = hover ? Gold : Mint;
                 bool gap = DeviceShelf.NeedsGap(kind);
-                Box(x, y + 7, 320, 298, Shade, 28);
-                Box(x, y, 320, 298, accent, 28);
-                Box(x + 4, y + 4, 312, 290, Ink, 25);
-                Box(x + 19, y + 19, 36, 36, accent, 12);
-                Text(x + 19, y + 19, 36, 36, BuildText.Keys[i], 19, Ink);
+                if (hover) Box(x - 3, y - 3, 326, 304, Gold, 21);
+                Box(x, y, 320, 298, ControlFill(Ink, true, hover, GUIUtility.hotControl != 0), 18);
+                Text(x + 19, y + 19, 36, 36, BuildText.Keys[i], 19, Muted);
                 DeviceIcons.Draw(new Rect(x + 103, y + 6, 114, 114), kind);
                 Text(x, y + 117, 320, 39, BuildText.Names[(int)kind], 25, Paper);
                 Text(x, y + 164, 320, 56, BuildText.Descriptions[(int)kind], 17, Paper);
-                Box(x + 78, y + 239, 164, 36, accent, 17);
-                Text(x + 78, y + 239, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 17, Ink);
+                Text(x + 78, y + 239, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 17, accent);
                 if (GUI.Button(rect, GUIContent.none, GUIStyle.none)) chosen = i;
             }
             return chosen;
