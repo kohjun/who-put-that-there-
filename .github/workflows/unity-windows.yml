@@ -210,7 +210,8 @@ jobs:
           for start, end in ((0,162), (163,342), (343,522), (523,702), (703,882)):
               times = [f.stat().st_mtime for n in range(start, end+1) if (f := root / f"{n:04}.jpg").is_file()]
               if len(times) > 1:
-                  print(f"::notice::촬영 {start}번부터 {len(times)} 프레임 저장 간격 합계 {times[-1]-times[0]:.1f}초")
+                  slow, index = max((t1-t0, i) for i,(t0,t1) in enumerate(zip(times,times[1:]), start+1))
+                  print(f"::notice::촬영 {start}번부터 {len(times)} 프레임 저장 간격 합계 {times[-1]-times[0]:.1f}초, 최장 {index}번 {slow:.2f}초")
           PY
           [[ "$frames" == 883 && "$stills" == 57 ]] || { echo "::error::미완료 촬영을 게시하지 않습니다."; exit 1; }
           sudo apt-get update -qq

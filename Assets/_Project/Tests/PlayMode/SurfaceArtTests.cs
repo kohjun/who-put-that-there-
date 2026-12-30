@@ -78,7 +78,13 @@ namespace WhoPutThatThere.Tests
                     Assert.That(texture.mipmapCount, Is.GreaterThan(1));
                     Assert.That(surfaces.Add(texture), Is.True);
                     Assert.That(cache.Stamp(theme, second).GetTexture("_BaseMap"), Is.SameAs(texture));
-                    Assert.That(coat.GetTexture("_BumpMap"), Is.Not.Null);
+                    var relief = coat.GetTexture("_BumpMap");
+                    Assert.That(relief, Is.Not.Null);
+                    foreach (var sheet in new[] { texture, relief })
+                    {
+                        Assert.That(sheet.anisoLevel, Is.LessThanOrEqualTo(1));
+                        Assert.That(sheet.filterMode, Is.EqualTo(FilterMode.Trilinear));
+                    }
                     Assert.That(coat.IsKeywordEnabled("_NORMALMAP"), Is.EqualTo(!VisualBudget.Economy));
                 }
                 Assert.That(source.GetTexture("_BaseMap"), Is.Not.SameAs(surfaces.First()));
