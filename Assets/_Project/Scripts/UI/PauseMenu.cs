@@ -412,7 +412,7 @@ namespace WhoPutThatThere
             label.fontSize = size;
             label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             label.normal.textColor = color;
-            GUI.Label(new Rect(x, y, width, height), value, label);
+            UiLabel.Draw(new Rect(x, y, width, height), value, label);
         }
     }
 }

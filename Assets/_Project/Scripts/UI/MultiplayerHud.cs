@@ -776,7 +776,7 @@ namespace WhoPutThatThere
                     while (label.fontSize > 12 && label.CalcSize(measure).x > w) label.fontSize--;
                 }
             }
-            GUI.Label(new Rect(x, y, w, h), text, label);
+            UiLabel.Draw(new Rect(x, y, w, h), text, label);
         }
     }
 }

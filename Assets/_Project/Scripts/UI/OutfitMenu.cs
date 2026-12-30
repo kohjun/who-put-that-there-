@@ -131,7 +131,7 @@ namespace WhoPutThatThere
             label.fontSize = size;
             label.alignment = left ? TextAnchor.MiddleLeft : TextAnchor.MiddleCenter;
             label.normal.textColor = color;
-            GUI.Label(new Rect(x, y, width, height), text, label);
+            UiLabel.Draw(new Rect(x, y, width, height), text, label);
         }
 
         public void Dispose() => preview.Dispose();

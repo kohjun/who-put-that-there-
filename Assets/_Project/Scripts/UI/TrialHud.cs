@@ -165,7 +165,7 @@ namespace WhoPutThatThere
             label.alignment = right ? TextAnchor.MiddleRight : TextAnchor.MiddleCenter;
             label.fontSize = size;
             label.normal.textColor = color;
-            GUI.Label(new Rect(x, y, w, h), message, label);
+            UiLabel.Draw(new Rect(x, y, w, h), message, label);
         }
     }
 }

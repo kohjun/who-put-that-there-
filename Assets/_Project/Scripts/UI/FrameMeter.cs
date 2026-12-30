@@ -45,7 +45,7 @@ namespace WhoPutThatThere
             float width = Mathf.Min(Screen.width, 500f);
             var area = new Rect((Screen.width - width) / 2, Screen.height - 34, width, 30);
             MultiplayerHud.Panel(area.x, area.y, area.width, area.height, MultiplayerHud.Ink, 10);
-            GUI.Label(area, line, label);
+            UiLabel.Draw(area, line, label);
         }
     }
 }

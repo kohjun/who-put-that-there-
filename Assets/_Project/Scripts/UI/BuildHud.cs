@@ -235,7 +235,7 @@ namespace WhoPutThatThere
                 float measured = label.CalcSize(measureCard).x;
                 if (measured > width) label.fontSize = Mathf.Max(12, Mathf.FloorToInt(size * (width - 2) / measured));
             }
-            GUI.Label(new Rect(x, y, width, height), value, label);
+            UiLabel.Draw(new Rect(x, y, width, height), value, label);
         }
     }
 }
