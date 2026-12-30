@@ -146,7 +146,7 @@ namespace WhoPutThatThere.Tests
         }
 
         // 소프트웨어 렌더러에서 3D 시상식과 90장 시점 검사를 포함한 전체 원본을 기록한다.
-        [UnityTest, Timeout(600000)]
+        [UnityTest, Timeout(900000)]
         public IEnumerator CaptureGameViews()
         {
             oldLanguage = UiLanguage.English;
@@ -423,6 +423,7 @@ namespace WhoPutThatThere.Tests
                 }
                 yield return null;
                 yield return null;
+                if (i >= 9) host.CaptureInterval = NetworkRace.Step;
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 for (int f = 0; f < 5; ++f) yield return null;
                 Assert.IsTrue(host.Runner(0), map.Name);
@@ -490,9 +491,61 @@ namespace WhoPutThatThere.Tests
                     lens.fieldOfView = fov;
                 }
                 if (i >= 1 && i <= 3) yield return RecordRun(i);
+                if (i >= 9) yield return RecordMachines(i - 9);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
                 yield return null;
+            }
+        }
+
+        // 움직이는 세 코스를 같은 호스트 틱과 시점에서 비교한다. 세 번째는 실제 추적 카메라도 기록한다.
+        private IEnumerator RecordMachines(int course)
+        {
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var (eye, aim) = course switch
+            {
+                0 => (new Vector3(-19, 26, -7), new Vector3(8, 0, 23)),
+                1 => (new Vector3(25, 24, 1), new Vector3(0, 0, 33)),
+                _ => (new Vector3(-21, 20, -5), new Vector3(0, 0, 21))
+            };
+            float delta = Time.captureDeltaTime;
+            try
+            {
+                input.enabled = false;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                motor.Respawn(new Vector3(0, .06f, -9), Quaternion.identity);
+                camera.Snap();
+                for (int n = 0; n < 90; ++n)
+                {
+                    input.RecordMovement(new PlayerCommand(n < 57 ? Vector3.forward : Vector3.zero, true, n == 21, false));
+                    yield return null;
+                    if (course == 2 && n % 2 == 1) Save($"Chase_{n/2:D3}");
+                    if (n % 3 != 2) continue;
+                    var t = lens.transform;
+                    var backup = new Pose(t.position, t.rotation);
+                    float original = lens.fieldOfView;
+                    try
+                    {
+                        t.SetPositionAndRotation(eye, Quaternion.LookRotation(aim - eye));
+                        lens.fieldOfView = 53;
+                        Save($"Machine{course}_{n/3:D3}");
+                    }
+                    finally
+                    {
+                        t.SetPositionAndRotation(backup.position, backup.rotation);
+                        lens.fieldOfView = original;
+                    }
+                }
+                Assert.Greater(motor.transform.position.z, 2f, "움직이는 코스 진입 주행");
+            }
+            finally
+            {
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+                input.ClearCommands();
+                input.enabled = true;
             }
         }
 
