@@ -16,22 +16,22 @@ namespace WhoPutThatThere
         internal LandmarkBerth(CourseTheme theme, CourseProfile profile, Vector3 min, Vector3 max,
             Vector3 start, Bounds shape)
         {
-            // 좁은 오른쪽은 탑의 회전축과 고가 선로가 지나간다. 이때는 왼쪽 하늘을 쓴다.
+            // 사탕 공장의 오른쪽 경사로와 가로지르는 고가 선로를 피해 왼쪽 다리 아래로 보이게 한다.
             (float bearing, float elevation, float magnification, float yaw) = (theme, profile) switch
             {
                 (CourseTheme.Sky, _) => (-.72f, -.032f, .0118f, 8),
-                (CourseTheme.Candy, CourseProfile.Sprint) => (.62f, .058f, .0113f, 11),
-                (CourseTheme.Candy, _) => (.61f, .083f, .0112f, -9),
-                (CourseTheme.Clockwork, CourseProfile.Ascent) => (-.39f, .032f, .0124f, -6),
-                (CourseTheme.Clockwork, CourseProfile.Transit) => (-.40f, .027f, .0148f, 8),
-                (CourseTheme.Clockwork, _) => (.64f, .052f, .0132f, -8),
+                (CourseTheme.Candy, CourseProfile.Sprint) => (-.69f, -.056f, .0109f, 11),
+                (CourseTheme.Candy, _) => (-.58f, -.051f, .0115f, -9),
+                (CourseTheme.Clockwork, CourseProfile.Ascent) => (-.43f, .011f, .0124f, -6),
+                (CourseTheme.Clockwork, CourseProfile.Transit) => (-.45f, .012f, .0146f, 8),
+                (CourseTheme.Clockwork, _) => (.64f, .017f, .0132f, -8),
                 (CourseTheme.Scrap, CourseProfile.Descent) => (-.39f, .015f, .0118f, 8),
-                (CourseTheme.Scrap, _) => (.68f, .04f, .0136f, 9),
-                (CourseTheme.Express, CourseProfile.Transit) => (-.38f, .026f, .0121f, 38),
-                (CourseTheme.Express, _) => (.60f, .067f, .0141f, 22),
-                (CourseTheme.Midnight, CourseProfile.Transit) => (-.38f, .033f, .0129f, -14),
-                (CourseTheme.Midnight, _) => (.62f, .053f, .0139f, -4),
-                _ => (.65f, .043f, .0127f, 6)
+                (CourseTheme.Scrap, _) => (.68f, .015f, .0136f, 9),
+                (CourseTheme.Express, CourseProfile.Transit) => (-.435f, -.009f, .0121f, 38),
+                (CourseTheme.Express, _) => (.58f, .022f, .0141f, 22),
+                (CourseTheme.Midnight, CourseProfile.Transit) => (-.43f, .013f, .0129f, -14),
+                (CourseTheme.Midnight, _) => (.62f, .015f, .0139f, -4),
+                _ => (.63f, .011f, .0127f, 6)
             };
             origin = start + new Vector3(0, 3, -5);
             Rotation = Quaternion.LookRotation(new Vector3(-bearing, 0, -1)) * Quaternion.Euler(0, yaw, 0);

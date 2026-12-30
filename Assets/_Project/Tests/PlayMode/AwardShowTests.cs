@@ -64,6 +64,17 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void EveryShopModelShowsTheTopOfItsBaseDuringRotation()
+        {
+            for (int i = 0; i < DeviceSpec.Count; i++)
+                for (int turn = 0; turn <= 54; turn++)
+                {
+                    var top = DeviceDisplay.Orientation((DeviceKind)i, turn) * Vector3.up;
+                    Assert.Less(top.z, -.4f, ((DeviceKind)i).ToString());
+                }
+        }
+
+        [Test]
         public void NineModelsKeepShelfOrderAndBothLanguages()
         {
             var old = UiLanguage.English;

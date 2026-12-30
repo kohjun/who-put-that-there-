@@ -719,25 +719,50 @@ namespace WhoPutThatThere
             Text(124, 204, 210, 28, name, 16, Paper, true);
         }
 
+        // 시험 주행에서는 다음 발판과 랜드마크가 HUD 뒤에 숨지 않도록 하단 한 줄만 쓴다.
+        internal readonly struct TrialLayout
+        {
+            internal readonly Rect Title, Controls, Recovery, Complete;
+            internal TrialLayout(float w, float h)
+            {
+                float left = (w - 1232) * .5f, y = h - 100;
+                Title = new Rect(left, y, 340, 76);
+                Controls = new Rect(Title.xMax + 12, y, 544, 76);
+                Recovery = new Rect(Controls.xMax + 12, y, 324, 76);
+                Complete = Rect.MinMaxRect(Controls.x, y, Recovery.xMax, Recovery.yMax);
+            }
+        }
+
+        internal void TrialPair(Rect r, string first, string second, Color surface)
+        {
+            ToyUi.Gauge(r.x, r.y, r.width, r.height, surface, 20);
+            Text(r.x + 12, r.y + 5, r.width - 24, 32, first, 20, Ink);
+            Text(r.x + 12, r.y + 37, r.width - 24, 30, second, 16, surface == Gold ? Ink : Teal);
+        }
+
         private void DrawPractice(RoomSession room, float w, float h)
         {
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             if (me == null) return;
-            if (!me.Done) match.DrawRecovery(w, h, me);
             if (room.IsLab)
             {
-                ToyUi.Gauge(24, 24, 328, 72, Cloud, 20);
-                Text(40, 30, 296, 32, room.Layout.Name, 20, Honey);
-                Text(40, 59, 296, 27, WorkshopText.Testing, 16, Teal);
-                ToyUi.Gauge(w / 2 - 335, h - 80, 670, 54, Cloud, 20);
-                Text(w / 2 - 335, h - 80, 670, 54, WorkshopText.TestKeys, 18, Ink);
-                if (me.Done || !game.Captured)
+                var strip = new TrialLayout(w, h);
+                TrialPair(strip.Title, room.Layout.Name, WorkshopText.Testing, Cloud);
+                if (me.Done) TrialPair(strip.Complete, WorkshopText.Complete, WorkshopText.TestKeys, Gold);
+                else
                 {
-                    ToyUi.Gauge(w / 2 - 220, 32, 440, 58, Gold, 21);
-                    Text(w / 2 - 220, 32, 440, 58, me.Done ? WorkshopText.Complete : Copy.Resume, 20, Ink);
+                    var r = strip.Controls;
+                    if (!game.Captured) TrialPair(r, Copy.Resume, WorkshopText.TestKeys, Gold);
+                    else
+                    {
+                        ToyUi.Gauge(r.x, r.y, r.width, r.height, Paper, 20);
+                        Text(r.x + 12, r.y, r.width - 24, r.height, WorkshopText.TestKeys, 18, Ink);
+                    }
+                    match.DrawRecovery(w, h, me);
                 }
                 return;
             }
+            if (!me.Done) match.DrawRecovery(w, h, me);
             if (lastFalls != me.Falls || lastRaceCount != room.Count)
             {
                 lastFalls = me.Falls;

@@ -25,6 +25,11 @@ namespace WhoPutThatThere
         private bool wasRunningInBackground;
         private bool reset;
         private float accumulated;
+#if UNITY_EDITOR
+        // 오프라인 촬영만 호스트와 시험 참가자를 같은 간격으로 진행한다.
+        // 렌더링과 PNG 기록에 쓴 벽시계 시간은 네트워크 틱 수에 포함하지 않는다.
+        internal float CaptureInterval { get; set; }
+#endif
 
         public RoomSession Room { get; } = new RoomSession();
         private LocalPair pair;
@@ -250,10 +255,14 @@ namespace WhoPutThatThere
                     else Room.TryGesture(action);
                 }
             }
-            Room.Poll(Time.unscaledDeltaTime);
+            float elapsed = Time.unscaledDeltaTime;
+#if UNITY_EDITOR
+            if (CaptureInterval > 0 && !Room.IsOnline && Room.IsHost) elapsed = CaptureInterval;
+#endif
+            Room.Poll(elapsed);
             if (pair != null)
             {
-                pair.Advance(Time.unscaledDeltaTime);
+                pair.Advance(elapsed);
                 if (!pair.Waiting) pair = null;
             }
             bool onTrack = Room.State == RoomState.Countdown || Room.State == RoomState.Racing;
@@ -307,14 +316,14 @@ namespace WhoPutThatThere
             if (Room.State == RoomState.Countdown) return;
             var local = Room.Players[Room.LocalSlot];
             controls.MovementEnabled = !local.Done;
-            accumulated += Mathf.Min(Time.unscaledDeltaTime, .2f);
+            accumulated += Mathf.Min(elapsed, .2f);
             while (accumulated >= NetworkRace.Step)
             {
                 race.Simulate(controls.ConsumeCommand(), reset);
                 reset = false;
                 accumulated -= NetworkRace.Step;
             }
-            race.Interpolate(Time.unscaledDeltaTime, accumulated / NetworkRace.Step);
+            race.Interpolate(elapsed, accumulated / NetworkRace.Step);
             // 방장의 완주와 관전 대상의 순간이동은 위 틱에서 발생할 수 있다.
             // 보간까지 마친 표시 위치로 같은 프레임에 카메라를 옮긴다.
             if (local.Done)

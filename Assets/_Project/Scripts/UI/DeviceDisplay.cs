@@ -46,10 +46,7 @@ namespace WhoPutThatThere
             {
                 if (!Model || parts.Length == 0) return;
                 var t = Model.transform;
-                var angle = Kind == DeviceKind.RotatingHammer ? 73 :
-                    Kind == DeviceKind.TeleportPortal ? 158 : 142;
-                var tilt = DeviceShelf.GroupOf(Kind) == ShopGroup.Floor ? 43 : 29;
-                t.localRotation = Quaternion.Euler(tilt, 0, 0) * Quaternion.Euler(0, angle + delta, 0);
+                t.localRotation = Orientation(Kind, delta);
                 t.localScale = Vector3.one;
                 t.localPosition = Vector3.zero;
                 // 부품이 회전축 한쪽에 몰린 망치와 대포도 정중앙에 맞춘다.
@@ -60,6 +57,17 @@ namespace WhoPutThatThere
                 t.localScale = Vector3.one * scale;
                 t.localPosition = centre - (box.center - t.parent.position) * scale;
             }
+        }
+
+        // 전시 카메라는 +Z 방향을 본다. 장치 윗면의 법선이 렌즈(-Z)를 향하도록 기울인다.
+        internal static Quaternion Orientation(DeviceKind kind, float turn)
+        {
+            float yaw = kind == DeviceKind.RotatingHammer ? 73 :
+                kind == DeviceKind.TeleportPortal ? 158 : 142;
+            float tilt = DeviceShelf.GroupOf(kind) == ShopGroup.Floor ||
+                kind == DeviceKind.MovingPlatform || kind == DeviceKind.FakeFloor ||
+                kind == DeviceKind.JumpPad || kind == DeviceKind.SpeedPad ? 43 : 29;
+            return Quaternion.Euler(-tilt, 0, 0) * Quaternion.Euler(0, yaw + turn, 0);
         }
 
         internal DeviceDisplay()

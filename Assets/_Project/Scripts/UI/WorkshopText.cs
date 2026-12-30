@@ -43,8 +43,8 @@ namespace WhoPutThatThere
 
         internal static string Neutral => UiLanguage.T("맵 장치", "Map device");
         internal static string Testing => UiLanguage.T("테스트 주행", "Test run");
-        internal static string TestKeys => UiLanguage.T("F5 또는 Esc   편집으로 돌아가기       T   다시 출발       Space   점프", "F5   Edit      T   Reset      Esc   Back");
-        internal static string Complete => UiLanguage.T("완주!  F5로 돌아가 새 맵에서 맵 코드 복사    T 다시 도전", "Finished!  Press F5, then choose Copy map code under New.    T Retry");
+        internal static string TestKeys => UiLanguage.T("F5 또는 Esc   편집하기       T   다시 출발       Space   점프", "F5 or Esc   Edit       T   Restart       Space   Jump");
+        internal static string Complete => UiLanguage.T("완주!  F5로 돌아가 새 맵에서 맵 코드 복사", "Finished!  Press F5, then choose Copy map code under New.");
         internal static string EraseTip => UiLanguage.T("지울 조각이나 장치를 클릭하세요. 출발과 결승은 옮길 수 있어요.", "Click a device to remove it.");
         internal static string GroupHelp => UiLanguage.T("편집할 조각이나 장치를 선택하세요.", "Select pieces or devices to edit.");
         internal static string DragHelp => UiLanguage.T("조각과 장치의 중심을 감싸세요.    버튼을 놓으면 확정    Esc 취소", "Release to select objects. Esc cancels.");

@@ -8,6 +8,26 @@ namespace WhoPutThatThere.Tests
 {
     public sealed class RoomLayoutTests
     {
+        [TestCase(1280, 720)]
+        [TestCase(1280, 960)]
+        [TestCase(1680, 720)]
+        public void TrialLeavesSkylineAndRecoveryNoticeClear(int w, int h)
+        {
+            var strip = new MultiplayerHud.TrialLayout(w, h);
+            var notice = new Rect(w / 2 - 226, h - 161, 452, 48);
+            Assert.GreaterOrEqual(strip.Title.xMin, 24);
+            Assert.LessOrEqual(strip.Recovery.xMax, w - 24);
+            Assert.Greater(strip.Controls.xMin, strip.Title.xMax);
+            Assert.Greater(strip.Recovery.xMin, strip.Controls.xMax);
+            Assert.AreEqual(strip.Controls.xMin, strip.Complete.xMin);
+            Assert.AreEqual(strip.Recovery.xMax, strip.Complete.xMax);
+            foreach (var area in new[] { strip.Title, strip.Controls, strip.Recovery, strip.Complete })
+            {
+                Assert.Greater(area.yMin, notice.yMax);
+                Assert.LessOrEqual(area.yMax, h - 24);
+            }
+        }
+
         [Test]
         public void TitleKeepsCharacterAndAllFourActionsSeparate()
         {

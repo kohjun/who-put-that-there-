@@ -330,9 +330,15 @@ namespace WhoPutThatThere
                 retryHeight = recovery.Height;
                 retryCount = Copy.RespawnCount(retries, retryHeight);
             }
-            if (!room.IsMatch) ToyUi.Gauge(24, 106, 324, 49, Paper, 17);
-            ui.Text(40, 106, 126, 44, recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint, 16, Teal, true);
-            ui.Text(172, 106, 160, 44, retryCount, 16, Ink, right: true);
+            string checkpoint = recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint;
+            if (room.IsLab)
+                ui.TrialPair(new TrialLayout(w, h).Recovery, retryCount, checkpoint, Cloud);
+            else
+            {
+                if (!room.IsMatch) ToyUi.Gauge(24, 106, 324, 49, Paper, 17);
+                ui.Text(40, 106, 126, 44, checkpoint, 16, Teal, true);
+                ui.Text(172, 106, 160, 44, retryCount, 16, Ink, right: true);
+            }
 
             if (recovery.SecondsLeft != protectionSeconds)
             {
@@ -349,7 +355,7 @@ namespace WhoPutThatThere
             if (notice == null && protection == null) return;
             bool both = notice != null && protection != null;
             float span = both ? 452 : 250;
-            float x = (w - span) * .5f, y = h - 137;
+            float x = (w - span) * .5f, y = h - (room.IsLab ? 161 : 137);
             ToyUi.Gauge(x, y, span, 48, Paper, 17);
             if (notice != null) ui.Text(x, y, both ? 232 : span, 48, notice, 18, Teal);
             if (protection == null) return;

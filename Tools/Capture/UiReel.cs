@@ -242,7 +242,7 @@ namespace WhoPutThatThere.Tests
             try
             {
                 // 카메라만 앞쪽으로 옮긴다. 눈과 로봇의 자세는 주행과 같은 LateUpdate에서 그린다.
-                Time.captureDeltaTime = 1f / 30f;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
                 yield return null;
                 view.enabled = false;
                 var eye = new Vector3(4.3f, 2.6f, 11.1f);
@@ -271,6 +271,7 @@ namespace WhoPutThatThere.Tests
             }
             finally
             {
+                host.CaptureInterval = 0;
                 Time.captureDeltaTime = dt;
                 lens.fieldOfView = fov;
                 lens.transform.SetPositionAndRotation(at.position, at.rotation);
@@ -448,14 +449,15 @@ namespace WhoPutThatThere.Tests
             float previous = Time.captureDeltaTime;
             try
             {
-                Time.captureDeltaTime = 1f / 15;
+                host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
                 bool opening = false, awarded = false;
                 int frame = 0;
                 double limit = Time.realtimeSinceStartupAsDouble + 150;
                 while (room.State == RoomState.RoundResult)
                 {
                     Assert.Less(Time.realtimeSinceStartupAsDouble, limit, "시상식 종료");
-                    yield return Until(() => true);
+                    foreach (var guest in guests) guest.Poll(host.CaptureInterval);
+                    yield return null;
                     if (room.State != RoomState.RoundResult) break;
                     float age = AwardShow.Age(room.Remaining);
                     if (!full && !opening && age >= 1.96f)
@@ -468,7 +470,8 @@ namespace WhoPutThatThere.Tests
                         Both(full ? "18_AwardsFull" : "17_Awards");
                         awarded = true;
                     }
-                    if (full || frame >= 140) continue;
+                    if (full) continue;
+                    Assert.Less(frame, 110, "시상식 촬영 시간");
                     Draw();
                     var old = RenderTexture.active;
                     try
@@ -482,8 +485,13 @@ namespace WhoPutThatThere.Tests
                     finally { RenderTexture.active = old; }
                 }
                 Assert.IsTrue(awarded && (full || opening), "시상식 촬영");
+                if (!full) Assert.That(frame, Is.InRange(96, 105), "시상식 연속 사진");
             }
-            finally { Time.captureDeltaTime = previous; }
+            finally
+            {
+                host.CaptureInterval = 0;
+                Time.captureDeltaTime = previous;
+            }
         }
 
         [UnityTearDown]
