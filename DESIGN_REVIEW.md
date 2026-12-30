@@ -1,5 +1,44 @@
 # Who Put That There? 화면 검토
 
+## 0.35.0 조작 상태와 윤곽선
+
+플레이어가 누를 수 있는 카드와 버튼은 짙은 바깥선, 밝은 윗면과 짧은 색상 띠로 두께를 표현한다. 토글을 누르거나 키보드로 고를 때 초점과 선택이 구분되어야 한다. 긴 명단과 순위표는 누를 수 있는 행 전체가 반응하고 선택한 행에서만 선을 강조한다. 창과 HUD는 같은 남색 테두리를 쓴다. 실제 3D 세계 안의 지형과 캐릭터에는 이 UI 테두리를 적용하지 않는다.
+
+- [SuperTuxKart의 버튼 표시](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/guiengine/skin.cpp#L1075-L1166)가 활성 여부와 포커스에 따라 다른 외형을 고르는 방식을 확인했다. 여기서는 커서를 올리면 면 색이 바뀌고 패드·키보드 포커스에는 고대비 바깥선을 그린다.
+- [Mindustry의 버튼 스타일](https://github.com/Anuken/Mindustry/blob/40da0047a1b78bd11d384ca5ea82e5722b84e0b5/core/src/mindustry/ui/Styles.java#L118-L175)처럼 목록 행과 버튼, 선택 도구의 역할을 분리했다. 눌림과 복귀에는 태엽 장난감의 느낌을 살렸다. 놓은 뒤 0.24초 안에 내부 면의 탄성이 멈추며 클릭 사각형과 글자는 움직이지 않는다.
+- 네 가지 모드에 로봇 한 쌍, 초시계, 스프링, 깃발 달린 발판을 그렸다. 장치 카드에는 종류와 코인 가격을 가까이 배치했다. 시상식에서는 트로피와 선택 행, 1위의 도약을 연결하고 색종이는 무대 양쪽에만 2.4초 이내로 표시한다. 직접 제작한 그림과 기존 프로젝트 자산을 쓴다.
+
+### 같은 위치에서 비교하기
+
+[변경 전 34장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52691557928)과 [변경 후 36장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52694101471)을 Unity 에디터의 PlayMode에서 1280×720으로 기록했다. 주행 사진은 같은 출발 위치에서 찍었다. 옆면을 보려면 [기록 방법](Tools/Capture/README.md#035-코스와-표정-비교)의 `40_Course`부터 `51_Course`까지 순서대로 확인한다. 열차와 구름, 캐릭터의 자세 등은 시간에 따라 조금 달라진다.
+
+| 화면 | 변경 전 | 변경 후 |
+| --- | --- | --- |
+| Sky Factory | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/05_Race.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/05_Race.png) |
+| 사탕 조립소 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/20_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/20_Drive.png) |
+| 태엽 시계탑 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/21_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/21_Drive.png) |
+| 비눗방울 만 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/22_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/22_Drive.png) |
+| 한밤의 작업장 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/23_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/23_Drive.png) |
+| 구름 특급 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/24_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/24_Drive.png) |
+| 고철 산맥 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/25_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/25_Drive.png) |
+| 천공 도약탑 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/26_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/26_Drive.png) |
+| 용광로 급강하 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/27_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/27_Drive.png) |
+| 사탕 교차전 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/28_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/28_Drive.png) |
+| 태엽 대회전 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/29_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/29_Drive.png) |
+| 하늘 환승역 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/30_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/30_Drive.png) |
+| 와르르 빌딩숲 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/31_Drive.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/31_Drive.png) |
+| 메인 메뉴 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/01_Menu.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/01_Menu.png) |
+| 대기실 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/02_Lobby.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/02_Lobby.png) |
+| 장치 상점 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/03_Shop.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/03_Shop.png) |
+| 맵 에디터 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/04_Editor.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/04_Editor.png) |
+| 최종 결과 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/06_Result.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/06_Result.png) |
+| 설정 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/07_Settings.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/07_Settings.png) |
+| 16인 대기실 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/08_LobbyFull.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/08_LobbyFull.png) |
+| 16인 결과 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/09_ResultFull.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/09_ResultFull.png) |
+| 종료 확인 | [0.34](https://github.com/kohjun/who-put-that-there-/blob/gallery/52691557928/10_Confirm.png) | [0.35](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/10_Confirm.png) |
+
+[손 흔들기와 윙크](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/14_Wave.png)　[환호](https://github.com/kohjun/who-put-that-there-/blob/gallery/52694101471/15_Cheer.png)
+
 ## 0.34.0 게임 UI
 
 [구름 위 공장의 팔레트](ART_DIRECTION.md#0340-구름-위의-공장)를 사용한다. 화면의 중심은 태엽 로봇이다. 게임을 시작하기 전에는 큰 로봇 한 대를, 대기실에서는 같이 달릴 로봇들을, 정산 때는 가장 높은 점수를 받은 세 명을 보여 준다. 레이스와 맵 편집에서는 시야를 비워 실제 코스와 주자가 중심에 남도록 했다.

@@ -138,6 +138,12 @@
 - 새 페이지와 확인은 기존 페이지를 교체한다. 선택 가능한 행은 번호와 이름, 미리보기를 한 번에 누르게 한다. 읽기 전용 정보에는 버튼처럼 보이는 표시를 붙이지 않는다. 방을 떠날 때 메뉴의 렌더 대상과 입력 소유권을 반환한다.
 - 한글과 영문, 긴 닉네임, 연결과 취소, 2명과 16명, 슬롯 양 끝을 검사한다. `RoomLayoutTests`, `CourseShelfTests`, `OutfitPlayTests`, `LocalPlayerInputTests`와 `LocalPairPlayTests`를 확인한다.
 
+## 0.35 지형·버튼·표정
+
+- [코스별 바닥](ART_DIRECTION.md#0350-발밑에서-구분하는-코스)을 변경하면 기본·도전·동적 코스와 크기 변경, 사용자 지정 색, 테마 복귀를 시험한다. `SurfaceArtTests`와 `ThemeMeshTests`에서 무늬 구분과 하부 여유, 열차 바퀴 높이, 설치 표면과 저장값을 확인한다.
+- 로봇은 표정을 바꾼 뒤 꾸미기 눈과 사용자 지정 메시를 보호해야 한다. `WindupRigTests`와 `RobotActTests`에서 손짓·기절·완주 및 양쪽 주자 상태를 확인한다.
+- `ToyUiTests`로 버튼의 움직임이 클릭 영역을 벗어나지 않는지 확인한다. `capture_ui`의 시험 주행은 출발 직후와 고정 시점에서 촬영한다. 구도를 바꿀 때에는 변경 전후를 같은 좌표로 다시 기록한다.
+
 ## 0.34 화면 촬영과 배경색
 
 - 밝은 패널에는 Ink·Muted·Teal·Danger·Honey를 사용한다. [팔레트](ART_DIRECTION.md#0340-구름-위의-공장)와 `RoomLayoutTests`에서 기본·호버·눌림 대비를 점검한다. 주행 중 이름표와 글자 영역에는 `UiLabelTests`를 사용한다.

@@ -1,5 +1,13 @@
 # Who Put That There? 구조
 
+## 0.35 지형과 로봇 연출
+
+- `CourseTerrain.ProfileFor`는 현재 코스의 움직이는 장치, 출발·결승의 높이 차와 거리를 검사한다. 테마와 조합해 도전·교통·기본 코스의 모양을 구분한다. 제목과 언어에 의존하지 않는다. `CourseTileMesh`의 `CourseDeckDetail.cs`는 단면과 보강재를, `CourseSigns.cs`는 출발과 도착 표장을 만든다. 기존 4개 서브메시와 개별 조각의 물리 크기를 유지한다.
+- `DeckPrint.Sample`은 테마와 지형 유형별로 안료와 압인 높이를 분리한다. 시계판, 물결, 사탕 띠는 한 픽셀의 네 지점을 평균해 128×128 텍스처에서 곡선의 계단 현상을 줄인다. `DeckCoating`에서 경계를 감아 이웃 높이를 읽고 법선 지도를 만든다. 두 텍스처는 테마·유형별로 한 벌, 도료는 원래 재질까지 구분해 캐시한다. 게임 중 성능 우선으로 전환하면 법선 효과만 끈다. 원래 URP 재질과 저장한 맵의 색 값은 유지한다.
+- `FactoryDocks`는 기본 맵에서 `DispatchLine` 장식을 하나의 추가 메시로 묶는다. `DeckDetails`와 함께 숨기고 해제한다. 카메라와 게임 레이에 영향을 주는 충돌체를 만들지 않는다.
+- `RobotAct`는 현재 동작의 경과 시간과 기절·함정 상태를 자세와 표정으로 변환한다. `WindupRig`가 기존 눈에 `WindupFace`의 공유 메시를 적용한다. 이동 모터나 방 패킷에 감정 값을 기록하지 않는다. `Showroom`의 시상식은 로컬 진입 시점을 기준으로 재생한다.
+- `ToyUi`가 창과 계기판의 가장자리를, `ToyControls`가 버튼의 포커스와 눌림을, `ToyMarks`가 모드 그림과 시상대 표시를 그린다. 입력은 기존 `MenuFocus`와 `GUI.Button`이 처리한다. 눌림과 복귀는 내부 표면에만 적용한다.
+
 ## 0.34 화면 표시와 검증
 
 `RoomLayout`, `BuildHud.ShopLayout`, `MatchHud.BoardLayout`이 각각 메뉴·상점·순위의 표시와 클릭에 쓸 좌표를 만든다. `OutfitPreview`는 한 명, `Showroom`은 대기실이나 시상대의 주자를 렌더한다. 미리보기의 회전판은 `Showroom.Plinth`가 만들어 해제한다. 플레이어의 이동·장치 충돌에는 관여하지 않는다.

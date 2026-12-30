@@ -1,5 +1,15 @@
 # Who Put That There? 검증과 제한
 
+## 0.35.0 개발본 · 코스 재질과 로봇 연출
+
+- [변경 전 #49](https://github.com/kohjun/who-put-that-there-/actions/runs/52691557928)의 `9d9b6f5`에서 촬영만 추가해 EditMode 524건과 PlayMode 323건을 통과했다. [Unity #51](https://github.com/kohjun/who-put-that-there-/actions/runs/52694101471)의 `4533367`에서 Unity 6000.0.75f1 컴파일, Setup Project·Validate Project, EditMode 524건과 촬영을 포함한 PlayMode 344건을 통과했다. [화면별 전후 사진](DESIGN_REVIEW.md#같은-위치에서-비교하기)에서 34쌍과 새 표정 두 장을 볼 수 있다.
+- 1280×720에서 한·영 문구, 4인·16인 정산과 상점 3쪽 등을 포함해 51개 상태를 측정했다. [글자 검사](Tools/Capture/README.md#게임-ui-촬영) 대상 1,375건은 같은 문구의 반복 표시를 포함한다. 글꼴 누락·영역 초과·겹침 경고는 없었다. 코스 주행과 표정 및 16인 레이스는 한국어로만 측정했다.
+- [첫 촬영 #50](https://github.com/kohjun/who-put-that-there-/actions/runs/52692608507)에서 윙크와 팔의 자세가 한 화면에서 맞지 않았다. 출발 직후의 착지와 스킨 갱신을 기다려 표정과 오른팔이 3프레임 연속 일치할 때 기록한다. 시상식 역시 준비 자세 다음에 촬영한다. 시계 눈금과 물결의 계단 현상도 줄였다.
+- 별도 C# 검사 514건을 Mono와 .NET에서 각각 실행했다. Python 36건, 로컬 TCP 2·16석 모의 대전, 사용자 맵 30슬롯, 설치 코인 504조합을 확인했다. 별도 메시 생성 검사에서 조각 크기와 테마 14,665가지의 정점과 경계를 확인했다. 공방의 하단 장식이 기준을 2cm 벗어나던 부분을 수정했다.
+- [비교 페이지](Tools/Capture/README.md#035-코스와-표정-비교)는 브라우저의 로컬 HTTP에서 375×812, 768×1024, 1280×720, 1920×1080으로 검사했다. 36개 화면의 사진 표시, 드래그, 방향키, 버전 선택과 다운로드를 확인했다. HTML과 ZIP의 70장이 원본과 일치한다. 이 환경의 브라우저 정책이 `file://`을 차단해 파일 직접 열기는 확인하지 못했다.
+- 레이스와 결과는 자동 접속한 로컬 참가자로 진행했다. 촬영을 위해 시간을 앞당기고 결승 근처로 이동했다. 코스 사진은 F5 시험 주행과 별도의 측면 카메라다. 편집기 배치 모드에서 포커스가 없어 **클릭해서 주행 재개**가 보인다. 시험 PC의 포트와 타이머, 움직이는 대상의 위치는 버전마다 다르다.
+- 친구와 실제 Relay 대전, 16인 실기 성능, PC별 그래픽 품질, 다른 해상도의 실제 게임 화면, 패드와 한글 입력기 확인이 남아 있다. Windows 플레이어 빌드는 실행하지 않았다. GitHub에서 기존 GameCI 액션의 Node 20 대상 경고와 초기 Library 캐시 안내가 나왔다.
+
 ## 0.34.0 개발본 · 밝은 UI와 촬영
 
 [Unity #48](https://github.com/kohjun/who-put-that-there-/actions/runs/52689265055)의 `346db14`가 Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 524건과 촬영 포함 PlayMode 323건을 통과했다. [한국어 PNG 원본 10장](https://github.com/kohjun/who-put-that-there-/tree/gallery/52689265055)을 확인했다.

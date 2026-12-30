@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>누가 여기다 놨어? 게임 화면 비교</title>
+<style>
+@font-face{font-family:Pretendard;src:url(data:font/ttf;base64,FONTB64);font-weight:700}
+*{box-sizing:border-box}body{margin:0;color:#11294e;background:#a4e1ff;font:700 17px/1.4 Pretendard,sans-serif}
+main{width:min(calc(100% - 32px),1280px,max(760px,calc((100dvh - 218px)*16/9)));margin:14px auto}
+header,nav,footer,section{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+header,footer{justify-content:space-between}h1{font-size:25px;letter-spacing:-.04em;margin:0}
+button,a,select{font:inherit;color:inherit;text-decoration:none;cursor:pointer;background:#fff;border-radius:14px;padding:7px 13px;border:2px solid #11294e;box-shadow:0 3px #11294e}
+select{height:44px;min-width:180px}button:hover,a:hover,select:hover{background:#d9f8ff}
+button:active{box-shadow:none}button[aria-pressed=true]{background:#53edc3}
+nav{margin:14px 0 16px}nav button{flex:auto}
+nav select{margin-left:auto}section button[aria-pressed=true]{background:#ffc933}
+button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #004b50;outline-offset:3px}
+figure{width:100%;padding:0;margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:16px;outline:2px solid #11294e;background:#d9f8ff}
+img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
+#after{clip-path:inset(0 0 0 var(--split,0%))}
+#rule{position:absolute;top:0;bottom:0;left:var(--split,0%);width:4px;margin-left:-2px;background:white;box-shadow:0 0 0 1px #11294e;pointer-events:none}
+#rule span{position:absolute;left:-14px;top:calc(50% - 20px);width:32px;height:40px;background:#ffc933;border:2px solid #11294e;border-radius:16px}
+#rule span:before{content:'';display:block;border-inline:3px solid #11294e;width:4px;height:18px;margin:9px auto}
+input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
+figure:focus-within{outline:4px solid #004b50;outline-offset:3px}
+footer{margin-top:12px;font-size:15px;color:#183e59}footer a{color:#11294e}button[disabled]{background:#cee2ec;box-shadow:none;cursor:default;color:#48657a}
+@media(max-width:890px){main{margin:12px auto}body{font-size:15px}h1{font-size:20px}header{gap:12px}header section{margin-left:auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px}nav select{grid-column:span 3;width:100%}button,a{padding:8px 4px}section button{min-width:72px}footer{font-size:14px}nav button:nth-child(4){grid-column:span 2}}
+</style>
+<main><header><h1>누가 여기다 놨어?</h1><section aria-label="버전"><button>0.34</button><button>겹쳐 보기</button><button>0.35</button></section></header>
+<nav aria-label="화면 종류"><select aria-label="화면 선택"></select></nav>
+<figure><img id="before" alt=""><img id="after" alt=""><div id="rule"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="왼쪽 0.34와 오른쪽 0.35의 경계"></figure>
+<footer><span id="caption" aria-live="polite"></span><a id="download">원본 저장</a></footer>
+</main>
+<script>
+const data=ALBUMDATA;
+const keys=Object.keys(data), $=s=>document.querySelector(s),nav=$('nav'),screens=$('select'),modes=[...document.querySelectorAll('section button')],old=$('#before'),fresh=$('#after'),slider=$('input'),rule=$('#rule'),save=$('#download');
+let group=0,index=0,mode=2;
+function refresh(){
+ const [name,id,parts]=data[keys[group]][index];
+ if(parts.length===1)mode=2;
+ for(const [i,b] of modes.entries()){b.disabled=(i<2&&parts.length===1);b.setAttribute('aria-pressed',i===mode)}
+ nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===group));
+ screens.value=index; screens.disabled=data[keys[group]].length===1;
+ if(fresh.dataset.id!==id){
+  old.src='data:image/png;base64,'+parts[0];fresh.src='data:image/png;base64,'+parts.at(-1);fresh.dataset.id=id;
+ }
+ fresh.alt='0.35 '+name;old.alt=parts.length===1?'':'0.34 '+name;
+ old.setAttribute('aria-hidden',mode===2);fresh.setAttribute('aria-hidden',mode===0);
+ slider.hidden=rule.hidden=mode!==1;slide();
+ const ver=mode===0?'034':'035';save.href=mode===0?old.src:fresh.src;
+ save.download=ver+'_'+id+'.png';save.textContent=mode===1?'0.35 원본 저장':'원본 저장';
+ $('#caption').textContent=mode===1?'왼쪽은 0.34, 오른쪽은 0.35입니다. 경계를 드래그하세요.':'Unity PlayMode에서 촬영한 1280×720 원본입니다.';
+ const hash='#'+id+'-'+mode;if(hash!==location.hash){try{history.replaceState(null,'',hash)}catch{location.hash=hash}}
+}
+function slide(){ $('figure').style.setProperty('--split',(mode===1?slider.value:mode===2?0:100)+'%') }
+slider.oninput=slide;
+function select(g,i=0){
+ group=g;index=i;
+ screens.replaceChildren(...data[keys[g]].map(([name],k)=>new Option(name,k)));
+ refresh()
+}
+keys.forEach((name,g)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>select(g,(group===1||group===2)&&(g===1||g===2)?index:0);nav.insertBefore(b,screens)});
+modes.forEach((b,i)=>b.onclick=()=>{mode=i;refresh()});
+screens.onchange=()=>{index=Number(screens.value);refresh()};
+function openHash(){
+ const [id,v]=(location.hash.slice(1)||'22_Drive-1').split('-');mode=['0','1','2'].includes(v)?Number(v):2;
+ for(let g=0;g<keys.length;++g){let i=data[keys[g]].findIndex(row=>row[1]===id);if(i>=0)return select(g,i)}select(0)
+}
+window.onhashchange=openHash;openHash()
+</script><pre hidden id="Pretendard-OFL">FONTOFL</pre></html>
