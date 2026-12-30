@@ -30,15 +30,38 @@ namespace WhoPutThatThere.EditorTools
             ReadGeometry(skin, assets, bytes.ToArray());
         }
 
-        private static bool SameGeometry(Mesh a, Mesh b)
+        private static string Difference(Mesh a, Mesh b)
         {
-            if (!a.isReadable || a.name != b.name || a.vertexCount != b.vertexCount ||
-                a.subMeshCount != 1 || a.GetTopology(0) != MeshTopology.Triangles || a.blendShapeCount != 0 ||
-                a.vertexAttributeCount != b.vertexAttributeCount || a.bindposeCount != b.bindposeCount) return false;
-            return a.vertices.SequenceEqual(b.vertices) && a.normals.SequenceEqual(b.normals) &&
-                a.uv.SequenceEqual(b.uv) && a.triangles.SequenceEqual(b.triangles) &&
-                (b.bindposeCount == 0 || a.bindposes.SequenceEqual(b.bindposes) &&
-                    a.boneWeights.SequenceEqual(b.boneWeights));
+            if (!a.isReadable || a.name != b.name) return "이름 또는 읽기 설정";
+            if (a.vertexCount != b.vertexCount || a.vertexAttributeCount != b.vertexAttributeCount)
+                return "정점 구성";
+            if (a.subMeshCount != 1 || a.GetTopology(0) != MeshTopology.Triangles || a.blendShapeCount != 0)
+                return "메시 구조";
+            if (!a.vertices.SequenceEqual(b.vertices)) return "정점 위치";
+            if (!a.normals.SequenceEqual(b.normals)) return "법선";
+            if (!a.uv.SequenceEqual(b.uv)) return "UV";
+            if (!a.triangles.SequenceEqual(b.triangles)) return "삼각형";
+            if (a.bindposeCount != b.bindposeCount || !a.bindposes.SequenceEqual(b.bindposes))
+                return "바인드 포즈";
+            if (b.bindposeCount > 0 && !a.boneWeights.SequenceEqual(b.boneWeights)) return "관절 가중치";
+            return null;
+        }
+
+        // CopySerialized로 스킨 메시를 교체하면 이전 정점 버퍼와 관절 데이터가 남을 수 있다.
+        // 생성기와 같은 순서로 각 채널을 채워 에셋의 참조와 fileID를 보존한다.
+        private static void CopyGeometry(Mesh source, Mesh destination)
+        {
+            destination.Clear(false);
+            destination.vertices = source.vertices;
+            destination.normals = source.normals;
+            destination.uv = source.uv;
+            destination.triangles = source.triangles;
+            if (source.bindposeCount > 0)
+            {
+                destination.bindposes = source.bindposes;
+                destination.boneWeights = source.boneWeights;
+            }
+            destination.bounds = source.bounds;
         }
 
         // 사용자가 직접 지정한 가시 범위는 교체 후에도 유지한다.
@@ -55,7 +78,7 @@ namespace WhoPutThatThere.EditorTools
                 {
                     var mesh = meshes[i];
                     var stock = reference[i];
-                    if (!SameGeometry(mesh, stock)) throw Modified(mesh.name);
+                    if (Difference(mesh, stock) is string reason) throw Modified(mesh.name + " " + reason);
                     customBounds[i] = mesh.bounds.center != stock.bounds.center ||
                         mesh.bounds.extents != stock.bounds.extents;
                 }
@@ -79,7 +102,7 @@ namespace WhoPutThatThere.EditorTools
                 if (previous[i].name != replacements[i].name || AssetDatabase.GetAssetPath(previous[i]) != path ||
                     !AssetDatabase.IsSubAsset(previous[i])) throw Modified(previous[i].name);
 
-            bool replace = !previous.Zip(replacements, SameGeometry).All(same => same);
+            bool replace = previous.Zip(replacements, Difference).Any(diff => diff != null);
             bool[] customBounds = replace ? CompareLegacy(previous) : null;
             var enamel = current.enamel;
             bool changeFinish = AssetDatabase.GetAssetPath(enamel) == path && enamel.name == "Suit" &&
@@ -95,9 +118,10 @@ namespace WhoPutThatThere.EditorTools
                     {
                         backups[i] = Object.Instantiate(previous[i]);
                         backups[i].name = previous[i].name;
-                        EditorUtility.CopySerialized(replacements[i], previous[i]);
+                        CopyGeometry(replacements[i], previous[i]);
                         if (customBounds[i]) previous[i].bounds = backups[i].bounds;
-                        if (!SameGeometry(previous[i], replacements[i])) throw Modified(previous[i].name + " 복사");
+                        if (Difference(previous[i], replacements[i]) is string reason)
+                            throw new InvalidDataException($"로봇 갱신을 취소했습니다. {previous[i].name}의 {reason} 복사 실패");
                         EditorUtility.SetDirty(previous[i]);
                     }
                 }
@@ -113,7 +137,7 @@ namespace WhoPutThatThere.EditorTools
                 current.sourceHash = oldHash;
                 if (changeFinish) enamel.SetFloat("_Smoothness", .64f);
                 for (int i = 0; i < backups.Length; i++)
-                    if (backups[i]) EditorUtility.CopySerialized(backups[i], previous[i]);
+                    if (backups[i]) CopyGeometry(backups[i], previous[i]);
                 throw;
             }
             finally
