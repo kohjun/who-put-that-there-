@@ -124,3 +124,9 @@
 - 모서리·파편·반동은 표시 전용이다. 무늬 UV, 설치 격자, 콜라이더와 애니메이션 지지면을 대조한다. 열차의 차체 진동이 발판 또는 카메라에 전달되면 안 된다. 설정을 되돌리거나 씬을 닫을 때 원래 URP 품질 에셋이 유지되는지 확인한다.
 - 상판과 지평면 텍스처의 필터를 바꿀 때는 [촬영 지연 추적](KNOWN_ISSUES.md#촬영-지연-추적)의 빌딩 구간과 `0709.jpg`를 같은 구도에서 다시 계측한다.
 - `python3 Tools/Audio/Transit.py --check`로 신규 효과음 파형을 대조한다. [카메라 측정](Tools/Capture/README.md#같은-시점의-렌더링-비용-비교), F9 프레임 시간과 `--measure-devices`의 판정 비용을 구분한다. 소프트웨어 렌더링으로 실기 성능을 보증하지 않는다.
+
+## 0.32 코스 함정
+
+- 코스에 저장하는 고유 함정과 설치 코인으로 사는 장치를 구별한다. 기존 `TileKind` 번호를 바꾸지 않는다. 함정은 `CourseAttractions`와 `MapTrapRules`, 에디터 아이콘·양언어 안내·입체 모형·피격 신호를 함께 확인한다.
+- 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 방 통신은 `0x57501600`이다.
+- `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.

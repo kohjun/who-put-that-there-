@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
 using System.Threading;
 
 namespace WhoPutThatThere.Tools
@@ -54,7 +55,7 @@ namespace WhoPutThatThere.Tools
             Wait(() => Host.CanStart, "준비");
         }
 
-        private void Select(CourseLayout map)
+        private int SelectAndCheckTraps(CourseLayout map)
         {
             Ready();
             if (!Host.SelectCourse(map, out var reason)) throw new InvalidOperationException(reason);
@@ -62,6 +63,66 @@ namespace WhoPutThatThere.Tools
             var bytes = CourseCodec.Encode(map);
             if (Host.CanStart || rooms.Any(r => !CourseCodec.Encode(r.Layout).SequenceEqual(bytes)))
                 throw new InvalidOperationException(map.Name + " 전환 후 코스 또는 준비 불일치");
+
+            Ready();
+            Host.StartMatch();
+            WaitFor(RoomState.Building);
+            SkipToRace();
+            int checkedStates = CheckTraps(map);
+            Host.ReturnToLobby();
+            WaitFor(RoomState.Lobby);
+            return checkedStates;
+        }
+
+        // 실제 방에 모든 주자의 동시 접촉과 각기 다른 점프 입력을 합성한다. 이동과 충돌체는 PlayMode에서 검증한다.
+        private int CheckTraps(CourseLayout map)
+        {
+            var ids = Enumerable.Range(0, map.Tiles.Count).Where(i => map.Tiles[i].IsTrap).ToArray();
+            var kind = map.Tiles[ids.First()].Kind;
+            int first = Enumerable.Range(1, RoomSession.TickRate * 4).First(t => MapTrapRules.Active(kind, t));
+            var simulation = new DeviceSimulation(Host);
+            var poses = new RunnerPose[rooms.Length];
+            int last = first + MapTrapRules.Duration(kind) + MapTrapRules.Immunity;
+            int checks = 0;
+            for (int tick = first; tick <= last; ++tick)
+            {
+                for (int slot = 0; slot < poses.Length; ++slot)
+                {
+                    ref var pose = ref poses[slot];
+                    if (tick == first)
+                    {
+                        var tile = map.Tiles[ids[slot % ids.Length]];
+                        pose.Position = new Vector3(tile.X, tile.Height + (kind == TileKind.Downdraft ? 1 : 0), tile.Z);
+                        var start = pose;
+                        if (!simulation.Resolve(tick, slot, start, ref pose, out _) || pose.Trap != kind)
+                            throw new InvalidOperationException($"{map.Name} 주자 {slot} 피격 누락");
+                    }
+                    else
+                    {
+                        bool jump = slot % 3 != 0 && (slot + tick - first) % (slot % 4 + 2) == 0;
+                        MapTrapRules.Advance(map, ref pose, jump, out _);
+                    }
+                    Host.SetResult(slot, pose, false, false, false, tick);
+                }
+                if (tick != first && tick != last && tick % RoomSession.SnapshotInterval != 0) continue;
+                Host.Publish(tick);
+                Wait(() => guests.All(r => r.SnapshotTick == tick), "코스 함정 전송");
+                foreach (var client in guests)
+                for (int slot = 0; slot < poses.Length; ++slot)
+                {
+                    var expected = poses[slot];
+                    var received = client.Players[slot];
+                    var actual = received.Pose;
+                    if (expected.Trap != actual.Trap || expected.TrapTicks != actual.TrapTicks ||
+                        expected.TrapCooldown != actual.TrapCooldown || expected.TrapIndex != actual.TrapIndex ||
+                        received.HitPoints != 0)
+                        throw new InvalidOperationException($"{map.Name} 참가자 {client.LocalSlot}, 주자 {slot}, 틱 {tick} 불일치");
+                    checks++;
+                }
+            }
+            if (poses.Any(p => p.TrapTicks != 0 || p.TrapCooldown != 0))
+                throw new InvalidOperationException(map.Name + " 재진입 보호 종료 실패");
+            return checks;
         }
 
         private void RunRoom()
@@ -69,13 +130,14 @@ namespace WhoPutThatThere.Tools
             Host.Host("방장", 0, 0);
             for (int i = 1; i < rooms.Length; i++) rooms[i].Join("주자" + i, i % 8, Host.Port);
             Wait(() => rooms.All(r => r.State == RoomState.Lobby && r.Count == rooms.Length), "입장");
+            int checks = 0;
             foreach (CourseTheme theme in Enum.GetValues(typeof(CourseTheme)))
-                if (theme != CourseTheme.Sky) Select(OfficialCourses.Create(theme));
-            for (int i = 0; i < ChallengeCourses.Count; i++) Select(ChallengeCourses.Create(i));
+                if (theme != CourseTheme.Sky) checks += SelectAndCheckTraps(OfficialCourses.Create(theme));
+            for (int i = 0; i < ChallengeCourses.Count; i++) checks += SelectAndCheckTraps(ChallengeCourses.Create(i));
             for (int i = 0; i < KineticCourses.Count; i++)
             {
                 var map = KineticCourses.Create(i);
-                Select(map);
+                checks += SelectAndCheckTraps(map);
                 Ready();
                 Host.StartMatch();
                 for (int round = 1; round <= 3; round++) Round(map, round);
@@ -84,6 +146,15 @@ namespace WhoPutThatThere.Tools
                 WaitFor(RoomState.Lobby);
                 Console.WriteLine($"TCP {rooms.Length}명 모의 대전 · {map.Name} 3라운드 설치·주기·정산·복귀 통과");
             }
+            Console.WriteLine($"TCP {rooms.Length}명 코스 함정 12종 동시 피격·해제 · 원격 상태 {checks}건 일치");
+        }
+
+        private void SkipToRace()
+        {
+            foreach (var room in rooms) room.SkipBuild();
+            WaitFor(RoomState.Countdown);
+            Host.Poll(RoomSession.CountdownDuration);
+            WaitFor(RoomState.Racing);
         }
 
         private void Round(CourseLayout map, int round)
@@ -105,10 +176,7 @@ namespace WhoPutThatThere.Tools
                 rooms.Any(r => r.Players[slot].Credits != 6 || !r.Devices.SequenceEqual(Host.Devices)))
                 throw new InvalidOperationException("설치 승인 후 잔액 또는 장치 불일치");
 
-            foreach (var room in rooms) room.SkipBuild();
-            WaitFor(RoomState.Countdown);
-            Host.Poll(RoomSession.CountdownDuration);
-            WaitFor(RoomState.Racing);
+            SkipToRace();
             // 경고 전후, 붕괴와 복귀, 열차와 회전교의 주기 경계에서 참가자가 받은 타일과 틱을 사용한다.
             foreach (int tick in new[] { 2, 124, 126, 158, 160, 238, 240, 298, 300, 478, 480 })
             {
