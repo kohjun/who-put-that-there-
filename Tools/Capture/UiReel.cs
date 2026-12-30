@@ -201,7 +201,6 @@ namespace WhoPutThatThere.Tests
             build.CenterView(new Vector3(-6, 8, 60), 31, -26);
             Both("04_Editor");
             yield return RideCourses();
-            yield return CaptureChain();
             host.Leave();
             yield return null;
             yield return PlayRound(false);
@@ -210,6 +209,13 @@ namespace WhoPutThatThere.Tests
             host.Leave();
             yield return null;
             yield return PlayRound(true);
+            foreach (var guest in guests) guest.Dispose();
+            guests.Clear();
+            host.Leave();
+            yield return null;
+            host.OpenLab(true);
+            yield return null;
+            yield return CaptureChain();
             Assert.AreEqual(target.width, viewportWidth);
             Assert.AreEqual(target.height, viewportHeight);
             Assert.That(fontErrors, Is.Zero);
@@ -223,7 +229,7 @@ namespace WhoPutThatThere.Tests
             track.Name = "연쇄 실험실";
             track.Theme = CourseTheme.Midnight;
             track.Devices.Add(new PlacedDevice { Kind = DeviceKind.SpeedPad, Position = new System.Numerics.Vector3(0, 0, 12), Owner = -1 });
-            track.Devices.Add(new PlacedDevice { Kind = DeviceKind.Bumper, Position = new System.Numerics.Vector3(0, 0, 15), Owner = -1 });
+            track.Devices.Add(new PlacedDevice { Kind = DeviceKind.Bumper, Position = new System.Numerics.Vector3(0, 0, 14), Owner = -1 });
             Assert.IsTrue(host.GetComponent<BuildController>().Lab.Replace(track, false));
             yield return null;
             yield return null;
@@ -239,16 +245,25 @@ namespace WhoPutThatThere.Tests
                 Time.captureDeltaTime = 1f / 30f;
                 yield return null;
                 view.enabled = false;
-                var eye = new Vector3(4.3f, 2.6f, 16.6f);
-                lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(0, 1.06f, 13.7f) - eye));
+                var eye = new Vector3(4.3f, 2.6f, 11.1f);
+                lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(new Vector3(0, 1.06f, 13.1f) - eye));
                 lens.fieldOfView = 45;
-                trial.Runner.Respawn(new Vector3(0, .042f, 11.7f), Quaternion.identity);
+                // 무입력 감속을 고려해 패드의 출구 쪽에서 출발한다. 실제 설치 검사와
+                // 이동 틱을 통과해야 하며, 두 번째 장치까지 워프하거나 피격을 주입하지 않는다.
+                trial.Runner.Respawn(new Vector3(0, .042f, 12.6f), Quaternion.identity);
+                Physics.SyncTransforms();
                 var player = host.Room.Players[0];
                 for (int n = 0; n < 90 && player.LastDevice < 0; n++) yield return null;
                 Assert.AreEqual(0, player.LastDevice, "가속 발판");
                 int launch = player.LastDeviceTick;
-                for (int n = 0; n < 90 && player.LastDevice == 0; n++) yield return null;
-                Assert.AreEqual(1, player.LastDevice, "범퍼");
+                var impulse = player.Pose.Planar;
+                float furthest = player.Pose.Position.Z;
+                for (int n = 0; n < 90 && player.LastDevice == 0; n++)
+                {
+                    yield return null;
+                    furthest = Mathf.Max(furthest, player.Pose.Position.Z);
+                }
+                Assert.AreEqual(1, player.LastDevice, $"범퍼 출발 {launch} {impulse} 최대 Z {furthest} 위치 {player.Pose.Position} 보호 {player.ProtectedUntil}");
                 Assert.That(player.LastDeviceTick - launch, Is.InRange(1, RoomSession.TickRate));
                 yield return null;
                 yield return null;
