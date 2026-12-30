@@ -1,5 +1,14 @@
 # Who Put That There? 구조
 
+## 0.36 코스 지형과 시상식
+
+- `CourseSkyline`과 `DistrictPanorama`에서 기존 배경 조형 한 자리를 `LandmarkBerth`가 고른 코스별 모델에 배정한다. `LandmarkMesh`는 꼭짓점과 색상, 법선을 합친다. 스카이라인의 렌더러 수를 유지한다.
+- `CourseSeams`가 같은 높이에서 맞닿은 방향과 변형 정보를 구한다. `CourseTileMesh`에서 `CourseIslands`의 주제별 단면을 여러 높이에 쌓고 `CourseMould`로 모서리를 둥글게 만든다. `DeckCoating`은 실제 치수에 맞춰 인쇄한다. 코스 파일, 호스트 충돌체와 설치 검사는 유지한다.
+- `WindupInk`는 가까운 로봇에만 외곽을 덧그린다. `RunnerShade`는 발아래 지지면을 따라간다. `ImpactCascade`가 마지막 장치 틱과 맵 함정 진입을 읽어 일회성 연쇄 효과를 만들고 `CameraReaction`은 내 주자의 충격에 반응한다. 점수 계산과 별도로 관리한다.
+- `DeviceDisplay`는 상점의 실제 `DeviceView`를 충돌 없이 하나의 768×768 텍스처에 3×3으로 렌더링한다. 카드가 자기 칸을 잘라 쓰고 회전하는 동안 최대 초당 30회 갱신한다. 그래픽 장치를 쓸 수 없으면 기존 아이콘을 표시한다.
+- `MatchHud.ShowAwards`는 최종 라운드의 `RoundResult`에서만 열리고, `AwardShow`는 `RoomSession.Remaining`으로 승강대와 명패의 좌표를 계산한다. `Showroom`의 로봇과 `TrophyStage`의 트로피를 같은 1280×720 무대에 그린다. `AwardHud`가 내 순위와 종이 조각을 덧그린다. 건너뛰기는 해당 `RaceId`만 기억한다. `FinalResult`를 받으면 기존 결과 화면으로 넘어간다.
+- 로컬 에디터 촬영 중에만 `UiReel`이 `LocalMultiplayer.CaptureInterval`을 지정한다. 평소에는 0이고 플레이어 코드에는 포함되지 않는다. 일반 대전과 온라인 방에서는 기존 시간 측정을 사용한다.
+
 ## 0.35 지형과 로봇 연출
 
 - `CourseTerrain.ProfileFor`는 현재 코스의 움직이는 장치, 출발·결승의 높이 차와 거리를 검사한다. 테마와 조합해 도전·교통·기본 코스의 모양을 구분한다. 제목과 언어에 의존하지 않는다. `CourseTileMesh`의 `CourseDeckDetail.cs`는 단면과 보강재를, `CourseSigns.cs`는 출발과 도착 표장을 만든다. 기존 4개 서브메시와 개별 조각의 물리 크기를 유지한다.

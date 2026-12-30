@@ -1,5 +1,13 @@
 # Who Put That There? 검증과 제한
 
+## 0.36.0 코스와 시상식
+
+- [Unity #54](https://github.com/kohjun/who-put-that-there-/actions/runs/52700734807)에서 `7925e50`의 EditMode 524건과 PlayMode 363건을 통과했다. [게임 UI 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52700734807)에는 실제 Unity 카메라와 IMGUI가 담겨 있다. 로컬 TCP 자동 참가자를 썼고 대기 시간을 줄여 주자를 결승 지점에 옮겼다. 1280×720의 한글·영문 등 58개 상태에서 문구 1,461개를 측정했고 영역 초과와 겹침 경고는 0건이다.
+- [첫 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/52697737558)과 [두 번째 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/52699170488)에서 촬영용 범퍼 검사가 실패했다. 장치 간격만 좁혀도 재현됐다. 프레임 수로 기다린 동안 실제 시간이 거의 흐르지 않았다. 두 번째 검사에서는 가속 후 1틱에 해당하는 0.562m만 진행했다. 반대로 시상식은 PNG 기록 시간이 정산에 들어가 7초 동안 10장만 남았다. 촬영 전용 시계를 적용한 뒤 기존 피격 판정과 연속 사진 검사를 통과했다.
+- 초기 상점에서 위아래가 뒤집혀 보이던 바닥 장치 모형의 기울기를 수정했다. 장치 25종의 회전 중 윗면 방향을 검사한다. 시험 주행 HUD는 랜드마크를 피하도록 하단으로 옮겼다.
+- 코스 외형과 주행 판정은 분리돼 있다. 모서리의 얇은 받침까지 밟을 수 있으며 톱니 사이의 장식 틈으로 빠지지 않는다. 접지 그림자는 가까운 박스형 지지면에 표시한다. 성능 우선 모드는 주목 중인 로봇에 집중한다.
+- 이전 버전과 새 버전의 3D 장식은 이동 시점에 따라 조금씩 다르다. 몇 장의 사진으로 코스 전체 시야나 모든 화면 비율을 보장할 수 없다. 실제 16인 동시 조작, 외부 Relay 지연, GPU 성능, Windows 플레이어는 이번 검증 범위에서 제외했다.
+
 ## 0.35.0 개발본 · 코스 재질과 로봇 연출
 
 - [변경 전 #49](https://github.com/kohjun/who-put-that-there-/actions/runs/52691557928)의 `9d9b6f5`에서 촬영만 추가해 EditMode 524건과 PlayMode 323건을 통과했다. [Unity #51](https://github.com/kohjun/who-put-that-there-/actions/runs/52694101471)의 `4533367`에서 Unity 6000.0.75f1 컴파일, Setup Project·Validate Project, EditMode 524건과 촬영을 포함한 PlayMode 344건을 통과했다. [화면별 전후 사진](DESIGN_REVIEW.md#같은-위치에서-비교하기)에서 34쌍과 새 표정 두 장을 볼 수 있다.

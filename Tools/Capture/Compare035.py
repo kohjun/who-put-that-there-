@@ -1,4 +1,4 @@
-"""Unity 0.34와 0.35의 같은 시점 사진을 비교하는 오프라인 페이지와 원본 묶음."""
+"""Unity 두 버전의 같은 시점 사진을 비교하는 오프라인 페이지와 원본 묶음."""
 import argparse
 import base64
 from html import escape
@@ -16,7 +16,7 @@ TRACKS = (
 )
 
 
-def shots():
+def shots(release="035"):
     yield '레이스 HUD', 'Sky Factory', '05_Race', True
     for index, track in enumerate(TRACKS):
         yield '출발 시점', track, f'{20 + index}_Drive', True
@@ -27,22 +27,30 @@ def shots():
         ('08_LobbyFull', '16인 대기실'), ('09_ResultFull', '16인 결과'), ('10_Confirm', '종료 확인'),
     ):
         yield '메뉴와 결과', label, key, True
-    yield '로봇 표정', '윙크', '14_Wave', False
-    yield '로봇 표정', '환호', '15_Cheer', False
+    yield '로봇 표정', '윙크', '14_Wave', release == '036'
+    yield '로봇 표정', '환호', '15_Cheer', release == '036'
+    if release == '036':
+        for key, label in (
+            ('16_Lift', '시상대 등장'), ('17_Awards', '트로피 수여'),
+            ('18_AwardsFull', '16인 시상식'), ('19_Combo', '연쇄 타격'),
+            ('11_Shop', '장치 상점 2쪽'), ('12_Shop', '장치 상점 3쪽'),
+        ):
+            yield '추가 장면', label, key, False
 
 
 def encoded(file):
     return base64.b64encode(file.read_bytes()).decode('ascii')
 
 
-def generate(before, after, directory):
+def generate(before, after, directory, release='035'):
+    previous = {'035': '034', '036': '035'}[release]
     # 원본은 편집하지 않고 목록에 있는 PNG만 검증해 묶는다.
     data = {}
     files = {}
-    for group, name, key, pair in shots():
+    for group, name, key, pair in shots(release):
         images = []
-        for version, folder in [('034', before), ('035', after)]:
-            if version == '034' and not pair:
+        for version, folder in [(previous, before), (release, after)]:
+            if version == previous and not pair:
                 continue
             file = folder / (key + '.png')
             with Image.open(file, formats=['PNG']) as image:
@@ -54,11 +62,13 @@ def generate(before, after, directory):
         data.setdefault(group, []).append([name, key, images])
 
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
+    template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
+    template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
     page = template.replace('FONTB64', encoded(FONTS / 'Pretendard-Bold.ttf'))
     page = page.replace('FONTOFL', escape((FONTS / 'OFL.txt').read_text(encoding='utf-8')))
     page = page.replace('ALBUMDATA', json.dumps(data, separators=(',', ':'), ensure_ascii=False))
     directory.mkdir(parents=True, exist_ok=True)
-    output = directory / 'WhoPutThatThere035'
+    output = directory / ('WhoPutThatThere' + release)
     output.with_suffix('.html').write_text(page, encoding='utf-8')
     with zipfile.ZipFile(output.with_suffix('.zip'), 'w') as archive:
         for name, source in files.items():
@@ -68,8 +78,9 @@ def generate(before, after, directory):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('before', type=Path, help='0.34 PNG 폴더')
-    parser.add_argument('after', type=Path, help='0.35 PNG 폴더')
+    parser.add_argument('--release', choices=('035', '036'), default='035', help='비교할 새 버전')
+    parser.add_argument('before', type=Path, help='이전 버전 PNG 폴더')
+    parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
-    generate(args.before, args.after, args.directory)
+    generate(args.before, args.after, args.directory, args.release)

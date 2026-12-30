@@ -9,7 +9,31 @@
 3. 한 라운드 옵션을 사용한다. 대기 시간을 앞당기고 실제 결승 판정 구역으로 주자를 한 명씩 옮긴다. 점수와 순위는 기존 호스트 판정이다.
 4. Unity 6000.0.75f1의 `EditorGUIUtility.RenderPlayModeViewCamerasInternal`을 호출한다. 테스트 환경의 기본 표시 영역은 640×480이다. Sky Factory를 활성 씬으로 지정해 태양과 환경광을 초기화하고 글꼴 아틀라스가 채워지기를 기다린다. 현재 게임 카메라와 미리보기 카메라를 먼저 렌더한 뒤 같은 1280×720 대상에 게임 뷰의 IMGUI를 그려 `ReadPixels`로 PNG를 저장한다. 에디터를 교체한다면 내부 메서드와 매개변수를 확인한다. `WaitForEndOfFrame`은 에디터 배치 모드에서 사용할 수 없다.
 5. `TestResults/UiCapture`에는 한국어 PNG와 해당 실행의 문구 수, 글꼴, 영역 초과·겹침 기록이 남는다. 영문은 같은 게임 상태에서 언어를 전환해 측정한다. 글자 상자는 스타일 정렬과 실측 폭·높이 기준이다. 글자 윤곽이나 3D 오브젝트 가림은 직접 확인한다. 영역 초과는 폭 또는 높이가 1px 넘게 클 때, 겹침은 두 축 모두 2px보다 깊게 포개질 때 기록한다. 한글 입력기 조합창과 시스템 입력 커서는 이 측정에 들어가지 않는다. 텍스트 원문, 참가 코드나 외부 계정 데이터를 진단 기록에 쓰지 않는다.
-6. GitHub 작업 요약에서 `UI views`는 언어·인원·페이지별 측정 횟수, `labels`는 중복을 포함한 전체 문구 수, `warnings`는 위 기준을 넘긴 횟수다. 첫 상점 페이지 뒤의 카드들과 16석 레이스도 측정한다. 기본 UI 10장과 코스·표정의 한국어 PNG만 공개한다. 글꼴 오류나 필수 화면 누락은 검사를 실패시킨다. 겹침 기록은 별도 경고이므로 통과 여부와 함께 확인한다.
+6. GitHub 작업 요약에서 `UI views`는 언어·인원·페이지별 측정 횟수, `labels`는 중복을 포함한 전체 문구 수, `warnings`는 위 기준을 넘긴 횟수다. 첫 상점 페이지 뒤의 카드들과 16석 레이스도 측정한다. 한국어 화면만 공개한다. 시상식 프레임은 문구 측정 횟수에서 제외한다. 글꼴 오류나 필수 화면 누락은 검사를 실패시킨다. 겹침 기록은 별도 경고이므로 통과 여부와 함께 확인한다.
+
+### 0.36 시상식과 연쇄 타격
+
+- 0.35의 36개 화면과 상점 두 페이지(11, 12), 시상대와 수상 장면(16~18), 가속 발판에 이어 범퍼에 맞는 장면(19)을 저장한다. `13_RaceFull`은 글자 영역만 검사한다.
+- 4인 경기 마지막 정산 중에 `Time.captureDeltaTime`과 호스트의 `CaptureInterval`을 1/15초로 맞춘다. 참가자도 동일하게 진행한다. 연쇄 장면에서는 30Hz 네트워크 틱 하나씩 진행한다. `Time.unscaledDeltaTime`은 GPU 대기와 PNG 쓰기 시간을 포함하므로 촬영에 쓰지 않는다. `film/FrameNNN_MMMM.png`에서 NNN은 연속 번호, MMMM은 호스트 정산 시계의 밀리초다. 장면 촬영 후 원래 시간 설정으로 복귀한다. 16인 경기는 정지 화면만 기록한다. 두 경기 모두 자동 참가자를 사용한다.
+- 저장소 루트에서 아래 명령을 실행한다. Python 3.10 이상과 Pillow가 필요하다. `--release 036`을 생략하면 기존 0.34와 0.35 조합을 사용한다.
+
+```sh
+mkdir -p TestResults/035 TestResults/036
+git fetch --no-tags origin refs/heads/gallery/52694101471
+git archive FETCH_HEAD | tar -xf - -C TestResults/035
+git fetch --no-tags origin refs/heads/gallery/52700734807
+git archive FETCH_HEAD | tar -xf - -C TestResults/036
+python3 -B Tools/Capture/Compare035.py --release 036 TestResults/035 TestResults/036 TestResults
+```
+
+`WhoPutThatThere036.html`의 **겹쳐 보기**에서 같은 장면의 경계를 움직인다. **추가 장면**은 0.36에만 있다. `WhoPutThatThere036.zip`에는 전후 정지 화면 78장이 들어간다. 시상식 연속 사진은 따로 둔다.
+
+[검사 #54](https://github.com/kohjun/who-put-that-there-/actions/runs/52700734807)에서는 67ms부터 6,933ms까지 66~67ms 간격으로 104장을 저장했다. 아래 명령은 4인 시상식 뒤에 같은 경기의 최종 순위 사진을 1.8초간 붙인다. 소리는 포함하지 않는다. 촬영 시계를 바꾸면 먼저 사진 이름의 간격을 확인한다.
+
+```sh
+cd TestResults/036
+ffmpeg -framerate 15 -pattern_type glob -i 'film/Frame*.png' -loop 1 -framerate 15 -t 1.8 -i 06_Result.png -filter_complex '[0:v][1:v]concat=n=2:v=1:a=0,format=yuv420p' -an -c:v libx264 -preset fast -crf 16 -movflags +faststart WPTT036_Awards.mp4
+```
 
 ### 0.35 코스와 표정 비교
 

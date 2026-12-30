@@ -17,7 +17,7 @@
 gh workflow run unity-windows.yml --ref main -f build_windows=false -f test_relay=false -f capture=false -f capture_ui=true
 ```
 
-[Game View 촬영 순서](Tools/Capture/README.md#게임-ui-촬영)를 따른다. **UI 글꼴과 글자 영역 측정 결과**에서 문구 수, 영역 초과·겹침 경고와 화면별 측정 수를 확인한다. 프리텐다드 누락은 PlayMode 검사에서 실패한다. 0.35는 [촬영 목록](Tools/Capture/README.md#035-코스와-표정-비교)의 기본 화면 10장, 시험 주행 12장, 고정 시점 12장, 표정 2장을 모두 확인한다. 사진은 **Artifacts → Game-UI-실행번호**에 14일 보관한다. 원본 PNG만 `gallery/<run ID>`에 공개한다. 촬영 결과와 테스트 통과 여부를 따로 확인한다.
+[Game View 촬영 순서](Tools/Capture/README.md#게임-ui-촬영)를 따른다. **UI 글꼴과 글자 영역 측정 결과**에서 문구 수, 영역 초과·겹침 경고와 화면별 측정 수를 확인한다. 프리텐다드 누락은 PlayMode 검사에서 실패한다. 0.36은 [촬영 목록](Tools/Capture/README.md#036-시상식과-연쇄-타격)의 한국어 화면 42개를 검사한다. 시상식 연속 사진은 공개 브랜치의 `film/`에 별도로 둔다. 사진은 **Artifacts → Game-UI-실행번호**에 14일 보관한다. 원본 PNG만 `gallery/<run ID>`에 공개한다. 촬영 결과와 테스트 통과 여부를 따로 확인한다.
 
 ### PlayMode 영상과 스크린샷
 

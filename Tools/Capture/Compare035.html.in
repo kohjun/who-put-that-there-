@@ -22,11 +22,11 @@ img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:co
 input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:ew-resize}
 figure:focus-within{outline:4px solid #004b50;outline-offset:3px}
 footer{margin-top:12px;font-size:15px;color:#183e59}footer a{color:#11294e}button[disabled]{background:#cee2ec;box-shadow:none;cursor:default;color:#48657a}
-@media(max-width:890px){main{margin:12px auto}body{font-size:15px}h1{font-size:20px}header{gap:12px}header section{margin-left:auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px}nav select{grid-column:span 3;width:100%}button,a{padding:8px 4px}section button{min-width:72px}footer{font-size:14px}nav button:nth-child(4){grid-column:span 2}}
+@media(max-width:890px){main{margin:12px auto}body{font-size:15px}h1{font-size:20px}header{gap:12px}header section{margin-left:auto}nav{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 6px}nav select{grid-column:span 3;width:100%}button,a{padding:8px 4px}section button{min-width:72px}footer{font-size:14px}nav button:nth-child(4):nth-last-child(3){grid-column:span 2}}
 </style>
-<main><header><h1>누가 여기다 놨어?</h1><section aria-label="버전"><button>0.34</button><button>겹쳐 보기</button><button>0.35</button></section></header>
+<main><header><h1>누가 여기다 놨어?</h1><section aria-label="버전"><button>OLDVER</button><button>겹쳐 보기</button><button>NEWVER</button></section></header>
 <nav aria-label="화면 종류"><select aria-label="화면 선택"></select></nav>
-<figure><img id="before" alt=""><img id="after" alt=""><div id="rule"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="왼쪽 0.34와 오른쪽 0.35의 경계"></figure>
+<figure><img id="before" alt=""><img id="after" alt=""><div id="rule"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="왼쪽 OLDVER와 오른쪽 NEWVER의 경계"></figure>
 <footer><span id="caption" aria-live="polite"></span><a id="download">원본 저장</a></footer>
 </main>
 <script>
@@ -42,12 +42,12 @@ function refresh(){
  if(fresh.dataset.id!==id){
   old.src='data:image/png;base64,'+parts[0];fresh.src='data:image/png;base64,'+parts.at(-1);fresh.dataset.id=id;
  }
- fresh.alt='0.35 '+name;old.alt=parts.length===1?'':'0.34 '+name;
+ fresh.alt='NEWVER '+name;old.alt=parts.length===1?'':'OLDVER '+name;
  old.setAttribute('aria-hidden',mode===2);fresh.setAttribute('aria-hidden',mode===0);
  slider.hidden=rule.hidden=mode!==1;slide();
- const ver=mode===0?'034':'035';save.href=mode===0?old.src:fresh.src;
- save.download=ver+'_'+id+'.png';save.textContent=mode===1?'0.35 원본 저장':'원본 저장';
- $('#caption').textContent=mode===1?'왼쪽은 0.34, 오른쪽은 0.35입니다. 경계를 드래그하세요.':'Unity PlayMode에서 촬영한 1280×720 원본입니다.';
+ const ver=mode===0?'OLDTAG':'NEWTAG';save.href=mode===0?old.src:fresh.src;
+ save.download=ver+'_'+id+'.png';save.textContent=mode===1?'NEWVER 원본 저장':'원본 저장';
+ $('#caption').textContent=mode===1?'왼쪽은 OLDVER, 오른쪽은 NEWVER입니다. 경계를 드래그하세요.':'Unity PlayMode에서 촬영한 1280×720 원본입니다.';
  const hash='#'+id+'-'+mode;if(hash!==location.hash){try{history.replaceState(null,'',hash)}catch{location.hash=hash}}
 }
 function slide(){ $('figure').style.setProperty('--split',(mode===1?slider.value:mode===2?0:100)+'%') }
