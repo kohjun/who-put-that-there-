@@ -89,6 +89,59 @@ namespace WhoPutThatThere
             Show(pose.Trap, feet, age, flight.sqrMagnitude > .01f ? flight.normalized : SignalMesh.Radial(pose.Yaw));
         }
 
+        // 구조는 양 끝이 모이는 민트색 고리와 십자, 방해는 앞으로 달리는 주홍색 화살표다.
+        // 카메라와 두 주자가 일직선이어도 머리 위의 표식으로 두 동작을 구별한다.
+        internal void Link(Transform camera, Vector3 actor, Vector3 target, bool shove, int ticks)
+        {
+            if (ticks <= 0) return;
+            float t = Mathf.Clamp01(1 - ticks / (float)TrapInteraction.SignalTicks);
+            byte alpha = (byte)(255 * Mathf.Clamp01((1 - t) * 3f));
+            Color32 color = shove ? new Color32(255, 87, 52, alpha) : new Color32(43, 255, 201, alpha);
+            Color32 light = new Color32(255, 251, 214, alpha);
+            Color32 edge = new Color32(15, 31, 64, alpha);
+            Vector3 start = actor + Vector3.up * 1.02f, end = target + Vector3.up * 1.06f;
+            Vector3 side = camera.right, up = camera.up;
+            Vector3 tip = target + Vector3.up * (2.62f + .25f * t);
+            float pulse = Mathf.Sin(t * Mathf.PI);
+            if (shove)
+            {
+                Vector3 dir = (end - start).normalized;
+                Vector3 spread = Vector3.Cross(camera.forward, dir);
+                if (spread.sqrMagnitude > .04f) spread.Normalize();
+                else spread = side;
+                for (int i = 0; i < 3; ++i)
+                {
+                    Vector3 point = Vector3.Lerp(start, end, .24f + i * .18f + t * .35f);
+                    Vector3 back = point - dir * .23f;
+                    mesh.Stroke(back - spread * .22f, point, .12f, i == 1 ? light : color);
+                    mesh.Stroke(back + spread * .22f, point, .12f, i == 1 ? light : color);
+                }
+                for (int i = -1; i <= 1; i += 2)
+                {
+                    Vector3 ray = (up + side * i) * (.21f + .066f * pulse);
+                    mesh.Stroke(tip - ray, tip + ray, .21f, edge);
+                    mesh.Stroke(tip - ray, tip + ray, .127f, color);
+                }
+            }
+            else
+            {
+                // 구조선은 얼굴을 가리지 않게 양쪽 손 높이에서 완만하게 내려간다.
+                Vector3 prev = start;
+                for (int i = 1; i <= 7; ++i)
+                {
+                    float f = i / 7f;
+                    Vector3 point = Vector3.Lerp(start, end, f) - Vector3.up * (.95f * f * (1 - f));
+                    mesh.Stroke(prev, point, .097f, color);
+                    if (i == 6 - Mathf.FloorToInt(5 * t)) mesh.Spark(point, .15f, light);
+                    prev = point;
+                }
+                mesh.Arc(tip, .31f + .055f * pulse, 0, 360, .063f, color, 10, true);
+                mesh.Stroke(tip - up * .214f, tip + up * .214f, .179f, edge);
+                mesh.Stroke(tip - side * .214f, tip + side * .214f, .179f, edge);
+                mesh.Spark(tip, .2f, light);
+            }
+        }
+
         private void Burst(Vector3 at, float age)
         {
             int count = VisualBudget.Economy ? 6 : 10;

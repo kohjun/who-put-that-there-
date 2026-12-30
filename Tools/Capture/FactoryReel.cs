@@ -587,6 +587,157 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 진행 중인 경기에 촬영용 코드를 넣지 않는다. 두 로컬 세션을 연결해 참가자가 한 번 누른
+        // 버튼을 TCP로 보내고, 호스트의 물리와 참가자가 실제 받은 결과가 일치할 때만 사진을 남긴다.
+        [UnityTest, NUnit.Framework.Timeout(1800000)]
+        public IEnumerator CaptureTrapPairs()
+        {
+            yield return OpenStage();
+            Directory.CreateDirectory(Folder + "/raw/pairs");
+            signals = new DeviceSignals(course.transform);
+            using var terrain = new CourseTerrain(course);
+            room = new RoomSession();
+            mint = new RoomSession();
+            room.SelectOutfit(RoomOutfit.Encode(1, 0, 2));
+            room.Host("귤이", 0, 0);
+            mint.SelectOutfit(RoomOutfit.Encode(4, 1, 3));
+            mint.Join("민트", 5, room.Port);
+            WaitFor(() => mint.State == RoomState.Lobby);
+
+            // 방울 감옥에서는 똑같은 섬에서 구조와 방해를 비교한다. 나머지는 첫 함정의 효과별로 교차한다.
+            int[] stages = { 2, 2, 0, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11 };
+            for (int cut = 0; cut < stages.Length; cut++)
+            {
+                int index = stages[cut];
+                int challenge = index - OfficialCourses.Count;
+                var map = challenge < 0 ? OfficialCourses.Create((CourseTheme)(index + 1)) :
+                    challenge < ChallengeCourses.Count ? ChallengeCourses.Create(challenge) :
+                    KineticCourses.Create(challenge - ChallengeCourses.Count);
+                Assert.That(room.SelectCourse(map, out var reason), Is.True, reason);
+                WaitFor(() => mint.RaceId == room.RaceId);
+                mint.ToggleReady();
+                WaitFor(() => room.CanStart);
+                room.StartMatch();
+                WaitFor(() => mint.State == RoomState.Building);
+                room.SkipBuild();
+                mint.SkipBuild();
+                WaitFor(() => mint.State == RoomState.Countdown);
+                room.Poll(RoomSession.CountdownDuration);
+                WaitFor(() => mint.State == RoomState.Racing);
+                terrain.Apply(room.Layout);
+                using var pair = new NetworkRace(room, course, runner);
+                yield return CapturePair(terrain, pair, cut);
+                signals.Clear();
+                room.ReturnToLobby();
+                WaitFor(() => mint.State == RoomState.Lobby);
+            }
+        }
+
+        // 조각 방향과 바로 옆 장치를 고려해 둘 다 서 있을 수 있는 지점에서 시작한다.
+        private static Vector3 PartnerSpot(TileKind kind, bool shove) => kind switch
+        {
+            TileKind.Bubble => Vector3.right * (shove ? 2.2f : -2.4f),
+            TileKind.Taffy => Vector3.left * 2.5f,
+            TileKind.ClockLock or TileKind.Popcorn => Vector3.back * 2.5f,
+            TileKind.Jet => new Vector3(2.2f, 0, -1.45f),
+            TileKind.Downdraft => Vector3.left * 2.6f,
+            TileKind.Geyser => Vector3.forward * 2.6f,
+            TileKind.Magnet or TileKind.Vortex => Vector3.right * 2.35f,
+            _ => Vector3.right * 2.85f
+        };
+
+        private IEnumerator CapturePair(CourseTerrain terrain, NetworkRace pair, int cut)
+        {
+            var tile = room.Layout.Tiles.Find(t => t.IsTrap);
+            Assert.That(tile.IsTrap, Is.True, room.Layout.Name);
+            bool shove = cut == 1 || (cut >= 2 && cut % 2 == 0);
+            bool overEdge = tile.Kind == TileKind.Bubble && shove;
+            int actor = mint.LocalSlot, target = room.LocalSlot;
+            var center = new Vector3(tile.X, tile.Height + .05f, tile.Z);
+            var spot = PartnerSpot(tile.Kind, shove);
+            var eye = (Mathf.Abs(spot.x) < 1 ? new Vector3(1, 0, -.26f) : new Vector3(.17f, 0, -1)).normalized;
+            float offset = overEdge ? -.85f : tile.Kind == TileKind.Bubble ? .45f : 0;
+            runner.Respawn(center + Vector3.right * offset, Quaternion.LookRotation(eye));
+            pair.Runner(actor).Respawn(center + spot, Quaternion.LookRotation(eye * .7f - spot.normalized));
+            sky.Tick(0, false, room.Layout);
+            Physics.SyncTransforms();
+            yield return null;
+
+            int active = 1;
+            while (!MapTrapRules.Active(tile.Kind, active) && active < RoomSession.TickRate * 4) active++;
+            int action = active + (tile.Kind == TileKind.Bubble ? (shove ? 10 : 14) :
+                tile.Kind == TileKind.Downdraft ? 2 : 4);
+            int start = action - 18;
+            bool confirmed = false;
+            for (int tick = 1; tick < start + 60; ++tick)
+            {
+                room.Poll(Step);
+                // 하강 기류는 점프해야 걸린다. 밀려난 방울은 섬 밖에서 두 번 점프해 스스로 터뜨린다.
+                bool jump = (tile.Kind == TileKind.Downdraft && tick == active - 2) ||
+                    (overEdge && (tick == action + 22 || tick == action + 24));
+                pair.Simulate(new PlayerCommand(Vector3.zero, false, jump, false), false);
+                pair.Synchronize();
+                pair.Interpolate(Step);
+                WaitFor(() => mint.SnapshotTick == room.SnapshotTick);
+                var hit = room.Players[target].Contact;
+                if (!confirmed && hit.Ticks > 0)
+                {
+                    var copy = mint.Players[target].Contact;
+                    Assert.That(room.Players[actor].Acknowledged, Is.EqualTo(1));
+                    Assert.That(hit.Trap, Is.EqualTo(tile.Kind));
+                    Assert.That(hit.Actor, Is.EqualTo(actor));
+                    Assert.That(hit.Shove, Is.EqualTo(shove));
+                    Assert.That(copy.Actor, Is.EqualTo(actor));
+                    Assert.That(copy.Shove, Is.EqualTo(shove));
+                    Assert.That(copy.Trap, Is.EqualTo(tile.Kind));
+                    Assert.That(copy.Ticks, Is.EqualTo(hit.Ticks));
+                    confirmed = true;
+                }
+
+                if (tick < start) continue;
+                // 다음 틱 입력을 원격 소켓으로 미리 전송한다. 입력 큐나 주자 상태를 직접 수정하지 않는다.
+                if (tick == action - 1)
+                {
+                    Assert.That(room.Players[target].Pose.Trap, Is.EqualTo(tile.Kind), room.Layout.Name);
+                    mint.Submit(new MoveInput(1, 0, 0, shove ? MoveButtons.Shove : MoveButtons.Rescue));
+                    mint.Poll(0);
+                }
+                int shot = tick - start;
+                sky.Tick(tick * Step, false, room.Layout);
+                terrain.Animate(tick * Step);
+                FramePair(runner.transform.position, pair.Runner(actor).transform.position, eye, shot, overEdge);
+                signals.Tick(room, lens.transform, Step, preview: pair);
+                yield return null;
+                film.Save(lens, $"pairs/{cut * 60 + shot:D4}");
+                if (shot == 22)
+                {
+                    Assert.That(confirmed, Is.True, room.Layout.Name);
+                    string suffix = shove ? "Shove" : "Rescue";
+                    still.Save(lens, $"{29 + cut:D2}_{tile.Kind}{suffix}");
+                }
+            }
+
+            if (!overEdge) yield break;
+            // 카메라가 따라간 방향으로 실제 추락·복귀까지 진행해 두 세션에서 모두 확인한다.
+            for (int i = 0; i < 75 && room.Players[target].Falls == 0; ++i)
+                pair.Simulate(default, false);
+            Assert.That(room.Players[target].Falls, Is.Positive);
+            WaitFor(() => mint.Players[target].Falls == room.Players[target].Falls);
+        }
+
+        private void FramePair(Vector3 caught, Vector3 partner, Vector3 eye, int frameIndex, bool follow)
+        {
+            // 가까울 때는 두 표정과 함정 표식을 함께 담고, 멀어지면 밀려난 주자를 따라간다.
+            var delta = caught - partner;
+            float span = new Vector2(delta.x, delta.z).magnitude;
+            float move = Mathf.SmoothStep(0, 1, Mathf.InverseLerp(4, follow ? 10 : 14, span));
+            var focus = Vector3.Lerp(partner, caught, Mathf.Lerp(.54f, .92f, move)) + Vector3.up;
+            float distance = Mathf.Max(5.2f, Mathf.Min(8, (span + 2) * .85f), 3.5f + Mathf.Abs(delta.y));
+            var direction = Quaternion.Euler(0, 8 - frameIndex * .25f, 0) * eye;
+            float lift = follow ? .32f + move * .16f : .32f;
+            View(focus + (direction + Vector3.up * lift) * distance, focus, 48);
+        }
+
         [UnityTest, NUnit.Framework.Timeout(720000)]
         public IEnumerator MeasureCameraCosts()
         {

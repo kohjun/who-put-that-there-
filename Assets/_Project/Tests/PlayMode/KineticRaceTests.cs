@@ -203,6 +203,71 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ActionEdgesDoNotRepeatBetweenRenderedFrames()
+        {
+            var samples = new LocalPlayerInput.CommandBuffer();
+            samples.Record(new PlayerCommand(Vector3.right, true, false, false, true, false));
+            samples.Record(new PlayerCommand(Vector3.left, true, false, false, false, true));
+            Assert.That(samples.Consume().RescuePressed, Is.True);
+            Assert.That(samples.Consume().ShovePressed, Is.True);
+            var held = samples.Consume();
+            Assert.That(held.Sprint && !held.ShovePressed && !held.RescuePressed, Is.True);
+            Assert.That(held.Direction, Is.EqualTo(Vector3.left));
+        }
+
+        [TestCase(false, false)]
+        [TestCase(true, false)]
+        [TestCase(true, true)]
+        public void HostActionReachesClientMotorAndCannotCrossAWall(bool shove, bool wall)
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            var map = CourseLayout.Empty();
+            map.Tiles.Add(CourseTile.At(TileKind.Plaza, 0, 30));
+            map.Tiles.Add(CourseTile.At(TileKind.Bubble, 0, 30));
+            var wait = StartSocketRace(host, guest, Layout(map));
+            using var server = new NetworkRace(host, course, Runner());
+            using var client = new NetworkRace(guest, course, Runner());
+            var center = new Vector3(Offset, .05f, 30);
+            int helper = host.LocalSlot, target = guest.LocalSlot;
+            server.Runner(target).Respawn(center, Quaternion.identity);
+            server.Runner(helper).Respawn(center + Vector3.left * 2.5f, Quaternion.identity);
+            if (wall)
+            {
+                var barrier = new GameObject("InteractionWall");
+                barrier.transform.SetParent(stage.transform);
+                barrier.transform.position = center + Vector3.left * 1.25f + Vector3.up;
+                barrier.AddComponent<BoxCollider>().size = new Vector3(.25f, 3, 4);
+            }
+            Physics.SyncTransforms();
+            for (int tick = 1; tick <= 24; ++tick) server.Simulate(default, false);
+            wait(() => guest.SnapshotTick == 24);
+            client.Synchronize();
+            Assert.That(client.Runner(target).CapturePose().Trap, Is.EqualTo(TileKind.Bubble));
+            server.Simulate(new PlayerCommand(Vector3.zero, false, false, false, !shove, shove), false);
+            if (wall) server.Simulate(default, false);
+            wait(() => guest.SnapshotTick == (wall ? 26 : 25));
+            client.Synchronize();
+            var member = guest.Players[target];
+            Assert.That(member.Contact.Ticks, Is.EqualTo(wall ? 0 : TrapInteraction.SignalTicks));
+            Assert.That(guest.Players[helper].ActionCooldown, Is.EqualTo(member.Contact.Ticks));
+            var pose = client.Runner(target).CapturePose();
+            Assert.That(pose.TrapPushed, Is.EqualTo(shove && !wall));
+            Assert.That(pose.TrapTicks > 0, Is.EqualTo(shove || wall));
+            Assert.That(guest.Players[helper].HitPoints, Is.Zero);
+            if (!wall)
+            {
+                Assert.That(member.Contact.Actor, Is.EqualTo(helper));
+                Assert.That(member.Contact.Shove, Is.EqualTo(shove));
+            }
+            // 승인된 결과를 복원한 소유자가 추가 패킷 없이 한 틱 앞서 움직여 본다.
+            client.Simulate(default, false);
+            float shift = client.Runner(target).transform.position.x - center.x;
+            if (wall) Assert.That(shift, Is.EqualTo(0).Within(.02f));
+            else Assert.That(shove ? shift : -shift, Is.GreaterThan(.05f));
+        }
+
+        [Test]
         public void SocketBubbleTracksBothRunnersAndReplaysUnconfirmedEscape()
         {
             using var host = new RoomSession();

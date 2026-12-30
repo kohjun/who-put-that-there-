@@ -87,6 +87,18 @@ namespace WhoPutThatThere
         }
         private RobotGesture gesture;
         private float gestureStart;
+        private float reachUntil, reachTurn;
+        private bool pushing;
+
+        // 시각적 상체만 돌린다. 이동 캡슐의 위치와 게임에 쓰는 방향에는 영향을 주지 않는다.
+        internal void ReachForTrap(bool shove, int ticks, Vector3 direction)
+        {
+            pushing = shove;
+            reachUntil = Time.time + ticks / (float)RoomSession.TickRate;
+            direction.y = 0;
+            reachTurn = transform.parent && direction.sqrMagnitude > .001f
+                ? Mathf.Clamp(Vector3.SignedAngle(transform.parent.forward, direction, Vector3.up), -49f, 49f) : 0;
+        }
         private Hinge ornament;
         private Hinge headPitch;
         [Tooltip("착지할 바닥을 미리 확인하고 무릎을 접는 시간(초)")]
@@ -128,6 +140,7 @@ namespace WhoPutThatThere
         {
             impact?.Release();
             motion = default;
+            reachUntil = 0;
             gesture = RobotGesture.Idle;
         }
 
@@ -225,6 +238,7 @@ namespace WhoPutThatThere
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 headPitch = default;
                 footOffset = keyAngle = 0;
+                reachUntil = 0;
                 ornament = default;
                 if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
                     gesture = RobotGesture.Idle;
@@ -363,6 +377,17 @@ namespace WhoPutThatThere
             roll += torso.Step(dt, 186, 28);
             armSwing += arms.Step(dt, 290, 52);
             kick += knees.Step(dt, 245, 38);
+            if (time < reachUntil && !motion.Stunned && !motion.Hanging && !motion.Diving && pose.TrapTicks == 0)
+            {
+                float age = 1 - (reachUntil - time) * RoomSession.TickRate / TrapInteraction.SignalTicks;
+                float reachWeight = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(.18f, .78f, age));
+                twist = Mathf.Lerp(twist, reachTurn, reachWeight);
+                arm = Mathf.Lerp(arm, pushing ? -100f : -74f, reachWeight);
+                armSwing *= 1 - reachWeight;
+                spread = Mathf.Lerp(spread, pushing ? 9f : 24f, reachWeight);
+                pitch += (pushing ? 18f : -13f) * reachWeight;
+                hip -= (pushing ? 18f : -13f) * reachWeight;
+            }
             Pose(transform, pitch, roll, blend, twist);
             Pose(head, -pitch * .43f + breath * 2f + act.Nodding + headPitch.Step(dt, 330, 17), -roll * .45f + neck.Step(dt, 360, 18) + act.Tilt,
                 blend, turn * 12f - twist + act.Look);

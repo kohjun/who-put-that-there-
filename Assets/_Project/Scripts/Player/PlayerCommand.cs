@@ -9,14 +9,18 @@ namespace WhoPutThatThere
         public readonly bool Sprint;
         public readonly bool JumpPressed;
         public readonly bool DivePressed;
+        public readonly bool RescuePressed, ShovePressed;
 
-        public PlayerCommand(Vector3 direction, bool sprint, bool jumpPressed, bool divePressed)
+        public PlayerCommand(Vector3 direction, bool sprint, bool jumpPressed, bool divePressed,
+            bool rescuePressed = false, bool shovePressed = false)
         {
             direction.y = 0f;
             Direction = Vector3.ClampMagnitude(direction, 1f);
             Sprint = sprint;
             JumpPressed = jumpPressed;
             DivePressed = divePressed;
+            RescuePressed = rescuePressed;
+            ShovePressed = shovePressed;
         }
     }
 }

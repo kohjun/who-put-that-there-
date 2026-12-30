@@ -18,7 +18,7 @@ namespace WhoPutThatThere
 
             public void Record(PlayerCommand sample)
             {
-                if (!sample.JumpPressed && !sample.DivePressed)
+                if (!sample.JumpPressed && !sample.DivePressed && !sample.RescuePressed && !sample.ShovePressed)
                 {
                     held = sample;
                     return;
@@ -140,7 +140,9 @@ namespace WhoPutThatThere
             Vector3 direction = Quaternion.Euler(0f, view.Yaw, 0f) * new Vector3(x, 0f, z);
             pending.Record(new PlayerCommand(direction, Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.JoystickButton5),
                 Input.GetKeyDown(KeyCode.Space) || ControllerInput.Jump,
-                Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.JoystickButton2)));
+                Input.GetKeyDown(KeyCode.LeftControl) || Input.GetKeyDown(KeyCode.JoystickButton2),
+                ExternalSimulation && (Input.GetKeyDown(KeyCode.E) || Input.GetKeyDown(KeyCode.JoystickButton3)),
+                ExternalSimulation && (Input.GetKeyDown(KeyCode.F) || Input.GetKeyDown(KeyCode.JoystickButton1))));
         }
 
         private static float Axis(KeyCode positive, KeyCode negative) =>

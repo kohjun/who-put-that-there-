@@ -1,0 +1,99 @@
+using UnityEngine;
+using static WhoPutThatThere.MultiplayerHud;
+
+namespace WhoPutThatThere
+{
+    // 대상 미리보기는 로컬 안내에만 쓴다. 실제 판정 결과는 호스트가 보내 준 대상의 기록만 사용한다.
+    internal sealed class TrapActionHud
+    {
+        private CourseLayout map;
+        private bool hasTraps;
+
+        internal int Target(LocalMultiplayer game)
+        {
+            var room = game.Room;
+            if (room.IsLab || room.State != RoomState.Racing || game.Spectating >= 0 || !game.Captured ||
+                room.Count < 2 || !game.Practice || !game.Practice.Runner) return -1;
+            int target = TrapInteraction.FindTarget(room, room.LocalSlot, room.SnapshotTick);
+            return target >= 0 && NetworkRace.ClearPath(game.Practice.Runner,
+                PlayerMotor.ToUnity(room.Players[target].Pose.Position)) ? target : -1;
+        }
+
+        // 한 주자가 도움을 준 직후 다른 함정에 걸릴 수도 있다. 방금 받은 조작을 우선 표시한다.
+        internal static int Result(RoomSession room, int observer)
+        {
+            if ((uint)observer >= room.Players.Length) return -1;
+            var watched = room.Players[observer];
+            if (watched == null || watched.Done) return -1;
+            int best = -1;
+            for (int i = 0; i < room.Players.Length; ++i)
+            {
+                var target = room.Players[i];
+                if (target == null || target.Done) continue;
+                var contact = target.Contact;
+                if (contact.Ticks <= 0 || (uint)contact.Actor >= room.Players.Length ||
+                    room.Players[contact.Actor] == null) continue;
+                if (i == observer) return i;
+                if (contact.Actor == observer && (best < 0 || contact.Ticks > room.Players[best].Contact.Ticks))
+                    best = i;
+            }
+            return best;
+        }
+
+        internal void Draw(MultiplayerHud ui, LocalMultiplayer game, float height, int target)
+        {
+            var room = game.Room;
+            if (room.IsLab || room.Count < 2 || room.Layout == null) return;
+            if (map != room.Layout)
+            {
+                map = room.Layout;
+                hasTraps = map.Tiles.Exists(t => t.IsTrap);
+            }
+            if (!hasTraps) return;
+            int me = game.Spectating >= 0 ? game.Spectating : room.LocalSlot;
+            if ((uint)me >= room.Players.Length || room.Players[me] == null || room.Players[me].Done) return;
+
+            // 순위표 아래와 화면 왼쪽 맨 아래를 사용해 중앙의 복귀·관전 안내를 가리지 않는다.
+            const float top = 442;
+            if (target >= 0)
+            {
+                var player = room.Players[target];
+                var kind = player.Pose.Trap;
+                bool pushed = player.Pose.TrapPushed;
+                Panel(24, top, 324, pushed ? 78 : 113, Ink, 18);
+                Panel(40, top + 13, 16, 16, RunnerColors.Get(player.Color), 8);
+                ui.Text(67, top + 5, 135, 32, player.Name, 17, Gold, true);
+                ui.Text(207, top + 5, 128, 32, MapTrapText.Name(kind), 15, Paper);
+                Action(ui, top + 40, Mint, "E / Y", MapTrapText.Rescue(kind));
+                if (!pushed) Action(ui, top + 75, Coral, "F / B", MapTrapText.Shove(kind));
+                return;
+            }
+
+            int id = Result(room, me);
+            if (id >= 0)
+            {
+                var effect = room.Players[id].Contact;
+                var color = effect.Shove ? Coral : Mint;
+                string action = effect.Shove ? MapTrapText.Shove(effect.Trap) : MapTrapText.Rescue(effect.Trap);
+                Panel(24, top, 324, 87, Ink, 18);
+                ui.Text(36, top + 5, 135, 31, room.Players[effect.Actor].Name, 16, Paper);
+                ui.Text(171, top + 5, 30, 31, "→", 18, color);
+                ui.Text(201, top + 5, 135, 31, room.Players[id].Name, 16, Paper);
+                Action(ui, top + 37, color, effect.Shove ? UiLanguage.T("방해", "Shove") : UiLanguage.T("구조", "Help"), action);
+                Panel(40, top + 74, 292 * effect.Ticks / (float)TrapInteraction.SignalTicks, 4, color, 2);
+                return;
+            }
+            if (game.Spectating >= 0 || !game.Captured || room.Players[me].Pose.TrapTicks > 0) return;
+            Panel(24, height - 72, 287, 48, Ink, 18);
+            ui.Text(32, height - 72, 132, 48, UiLanguage.T("E / Y   구조", "E / Y   Help"), 16, Mint);
+            ui.Text(165, height - 72, 137, 48, UiLanguage.T("F / B   방해", "F / B   Shove"), 16, Coral);
+        }
+
+        private static void Action(MultiplayerHud ui, float y, Color color, string badge, string label)
+        {
+            Panel(40, y, 75, 29, color, 10);
+            ui.Text(40, y, 75, 29, badge, 15, Ink);
+            ui.Text(132, y, 202, 29, label, 17, color, true);
+        }
+    }
+}

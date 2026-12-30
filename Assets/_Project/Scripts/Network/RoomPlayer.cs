@@ -6,7 +6,7 @@ namespace WhoPutThatThere
     public enum RoomState { Menu, Connecting, Lobby, Building, Countdown, Racing, RoundResult, FinalResult }
 
     [Flags]
-    public enum MoveButtons : byte { None = 0, Sprint = 1, Jump = 2, Dive = 4, Reset = 8 }
+    public enum MoveButtons : byte { None = 0, Sprint = 1, Jump = 2, Dive = 4, Reset = 8, Rescue = 32, Shove = 64 }
 
     // 클라이언트가 보낼 수 있는 것은 이동 방향과 버튼뿐이다. 위치와 틱 길이는 호스트가 정한다.
     public readonly struct MoveInput
@@ -52,6 +52,8 @@ namespace WhoPutThatThere
         public RunnerPose Pose { get; internal set; }
         public int Acknowledged { get; internal set; }
 
+        internal TrapContact Contact;
+        internal int ActionCooldown;
         internal RobotGesture Expression;
         internal RoomState GestureState;
         internal int GestureRace;
@@ -66,9 +68,11 @@ namespace WhoPutThatThere
 
         internal bool Enqueue(MoveInput input)
         {
+            const MoveButtons allowed = MoveButtons.Sprint | MoveButtons.Jump | MoveButtons.Dive |
+                MoveButtons.Reset | MoveButtons.Rescue | MoveButtons.Shove;
             if (input.Sequence != received + 1 || inputs.Count >= 60 ||
                 !(Math.Abs(input.X) <= 1 && Math.Abs(input.Z) <= 1) ||
-                (byte)input.Buttons > 15) return false;
+                (input.Buttons & ~allowed) != 0) return false;
             received = input.Sequence;
             inputs.Enqueue(input);
             return true;
@@ -113,6 +117,8 @@ namespace WhoPutThatThere
             Breakdown = default;
             Eliminated = TimedOut = false;
             LastDeviceTick = Warps = 0;
+            Contact = default;
+            ActionCooldown = 0;
             Pose = default;
             previous = default;
             inputs.Clear();

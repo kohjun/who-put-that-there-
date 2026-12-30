@@ -14,6 +14,7 @@ namespace WhoPutThatThere
         private readonly RoomSession room;
         private readonly RaceCourse course;
         private readonly CourseDevices devices;
+        private readonly TrapInteraction interaction;
         private int predictedTick;
         private RunnerCorrection correction;
         private readonly RunnerVisual[] visuals = new RunnerVisual[RoomSession.Capacity];
@@ -59,6 +60,8 @@ namespace WhoPutThatThere
         public NetworkRace(RoomSession session, RaceCourse map, PlayerMotor localRunner, CourseDevices placed = null)
         {
             room = session;
+            if (room.IsHost && room.Layout != null && room.Layout.Tiles.Exists(t => t.IsTrap))
+                interaction = new TrapInteraction(room, HasReach);
             devices = placed ?? new CourseDevices(session);
             devices.BeginRace();
             local = room.LocalSlot;
@@ -251,6 +254,8 @@ namespace WhoPutThatThere
             var buttons = (command.Sprint ? MoveButtons.Sprint : 0) |
                           (command.JumpPressed ? MoveButtons.Jump : 0) |
                           (command.DivePressed ? MoveButtons.Dive : 0) |
+                          (command.RescuePressed ? MoveButtons.Rescue : 0) |
+                          (command.ShovePressed ? MoveButtons.Shove : 0) |
                           (reset ? MoveButtons.Reset : 0);
             var input = new MoveInput(tick, command.Direction.x, command.Direction.z, buttons);
             if (room.IsHost)
@@ -262,12 +267,21 @@ namespace WhoPutThatThere
                     var player = room.Players[i];
                     if (!runners[i] || player == null) continue;
                     bool done = player.Done;
-                    HostStep(i, i == local ? input : player.Consume());
+                    var next = i == local ? input : player.Consume();
+                    int before = player.Warps + player.Respawns;
+                    HostStep(i, next);
+                    interaction?.Record(i, next.Buttons, tick, before != player.Warps + player.Respawns);
                     resolved |= !done && (player.Done || player.Respawns != respawns[i]);
                     respawns[i] = player.Respawns;
                 }
+                // 모든 이동과 피격을 먼저 확정해 앞 슬롯의 주자도 같은 틱에 뒤 슬롯을 구할 수 있다.
+                int reacted = interaction?.Resolve(tick) ?? 0;
+                if (reacted != 0)
+                    for (int slot = 0; slot < runners.Length; ++slot)
+                        if ((reacted & (1 << slot)) != 0)
+                            runners[slot].RestorePose(room.Players[slot].Pose);
                 // 한 틱에 여러 명이 장치를 밟거나 피격돼도 완성된 상태를 한 번만 보낸다.
-                if (tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
+                if (reacted != 0 || tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
                     devices.Simulation.LastActivationTick == tick) room.Publish(tick);
             }
             else if (!room.Players[local].Done)
@@ -285,6 +299,12 @@ namespace WhoPutThatThere
                 AdvanceCourse(++predictedTick);
             }
         }
+
+        internal static bool ClearPath(PlayerMotor helper, Vector3 feet) =>
+            helper && !Physics.Linecast(helper.Center, feet + Vector3.up, helper.GroundMask, QueryTriggerInteraction.Ignore);
+
+        private bool HasReach(int actor, int target) => runners[target] &&
+            ClearPath(runners[actor], PlayerMotor.ToUnity(room.Players[target].Pose.Position));
 
         private void ParkTerrain()
         {

@@ -29,6 +29,7 @@ namespace WhoPutThatThere
         private MatchHud match;
         private Showroom stage;
         private int first;
+        private readonly TrapActionHud trapAction = new TrapActionHud();
         private readonly MenuFocus focus = new MenuFocus();
         private bool english;
 
@@ -120,11 +121,15 @@ namespace WhoPutThatThere
                 if (running)
                 {
                     bool board = room.IsMatch && Application.isFocused && ControllerInput.Board;
-                    if (!board) DrawNames(room, w, h, scale);
+                    int target = !board ? trapAction.Target(game) : -1;
+                    if (!board) DrawNames(room, w, h, scale, target);
                     if (room.IsMatch) match.DrawRace(w, h);
                     else DrawPractice(room, w, h);
                     if (room.State == RoomState.Racing && !board)
+                    {
                         DrawDeviceContact(room);
+                        trapAction.Draw(this, game, h, target);
+                    }
                     return;
                 }
                 if (room.State == RoomState.RoundResult || room.State == RoomState.FinalResult)
@@ -608,7 +613,7 @@ namespace WhoPutThatThere
             Text(w / 2 - 306, h - 72, 612, 48, controls, 17, Paper);
         }
 
-        private void DrawNames(RoomSession room, float w, float h, float scale)
+        private void DrawNames(RoomSession room, float w, float h, float scale, int target)
         {
             var camera = game.Lens;
             if (!camera) return;
@@ -637,6 +642,7 @@ namespace WhoPutThatThere
                 }
                 if (box.y < 100) continue;
                 nameplates[visible++] = box;
+                if (i == target) Panel(box.x - 2, box.y - 2, width + 4, 32, Gold, 15);
                 Panel(box.x, box.y, width, 28, Ink, 13);
                 Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
                 Text(box.x + 27, box.y, width - 32, 28, player.Name, 15, Paper, true);

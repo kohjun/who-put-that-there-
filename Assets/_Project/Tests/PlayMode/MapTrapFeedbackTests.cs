@@ -131,11 +131,68 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void HelpAndShoveDrawDistinctLinksWithoutDuplicatingSound()
+        {
+            using var bank = new SfxBank();
+            const int ticks = TrapInteraction.SignalTicks;
+            var shove = new TrapContact(0, TileKind.Bubble, true, ticks);
+            var help = new TrapContact(1, TileKind.Bubble, false, ticks);
+            var later = new TrapContact(0, TileKind.Bubble, true, ticks - 2);
+            var hit = RaceAudio.ActionCue(bank, default, shove);
+            var save = RaceAudio.ActionCue(bank, shove, help);
+            Assert.That(hit, Is.Not.Null);
+            Assert.That(save, Is.Not.Null.And.Not.SameAs(hit));
+            Assert.That(RaceAudio.ActionCue(bank, shove, later), Is.Null);
+            Assert.That(RaceAudio.ActionCue(bank, help, help), Is.Null);
+            Assert.That(RaceAudio.ActionCue(bank, default, new TrapContact(0, TileKind.Bubble, true, 1)), Is.Null);
+            foreach (var action in new[] { shove, help })
+            {
+                mesh.Begin(fixture.transform);
+                reactions.Link(fixture.transform, Vector3.zero, Vector3.forward * 2f, action.Shove, action.Ticks);
+                mesh.Submit();
+                Assert.That(mesh.Count, Is.InRange(1, 24));
+                var colors = fixture.transform.Find("DeviceSignals").GetComponent<MeshFilter>().sharedMesh.colors32;
+                Assert.That(colors.Any(c => action.Shove ? c.r > 245 && c.g < 100 : c.g > 245 && c.r < 80), Is.True);
+            }
+            mesh.Begin(fixture.transform);
+            reactions.Link(fixture.transform, Vector3.zero, Vector3.right, true, 0);
+            Assert.That(mesh.Count, Is.Zero);
+        }
+
+        [Test]
+        public void LocalActorTargetAndObserverSeeOnlyLiveActions()
+        {
+            using var room = new RoomSession();
+            room.Players[0] = new RoomPlayer();
+            room.Players[1] = new RoomPlayer
+            {
+                Pose = new RunnerPose { Position = System.Numerics.Vector3.UnitX * 2 },
+                Contact = new TrapContact(0, TileKind.Taffy, true, TrapInteraction.SignalTicks)
+            };
+            room.Players[2] = new RoomPlayer();
+            Assert.That(TrapActionHud.Result(room, 0), Is.EqualTo(1));
+            Assert.That(TrapActionHud.Result(room, 1), Is.EqualTo(1));
+            Assert.That(TrapActionHud.Result(room, 2), Is.EqualTo(-1));
+            Assert.That(TrapActionHud.Result(room, -1), Is.EqualTo(-1));
+            var stage = new GameObject("ActionStage").transform;
+            stage.SetParent(fixture.transform);
+            using var signals = new DeviceSignals(stage);
+            signals.Tick(room, fixture.transform, .02f);
+            var renderer = stage.Find("DeviceSignals").GetComponent<MeshRenderer>();
+            Assert.That(renderer.enabled, Is.True);
+            room.Players[0] = null;
+            signals.Tick(room, fixture.transform, .02f);
+            Assert.That(renderer.enabled, Is.False);
+            Assert.That(TrapActionHud.Result(room, 1), Is.EqualTo(-1));
+        }
+
+        [Test]
         public void TrapNamesInstructionsAndContactSoundsCoverEveryKind()
         {
             using var bank = new SfxBank();
             var language = UiLanguage.English;
             var names = new HashSet<string>();
+            var actions = new HashSet<string>();
             var clips = new HashSet<AudioClip>();
             try
             {
@@ -149,6 +206,10 @@ namespace WhoPutThatThere.Tests
                         Assert.That(names.Add(MapTrapText.Name(kind)), Is.True);
                         Assert.That(MapTrapText.Avoid(kind), Is.Not.Empty);
                         Assert.That(MapTrapText.Hint(kind), Is.Not.Empty);
+                        Assert.That(MapTrapText.Rescue(kind), Is.Not.Empty);
+                        Assert.That(MapTrapText.Shove(kind), Is.Not.Empty);
+                        Assert.That(actions.Add(MapTrapText.Rescue(kind)), Is.True);
+                        Assert.That(actions.Add(MapTrapText.Shove(kind)), Is.True);
                     }
                     var clip = RaceAudio.TrapTransition(bank, default, kind);
                     Assert.That(clip, Is.Not.Null);

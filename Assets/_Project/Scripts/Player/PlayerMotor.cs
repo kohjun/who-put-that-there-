@@ -92,6 +92,7 @@ namespace WhoPutThatThere
         private bool usedDive, airJumpUsed;
         private float ledgeLeft;
         private TileKind trap;
+        private bool trapPushed;
         private int trapIndex, trapTicks, trapCooldown;
 
         private Collider support;
@@ -152,7 +153,7 @@ namespace WhoPutThatThere
             AirJumpUsed = airJumpUsed,
             Grounded = IsGrounded,
             UsedDive = usedDive,
-            Trap = trap, TrapIndex = trapIndex, TrapTicks = trapTicks, TrapCooldown = trapCooldown
+            Trap = trap, TrapPushed = trapPushed, TrapIndex = trapIndex, TrapTicks = trapTicks, TrapCooldown = trapCooldown
         };
 
         /// <summary>호스트가 확인한 틱으로 복구한 후 미확인 명령만 다시 실행한다.</summary>
@@ -201,6 +202,7 @@ namespace WhoPutThatThere
         private void LoadVelocity(in RunnerPose pose)
         {
             trap = pose.Trap;
+            trapPushed = pose.TrapPushed;
             trapIndex = pose.TrapIndex;
             trapTicks = pose.TrapTicks;
             trapCooldown = pose.TrapCooldown;

@@ -3,7 +3,7 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // 플레이어별 최근 두 접촉을 보관한다. 예측 모터나 카메라 대상 변경은 발동 근거로 사용하지 않는다.
-    internal sealed class DeviceSignals
+    internal sealed class DeviceSignals : System.IDisposable
     {
         private struct Contact
         {
@@ -22,6 +22,7 @@ namespace WhoPutThatThere
         private readonly SignalMesh mesh;
         private readonly MapTrapSignals traps;
         private readonly DeviceStrokes strokes;
+        private readonly RunnerVisual[] arms = new RunnerVisual[RoomSession.Capacity];
         private int race = -1;
         private RoomSession current;
         internal int ContactCount { get; private set; }
@@ -39,6 +40,7 @@ namespace WhoPutThatThere
             current = null;
             ContactCount = 0;
             System.Array.Clear(contacts, 0, contacts.Length);
+            System.Array.Clear(arms, 0, arms.Length);
             traps.Clear();
             mesh.Hide();
         }
@@ -146,7 +148,29 @@ namespace WhoPutThatThere
             return true;
         }
 
-        public void Tick(RoomSession room, Transform camera, float delta, LocalMultiplayer game = null)
+        // 보간된 두 캐릭터의 위치를 잇되 신호의 종류와 남은 시간은 호스트가 확정한다.
+        private void Interaction(RoomSession room, RoomPlayer receiver, Transform model, Transform camera,
+            LocalMultiplayer game, NetworkRace preview)
+        {
+            var action = receiver.Contact;
+            if (action.Ticks <= 0 || (uint)action.Actor >= room.Players.Length) return;
+            var actor = room.Players[action.Actor];
+            if (actor == null || actor.Done) return;
+            var source = game ? game.Runner(action.Actor) : preview?.DisplayRoot(action.Actor);
+            var from = source ? source.position : PlayerMotor.ToUnity(actor.Pose.Position);
+            var to = model ? model.position : PlayerMotor.ToUnity(receiver.Pose.Position);
+            if ((to - camera.position).sqrMagnitude > Radius * Radius || (to - from).sqrMagnitude > 14 * 14) return;
+            if (source)
+            {
+                ref var visual = ref arms[action.Actor];
+                if (!visual) visual = source.GetComponentInChildren<RunnerVisual>();
+                if (visual) visual.ReachForTrap(action.Shove, action.Ticks, to - from);
+            }
+            traps.Link(camera, from, to, action.Shove, action.Ticks);
+        }
+
+        public void Tick(RoomSession room, Transform camera, float delta, LocalMultiplayer game = null,
+            NetworkRace preview = null)
         {
             if (room != current || room.RaceId != race)
             {
@@ -162,7 +186,9 @@ namespace WhoPutThatThere
             {
                 Observe(room, slot);
                 var runner = room.Players[slot];
-                var visual = game && runner != null ? game.Runner(slot) : null;
+                var visual = runner == null ? null : game ? game.Runner(slot) : preview?.DisplayRoot(slot);
+                if (runner != null && !runner.Done && runner.Contact.Ticks > 0)
+                    Interaction(room, runner, visual, camera, game, preview);
                 traps.Draw(slot, runner, visual, eye, delta);
                 if (runner == null || runner.Done || runner.ProtectedUntil <= 0 ||
                     room.SnapshotTick > runner.ProtectedUntil) continue;

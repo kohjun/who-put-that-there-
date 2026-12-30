@@ -28,6 +28,40 @@ namespace WhoPutThatThere
             };
         }
 
+        internal static string Rescue(TileKind kind) => kind switch
+        {
+            TileKind.Taffy => UiLanguage.T("당겨 떼기", "Pull free"),
+            TileKind.ClockLock => UiLanguage.T("시간 해제", "Unfreeze"),
+            TileKind.Bubble => UiLanguage.T("터뜨려 구조", "Pop & pull"),
+            TileKind.Neon => UiLanguage.T("전류 차단", "Ground charge"),
+            TileKind.Jet => UiLanguage.T("순풍 보내기", "Tailwind"),
+            TileKind.Magnet => UiLanguage.T("내 쪽으로 견인", "Tow back"),
+            TileKind.Downdraft => UiLanguage.T("상승 기류", "Updraft"),
+            TileKind.Geyser => UiLanguage.T("분출 제동", "Cool the jet"),
+            TileKind.Popcorn => UiLanguage.T("튕김 멈추기", "Stop bouncing"),
+            TileKind.Vortex => UiLanguage.T("밖으로 빼내기", "Lift out"),
+            TileKind.Switch => UiLanguage.T("선로 되돌리기", "Reverse track"),
+            TileKind.Wreck => UiLanguage.T("기절 풀기", "Revive"),
+            _ => string.Empty
+        };
+
+        internal static string Shove(TileKind kind) => kind switch
+        {
+            TileKind.Taffy => UiLanguage.T("새총 발사", "Slingshot"),
+            TileKind.ClockLock => UiLanguage.T("정지 연장", "Extend freeze"),
+            TileKind.Bubble => UiLanguage.T("방울째 밀기", "Shove bubble"),
+            TileKind.Neon => UiLanguage.T("옆으로 감전", "Side shock"),
+            TileKind.Jet => UiLanguage.T("역풍 강화", "Headwind"),
+            TileKind.Magnet => UiLanguage.T("자력 반발", "Repel"),
+            TileKind.Downdraft => UiLanguage.T("급강하", "Slam down"),
+            TileKind.Geyser => UiLanguage.T("추가 분출", "Blast higher"),
+            TileKind.Popcorn => UiLanguage.T("사선으로 튕기기", "Bounce away"),
+            TileKind.Vortex => UiLanguage.T("회전 던지기", "Spin throw"),
+            TileKind.Switch => UiLanguage.T("선로 가속", "Rail boost"),
+            TileKind.Wreck => UiLanguage.T("이중 타격", "Double hit"),
+            _ => string.Empty
+        };
+
         // 가까운 다른 층의 표식보다 현재 지지면의 함정을 우선한다.
         internal static TileKind Nearby(CourseLayout layout, in RunnerPose pose, int tick)
         {

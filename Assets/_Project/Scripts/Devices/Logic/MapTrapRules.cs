@@ -9,6 +9,7 @@ namespace WhoPutThatThere
         internal const int Count = TileKind.Wreck - TileKind.Taffy + 1;
         internal const int Immunity = 24;
         internal const int BreakFree = 9;
+        private const float BubbleSpeed = 14f;
 
         // 경고, 발동, 휴식, 붙잡힌 뒤 효과가 유지되는 시간은 모두 틱 단위다.
         private readonly struct Pattern
@@ -112,6 +113,7 @@ namespace WhoPutThatThere
             if (best < 0) return false;
             pose.TrapIndex = best;
             pose.Trap = layout.Tiles[best].Kind;
+            pose.TrapPushed = false;
             pose.TrapTicks = Duration(pose.Trap);
             pose.Coyote = pose.Buffer = pose.Dive = pose.Recovery = 0;
             return true;
@@ -120,6 +122,7 @@ namespace WhoPutThatThere
         internal static void Release(ref RunnerPose pose)
         {
             pose.Trap = default;
+            pose.TrapPushed = false;
             pose.TrapIndex = pose.TrapTicks = 0;
             pose.TrapCooldown = Immunity;
         }
@@ -131,6 +134,105 @@ namespace WhoPutThatThere
             2 => -Vector3.UnitZ,
             _ => -Vector3.UnitX
         };
+
+        // 상대, 거리와 시야는 호스트가 먼저 검증한다. 위치는 그대로 두고 다음 이동에 쓸 속도만 바꾼다.
+        // away는 행동한 주자에게서 피격자로 향하는 수평 단위 벡터다.
+        internal static void React(CourseLayout layout, ref RunnerPose pose, Vector3 away, bool shove)
+        {
+            if (pose.TrapTicks <= 0 || (pose.TrapPushed && shove)) return;
+            var tile = layout.Tiles[pose.TrapIndex];
+            var direction = Heading(tile.Rotation);
+            var right = new Vector3(direction.Z, 0, -direction.X);
+            float stun = 0;
+            var horizontal = Vector3.Zero;
+            float up = 0;
+            switch (tile.Kind)
+            {
+                case TileKind.Taffy:
+                    // 당기면 짧게 떼어 내고, 놓아 버리면 반대편으로 크게 튕긴다.
+                    horizontal = away * (shove ? 11f : -7f);
+                    up = shove ? 5.5f : 3.8f;
+                    break;
+                case TileKind.ClockLock:
+                    // 방해가 원래 정지 시간을 단축하지 않도록 잔여 시간에만 더한다.
+                    if (shove) stun = pose.TrapTicks / (float)RoomSession.TickRate + .2f;
+                    break;
+                case TileKind.Bubble:
+                    pose.TrapPushed = shove;
+                    horizontal = away * (shove ? BubbleSpeed : -4f);
+                    up = shove ? 2.35f : 0;
+                    break;
+                case TileKind.Neon:
+                    // 구조하면 흔들리는 축만 지워 달리던 방향을 보존한다.
+                    if (shove)
+                    {
+                        int beat = (Duration(tile.Kind) - pose.TrapTicks) / 7;
+                        horizontal = right * (beat % 2 == 0 ? 10f : -10f);
+                        up = 2f;
+                        stun = .22f;
+                    }
+                    else
+                    {
+                        horizontal = direction * Vector3.Dot(direction, pose.Planar);
+                        up = pose.Vertical;
+                    }
+                    break;
+                case TileKind.Jet:
+                    horizontal = direction * (shove ? 14f : -8f);
+                    up = 2.8f;
+                    break;
+                case TileKind.Magnet:
+                    // 구조자 쪽으로 견인하거나 극성을 반대로 바꿔 밀어낸다.
+                    horizontal = away * (shove ? 12f : -9f);
+                    up = shove ? 3f : 4.5f;
+                    break;
+                case TileKind.Downdraft:
+                    horizontal = shove ? Vector3.Zero : -away * 2.5f;
+                    up = shove ? -18f : 7.5f;
+                    if (shove) stun = .2f;
+                    break;
+                case TileKind.Geyser:
+                    horizontal = shove ? direction * 2f : -away * 2.5f;
+                    if (shove) up = 15f;
+                    break;
+                case TileKind.Popcorn:
+                    if (shove)
+                    {
+                        horizontal = right * 6f + away * 3.5f;
+                        up = 9f;
+                    }
+                    else if (!pose.Grounded) up = -2f;
+                    break;
+                case TileKind.Vortex:
+                    // 축의 한가운데서도 방향을 잃지 않게 구조자가 있는 쪽을 바깥으로 삼는다.
+                    var radial = new Vector3(pose.Position.X - tile.X, 0, pose.Position.Z - tile.Z);
+                    var outward = radial.LengthSquared() < .0004f ? -away : Vector3.Normalize(radial);
+                    horizontal = shove ? new Vector3(-outward.Z, 0, outward.X) * 12f : outward * 6f;
+                    up = 3.2f;
+                    break;
+                case TileKind.Switch:
+                    horizontal = direction * (shove ? 14f : -7f);
+                    break;
+                case TileKind.Wreck:
+                    if (shove)
+                    {
+                        horizontal = direction * 14f;
+                        up = 6.3f;
+                        stun = .4f;
+                    }
+                    else horizontal = -away * 2f;
+                    break;
+                default:
+                    return;
+            }
+            pose.Coyote = pose.Buffer = pose.Dive = pose.Recovery = 0;
+            pose.Stun = shove ? Math.Max(pose.Stun, stun) : 0;
+            pose.Planar = horizontal;
+            pose.Vertical = up;
+            pose.Velocity = horizontal + Vector3.UnitY * up;
+            if (up > 0) pose.Grounded = false;
+            if (!pose.TrapPushed) Release(ref pose);
+        }
 
         // 위치를 직접 바꾸지 않는다. 아래 속도는 모터가 지붕·벽·천장에 대해 충돌 검사한다.
         internal static Vector3 Advance(CourseLayout layout, ref RunnerPose pose, bool jump, out bool locked)
@@ -160,9 +262,17 @@ namespace WhoPutThatThere
                     break;
                 case TileKind.Bubble:
                     locked = true;
-                    pose.Planar = Vector3.Zero;
+                    // 공중 제동으로 감속해도 밀린 방향을 유지한다. 터지면 방울의 수평 이동만 멈춘다.
+                    pose.Planar = pose.TrapPushed && pose.Planar.LengthSquared() > .0001f
+                        ? Vector3.Normalize(pose.Planar) * BubbleSpeed : Vector3.Zero;
                     pose.Vertical = 2.35f;
                     if (jump) pose.TrapTicks -= BreakFree;
+                    if (pose.TrapTicks <= 1)
+                    {
+                        // 마지막 이동도 캡슐로 처리하되 탈출한 몸에는 추진력을 남기지 않는다.
+                        wind = pose.Planar;
+                        pose.Planar = Vector3.Zero;
+                    }
                     break;
                 case TileKind.Neon:
                     wind = right * ((age / 7) % 2 == 0 ? 8f : -8f);

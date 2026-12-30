@@ -13,6 +13,7 @@ namespace WhoPutThatThere
             public float Travel, Next, ReturnAt;
             public RunnerPose Previous;
             public TileKind Trap;
+            public TrapContact Contact;
         }
 
         private SoloTrial trial;
@@ -161,6 +162,15 @@ namespace WhoPutThatThere
             };
         }
 
+        // 같은 기록이 여러 스냅샷과 그 사이의 렌더 프레임에 걸쳐 남아 있어도 한 번만 울린다.
+        internal static AudioClip ActionCue(SfxBank sounds, in TrapContact previous, in TrapContact current)
+        {
+            if (current.Ticks <= TrapInteraction.SignalTicks / 2) return null;
+            if (current.Ticks <= previous.Ticks && current.Shove == previous.Shove &&
+                current.Actor == previous.Actor && current.Trap == previous.Trap) return null;
+            return current.Shove ? sounds.Device(DeviceKind.Punch) : sounds.Device(DeviceKind.SpeedPad);
+        }
+
         private void Track(int slot, bool primary, bool near, RoomPlayer player, in RunnerPose pose, DeviceKind? hit)
         {
             ref Runner r = ref runners[slot];
@@ -171,6 +181,7 @@ namespace WhoPutThatThere
             int returns = player?.Respawns ?? falls;
             int portals = player?.Warps ?? 0;
             int points = player?.HitPoints ?? 0;
+            var action = player?.Contact ?? default;
             bool local = solo || slot == multiplayer.Room.LocalSlot;
             Vector3? at = primary ? null : PlayerMotor.ToUnity(pose.Position);
             var priority = primary ? SoundPriority.Personal : SoundPriority.Nearby;
@@ -188,6 +199,12 @@ namespace WhoPutThatThere
             {
                 if (r.ReturnAt > 0 && now >= r.ReturnAt && now - r.ReturnAt < .25f)
                     voices.Play(bank.Cue(Accent.Respawn), priority, level, at);
+                if (action.Ticks > 0 && portals == r.Warps)
+                {
+                    var cue = ActionCue(bank, r.Contact, action);
+                    bool actor = action.Actor == multiplayer.Room.LocalSlot;
+                    if (cue) voices.Play(cue, actor ? SoundPriority.Personal : priority, actor ? .72f : level, actor ? null : at, .035f);
+                }
                 if (r.Trap != trap && portals == r.Warps)
                 {
                     var cue = TrapTransition(bank, r.Trap, trap);
@@ -238,6 +255,7 @@ namespace WhoPutThatThere
             r.Warps = portals;
             r.Hits = points;
             r.Trap = trap;
+            r.Contact = action;
             r.Previous = pose;
         }
 

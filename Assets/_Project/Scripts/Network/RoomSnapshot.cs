@@ -19,13 +19,13 @@ namespace WhoPutThatThere
         [Flags]
         private enum Traversal : byte
         {
-            Ledge = 1, AirJumpUsed = 2, Trap = 4, TrapCooldown = 8
+            Ledge = 1, AirJumpUsed = 2, Trap = 4, TrapCooldown = 8, Pushed = 16, Contact = 32, ActionCooldown = 64
         }
 
         private void WriteSnapshot()
         {
             // 장치 8개당 1바이트. 발동한 장치만 틱을 덧붙인다.
-            // 560개 전부 발동하고 16명 모두 함정에 걸려도 상한은 13 + 70 + 2240 + 16 × 103 = 3971바이트다.
+            // 560개 전부 발동하고 16명 모두 함정에 걸려도 상한은 13 + 70 + 2240 + 16 × 107 = 4035바이트다.
             for (int start = 0; start < devices.Count; start += 8)
             {
                 int count = Math.Min(8, devices.Count - start);
@@ -87,6 +87,9 @@ namespace WhoPutThatThere
             if (pose.AirJumpUsed) traversal |= Traversal.AirJumpUsed;
             if (pose.TrapTicks > 0) traversal |= Traversal.Trap;
             else if (pose.TrapCooldown > 0) traversal |= Traversal.TrapCooldown;
+            if (pose.TrapPushed) traversal |= Traversal.Pushed;
+            if (player.Contact.Ticks > 0) traversal |= Traversal.Contact;
+            if (player.ActionCooldown > 0) traversal |= Traversal.ActionCooldown;
             writer.Write((byte)traversal);
             if ((traversal & Traversal.Trap) != 0)
             {
@@ -94,6 +97,14 @@ namespace WhoPutThatThere
                 writer.Write((byte)pose.TrapTicks);
             }
             else if ((traversal & Traversal.TrapCooldown) != 0) writer.Write((byte)pose.TrapCooldown);
+            if ((traversal & Traversal.Contact) != 0)
+            {
+                var c = player.Contact;
+                writer.Write((byte)(c.Actor | (c.Shove ? 16 : 0)));
+                writer.Write((byte)c.Trap);
+                writer.Write((byte)c.Ticks);
+            }
+            if ((traversal & Traversal.ActionCooldown) != 0) writer.Write((byte)player.ActionCooldown);
             if ((traversal & Traversal.Ledge) != 0) RoomProtocol.WriteFloat(writer, pose.Ledge);
             if ((fields & Fields.Respawns) != 0) writer.Write(player.Respawns);
             if ((fields & Fields.Falls) != 0) writer.Write(player.Falls);
@@ -130,7 +141,9 @@ namespace WhoPutThatThere
             player.ProtectedUntil = reader.ReadUInt16();
             var traversal = (Traversal)reader.ReadByte();
             const Traversal trapBits = Traversal.Trap | Traversal.TrapCooldown;
-            if ((traversal & ~(Traversal.Ledge | Traversal.AirJumpUsed | trapBits)) != 0 ||
+            const Traversal known = Traversal.Ledge | Traversal.AirJumpUsed | trapBits |
+                Traversal.Pushed | Traversal.Contact | Traversal.ActionCooldown;
+            if ((traversal & ~known) != 0 ||
                 (traversal & trapBits) == trapBits) throw new InvalidDataException();
             TileKind trap = default;
             int trapIndex = 0, trapTicks = 0, cooldown = 0;
@@ -147,6 +160,28 @@ namespace WhoPutThatThere
             {
                 cooldown = reader.ReadByte();
                 if (cooldown == 0 || cooldown > MapTrapRules.Immunity) throw new InvalidDataException();
+            }
+            bool pushed = (traversal & Traversal.Pushed) != 0;
+            if (pushed && trap != TileKind.Bubble) throw new InvalidDataException();
+            player.Contact = default;
+            if ((traversal & Traversal.Contact) != 0)
+            {
+                int source = reader.ReadByte();
+                int actor = source & 15;
+                var kind = (TileKind)reader.ReadByte();
+                int ticks = reader.ReadByte();
+                if (source >= 32 || Players[actor] == player || !CourseTile.IsTrapKind(kind) ||
+                    ticks == 0 || ticks > TrapInteraction.SignalTicks) throw new InvalidDataException();
+                // 입력자가 직전에 나간 경우, 이미 적용된 물리는 보존하고 연결선만 생략한다.
+                if (Players[actor] != null)
+                    player.Contact = new TrapContact(actor, kind, (source & 16) != 0, ticks);
+            }
+            player.ActionCooldown = 0;
+            if ((traversal & Traversal.ActionCooldown) != 0)
+            {
+                player.ActionCooldown = reader.ReadByte();
+                if (player.ActionCooldown == 0 || player.ActionCooldown > TrapInteraction.SignalTicks)
+                    throw new InvalidDataException();
             }
             float ledge = (traversal & Traversal.Ledge) != 0 ? RoomProtocol.ReadFloat(reader) : 0;
             if (ledge < -1 || ledge > 5) throw new InvalidDataException();
@@ -166,7 +201,7 @@ namespace WhoPutThatThere
 
             var pose = new RunnerPose
             {
-                Trap = trap, TrapIndex = trapIndex, TrapTicks = trapTicks, TrapCooldown = cooldown,
+                Trap = trap, TrapPushed = pushed, TrapIndex = trapIndex, TrapTicks = trapTicks, TrapCooldown = cooldown,
                 Ledge = ledge,
                 AirJumpUsed = (traversal & Traversal.AirJumpUsed) != 0,
                 Grounded = (fields & Fields.Grounded) != 0,

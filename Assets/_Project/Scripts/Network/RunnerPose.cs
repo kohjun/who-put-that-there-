@@ -29,5 +29,6 @@ namespace WhoPutThatThere
         public int TrapIndex;
         public int TrapTicks;
         public int TrapCooldown;
+        public bool TrapPushed;
     }
 }
