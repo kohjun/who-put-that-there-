@@ -8,12 +8,33 @@ namespace WhoPutThatThere
     {
         internal static Color32 Sample(CourseTheme theme, CourseProfile profile, int x, int y, out byte relief)
         {
+            // 주행 카메라 가까이 확대되는 곡선은 픽셀 안 네 지점의 면적을 평균한다.
+            // 밉과 텍스처 크기는 고정한다. 마감 경계의 높이도 같은 위치에서 읽는다.
+            if (theme is CourseTheme.Clockwork or CourseTheme.Bubble ||
+                theme == CourseTheme.Candy && profile == CourseProfile.Sprint)
+            {
+                int r = 0, g = 0, b = 0, h = 0;
+                for (int i = 0; i < 4; i++)
+                {
+                    float u = x + (i % 2 == 0 ? .25f : .75f);
+                    float v = y + (i < 2 ? .25f : .75f);
+                    var (ink, level) = theme switch
+                    {
+                        CourseTheme.Clockwork => Clock(u, v, profile),
+                        CourseTheme.Bubble => Shell(u, v),
+                        _ => Taffy(u, v)
+                    };
+                    r += ink >> 16;
+                    g += (ink >> 8) & 255;
+                    b += ink & 255;
+                    h += level;
+                }
+                relief = (byte)((h + 2) / 4);
+                return new Color32((byte)((r + 2) / 4), (byte)((g + 2) / 4), (byte)((b + 2) / 4), 255);
+            }
             var (rgb, height) = theme switch
             {
-                CourseTheme.Candy when profile == CourseProfile.Sprint => Taffy(x, y),
                 CourseTheme.Candy => Wafer(x, y),
-                CourseTheme.Clockwork => Clock(x, y, profile),
-                CourseTheme.Bubble => Shell(x, y),
                 CourseTheme.Midnight when profile == CourseProfile.Transit => Roof(x, y),
                 CourseTheme.Midnight => Circuit(x, y),
                 CourseTheme.Express => Rail(x, y, profile == CourseProfile.Transit),
@@ -53,9 +74,9 @@ namespace WhoPutThatThere
             return rim == 6 ? (0xF0BE8A, 112) : (0xFFE2B4, 109);
         }
 
-        private static (int, int) Taffy(int x, int y)
+        private static (int, int) Taffy(float x, float y)
         {
-            int stripe = (x + y + Mathf.RoundToInt(5 * Mathf.Sin(x * (Mathf.PI / 32)))) & 63;
+            float stripe = Mathf.Repeat(x + y + 5 * Mathf.Sin(x * (Mathf.PI / 32)), 64);
             if (stripe < 3) return (0xFFD08D, 114);
             if (stripe < 8) return (0xFFFFFF, 136);
             if (stripe < 25) return (0xFF9FB7, 138);
@@ -64,10 +85,10 @@ namespace WhoPutThatThere
         }
 
         // 황동 다이얼, 나선 계단의 부챗살, 회전교의 바람개비를 같은 허브에서 가공한다.
-        private static (int, int) Clock(int x, int y, CourseProfile profile)
+        private static (int, int) Clock(float x, float y, CourseProfile profile)
         {
-            int u = x - 64, v = y - 64;
-            int rr = u*u + v*v;
+            float u = x - 64, v = y - 64;
+            float rr = u*u + v*v;
             if (rr < 48) return (0xFFFDEA, 143);
             if (rr < 90) return (0xC07A44, 95);
             float turn = Mathf.Atan2(v, u) / (Mathf.PI * 2) + 1;
@@ -93,17 +114,20 @@ namespace WhoPutThatThere
             return rr < 3190 ? (0xFFF5CF, 127) : (0xF2BD83, 118);
         }
 
-        private static (int, int) Shell(int x, int y)
+        private static (int, int) Shell(float x, float y)
         {
             // 비늘 모양의 두 겹 파도와 둥근 기포. 다음 행은 반 칸씩 엇갈린다.
-            int u = ((x + (y / 32 % 2) * 32) & 63) - 32;
-            int v = y & 31;
-            int arc = v + (u*u / 48);
-            if (arc is >= 25 and <= 27) return (0x6EBDEB, 108);
-            if (arc is >= 28 and <= 30) return (0xFFFFFF, 144);
-            int dot = Sq(u + 12) + Sq(v - 11);
-            if (dot is >= 18 and < 38 || Sq(u + 5) + Sq(v - 16) < 5) return (0xFFFFFF, 130);
-            return (arc < 25 ? 0xD1FFF9 : 0xA0E8FF, 127);
+            float u = (x + ((int)y / 32 % 2) * 32) % 64 - 32;
+            float v = y % 32;
+            float arc = v + u*u / 48;
+            if (arc is >= 25 and < 28) return (0x6EBDEB, 108);
+            if (arc is >= 28 and < 31) return (0xFFFFFF, 144);
+            float dot = (u + 12)*(u + 12) + (v - 11)*(v - 11);
+            if (dot is >= 18 and < 38 || (u + 5)*(u + 5) + (v - 16)*(v - 16) < 5) return (0xFFFFFF, 130);
+            // 물결을 지난 지점은 엇갈린 다음 행의 호에 맞춰 바탕색을 이어 준다.
+            float next = 32 - Mathf.Abs(u);
+            float edge = arc < 25 ? arc : v - 32 + next * next / 48;
+            return (edge < 16 ? 0xD1FFF9 : 0xA0E8FF, 127);
         }
 
         private static (int, int) Circuit(int x, int y)

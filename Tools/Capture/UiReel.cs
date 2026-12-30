@@ -263,8 +263,25 @@ namespace WhoPutThatThere.Tests
                         // 메뉴용 모델을 올리지 않고 주행 중인 주자의 앞에서 촬영한다.
                         var actor = trial.Runner.GetComponentInChildren<RunnerVisual>();
                         Assert.IsTrue(actor);
-                        actor.Perform(i == 0 ? RobotGesture.Wave : RobotGesture.Cheer, i == 0 ? .58f : .41f);
-                        actor.Animate(.1f);
+                        // 착지 직후에는 제스처보다 접지 반동이 우선한다. 착지와 뼈대 갱신을
+                        // 기다려 눈과 스킨이 같은 포즈를 그리는 프레임에서만 촬영한다.
+                        var gesture = i == 0 ? RobotGesture.Wave : RobotGesture.Cheer;
+                        var expected = WindupFace.Get(i == 0 ? RobotMood.Wink : RobotMood.Laugh);
+                        var eyes = actor.transform.Find("Head/Eyes").GetComponent<MeshFilter>();
+                        var arm = actor.transform.Find("RightArm");
+                        int ready = 0;
+                        for (int frame = 0; frame < 90 && ready < 3; frame++)
+                        {
+                            actor.Perform(gesture, i == 0 ? .58f : .72f);
+                            actor.Animate(.05f);
+                            yield return null;
+                            ready = eyes.sharedMesh == expected &&
+                                Quaternion.Angle(arm.localRotation, Quaternion.identity) > 75 ? ready + 1 : 0;
+                        }
+                        Assert.AreEqual(3, ready, $"주행 모델 {gesture}의 눈과 팔");
+                        // 기다리는 동안 레이스 카메라가 다시 주자를 추적했다.
+                        backup = new Pose(t.position, t.rotation);
+                        fov = lens.fieldOfView;
                         var feet = trial.Runner.transform;
                         var aim = feet.position + Vector3.up * 1.01f;
                         var offset = feet.forward * 3.37f + feet.right * (i == 0 ? .14f : -.48f) + Vector3.up * .39f;
@@ -344,6 +361,13 @@ namespace WhoPutThatThere.Tests
             if (room.State == RoomState.RoundResult) Advance(RoomSession.ResultsDuration);
             yield return Until(() => room.State == RoomState.FinalResult);
             Draw();
+            // 시상대에 입장한 첫 프레임은 준비 자세다. 우승자의 도약과 양옆의 환호를 기다린다.
+            float cue = Time.unscaledTime + .53f;
+            do
+            {
+                yield return Until(() => true);
+                Draw();
+            } while (Time.unscaledTime < cue);
             yield return Until(() => true);
             if (full) Both("09_ResultFull");
             else Both("06_Result");

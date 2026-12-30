@@ -126,6 +126,10 @@ namespace WhoPutThatThere.Tests
                     levels.Add(height);
                 }
                 Assert.That(levels.Count, Is.GreaterThanOrEqualTo(3), map.Name);
+                // 곡선 가장자리에 중간 깊이가 남아야 근접 시 눈금과 거품이 톱니처럼 보이지 않는다.
+                if (map.Theme is CourseTheme.Clockwork or CourseTheme.Bubble ||
+                    map.Theme == CourseTheme.Candy && profile == CourseProfile.Sprint)
+                    Assert.Greater(levels.Count, 9, map.Name);
                 Assert.That(pixels.All(c => c.a == 255), Is.True);
                 Assert.That(pixels.Count(c => c.b != c.r), Is.GreaterThan(pixels.Length / 8), map.Name);
                 Assert.IsFalse(samples.Any(old => old.SequenceEqual(pixels)), map.Name);
