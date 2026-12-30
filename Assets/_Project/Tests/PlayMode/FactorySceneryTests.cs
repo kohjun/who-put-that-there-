@@ -143,6 +143,10 @@ namespace WhoPutThatThere.Tests
                 Assert.That(sun.intensity, Is.LessThan(1f));
                 Assert.That(RenderSettings.ambientSkyColor.maxColorComponent, Is.LessThan(.8f));
                 var original = RenderSettings.skybox.GetVector("_Zenith");
+                light.Tick(false, CourseTheme.Candy);
+                Assert.That(sun.intensity, Is.LessThan(.6f));
+                Assert.That(RenderSettings.ambientSkyColor.maxColorComponent, Is.LessThan(.5f));
+                Assert.That(RenderSettings.fogEndDistance, Is.GreaterThanOrEqualTo(250f));
                 light.Tick(false, CourseTheme.Midnight);
                 Assert.That(RenderSettings.skybox.GetFloat("_Night"), Is.EqualTo(1f));
                 Assert.That(RenderSettings.skybox.GetVector("_Zenith"), Is.Not.EqualTo(original));

@@ -108,6 +108,31 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ReefRescuesDoNotBypassTheEntireIslandCourse()
+        {
+            var map = OfficialCourses.Create(CourseTheme.Bubble);
+            var floor = map.Tiles.Where(t => !t.IsProp && t.Height == 0).OrderBy(t => t.Z).ToArray();
+            var portals = map.Devices.Where(d => d.Kind == DeviceKind.TeleportPortal).ToList();
+            int groups = 0, exits = 0;
+            float previousEnd = float.NegativeInfinity;
+            foreach (var tile in floor)
+            {
+                float begin = tile.Z - tile.Depth / 2;
+                if (begin > previousEnd)
+                {
+                    if (groups > 0) Assert.That(exits, Is.EqualTo(1));
+                    Assert.That(begin - previousEnd, Is.GreaterThanOrEqualTo(12f));
+                    ++groups;
+                    exits = 0;
+                }
+                previousEnd = tile.Z + tile.Depth / 2;
+                exits += portals.Count(p => p.Position.Z >= begin && p.Position.Z < previousEnd);
+            }
+            Assert.That(groups, Is.EqualTo(4));
+            Assert.That(exits, Is.EqualTo(1));
+        }
+
+        [Test]
         public void CrossingRoutesKeepDistinctWalkableSurfaces()
         {
             float[] Heights(CourseTheme theme, int x, int z) => OfficialCourses.Create(theme).Tiles

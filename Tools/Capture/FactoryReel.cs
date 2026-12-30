@@ -364,9 +364,9 @@ namespace WhoPutThatThere.Tests
                     terrain.Animate(frame * Step);
                     var spawn = course.Spawn.position;
                     if (challenge == 0)
-                        View(new Vector3(-69 + 21 * t, 80, -69), new Vector3(30, 47, 22), 56);
+                        View(new Vector3(-79 + 20 * t, 78, -75), new Vector3(30, 52, 22), 58);
                     else if (challenge == 1)
-                        View(new Vector3(-65 + 18 * t, 137, -4), new Vector3(24, 56, 58), 61);
+                        View(new Vector3(-30 + 20 * t, 153, 183), new Vector3(29, 51, 66), 59);
                     else if (challenge == 2)
                         View(new Vector3(-35 + 18 * t, 48, -16 + 9 * t), new Vector3(0, 1, 43 + 5 * t), 59);
                     else if (theme == CourseTheme.Candy)
@@ -388,7 +388,7 @@ namespace WhoPutThatThere.Tests
                     if (challenge == 0)
                         View(new Vector3(9, 15, 20), new Vector3(0, 8, 36), 57);
                     else if (challenge == 1)
-                        View(new Vector3(-11, 104, 0), new Vector3(4, 85, 21), 64);
+                        View(new Vector3(-14, 105, 15), new Vector3(2, 85, 16), 62);
                     else if (challenge == 2)
                         View(new Vector3(-3, 10, 4), new Vector3(1, 1, 31), 64);
                     else if (theme == CourseTheme.Clockwork)

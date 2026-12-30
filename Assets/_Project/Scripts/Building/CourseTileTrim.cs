@@ -93,6 +93,20 @@ namespace WhoPutThatThere
                 }
             }
 
+            // 광장 회전값은 다음 구간의 출구다. 체크포인트와 장치가 있는 중앙을 피해 화살표를 찍는다.
+            if (tile.Kind == TileKind.Plaza && w >= 6 && d >= 8)
+            {
+                var at = forward * (d * .5f - 1.6f);
+                Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    var edge = right * (side * 1.14f) + back * .54f;
+                    var tip = at + up * .049f + forward * .53f;
+                    var tail = tip + back * .52f;
+                    if (side < 0) Quad(Mark, tail + edge, tip + edge, tip, tail);
+                    else Quad(Mark, tail, tip, tip + edge, tail + edge);
+                }
+            }
             if (tile.Kind == TileKind.Piston) Piston();
             if (tile.Kind == TileKind.Truss) Truss(tile, true);
             if (tile.Kind == TileKind.Finish) Arch();

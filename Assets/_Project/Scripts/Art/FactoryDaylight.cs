@@ -72,17 +72,18 @@ namespace WhoPutThatThere
             // 상판에는 하늘빛과 직사광이 겹친다. 밝은 크림색 타일에서도 표식과 그림자가 남도록 한다.
             bool night = theme == CourseTheme.Midnight;
             bool factory = theme == CourseTheme.Sky;
-            sun.intensity = factory ? .52f : night ? .78f : .70f;
+            sun.intensity = night ? .78f : .52f;
             sun.shadowStrength = .76f;
             RenderSettings.ambientGroundColor = Read(reflected);
             Color ambient = factory ? new Color32(185, 220, 255, 255) :
                 Color.Lerp(Read(mid), Color.white, .38f);
-            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .48f : night ? .85f : .61f);
+            RenderSettings.ambientSkyColor = Color.Lerp(Color.black, ambient, factory ? .48f : night ? .85f : .44f);
             RenderSettings.ambientEquatorColor = factory ? new Color32(149, 188, 232, 255) :
                 Color.Lerp(Read(horizon), Read(top), .43f);
             RenderSettings.fogColor = factory ? new Color32(187, 227, 251, 255) : Read(horizon);
-            RenderSettings.fogStartDistance = 43;
-            RenderSettings.fogEndDistance = 212;
+            // 높은 지점에서도 다음 층이 안개에 묻히지 않게 한다. 기존 공장은 기존 거리를 유지한다.
+            RenderSettings.fogStartDistance = factory ? 43 : 74;
+            RenderSettings.fogEndDistance = factory ? 212 : 270;
         }
 
         public void Tick(bool building, CourseTheme theme = CourseTheme.Sky)

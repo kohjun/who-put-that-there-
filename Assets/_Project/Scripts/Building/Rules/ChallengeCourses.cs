@@ -57,7 +57,7 @@ namespace WhoPutThatThere
                 }
                 map.Tiles.Add(CourseTile.At(TileKind.Deck, X(36), Z(36), y, turn, 3).Sized(10, 8));
                 map.Tiles.Add(CourseTile.At(TileKind.Truss, X(48), Z(48), y, turn, 1).Sized(10, 8));
-                Place(map, DeviceKind.JumpPad, X(38, side * 3), y, Z(38, side * 3), turn);
+                Place(map, DeviceKind.JumpPad, X(39, side * 3), y, Z(39, side * 3), turn);
                 var support = i % 3 == 0 ? DeviceKind.MovingPlatform :
                     i % 3 == 1 ? DeviceKind.BlinkPlatform : DeviceKind.FakeFloor;
                 Place(map, support, X(42, -side * 3), y, Z(42, -side * 3), (turn + side + 4) % 4);
@@ -135,7 +135,7 @@ namespace WhoPutThatThere
                 z += dz * 72;
                 if (bay < 3)
                 {
-                    Tile(TileKind.Plaza, 0, 0, y, 7, 16, 16);
+                    map.Tiles.Add(CourseTile.At(TileKind.Plaza, x, z, y, course[bay+1], 7).Sized(16, 16));
                     map.Tiles.Add(CourseTile.At(TileKind.Checkpoint, x, z, y, course[bay+1]));
                     map.Tiles.Add(CourseTile.At(TileKind.Flag, X(6, 6), Z(6, 6), y, turn));
                 }

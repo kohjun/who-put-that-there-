@@ -158,14 +158,18 @@ namespace WhoPutThatThere
                     for (int side = -1; side <= 1; side += 2)
                         Tile(map, TileKind.Step, x + side * 8, z, 8, 7, 4, 8);
                     if (i == 1 || i == 4 || i == 6) Checkpoint(map, x, z, 8);
-                    if (i % 2 == 0) Device(map, DeviceKind.JumpPad, x + direction * 3, 8, z + 4);
+                    if (i % 2 == 0) Device(map, DeviceKind.JumpPad, x + direction * 3, 8, z + 5);
                     if (i % 3 == 1) map.Tiles.Add(CourseTile.At(TileKind.Balloon, x + 8, z, 8));
                 }
                 int reef = i == 0 ? 0 : (islands[i - 1] + x) / 2;
-                Tile(map, TileKind.Deck, reef, z - 8, 0, 1, 16, 12);
-                if (i > 0) Tile(map, TileKind.Bridge, (previous + reef) / 2, z - 16, 0, 2, 6, 4);
+                // 복귀로는 네 묶음이다. 경계마다 아래층에 12m를 비워 전 구간을 우회할 수 없게 한다.
+                bool begins = i == 2 || i == 4 || i == 6;
+                bool ends = i == 1 || i == 3 || i == 5;
+                int center = z - 8 + (begins ? 2 : ends ? -2 : 0);
+                Tile(map, TileKind.Deck, reef, center, 0, 1, 16, begins || ends ? 8 : 12);
+                if (i > 0 && !begins) Tile(map, TileKind.Bridge, (previous + reef) / 2, z - 16, 0, 2, 6, 4);
                 if (i == 0 || i == 3 || i == 5 || i == 7)
-                    Device(map, DeviceKind.TeleportPortal, reef, 0, z - 7, 0, new Vector3(x, 8, z - 3));
+                    Device(map, DeviceKind.TeleportPortal, reef, 0, center + 1, 0, new Vector3(x, 8, z - 3));
                 previous = reef;
             }
         }
