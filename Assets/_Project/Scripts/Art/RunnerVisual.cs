@@ -268,6 +268,19 @@ namespace WhoPutThatThere
                 spread = 51f;
                 armSwing = kick = 0;
             }
+            else if (pose.Trap == TileKind.Bubble && pose.TrapTicks > 0)
+            {
+                // 발을 모아 웅크린 뒤 좌우로 버둥거린다. 점프 연타로 잔여 틱이 줄면 자세도 앞당겨진다.
+                float beat = Mathf.Sin(pose.TrapTicks * .52f);
+                stepping = false;
+                pitch = -10f;
+                roll = beat * 8f;
+                hip = -18f;
+                arm = -87f;
+                spread = 47f;
+                armSwing = 34f * beat;
+                kick = -25f * beat;
+            }
             else if (motion.Hanging)
             {
                 // 장갑이 턱을 향하도록 두 팔을 위로 뻗고 발은 벽 쪽으로 모은다.

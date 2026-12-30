@@ -34,7 +34,7 @@ namespace WhoPutThatThere.Tests
                     Assert.That(WorkshopText.TileHints[(int)kind], Does.Contain($"{tile.Breadth} × {tile.Length}"));
                 }
                 Assert.That(WorkshopText.MotionAction(TileKind.Tower), Does.Contain(english ? "timing" : "시점"));
-                foreach (string prefix in new[] { "WPTT4-", "WPTT5-", "WPTT6-" })
+                foreach (string prefix in new[] { "WPTT4-", "WPTT5-", "WPTT6-", "WPTT7-" })
                     Assert.That(WorkshopText.InvalidCode, Does.Contain(prefix));
             }
             finally { UiLanguage.English = before; }
@@ -94,6 +94,31 @@ namespace WhoPutThatThere.Tests
             }
             lab.SetTab(WorkshopControls.Palette.Devices);
             Assert.That(lab.ToolCount, Is.EqualTo(DeviceSpec.Count));
+            lab.SwitchDevices();
+            int deviceStart = lab.FirstTool;
+            var deck = CourseLayout.Empty();
+            deck.Tiles.Add(CourseTile.At(TileKind.Plaza, 0, 50));
+            Assert.That(lab.Replace(deck, false), Is.True);
+            yield return null;
+            lab.SetTab(WorkshopControls.Palette.Traps);
+            Assert.That(lab.ToolCount, Is.EqualTo(12));
+            for (int i = 0; i < lab.ToolCount; ++i)
+            {
+                if (i == WorkshopControls.PageSize) lab.SwitchDevices();
+                Assert.That(lab.FirstTool, Is.EqualTo(i / 6 * 6));
+                lab.Choose(i);
+                lab.RotateBrush();
+                lab.PickTile(new Ray(new Vector3(0, 45, 50), Vector3.down), true);
+                Assert.That(session.Room.Layout.Tiles.Count, Is.EqualTo(4), lab.Hint);
+                var placed = session.Room.Layout.Tiles[3];
+                Assert.That(placed.Kind, Is.EqualTo((TileKind)((int)TileKind.Taffy + i)));
+                Assert.That(placed.Rotation, Is.EqualTo(1));
+                yield return null;
+                lab.Undo();
+                Assert.That(session.Room.Layout.Tiles.Count, Is.EqualTo(3));
+            }
+            lab.SetTab(WorkshopControls.Palette.Devices);
+            Assert.That(lab.FirstTool, Is.EqualTo(deviceStart));
         }
 
         [UnityTearDown]

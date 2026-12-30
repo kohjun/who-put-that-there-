@@ -79,8 +79,9 @@ namespace WhoPutThatThere
             bool devices = Chip(26, 55, 62, 31, UiLanguage.T("장치", "Devices"), lab.Tab == Palette.Devices ? Mint : Well, true, 15);
             bool tiles = Chip(93, 55, 60, 31, UiLanguage.T("지형", "Terrain"), lab.Tab == Palette.Ground ? Mint : Well, layout.IsCustom, 15);
             bool kinetic = Chip(158, 55, 64, 31, UiLanguage.T("움직임", "Motion"), lab.Tab == Palette.Kinetic ? Gold : Well, layout.IsCustom, 15);
-            bool structures = Chip(26, 90, 94, 31, UiLanguage.T("구조물", "Structures"), lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom, UiLanguage.English ? 15 : 17);
-            bool decorations = Chip(128, 90, 94, 31, UiLanguage.T("장식", "Decor"), lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom);
+            bool structures = Chip(26, 90, 62, 31, UiLanguage.T("구조물", "Parts"), lab.Tab == Palette.Structures ? Mint : Well, layout.IsCustom, 15);
+            bool decorations = Chip(93, 90, 60, 31, UiLanguage.T("장식", "Decor"), lab.Tab == Palette.Decorations ? Mint : Well, layout.IsCustom, 15);
+            bool traps = Chip(158, 90, 64, 31, UiLanguage.T("함정", "Traps"), lab.Tab == Palette.Traps ? Gold : Well, layout.IsCustom, 15);
             int selected = -1;
             if (lab.Selecting) DrawSelectionPanel(lab);
             else
@@ -88,10 +89,10 @@ namespace WhoPutThatThere
                 int last = Mathf.Min(lab.ToolCount, lab.FirstTool + WorkshopControls.PageSize);
                 for (int i = lab.FirstTool; i < last; ++i)
                     if (DrawTool(lab, i)) selected = i;
-                if (lab.Tab == Palette.Devices)
+                if (lab.Tab == Palette.Devices || lab.Tab == Palette.Traps)
                 {
                     int pages = (lab.ToolCount + WorkshopControls.PageSize - 1) / WorkshopControls.PageSize;
-                    string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}{UiLanguage.T("    다음 장치  Tab", "    Next  Tab")}";
+                    string page = $"{lab.FirstTool / WorkshopControls.PageSize + 1} / {pages}{UiLanguage.T("    다음 쪽  Tab", "    Next  Tab")}";
                     if (Chip(26, 422, 196, 39, page, Well)) lab.SwitchDevices();
                 }
                 else if (lab.Tab == Palette.Kinetic) DrawMotionGuide(lab);
@@ -161,7 +162,7 @@ namespace WhoPutThatThere
 
             string status = lab.Hint ?? (lab.Transforming ? Copy.PositionHelp : lab.Selecting ? Copy.GroupHelp :
                 lab.Tab == Palette.Structures ? Copy.StructureHelp : lab.Tab == Palette.Decorations ? Copy.DecorHelp :
-                lab.Tab == Palette.Kinetic ? Copy.KineticHelp : lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
+                lab.Tab == Palette.Traps ? Copy.TrapHelp : lab.Tab == Palette.Kinetic ? Copy.KineticHelp : lab.TerrainTab ? Copy.TerrainHelp : Copy.DeviceHelp);
             if (!build.Choosing)
             {
                 status = build.HasTarget && !build.Valid ? build.Reason :
@@ -181,9 +182,9 @@ namespace WhoPutThatThere
             Text(260, h - 57, w - 288, 34, keys, 15, Paper);
             DrawNotice();
 
-            if (devices || tiles || kinetic || structures || decorations)
+            if (devices || tiles || kinetic || structures || decorations || traps)
                 lab.SetTab(devices ? Palette.Devices : tiles ? Palette.Ground : kinetic ? Palette.Kinetic :
-                    structures ? Palette.Structures : Palette.Decorations);
+                    structures ? Palette.Structures : traps ? Palette.Traps : Palette.Decorations);
             else if (selected >= 0) lab.Choose(selected);
             else if (select) lab.SelectTool();
             else if (erase) lab.Erase();
@@ -229,6 +230,8 @@ namespace WhoPutThatThere
             {
                 if (lab.Tab == Palette.Kinetic)
                     MotionIcon(tile.MotionKind, new Vector2(51, center), 14, 0, RoomSession.TickRate);
+                else if (lab.Tab == Palette.Traps)
+                    TrapIcon(tile.Kind, new Vector2(51, center));
                 else if (lab.Tab == Palette.Structures || lab.Tab == Palette.Decorations)
                     DrawPieceIcon(tile.Kind, new Vector2(51, center));
                 else if (lab.TerrainTab)

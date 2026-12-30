@@ -203,7 +203,8 @@ jobs:
           test -s TestResults/Capture/frames.txt || { echo "::error::촬영 데이터 없음. PlayMode 결과를 확인하세요."; exit 1; }
           frames=$(find TestResults/Capture/raw/film -type f -name '*.jpg' | wc -l)
           stills=$(find TestResults/Capture/raw -maxdepth 1 -type f -name '*.jpg' | wc -l)
-          echo "::notice::Unity 촬영 $frames/883 프레임, 원본 사진 $stills/57장"
+          traps=$(find TestResults/Capture/raw/traps -type f -name '*.jpg' | wc -l)
+          echo "::notice::Unity 촬영 $frames/883 프레임, 함정 $traps/720 프레임, 원본 사진 $stills/69장"
           python3 - <<'PY'
           from pathlib import Path
           root = Path("TestResults/Capture/raw/film")
@@ -213,13 +214,15 @@ jobs:
                   slow, index = max((t1-t0, i) for i,(t0,t1) in enumerate(zip(times,times[1:]), start+1))
                   print(f"::notice::촬영 {start}번부터 {len(times)} 프레임 저장 간격 합계 {times[-1]-times[0]:.1f}초, 최장 {index}번 {slow:.2f}초")
           PY
-          [[ "$frames" == 883 && "$stills" == 57 ]] || { echo "::error::미완료 촬영을 게시하지 않습니다."; exit 1; }
+          [[ "$frames" == 883 && "$traps" == 720 && "$stills" == 69 ]] || { echo "::error::미완료 촬영을 게시하지 않습니다."; exit 1; }
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends ffmpeg python3-pil
           sudo chown -R "$USER" TestResults/Capture
           /usr/bin/python3 Tools/Capture/Caption.py TestResults/Capture
           cd TestResults/Capture
           test -s film/0882.jpg
+          test -s raw/traps/0719.jpg
+          ffmpeg -v error -framerate 30 -i raw/traps/%04d.jpg -frames:v 720 -c:v libx264 -pix_fmt yuv420p -crf 16 -preset fast -movflags +faststart CourseTraps032.mp4
           ffmpeg -v error -framerate 24 -i film/%04d.jpg -frames:v 883 -c:v libx264 -pix_fmt yuv420p -crf 17 -preset fast -movflags +faststart FactoryReel.mp4
           cd ../..
           /usr/bin/python3 Tools/Capture/Mix.py TestResults/Capture
@@ -233,7 +236,8 @@ jobs:
             TestResults/Capture/*.jpg
             TestResults/Capture/raw/*.jpg
             TestResults/Capture/FactoryReel.mp4
-            TestResults/Capture/WhoPutThatThere031.mp4
+            TestResults/Capture/CourseTraps032.mp4
+            TestResults/Capture/WhoPutThatThere032.mp4
           if-no-files-found: error
           retention-days: 14
 
@@ -293,17 +297,17 @@ jobs:
           git init -b "gallery/$GITHUB_RUN_ID" art
           cd art
           mkdir raw
-          for f in "$src/"*.jpg "$src/raw/"*.jpg "$src/FactoryReel.mp4" "$src/WhoPutThatThere031.mp4"; do
+          for f in "$src/"*.jpg "$src/raw/"*.jpg "$src/FactoryReel.mp4" "$src/CourseTraps032.mp4" "$src/WhoPutThatThere032.mp4"; do
             [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 40000000 ]]
             name="${f#"$src"/}"
-            if [[ "$name" == FactoryReel.mp4 || "$name" == WhoPutThatThere031.mp4 ]]; then
+            if [[ "$name" == FactoryReel.mp4 || "$name" == CourseTraps032.mp4 || "$name" == WhoPutThatThere032.mp4 ]]; then
               [[ "$(file -b --mime-type "$f")" == video/mp4 ]]
             else
               [[ "$name" =~ ^(raw/)?[0-9][0-9]_[a-zA-Z]+\.jpg$ && "$(file -b --mime-type "$f")" == image/jpeg ]]
             fi
             cp "$f" "./$name"
           done
-          git add -- '*.jpg' FactoryReel.mp4 WhoPutThatThere031.mp4
+          git add -- '*.jpg' FactoryReel.mp4 CourseTraps032.mp4 WhoPutThatThere032.mp4
           git -c user.name=github-actions -c user.email=github-actions@users.noreply.github.com commit -m "Unity PlayMode $GITHUB_RUN_ID [skip ci]"
           gh auth setup-git
           git push "https://github.com/$GITHUB_REPOSITORY.git" "HEAD:refs/heads/gallery/$GITHUB_RUN_ID"

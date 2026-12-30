@@ -8,6 +8,7 @@ namespace WhoPutThatThere
         private readonly RoomSession room;
         private readonly DeviceEffects[] effects;
         private readonly DeviceGrid grid;
+        private readonly int[] traps;
 
         // 전기·미끄럼이 기존 속도를 바꾼 다음 타격체의 힘을 더한다. 승인 순번 자체는 유지한다.
         private static int StrikeOrder(DeviceKind kind) => kind switch
@@ -27,6 +28,16 @@ namespace WhoPutThatThere
         public DeviceSimulation(RoomSession room)
         {
             this.room = room;
+            // 주행 중 맵은 불변이다. 한 번 추린 번호만 검사해 매 틱 160개 조각을 순회하지 않는다.
+            var tiles = room.Layout?.Tiles;
+            int count = 0;
+            if (tiles != null)
+                foreach (var tile in tiles)
+                    if (tile.IsTrap) count++;
+            traps = count == 0 ? System.Array.Empty<int>() : new int[count];
+            if (count > 0)
+                for (int i = tiles.Count - 1; i >= 0; --i)
+                    if (tiles[i].IsTrap) traps[--count] = i;
             System.Array.Fill(lethalTicks, -1);
             effects = new DeviceEffects[room.Devices.Count];
             for (int i = 0; i < effects.Length; i++)
@@ -224,6 +235,11 @@ namespace WhoPutThatThere
                 warped = true;
                 player.Warps++;
             }
+            // 망치·발사·순간이동이 들어오면 잡힌 상태를 풀어 기존 장치의 속도와 출구를 보존한다.
+            // 중립 함정에는 플레이어 소유권과 타격 점수를 만들지 않는다.
+            if (changed && pose.TrapTicks > 0) MapTrapRules.Release(ref pose);
+            if (!changed && !protectedRunner && traps.Length != 0)
+                changed = MapTrapRules.Catch(room.Layout, traps, tick, start, ref pose);
             if (changed) LastActivationTick = tick;
             if (last >= 0)
             {

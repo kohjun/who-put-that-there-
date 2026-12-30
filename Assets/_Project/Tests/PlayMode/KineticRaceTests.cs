@@ -39,9 +39,10 @@ namespace WhoPutThatThere.Tests
         }
 
         // 기존 테스트 씬의 프리팹과 겹치지 않게 코스와 사전 장치를 함께 옮긴다.
-        private CourseLayout Layout(int index)
+        private CourseLayout Layout(int index) => Layout(KineticCourses.Create(index));
+
+        private CourseLayout Layout(CourseLayout map)
         {
-            var map = KineticCourses.Create(index);
             for (int i = 0; i < map.Tiles.Count; i++)
             {
                 var t = map.Tiles[i];
@@ -52,6 +53,7 @@ namespace WhoPutThatThere.Tests
             {
                 var d = map.Devices[i];
                 d.Position.X += Offset;
+                if (d.Kind == DeviceKind.TeleportPortal) d.Exit.X += Offset;
                 map.Devices[i] = d;
             }
             terrain.Apply(map);
@@ -130,16 +132,50 @@ namespace WhoPutThatThere.Tests
             Assert.That(RoofAt(120), Is.False, "이전 코스의 판정이 풀에 남아서는 안 됩니다.");
         }
 
-        [TestCase(0, 12, 120, false)]
-        [TestCase(1, 17, 150, false)]
-        [TestCase(2, 15, 174, false)]
-        [TestCase(0, 12, 74, true)]
-        [TestCase(1, 17, 74, true)]
-        [TestCase(2, 15, 158, true)]
-        public void SocketClientReconcilesRiderAcrossMotionAndCollapse(int index, int start, int end, bool pending)
+        [Test]
+        public void BubbleBayCatchBlocksSteeringUntilJumpEscapeAndResetsAtSpawn()
         {
-            using var host = new RoomSession();
-            using var guest = new RoomSession();
+            using var lab = new RoomSession();
+            var bay = Layout(OfficialCourses.Create(CourseTheme.Bubble));
+            Assert.That(lab.StartLab(bay, out var reason), Is.True, reason);
+            lab.SetLabPlaying(true);
+            var motor = Runner();
+            using var race = new NetworkRace(lab, course, motor);
+            var player = lab.Players[lab.LocalSlot];
+            var spawn = motor.transform.position;
+
+            // 첫 섬에서 예고를 지켜본 뒤 실제 캡슐을 발동 범위 안으로 달려 넣는다.
+            motor.Respawn(new Vector3(Offset, 8.05f, 8), Quaternion.identity);
+            for (int i = 0; i < 24; i++) race.Simulate(default, false);
+            Assert.That(player.Pose.TrapTicks, Is.Zero);
+            for (int i = 0; i < 20 && player.Pose.TrapTicks == 0; ++i)
+                race.Simulate(new PlayerCommand(Vector3.forward, true, false, false), false);
+            Assert.That(player.Pose.Trap, Is.EqualTo(TileKind.Bubble));
+            Assert.That(player.Pose.TrapTicks, Is.EqualTo(MapTrapRules.Duration(TileKind.Bubble)));
+            var entry = motor.transform.position;
+            for (int i = 0; i < 6; ++i)
+                race.Simulate(new PlayerCommand(Vector3.right, true, false, true), false);
+            var floating = motor.transform.position;
+            Assert.That(floating.y, Is.GreaterThan(entry.y + .15f));
+            Assert.That(floating.x, Is.EqualTo(entry.x).Within(.03f));
+            Assert.That(floating.z, Is.EqualTo(entry.z).Within(.03f));
+            Assert.That(motor.IsGrounded, Is.False);
+
+            for (int i = 0; i < 10 && player.Pose.TrapTicks > 0; ++i)
+                race.Simulate(new PlayerCommand(Vector3.right, false, i % 2 == 0, false), false);
+            Assert.That(player.Pose.TrapTicks, Is.Zero);
+            Assert.That(player.Pose.TrapCooldown, Is.EqualTo(MapTrapRules.Immunity));
+            for (int i = 0; i < 6; ++i)
+                race.Simulate(new PlayerCommand(Vector3.right, true, false, false), false);
+            Assert.That(motor.transform.position.x, Is.GreaterThan(entry.x + .05f));
+            race.Simulate(default, true);
+            Assert.That(player.Respawns, Is.EqualTo(1));
+            Assert.That(player.Pose.TrapCooldown, Is.Zero);
+            Assert.That(Vector3.Distance(motor.transform.position, spawn), Is.LessThan(.03f));
+        }
+
+        private static Action<Func<bool>> StartSocketRace(RoomSession host, RoomSession guest, CourseLayout map)
+        {
             host.Host("기관사", 0, 0);
             guest.Join("탑승객", 1, host.Port);
             void Wait(Func<bool> ready)
@@ -154,7 +190,7 @@ namespace WhoPutThatThere.Tests
                 }
             }
             Wait(() => guest.State == RoomState.Lobby);
-            Assert.That(host.SelectCourse(Layout(index), out var reason), Is.True, reason);
+            Assert.That(host.SelectCourse(map, out var reason), Is.True, reason);
             Wait(() => guest.RaceId == host.RaceId);
             guest.ToggleReady();
             Wait(() => host.CanStart);
@@ -163,6 +199,57 @@ namespace WhoPutThatThere.Tests
             guest.SkipBuild();
             host.SkipBuild();
             Wait(() => guest.State == RoomState.Racing);
+            return Wait;
+        }
+
+        [Test]
+        public void SocketBubbleTracksBothRunnersAndReplaysUnconfirmedEscape()
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            var wait = StartSocketRace(host, guest, Layout(OfficialCourses.Create(CourseTheme.Bubble)));
+            using var server = new NetworkRace(host, course, Runner());
+            using var client = new NetworkRace(guest, course, Runner());
+            int me = guest.LocalSlot, other = host.LocalSlot;
+            foreach (int slot in new[] { me, other })
+                server.Runner(slot).Respawn(new Vector3(Offset, 8.05f, 11), Quaternion.identity);
+
+            for (int tick = 1; tick <= 36; ++tick)
+            {
+                bool jump = tick > 24 && tick % 2 == 1;
+                server.Simulate(new PlayerCommand(Vector3.zero, false, jump, false), false);
+                if (tick % RoomSession.SnapshotInterval != 0) continue;
+                wait(() => guest.SnapshotTick == tick);
+                // 막 받은 24틱 스냅샷에는 이 점프가 없다. 보정 후에도 한 번만 차감해야 한다.
+                if (tick == 24) client.Simulate(new PlayerCommand(Vector3.forward, true, true, false), false);
+                client.Synchronize();
+                client.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
+                var remote = client.Runner(other).CapturePose();
+                Assert.That(remote.TrapTicks, Is.EqualTo(host.Players[other].Pose.TrapTicks));
+                Assert.That(remote.Position.Y, Is.EqualTo(host.Players[other].Pose.Position.Y).Within(.03f));
+                if (tick == 24)
+                {
+                    Assert.That(remote.Trap, Is.EqualTo(TileKind.Bubble));
+                    var predicted = client.Runner(me).CapturePose();
+                    Assert.That(predicted.TrapTicks, Is.EqualTo(guest.Players[me].Pose.TrapTicks - MapTrapRules.BreakFree - 1));
+                    Assert.That(predicted.Position.Y, Is.GreaterThan(guest.Players[me].Pose.Position.Y));
+                }
+            }
+            Assert.That(client.Runner(other).CapturePose().TrapCooldown, Is.Positive);
+            Assert.That(client.Runner(me).CapturePose().Trap, Is.EqualTo(TileKind.Bubble));
+        }
+
+        [TestCase(0, 12, 120, false)]
+        [TestCase(1, 17, 150, false)]
+        [TestCase(2, 15, 174, false)]
+        [TestCase(0, 12, 74, true)]
+        [TestCase(1, 17, 74, true)]
+        [TestCase(2, 15, 158, true)]
+        public void SocketClientReconcilesRiderAcrossMotionAndCollapse(int index, int start, int end, bool pending)
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            var wait = StartSocketRace(host, guest, Layout(index));
             using var server = new NetworkRace(host, course, Runner());
             using var client = new NetworkRace(guest, course, Runner());
             var slot = guest.LocalSlot;
@@ -173,7 +260,7 @@ namespace WhoPutThatThere.Tests
             {
                 server.Simulate(default, false);
                 if (tick % RoomSession.SnapshotInterval != 0) continue;
-                Wait(() => guest.SnapshotTick == tick);
+                wait(() => guest.SnapshotTick == tick);
                 // 4개 입력은 방금 수신한 스냅샷에 포함될 수 없다. 순서대로 재예측한 뒤 두 로봇을 확인한다.
                 if (pending && tick == end)
                 {

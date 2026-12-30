@@ -92,6 +92,42 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SixteenPeersSeeTheSameBubbleAndReleaseWithoutAwardingHits()
+        {
+            while (rooms.Count < RoomSession.Capacity) Join();
+            var map = OfficialCourses.Create(CourseTheme.Bubble);
+            Assert.That(host.SelectCourse(map, out var reason), Is.True, reason);
+            Begin();
+            Race();
+            int index = host.Layout.Tiles.FindIndex(tile => tile.Kind == TileKind.Bubble);
+            var trap = host.Layout.Tiles[index];
+            int slot = guest.LocalSlot;
+            var pose = new RunnerPose { Position = new Vector3(trap.X, trap.Height, trap.Z), Grounded = true };
+            var simulation = new DeviceSimulation(host);
+            Assert.That(simulation.Resolve(25, slot, pose, ref pose, out _), Is.True);
+            void Check(int tick, int remaining, int cooldown)
+            {
+                host.SetResult(slot, pose, false, false, false, tick);
+                host.Publish(tick);
+                Until(() => rooms.TrueForAll(room => room.SnapshotTick == tick));
+                foreach (var room in rooms)
+                {
+                    var received = room.Players[slot].Pose;
+                    Assert.That(received.TrapTicks, Is.EqualTo(remaining));
+                    Assert.That(received.TrapCooldown, Is.EqualTo(cooldown));
+                    Assert.That(received.TrapIndex, Is.EqualTo(remaining > 0 ? index : 0));
+                    Assert.That(received.Trap, Is.EqualTo(remaining > 0 ? TileKind.Bubble : default));
+                    foreach (var player in room.Players) Assert.That(player.HitPoints, Is.Zero);
+                }
+            }
+            Check(25, 45, 0);
+            for (int i = 0; i < 5; ++i) MapTrapRules.Advance(map, ref pose, true, out _);
+            Check(30, 0, 24);
+            for (int i = 0; i < 24; ++i) MapTrapRules.Advance(map, ref pose, false, out _);
+            Check(54, 0, 0);
+        }
+
+        [Test]
         public void ReportCountsApprovedDevicesAndRealElapsedTimeWithoutNicknames()
         {
             var options = MatchOptions.Default;

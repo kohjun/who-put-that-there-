@@ -21,7 +21,11 @@ namespace WhoPutThatThere
 
         // 클립보드 공유 전에 지금 지형과 장치로 직접 완주했는지 확인한다.
         // 이름을 바꿔 저장해도 통과 기록을 유지하고, 실행 취소로 같은 맵으로 돌아오면 다시 공유할 수 있다.
-        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-", MotionPrefix = "WPTT6-";
+        private const string CodePrefix = "WPTT4-", ThemePrefix = "WPTT5-", MotionPrefix = "WPTT6-", TrapPrefix = "WPTT7-";
+        private static string Prefix(CourseLayout map) =>
+            map.Tiles.Exists(t => t.IsTrap) ? TrapPrefix :
+            map.Tiles.Exists(t => t.IsKinetic) ? MotionPrefix :
+            map.Theme == CourseTheme.Sky ? CodePrefix : ThemePrefix;
         private byte[] cleared;
 
         private byte[] Contents()
@@ -41,7 +45,7 @@ namespace WhoPutThatThere
         {
             code = null;
             if (!room.IsLab || cleared == null || !cleared.SequenceEqual(Contents())) return false;
-            code = (room.Layout.Tiles.Exists(t => t.IsKinetic) ? MotionPrefix : room.Layout.Theme == CourseTheme.Sky ? CodePrefix : ThemePrefix) + Convert.ToBase64String(CourseCodec.Encode(room.Layout));
+            code = Prefix(room.Layout) + Convert.ToBase64String(CourseCodec.Encode(room.Layout));
             return true;
         }
 
@@ -51,14 +55,13 @@ namespace WhoPutThatThere
             if (string.IsNullOrEmpty(text) || text.Length > CodePrefix.Length + (CourseCodec.MaxBytes + 2) / 3 * 4 + 8)
                 return false;
             text = text.Trim();
-            bool themed = text.StartsWith(ThemePrefix, StringComparison.Ordinal);
-            bool moving = text.StartsWith(MotionPrefix, StringComparison.Ordinal);
-            if (!themed && !moving && !text.StartsWith(CodePrefix, StringComparison.Ordinal)) return false;
+            if (text.Length <= CodePrefix.Length) return false;
+            string prefix = text.Substring(0, CodePrefix.Length);
+            if (prefix != CodePrefix && prefix != ThemePrefix && prefix != MotionPrefix && prefix != TrapPrefix) return false;
             try
             {
                 var decoded = CourseCodec.Decode(Convert.FromBase64String(text.Substring(CodePrefix.Length)));
-                if (moving != decoded.Tiles.Exists(t => t.IsKinetic)) return false;
-                if (!moving && themed != (decoded.Theme != CourseTheme.Sky)) return false;
+                if (prefix != Prefix(decoded)) return false;
                 map = decoded;
                 return true;
             }

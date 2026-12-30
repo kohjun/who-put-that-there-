@@ -20,6 +20,7 @@ namespace WhoPutThatThere
         private readonly int[] nearby = new int[VisibleLimit];
         private readonly float[] distances = new float[VisibleLimit];
         private readonly SignalMesh mesh;
+        private readonly MapTrapSignals traps;
         private readonly DeviceStrokes strokes;
         private int race = -1;
         private RoomSession current;
@@ -29,6 +30,7 @@ namespace WhoPutThatThere
         {
             mesh = new SignalMesh(parent);
             strokes = new DeviceStrokes(mesh);
+            traps = new MapTrapSignals(parent, mesh);
         }
 
         public void Clear()
@@ -37,10 +39,15 @@ namespace WhoPutThatThere
             current = null;
             ContactCount = 0;
             System.Array.Clear(contacts, 0, contacts.Length);
+            traps.Clear();
             mesh.Hide();
         }
 
-        public void Dispose() => mesh.Dispose();
+        public void Dispose()
+        {
+            traps.Dispose();
+            mesh.Dispose();
+        }
 
         private void Observe(RoomSession room, int slot)
         {
@@ -155,9 +162,10 @@ namespace WhoPutThatThere
             {
                 Observe(room, slot);
                 var runner = room.Players[slot];
+                var visual = game && runner != null ? game.Runner(slot) : null;
+                traps.Draw(slot, runner, visual, eye, delta);
                 if (runner == null || runner.Done || runner.ProtectedUntil <= 0 ||
                     room.SnapshotTick > runner.ProtectedUntil) continue;
-                var visual = game ? game.Runner(slot) : null;
                 Vector3 feet = visual ? visual.position : PlayerMotor.ToUnity(runner.Pose.Position);
                 if ((feet - eye).sqrMagnitude <= Radius * Radius) strokes.Protection(feet, room.SnapshotTick);
             }

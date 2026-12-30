@@ -12,6 +12,7 @@ namespace WhoPutThatThere
             public int Falls, Warps, Respawns, Hits;
             public float Travel, Next, ReturnAt;
             public RunnerPose Previous;
+            public TileKind Trap;
         }
 
         private SoloTrial trial;
@@ -138,10 +139,33 @@ namespace WhoPutThatThere
             return null;
         }
 
+        // 예측된 모터의 해제 시점은 보정 때 달라질 수 있다. 접촉과 방울 터짐은 호스트 변화만 쓴다.
+        internal static AudioClip TrapTransition(SfxBank sounds, TileKind before, TileKind current)
+        {
+            if (current == before) return null;
+            return current switch
+            {
+                TileKind.Taffy => sounds.Device(DeviceKind.StickyFloor),
+                TileKind.ClockLock => sounds.Cue(TransitCue.GearLatch),
+                TileKind.Bubble => sounds.Cue(SoundCue.Portal),
+                TileKind.Neon => sounds.Device(DeviceKind.ElectricFloor),
+                TileKind.Jet => sounds.Device(DeviceKind.Fan),
+                TileKind.Magnet => sounds.Device(DeviceKind.BlackHole),
+                TileKind.Downdraft => sounds.Cue(Accent.Whoosh),
+                TileKind.Geyser => sounds.Cue(TransitCue.SteamBrake),
+                TileKind.Popcorn => sounds.Cue(SoundCue.Spring),
+                TileKind.Vortex => sounds.Device(DeviceKind.Turntable),
+                TileKind.Switch => sounds.Cue(TransitCue.RailJoint),
+                TileKind.Wreck => sounds.Cue(TransitCue.FacadeBreak),
+                _ => before == TileKind.Bubble ? sounds.Cue(Accent.Remove) : null
+            };
+        }
+
         private void Track(int slot, bool primary, bool near, RoomPlayer player, in RunnerPose pose, DeviceKind? hit)
         {
             ref Runner r = ref runners[slot];
             float now = Time.unscaledTime;
+            var trap = player != null && player.Pose.TrapTicks > 0 ? player.Pose.Trap : default;
             bool done = player?.Done ?? trial.Clock.State == TrialClock.Stage.Finished;
             int falls = player?.Falls ?? trial.Clock.Falls;
             int returns = player?.Respawns ?? falls;
@@ -164,13 +188,18 @@ namespace WhoPutThatThere
             {
                 if (r.ReturnAt > 0 && now >= r.ReturnAt && now - r.ReturnAt < .25f)
                     voices.Play(bank.Cue(Accent.Respawn), priority, level, at);
+                if (r.Trap != trap && portals == r.Warps)
+                {
+                    var cue = TrapTransition(bank, r.Trap, trap);
+                    if (cue) voices.Play(cue, priority, level, at, .035f);
+                }
                 if (hit.HasValue)
                 {
                     bool impact = primary && FactoryHazards.Strikes(hit.Value);
                     voices.Play(bank.Device(hit.Value), impact ? SoundPriority.Alert : priority, level, at, .045f);
                 }
                 else if (portals > r.Warps) voices.Play(bank.Cue(SoundCue.Portal), priority, level, at);
-                else if (r.Tracking && now >= r.Next)
+                else if (r.Tracking && now >= r.Next && r.Trap == trap)
                 {
                     var cue = Motion(r.Previous, pose, solo);
                     if (cue.HasValue)
@@ -208,6 +237,7 @@ namespace WhoPutThatThere
             r.Respawns = returns;
             r.Warps = portals;
             r.Hits = points;
+            r.Trap = trap;
             r.Previous = pose;
         }
 

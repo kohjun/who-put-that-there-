@@ -14,6 +14,7 @@ namespace WhoPutThatThere
         {
             var kind = tile.Kind;
             if (tile.IsKinetic) Guideway(tile);
+            else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind);
             else if (theme != CourseTheme.Sky)
@@ -29,6 +30,37 @@ namespace WhoPutThatThere
                 if (kind == TileKind.Piston) Piston();
             }
             return Finish("Workshop" + kind);
+        }
+
+        // 바닥 무늬보다 위에 놓이는 중립 함정의 받침. 발과 설치 광선은 원래 발판에 닿는다.
+        private void TrapSocket(TileKind kind)
+        {
+            Disc(Ink, Vector3.up * .078f, Vector3.right, Vector3.back, .78f, 20, .078f);
+            Disc(Rim, Vector3.up * .112f, Vector3.right, Vector3.back, .71f, 20, .035f);
+            Disc(Top, Vector3.up * .135f, Vector3.right, Vector3.back, .59f, 20, .025f);
+            Disc(Ink, Vector3.up * .15f, Vector3.right, Vector3.back, .46f, 16, .017f);
+            for (int i = 0; i < 8; i++)
+            {
+                var bolt = Quaternion.Euler(0, 45 * i, 0) * new Vector3(0, .13f, .645f);
+                Disc(Mark, bolt, Vector3.right, Vector3.back, .041f, 6, .02f);
+            }
+            // 판정과 같은 로컬 축으로 밀려날 방향을 새긴다. 좌우 교대 장치에는 두 표식을 쓴다.
+            if (kind == TileKind.Taffy || kind == TileKind.Jet || kind == TileKind.Switch ||
+                kind == TileKind.Geyser || kind == TileKind.Wreck) Arrow(Vector3.forward);
+            if (kind == TileKind.Neon || kind == TileKind.Popcorn)
+            {
+                Arrow(Vector3.left);
+                Arrow(Vector3.right);
+            }
+
+            void Arrow(Vector3 direction)
+            {
+                var across = Vector3.Cross(direction, Vector3.up);
+                var p = direction * .694f + Vector3.up * .16f;
+                for (int side = -1; side <= 1; side += 2)
+                    Rail(Mark, p + across * (.139f * side), direction * .086f - across * (.14f * side),
+                        direction * .052f + across * (.032f * side), .042f);
+            }
         }
 
         private void Guideway(CourseTile tile)

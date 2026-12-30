@@ -520,8 +520,28 @@ namespace WhoPutThatThere
             int slot = game.Spectating >= 0 ? game.Spectating : room.LocalSlot;
             if ((uint)slot >= room.Players.Length) return;
             var runner = room.Players[slot];
-            if (runner == null || runner.Done || (uint)runner.LastDevice >= room.Devices.Count ||
-                room.SnapshotTick - runner.LastDeviceTick > RoomSession.TickRate * 2) return;
+            if (runner == null || runner.Done) return;
+            var pose = runner.Pose;
+            bool contact = (uint)runner.LastDevice < room.Devices.Count &&
+                room.SnapshotTick - runner.LastDeviceTick <= RoomSession.TickRate * 2;
+            bool caught = pose.TrapTicks > 0;
+            int tick = game.DeviceTick;
+            var trap = caught ? pose.Trap : contact ? default : MapTrapText.Nearby(room.Layout, pose, tick);
+            if (trap != default)
+            {
+                var shade = caught ? Mint : MapTrapRules.Active(trap, tick) ? Coral : Gold;
+                Panel(24, 166, 324, 72, Ink, 18);
+                Text(40, 168, 294, 31, MapTrapText.Name(trap), 19, shade, true);
+                Text(40, 196, 294, 30, caught ? MapTrapText.Hint(trap) : MapTrapText.Avoid(trap), 15, Paper, true);
+                if (caught)
+                {
+                    float left = Mathf.Clamp01((float)pose.TrapTicks / MapTrapRules.Duration(trap));
+                    Panel(40, 226, 292, 5, Well, 2);
+                    Panel(40, 226, left * 292, 5, shade, 2);
+                }
+                return;
+            }
+            if (!contact) return;
 
             var device = room.Devices[runner.LastDevice];
             var owner = device.Owner < 0 ? null : room.Players[device.Owner];

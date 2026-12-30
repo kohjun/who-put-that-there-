@@ -186,7 +186,8 @@ namespace WhoPutThatThere
             foreach (var blocked in excluded)
             {
                 if (!blocked.ConflictsAt(point.Y) || !blocked.Overlaps(reach)) continue;
-                reason = blocked.Kind >= TileKind.Rotor ? "움직이는 지형의 작동 범위는 비워 두세요." :
+                reason = CourseTile.IsTrapKind(blocked.Kind) ? "코스 함정과 장치의 작동 범위가 겹칩니다." :
+                    blocked.Kind >= TileKind.Rotor ? "움직이는 지형의 작동 범위는 비워 두세요." :
                     blocked.Kind == TileKind.Start || blocked.Kind == TileKind.Finish ?
                     "출발 또는 결승 보호 구역과 겹칩니다." :
                     "장치나 작동 범위가 경사로, 계단, 장식, 벽, 난간 또는 체크포인트와 겹칩니다.";

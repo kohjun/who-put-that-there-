@@ -9,7 +9,7 @@ namespace WhoPutThatThere
     // TCP 프레임 안에서는 고정 순서의 little-endian 필드를 사용한다.
     internal static class RoomProtocol
     {
-        public const int Version = 0x57501500;
+        public const int Version = 0x57501600;
         public static readonly UTF8Encoding Utf8 = new UTF8Encoding(false, true);
 
         public static bool ValidName(string name)

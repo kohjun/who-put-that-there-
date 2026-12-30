@@ -23,5 +23,11 @@ namespace WhoPutThatThere
         public bool AirJumpUsed;
         public bool Grounded;
         public bool UsedDive;
+
+        // 중립 함정의 위치와 회전은 이미 받은 맵의 조각 번호로 복원한다.
+        public TileKind Trap;
+        public int TrapIndex;
+        public int TrapTicks;
+        public int TrapCooldown;
     }
 }

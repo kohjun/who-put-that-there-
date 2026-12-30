@@ -8,7 +8,8 @@ namespace WhoPutThatThere
     {
         Plaza, Deck, Bridge, Step, Start, Finish,
         Ramp, Stairs, Truss, Piston,
-        Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint, Rotor, Train, Tower
+        Flag, Sign, Pinwheel, Balloon, Wall, Railing, Checkpoint, Rotor, Train, Tower,
+        Taffy, ClockLock, Bubble, Neon, Jet, Magnet, Downdraft, Geyser, Popcorn, Vortex, Switch, Wreck
     }
 
     // 각 조각의 원점은 상판 중앙이다. 좌표와 높이는 1 m, 회전은 90도 단위로 저장한다.
@@ -21,7 +22,11 @@ namespace WhoPutThatThere
         public KineticKind MotionKind => (KineticKind)(Kind - TileKind.Rotor);
         public bool IsGate => Kind == TileKind.Start || Kind == TileKind.Finish;
         public bool IsIncline => Kind == TileKind.Ramp || Kind == TileKind.Stairs;
-        public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon || Kind == TileKind.Checkpoint;
+        // 코스에 속한 함정이다. 장식처럼 지지면을 점유하지만 주자의 발판이 되지 않는다.
+        internal static bool IsTrapKind(TileKind kind) => kind >= TileKind.Taffy && kind <= TileKind.Wreck;
+        public bool IsTrap => IsTrapKind(Kind);
+        public bool IsDecoration => Kind >= TileKind.Flag && Kind <= TileKind.Balloon ||
+            Kind == TileKind.Checkpoint || IsTrap;
         public int Rise => IsIncline ? 2 : 0;
         public bool IsBarrier => Kind == TileKind.Wall || Kind == TileKind.Railing;
         public bool IsProp => IsDecoration || IsBarrier;
@@ -80,6 +85,18 @@ namespace WhoPutThatThere
             TileKind.Rotor => (32, 32, "회전교"),
             TileKind.Train => (8, 46, "왕복 열차"),
             TileKind.Tower => (10, 10, "붕괴 빌딩"),
+            TileKind.Taffy => (2, 2, "엿가락"),
+            TileKind.ClockLock => (2, 2, "시계 감옥"),
+            TileKind.Bubble => (2, 2, "방울 감옥"),
+            TileKind.Neon => (2, 2, "네온 전격"),
+            TileKind.Jet => (2, 2, "역풍 엔진"),
+            TileKind.Magnet => (2, 2, "자석 코일"),
+            TileKind.Downdraft => (2, 2, "하강 기류"),
+            TileKind.Geyser => (2, 2, "용암 간헐천"),
+            TileKind.Popcorn => (2, 2, "팝콘 폭죽"),
+            TileKind.Vortex => (2, 2, "소용돌이"),
+            TileKind.Switch => (2, 2, "선로 전환기"),
+            TileKind.Wreck => (2, 2, "철거 추"),
             _ => (0, 0, string.Empty)
         };
 
@@ -87,7 +104,7 @@ namespace WhoPutThatThere
         public static CourseTile At(TileKind kind, int x, int z, int height = 0, int rotation = 0, int tint = 0) =>
             new CourseTile { Kind = kind, X = x, Z = z, Height = height, Rotation = rotation, Tint = tint };
 
-        internal bool InBounds() => ValidSize && Kind <= TileKind.Tower && (uint)Rotation < 4 && (uint)Tint < 8 &&
+        internal bool InBounds() => ValidSize && Kind <= TileKind.Wreck && (uint)Rotation < 4 && (uint)Tint < 8 &&
             Height >= (IsGate ? 0 : CourseLayout.MinHeight) && Height <= CourseLayout.MaxHeight - Rise &&
             X >= CourseLayout.MinX + Width / 2 && X <= CourseLayout.MaxX - Width / 2 &&
             Z >= CourseLayout.MinZ + Depth / 2 && Z <= CourseLayout.MaxZ - Depth / 2;
@@ -287,9 +304,10 @@ namespace WhoPutThatThere
                 ? "경사로와 계단은 낮은 끝의 높이를 198m 이하로 설정하세요."
                 : "조각의 크기, 높이 또는 맵 경계를 확인하세요.";
             if (!tile.InBounds()) return false;
-            if (tile.IsBarrier || tile.Kind == TileKind.Checkpoint)
+            if (tile.IsBarrier || tile.Kind == TileKind.Checkpoint || tile.IsTrap)
             {
-                reason = "벽, 난간, 체크포인트는 한 상판에 높이와 길이를 맞춰 놓으세요.";
+                reason = tile.IsTrap ? "코스 함정은 한 개의 평평한 고정 상판 위에 놓으세요." :
+                    "벽, 난간, 체크포인트는 한 상판에 높이와 길이를 맞춰 놓으세요.";
                 bool supported = false;
                 foreach (var floor in Tiles)
                     if (floor.Height == tile.Height && floor.CanCarry(tile)) { supported = true; break; }
@@ -405,6 +423,14 @@ namespace WhoPutThatThere
             var field = new BuildField(true);
             foreach (var tile in Tiles)
             {
+                if (tile.IsTrap)
+                {
+                    // 2m 모형 밖으로 나오는 발동 반경까지 장치의 본체·포털 출구·작동 궤도에서 비운다.
+                    float radius = MapTrapRules.Radius(tile.Kind);
+                    field.Exclude(tile.X - radius, tile.X + radius, tile.Z - radius, tile.Z + radius,
+                        tile.Height, 0, tile.Kind);
+                    continue;
+                }
                 float left = tile.X - tile.Width / 2, right = tile.X + tile.Width / 2;
                 float back = tile.Z - tile.Depth / 2, front = tile.Z + tile.Depth / 2;
                 if (tile.IsProp || tile.IsIncline || tile.IsGate || tile.IsKinetic)

@@ -22,6 +22,7 @@ namespace WhoPutThatThere
             private Material[] shown;
 
             public KineticDeck Mechanism { get; private set; }
+            public MapTrapModel Trap { get; private set; }
 
             public void ClearMechanism()
             {
@@ -49,7 +50,7 @@ namespace WhoPutThatThere
                 }
             }
 
-            public void Show(CourseTile tile, Mesh mesh, Mesh blades, Material[] palette)
+            public void Show(CourseTile tile, Mesh mesh, Mesh blades, Material[] palette, MapTrapModel.Kit kit)
             {
                 if (Mechanism != null && (Tile.Kind != tile.Kind || Tile.Rotation != tile.Rotation))
                     ClearMechanism();
@@ -89,6 +90,14 @@ namespace WhoPutThatThere
                     }
                     if (rotor) rotor.gameObject.SetActive(blades != null);
                 }
+                // 함정의 표시와 설치 미리보기가 같은 모형을 공유한다. 장식용 반경은 지형 선택 범위를 넓히지 않는다.
+                if (tile.IsTrap)
+                {
+                    Trap ??= new MapTrapModel(Root);
+                    Trap.Show(kit, tile.Kind, Floor ? null : palette[0]);
+                    pickBounds = new Bounds(Vector3.up * .65f, new Vector3(2, 1.3f, 2));
+                }
+                else Trap?.Hide();
                 if (shown != palette)
                 {
                     Renderer.sharedMaterials = palette;
@@ -124,6 +133,8 @@ namespace WhoPutThatThere
         private readonly List<GameObject> hidden = new List<GameObject>();
         private readonly List<Piece> pieces = new List<Piece>();
         private readonly List<KineticDeck> machines = new List<KineticDeck>();
+        private readonly List<MapTrapModel> traps = new List<MapTrapModel>();
+        private MapTrapModel.Kit trapKit;
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
         private CourseTheme theme;
@@ -173,6 +184,7 @@ namespace WhoPutThatThere
             course.Terrain = this;
             spinners.Clear();
             machines.Clear();
+            traps.Clear();
             bool reskin = theme != layout.Theme;
             theme = layout.Theme;
             if (reskin) previewValid = null;
@@ -187,10 +199,12 @@ namespace WhoPutThatThere
                 if (!reskin && i < activeCount && piece.Tile.Equals(tile))
                 {
                     if (piece.Mechanism != null) machines.Add(piece.Mechanism);
+                    if (tile.IsTrap) traps.Add(piece.Trap);
                     continue;
                 }
                 changed = true;
-                piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), PaletteFor(tile));
+                piece.Show(tile, MeshFor(tile), RotorFor(tile.Kind), PaletteFor(tile), KitFor(tile));
+                if (tile.IsTrap) traps.Add(piece.Trap);
                 if (piece.Mechanism != null) machines.Add(piece.Mechanism);
                 if (!layers.Contains(tile.Height)) piece.Root.gameObject.SetActive(false);
                 if (tile.Kind == TileKind.Start)
@@ -236,6 +250,7 @@ namespace WhoPutThatThere
         internal void PresentSurfaces(int tick, float fraction)
         {
             foreach (var machine in machines) machine.Present(tick, fraction);
+            foreach (var trap in traps) trap.Present(tick, fraction);
         }
 
         internal void Animate(float time)
@@ -283,8 +298,11 @@ namespace WhoPutThatThere
             if (valid == previewValid && tile.Equals(previewTile) && preview.Root.gameObject.activeSelf) return;
             previewValid = valid;
             previewTile = tile;
-            preview.Show(tile, MeshFor(tile), RotorFor(tile.Kind), valid ? allowed : blocked);
+            preview.Show(tile, MeshFor(tile), RotorFor(tile.Kind), valid ? allowed : blocked, KitFor(tile));
         }
+
+        private MapTrapModel.Kit KitFor(CourseTile tile) =>
+            tile.IsTrap ? (trapKit ??= new MapTrapModel.Kit()) : null;
 
         public void HidePreview()
         {
@@ -295,6 +313,7 @@ namespace WhoPutThatThere
         {
             if (course && course.Terrain == this) course.Terrain = null;
             machines.Clear();
+            traps.Clear();
             for (int i = 0; i < activeCount; i++) pieces[i].ClearMechanism();
             layers = new LayerFilter(float.PositiveInfinity);
             if (!root || !root.gameObject.activeSelf) return;
@@ -353,6 +372,14 @@ namespace WhoPutThatThere
             colors[TileKind.Train] = new[] { sky, gold, ink, white };
             colors[TileKind.Rotor] = colors[TileKind.Tower] = colors[TileKind.Train];
             colors[TileKind.Checkpoint] = new[] { mint, teal, ink, white };
+            colors[TileKind.Taffy] = colors[TileKind.Popcorn] = new[] { cream, red, ink, gold };
+            colors[TileKind.ClockLock] = colors[TileKind.Vortex] = new[] { gold, orange, ink, cream };
+            colors[TileKind.Bubble] = new[] { sky, teal, ink, white };
+            colors[TileKind.Neon] = new[] { violet, sky, ink, mint };
+            colors[TileKind.Jet] = colors[TileKind.Switch] = new[] { white, blue, ink, gold };
+            colors[TileKind.Magnet] = colors[TileKind.Wreck] = new[] { red, gold, ink, white };
+            colors[TileKind.Downdraft] = new[] { mint, violet, ink, white };
+            colors[TileKind.Geyser] = new[] { orange, red, ink, gold };
 
             // 색을 바꾸더라도 틈과 진행 표식에는 명암차를 남긴다. 팔레트별 배열과 머티리얼을 공유한다.
             tint[1] = new[] { mint, teal, ink, white };
@@ -451,6 +478,7 @@ namespace WhoPutThatThere
             Restore();
             if (root) Object.Destroy(root.gameObject);
             if (blades) Object.Destroy(blades);
+            trapKit?.Dispose();
             foreach (var mesh in meshes.Values) Object.Destroy(mesh);
             coating.Dispose();
             foreach (var material in paints) Object.Destroy(material);

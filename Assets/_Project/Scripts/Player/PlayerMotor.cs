@@ -91,6 +91,8 @@ namespace WhoPutThatThere
         private float recoveryLeft;
         private bool usedDive, airJumpUsed;
         private float ledgeLeft;
+        private TileKind trap;
+        private int trapIndex, trapTicks, trapCooldown;
 
         private Collider support;
         private Vector3 supportLocalPoint;
@@ -149,7 +151,8 @@ namespace WhoPutThatThere
             Ledge = ledgeLeft,
             AirJumpUsed = airJumpUsed,
             Grounded = IsGrounded,
-            UsedDive = usedDive
+            UsedDive = usedDive,
+            Trap = trap, TrapIndex = trapIndex, TrapTicks = trapTicks, TrapCooldown = trapCooldown
         };
 
         /// <summary>호스트가 확인한 틱으로 복구한 후 미확인 명령만 다시 실행한다.</summary>
@@ -184,8 +187,23 @@ namespace WhoPutThatThere
             controller.enabled = wasEnabled;
         }
 
-        private void LoadMotion(in RunnerPose pose)
+        // 호스트와 소유자 예측이 동일한 입력을 소비한다. 접지·이동 발판과 충돌체는 그대로 둔다.
+        internal Vector3 AdvanceTrap(CourseLayout layout, ref PlayerCommand command)
         {
+            if (trapTicks <= 0 && trapCooldown <= 0) return Vector3.zero;
+            var pose = CapturePose();
+            var push = MapTrapRules.Advance(layout, ref pose, command.JumpPressed, out bool locked);
+            if (locked) command = default;
+            LoadVelocity(pose);
+            return ToUnity(push);
+        }
+
+        private void LoadVelocity(in RunnerPose pose)
+        {
+            trap = pose.Trap;
+            trapIndex = pose.TrapIndex;
+            trapTicks = pose.TrapTicks;
+            trapCooldown = pose.TrapCooldown;
             Velocity = ToUnity(pose.Velocity);
             planarVelocity = ToUnity(pose.Planar);
             verticalSpeed = pose.Vertical;
@@ -200,7 +218,11 @@ namespace WhoPutThatThere
             // 기절로 풀린 뒤의 재잡기 제한(음수)도 예측 재실행 중 그대로 유지한다.
             bool interrupted = pose.Ledge > 0f && (pose.Stun > 0f || pose.Dive > 0f);
             ledgeLeft = pose.Grounded || interrupted ? 0 : pose.Ledge;
+        }
 
+        private void LoadMotion(in RunnerPose pose)
+        {
+            LoadVelocity(pose);
             // 되감기 전의 발판 접점과 바닥 마찰을 버린다.
             support = null;
             surface = null;

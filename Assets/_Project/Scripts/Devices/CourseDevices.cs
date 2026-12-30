@@ -130,10 +130,11 @@ namespace WhoPutThatThere
                 motor.Simulate(input, NetworkRace.Step, boosted: boosted);
                 return;
             }
+            var push = motor.AdvanceTrap(room.Layout, ref input);
             var wind = Simulation.EnvironmentVelocity(motor.CapturePose(), out var steering, out var braking, out var pace);
             motor.SetGrip(steering, braking);
             if (pace < 1) input = new PlayerCommand(input.Direction * pace, input.Sprint, input.JumpPressed, input.DivePressed);
-            motor.Simulate(input, NetworkRace.Step, externalVelocity: PlayerMotor.ToUnity(wind), boosted: boosted);
+            motor.Simulate(input, NetworkRace.Step, externalVelocity: PlayerMotor.ToUnity(wind) + push, boosted: boosted);
         }
 
         public void Dispose()

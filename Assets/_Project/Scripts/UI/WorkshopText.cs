@@ -69,16 +69,21 @@ namespace WhoPutThatThere
             "1~3  조각 선택     좌클릭  배치     R  방향 또는 타이밍     우클릭  취소     F5  주행",
             "1–3   Pick     Click   Place     R   Direction or timing     Right click   Cancel     F5   Test");
         internal static string InvalidCode => UiLanguage.T(
-            "WPTT4-, WPTT5- 또는 WPTT6-로 시작하는 전체 맵 코드를 복사하세요.",
-            "Copy the entire WPTT4-, WPTT5- or WPTT6- map code.");
+            "WPTT4-, WPTT5-, WPTT6- 또는 WPTT7-로 시작하는 전체 맵 코드를 복사하세요.",
+            "Copy the entire WPTT4-, WPTT5-, WPTT6- or WPTT7- map code.");
         internal static string PlacementError(string reason) => !UiLanguage.English ? reason : reason switch
         {
             "움직이는 지형은 최대 12개까지 놓을 수 있습니다." => $"Up to {CourseLayout.MaxKineticTiles} moving tiles per map.",
             "움직이는 지형의 작동 범위가 겹칩니다." => "Leave the whole moving area clear of other pieces.",
             "조각의 크기, 높이 또는 맵 경계를 확인하세요." => "Check tile size, height and course limits.",
             "벽, 난간, 체크포인트는 한 상판에 높이와 길이를 맞춰 놓으세요." => "Place this piece on one fixed flat surface.",
+            "코스 함정은 한 개의 평평한 고정 상판 위에 놓으세요." => "Place the trap on one flat, fixed deck.",
+            "코스 함정과 장치의 작동 범위가 겹칩니다." => "The device overlaps a course trap.",
             _ => reason
         };
+        internal static string TrapHelp => UiLanguage.T(
+            "평평한 상판에 놓으세요. 주황은 예고, 빨강은 발동, 민트색은 휴식입니다.",
+            "Place on a flat deck. Orange warns, red triggers and mint is safe.");
         internal static string TerrainHelp => UiLanguage.T("왼쪽에서 조각을 고르세요. 빈 맵은 ‘새 맵’을 누르세요.", "Choose a piece on the left, or start a new map.");
         internal static string StructureHelp => UiLanguage.T("경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.", "Ramps and stairs rise 2 m. Put walls on flat decks.");
         internal static string DecorHelp => UiLanguage.T("체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.", "Checkpoints need a flat deck. Decorations may float.");
@@ -99,7 +104,7 @@ namespace WhoPutThatThere
             "Flag", "Sign", "Pinwheel", "Balloon", "Wall", "Railing", "Checkpoint", "Rotor bridge", "Shuttle train", "Falling tower"
         };
 
-        internal static string TileLabel(CourseTile tile) => UiLanguage.English ? EnglishTiles[(int)tile.Kind] : tile.Label;
+        internal static string TileLabel(CourseTile tile) => tile.IsTrap ? MapTrapText.Name(tile.Kind) : UiLanguage.English ? EnglishTiles[(int)tile.Kind] : tile.Label;
 
         internal static string MotionAction(TileKind kind) => kind switch
         {
@@ -174,7 +179,9 @@ namespace WhoPutThatThere
             "Checkpoint",
             "32 × 32 m  /  spin",
             "8 × 46 m  /  shuttle",
-            "10 × 10 m  /  drop"
+            "10 × 10 m  /  drop",
+            "Stick and pull", "Freeze in place", "Tap jump to pop", "Zigzag", "Headwind", "Pull to center",
+            "Airborne only", "Erupt upward", "Triple bounce", "Orbit", "Side transfer", "Heavy impact"
         };
         private static readonly string[] TileHintsKo =
         {
@@ -182,7 +189,9 @@ namespace WhoPutThatThere
             "4 × 8 m  ·  2m 상승", "4 × 6 m  ·  2m 상승", "4 × 12 m  ·  긴 다리", "2 × 2 m  ·  고정",
             "경로 표시", "R로 방향 전환", "회전 날개", "하늘 장식",
             "높이 2.8 m", "높이 1.1 m", "4 × 2 m  ·  복귀점",
-            "32 × 32 m  ·  회전", "8 × 46 m  ·  왕복", "10 × 10 m  ·  붕괴"
+            "32 × 32 m  ·  회전", "8 × 46 m  ·  왕복", "10 × 10 m  ·  붕괴",
+            "붙었다가 튕기기", "잠시 정지", "점프 연타로 탈출", "좌우 흔들기", "강한 맞바람", "중앙으로 흡입",
+            "공중에서 급강하", "위로 분출", "세 번 튀기기", "회전시키기", "옆길로 밀기", "강하게 날리기"
         };
         internal static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
     }

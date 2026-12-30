@@ -12,7 +12,7 @@ namespace WhoPutThatThere
         internal readonly CourseWorkshop Edits;
         private RoomSession Room => game.Room;
         internal CourseLibrary Library => game.Library;
-        internal enum Palette { Devices, Ground, Structures, Decorations, Kinetic }
+        internal enum Palette { Devices, Ground, Structures, Decorations, Kinetic, Traps }
         internal Palette Tab { get; private set; }
         internal bool TerrainTab => Tab != Palette.Devices;
         internal int ToolCount => Tab switch
@@ -20,21 +20,25 @@ namespace WhoPutThatThere
             Palette.Devices => DeviceSpec.Count,
             Palette.Decorations => 5,
             Palette.Kinetic => 3,
+            Palette.Traps => MapTrapRules.Count,
             _ => 6
         };
         internal const int PageSize = 6;
-        private int devicePage;
-        internal int FirstTool => TerrainTab ? 0 : devicePage * PageSize;
+        private int devicePage, trapPage;
+        internal int FirstTool => (Tab == Palette.Traps ? trapPage : TerrainTab ? 0 : devicePage) * PageSize;
         internal bool SnapEnabled { get; private set; } = true;
         internal void ToggleSnap() => SnapEnabled = !SnapEnabled;
         internal void SwitchDevices()
         {
             Deselect();
-            devicePage = (devicePage + 1) % ((DeviceSpec.Count + PageSize - 1) / PageSize);
+            int pages = (ToolCount + PageSize - 1) / PageSize;
+            if (Tab == Palette.Traps) trapPage = (trapPage + 1) % pages;
+            else if (Tab == Palette.Devices) devicePage = (devicePage + 1) % pages;
         }
 
         internal TileKind TileAt(int slot) => Tab switch
         {
+            Palette.Traps => (TileKind)((int)TileKind.Taffy + slot),
             Palette.Kinetic => (TileKind)((int)TileKind.Rotor + slot),
             Palette.Structures => slot < 4 ? (TileKind)((int)TileKind.Ramp + slot) : slot == 4 ? TileKind.Wall : TileKind.Railing,
             Palette.Decorations => slot == 4 ? TileKind.Checkpoint : (TileKind)((int)TileKind.Flag + slot),
@@ -178,6 +182,7 @@ namespace WhoPutThatThere
                 build.Select(index);
                 return;
             }
+            if (Tab == Palette.Traps) trapPage = index / PageSize;
             brush = new CourseTile { Kind = TileAt(index) };
             build.GetComponent<RaceAudio>()?.Select();
             if (brush.IsGate)
@@ -288,7 +293,7 @@ namespace WhoPutThatThere
             }
             if (Input.GetKeyDown(KeyCode.V)) { SelectTool(); return true; }
             if (Room.Layout.IsCustom && Input.GetKeyDown(KeyCode.G)) { ToggleSnap(); return true; }
-            if (!TerrainTab && Input.GetKeyDown(KeyCode.Tab)) { SwitchDevices(); return true; }
+            if ((!TerrainTab || Tab == Palette.Traps) && Input.GetKeyDown(KeyCode.Tab)) { SwitchDevices(); return true; }
             if (GetSizeTarget(out var tile))
             {
                 if (Input.GetKeyDown(KeyCode.UpArrow)) { Resize(0, 2); return true; }

@@ -532,6 +532,61 @@ namespace WhoPutThatThere.Tests
             Assert.That(frame, Is.EqualTo(883));
         }
 
+        // 공식 맵의 첫 함정에서 2초씩 촬영한다. 실제 호스트 피격 판정이 없으면 해당 컷을 채택하지 않는다.
+        [UnityTest, NUnit.Framework.Timeout(1500000)]
+        public IEnumerator CaptureCourseTraps()
+        {
+            yield return OpenStage();
+            Directory.CreateDirectory(Folder + "/raw/traps");
+            signals = new DeviceSignals(course.transform);
+            using var terrain = new CourseTerrain(course);
+            int count = OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count;
+            for (int i = 0; i < count; ++i)
+            {
+                int challenge = i - OfficialCourses.Count;
+                var map = challenge < 0 ? OfficialCourses.Create((CourseTheme)(i + 1)) :
+                    challenge < ChallengeCourses.Count ? ChallengeCourses.Create(challenge) :
+                    KineticCourses.Create(challenge - ChallengeCourses.Count);
+                using var lab = new RoomSession();
+                Assert.That(lab.StartLab(map, out var reason), Is.True, reason);
+                terrain.Apply(lab.Layout);
+                lab.SetLabPlaying(true);
+                using var local = new NetworkRace(lab, course, runner);
+                var tile = lab.Layout.Tiles.Find(t => t.IsTrap);
+                Assert.That(tile.IsTrap, Is.True, map.Name);
+                var center = new Vector3(tile.X, tile.Height, tile.Z);
+                var offset = tile.Kind == TileKind.Magnet || tile.Kind == TileKind.Vortex ? .95f : 0;
+                runner.Respawn(center + new Vector3(offset, .05f, 0), Quaternion.Euler(0, 156, 0));
+                sky.Tick(0, false, lab.Layout);
+                Physics.SyncTransforms();
+                yield return null;
+                int first = 0;
+                bool shot = false;
+                for (int tick = 1; tick <= 60; ++tick)
+                {
+                    bool jump = (tile.Kind == TileKind.Downdraft && tick == 18) ||
+                        (tile.Kind == TileKind.Bubble && (tick == 39 || tick == 43 || tick == 47));
+                    local.Simulate(new PlayerCommand(Vector3.zero, false, jump, false), false);
+                    local.Interpolate(Step);
+                    sky.Tick(tick * Step, false, lab.Layout);
+                    terrain.Animate(tick * Step);
+                    var pose = lab.Players[lab.LocalSlot].Pose;
+                    if (first == 0 && pose.Trap == tile.Kind && pose.TrapTicks > 0) first = tick;
+                    var focus = Vector3.Lerp(center, runner.transform.position, .63f) + Vector3.up * .94f;
+                    View(focus + new Vector3(2.75f - .023f * tick, 1.7f, -5.0f), focus, 49);
+                    signals.Tick(lab, lens.transform, Step);
+                    yield return null;
+                    film.Save(lens, $"traps/{i * 60 + tick - 1:D4}");
+                    if (first == 0 || tick != first + (tile.Kind == TileKind.Bubble ? 17 : 6)) continue;
+                    Assert.That(pose.Trap, Is.EqualTo(tile.Kind), map.Name);
+                    still.Save(lens, $"{17 + i:D2}_{tile.Kind}");
+                    shot = true;
+                }
+                signals.Clear();
+                Assert.That(shot, Is.True, map.Name);
+            }
+        }
+
         [UnityTest, NUnit.Framework.Timeout(720000)]
         public IEnumerator MeasureCameraCosts()
         {

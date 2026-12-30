@@ -37,6 +37,9 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.Turntable, 46, 10, 8);
             Put(m, DeviceKind.Banana, 41, 17, 8);
             m.Tiles.Add(CourseTile.At(TileKind.Pinwheel, 49, 7, 8));
+
+            m.Tiles.Add(CourseTile.At(TileKind.Taffy, 0, 28, 0, 2));
+            m.Tiles.Add(CourseTile.At(TileKind.Taffy, -36, 93, 16, 2));
         }
 
         // 태엽 시계탑 — 2m 철골 외곽으로 우회하는 왕복추 회랑. 진자 사이의 망치가 대기 지점을 막는다.
@@ -55,6 +58,9 @@ namespace WhoPutThatThere
             }
             Put(m, DeviceKind.RotatingHammer, 14, 41, 30);
             Sign(m, -4, 34, 30, 0);
+
+            m.Tiles.Add(CourseTile.At(TileKind.ClockLock, -4, 25, 6, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.ClockLock, 29, 30, 30, 2));
         }
 
         // 비눗방울 만 — 연속 공기 분사로 섬 사이를 건넌다. 높이차는 점프대 상승 한도보다 낮다.
@@ -72,6 +78,11 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.JumpPad, 14, 13, 8);
             Put(m, DeviceKind.Fan, 16, 74, 8, 3);
             Sign(m, 8, 7, 8, 1);
+
+            // 첫 섬 양옆에 회피 폭을 두고, 복귀 포털과 점프대의 발판은 비운다.
+            m.Tiles.Add(CourseTile.At(TileKind.Bubble, 0, 11, 8));
+            m.Tiles.Add(CourseTile.At(TileKind.Bubble, -12, 42, 8, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.Bubble, 6, 92, 8, 3));
         }
 
         // 한밤의 작업장 — 양쪽의 발사구와 등을 떠미는 벽. 빔을 보고 한 칸씩 돌파한다.
@@ -90,6 +101,9 @@ namespace WhoPutThatThere
                 foreach (int z in new[] { 34, 46 })
                     m.Tiles.Add(CourseTile.At(TileKind.Wall, x, z, 0, 0, 6).Sized(0, 10));
             Sign(m, 8, 21, 0, 1);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Neon, -21, 32, 0));
+            m.Tiles.Add(CourseTile.At(TileKind.Neon, 20, 46, 0, 2));
         }
 
         // 구름 특급 — 고가 급행선. 가속 타이밍으로 세 화차 사이를 넘고 낮은 승강장에 합류한다.
@@ -111,6 +125,9 @@ namespace WhoPutThatThere
             Floor(m, 20, 141, 0, 4, 4, 3, turn: 3);
             Sign(m, 40, 46, 6, 0);
             Sign(m, 17, 46, 0, 1);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Jet, -1, 20, 0, 2));
+            m.Tiles.Add(CourseTile.At(TileKind.Jet, 41, 91, 6, 2));
         }
 
         // 고철 산맥 — 자력에 끌리기 전에 크기가 줄어드는 고철 더미로 낙하한다.
@@ -127,6 +144,9 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.BlackHole, 27, 64, 11);
             Put(m, DeviceKind.Saw, 36, 76, 6);
             Sign(m, 8, 35, 26, 1);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Magnet, -38, 38, 20, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.Magnet, 0, 54, 21, 2));
         }
 
         // 천공 도약탑 — 두 번째 바퀴 한정. 끊어지는 가느다란 외팔보 끝에 다음 층으로 가는 승강구가 있다.
@@ -143,6 +163,9 @@ namespace WhoPutThatThere
             m.Tiles.Add(CourseTile.At(TileKind.Balloon, -43, 55, 40));
             m.Tiles.Add(CourseTile.At(TileKind.Balloon, 83, -5, 56));
             Sign(m, -10, 50, 40, 3);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Downdraft, 3, 39, 8));
+            m.Tiles.Add(CourseTile.At(TileKind.Downdraft, -14, 52, 40, 3));
         }
 
         // 용광로 급강하 — 광장 아래 60m를 가로지르는 용재 수로. 방향을 틀어 가며 다음 도가니를 잡는다.
@@ -155,6 +178,9 @@ namespace WhoPutThatThere
                 Put(m, i % 2 == 0 ? DeviceKind.Lava : DeviceKind.Crusher, x, z, y);
             }
             Sign(m, -5, 70, 72, 0);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Geyser, 10, 22, 84, 3));
+            m.Tiles.Add(CourseTile.At(TileKind.Geyser, 82, 89, 34, 1));
         }
 
         // 사탕 교차전 — 두 공중 리본 사이를 횡단하는 사선 발사대. 측면 포격과 점프가 번갈아 온다.
@@ -175,6 +201,9 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.Turntable, -34, 144, 8);
             m.Tiles.Add(CourseTile.At(TileKind.Pinwheel, -37, 131, 8));
             Sign(m, -29, 38, 8, 0);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Popcorn, 0, 14, 0, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.Popcorn, 9, 108, 0, 3));
         }
 
         // 태엽 대회전 — 중앙의 도미노 다리. 2초씩 늦게 무너져 회전교 두 개를 건너뛸 수 있다.
@@ -186,6 +215,10 @@ namespace WhoPutThatThere
             Floor(m, 36, 96, 0, 12, 6, 7, TileKind.Truss, turn: 1);
             Put(m, DeviceKind.SpeedPad, 27, 96, 0, 1);
             Sign(m, 27, 31, 0, 0);
+
+            // 움직이는 구간의 고정 환승 광장 위에 둔다.
+            m.Tiles.Add(CourseTile.At(TileKind.Vortex, 24, 29, 0));
+            m.Tiles.Add(CourseTile.At(TileKind.Vortex, 51, 52, 0, 2));
         }
 
         // 하늘 환승역 — 횡단 열차를 놓친 플레이어가 회전교를 타고 상행 열차 옆문으로 환승한다.
@@ -199,6 +232,9 @@ namespace WhoPutThatThere
             Put(m, DeviceKind.Conveyor, 0, 76, 0);
             Sign(m, 3, 87, 0, 1);
             Sign(m, 4, 72, 0, 0);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Switch, 0, 67, 0, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.Switch, 66, 120, 0, 3));
         }
 
         // 와르르 빌딩숲 — 타워 붕괴를 기다리지 않고 계단식 옥상을 타는 고가 횡단로.
@@ -215,6 +251,9 @@ namespace WhoPutThatThere
                 Put(m, DeviceKind.MovingWall, x - 2, z, y, 1);
             }
             Sign(m, 7, 57, 0, 1);
+
+            m.Tiles.Add(CourseTile.At(TileKind.Wreck, -3, 50, 0, 1));
+            m.Tiles.Add(CourseTile.At(TileKind.Wreck, 3, 112, 0, 3));
         }
     }
 }

@@ -83,6 +83,24 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void SavedReefTrapsSurviveRenamingAndLoadingIntoTheLab()
+        {
+            var reef = OfficialCourses.Create(CourseTheme.Bubble);
+            var traps = reef.Tiles.FindAll(t => t.IsTrap);
+            Assert.That(traps.Count, Is.EqualTo(3));
+            Assert.That(traps[0], Is.EqualTo(CourseTile.At(TileKind.Bubble, 0, 11, 8)));
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(reef, out string reason), Is.True, reason);
+            var editor = new CourseWorkshop(room);
+            Assert.That(editor.Save(library, 1, "새 이름", false, out reason), Is.True, reason);
+            Assert.That(library.Read(1, out var copy, out reason), Is.True, reason);
+            Assert.That(room.SetLabLayout(copy, out reason), Is.True, reason);
+            Assert.That(room.Layout.Name, Is.EqualTo("새 이름"));
+            Assert.That(room.Layout.Tiles.FindAll(t => t.IsTrap), Is.EqualTo(traps));
+            Assert.That(room.Layout.Devices, Is.EqualTo(reef.Devices));
+        }
+
+        [Test]
         public void ShareLastSlotAfterClearAndRejectChangedOrCorruptContents()
         {
             using var room = new RoomSession();

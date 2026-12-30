@@ -288,9 +288,10 @@ namespace WhoPutThatThere
 
         private void ParkTerrain()
         {
-            if (!course || course.Terrain == null || !course.Terrain.MoveSurfaces(0)) return;
+            if (!course || course.Terrain == null) return;
+            bool moved = course.Terrain.MoveSurfaces(0);
             course.Terrain.PresentSurfaces(0, 1);
-            Physics.SyncTransforms();
+            if (moved) Physics.SyncTransforms();
         }
 
         // 수신 위치 복원 전에 발판부터 되돌린다. 재예측·관전도 호스트와 같은 시간 함수를 사용한다.
