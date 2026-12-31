@@ -749,7 +749,8 @@ namespace WhoPutThatThere
                 else
                 {
                     var r = strip.Controls;
-                    if (!game.Captured) TrialPair(r, Copy.Resume, WorkshopText.TestKeys, Gold);
+                    if (game.NeedsFocus) TrialPair(r, Copy.Resume, WorkshopText.TestKeys, Gold);
+                    else if (game.Cheering) TrialPair(r, MatchText.Cheer, WorkshopText.TestKeys, Paper);
                     else
                     {
                         ToyUi.Gauge(r.x, r.y, r.width, r.height, Paper, 20);
@@ -783,10 +784,11 @@ namespace WhoPutThatThere
                 Text(w / 2 - 140, 24, 280, 58, result, 24, Ink);
                 match.DrawSpectator(w, h, result);
             }
-            if (!game.Captured && !me.Done)
+            if (!me.Done && (game.NeedsFocus || game.Cheering))
             {
-                ToyUi.Gauge(w / 2 - 240, 107, 480, 42, Gold, 21);
-                Text(w / 2 - 240, 107, 480, 42, Copy.Resume, 18, Ink);
+                bool resume = game.NeedsFocus;
+                ToyUi.Gauge(w / 2 - 240, 107, 480, 42, resume ? Gold : Paper, 21);
+                Text(w / 2 - 240, 107, 480, 42, resume ? Copy.Resume : MatchText.Cheer, 18, Ink);
             }
             ToyUi.Gauge(w / 2 - 306, h - 72, 612, 48, Cloud, 20);
             string controls = me.Done ? room.IsHost ? Copy.HostFinishedControls : Copy.FinishedControls :

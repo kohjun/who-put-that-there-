@@ -45,6 +45,10 @@ namespace WhoPutThatThere
         public string ConnectionStatus => Room.ConnectionStatus;
         public string Message => Room.Message;
         public bool Captured => controls.Captured;
+        // 비대화형 에디터에는 클릭할 창이 없다. 실제 입력 권한이나 커서 상태는 바꾸지 않는다.
+        internal bool NeedsFocus => !Application.isBatchMode && !Captured;
+        internal bool Cheering => solo && solo.Course && solo.Runner &&
+            CheerPad.Affects(Room.CheerTick, DeviceTick, solo.Course.Spawn, solo.Runner.transform.position);
         public bool MenuOpen => controls.MenuOpen;
         public Camera Lens { get; private set; }
 

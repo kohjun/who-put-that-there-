@@ -824,8 +824,13 @@ namespace WhoPutThatThere.Tests
                     var eye = focus + Quaternion.Euler(0, -157 + n * .98f, 0) * new Vector3(0, 2.4f, 6.5f);
                     lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
                     lens.fieldOfView = 48;
-                    Photo($"Bell_{n / 2:D3}");
-                    if (motor.transform.position.y > pad.y + 1 && host.Room.CheerTick > 0) sawJump = true;
+                    string name = $"Bell_{n / 2:D3}";
+                    if (!sawJump && motor.transform.position.y > pad.y + 1 && host.Room.CheerTick > 0 && host.Cheering)
+                    {
+                        Both(name);
+                        sawJump = true;
+                    }
+                    else Photo(name);
                 }
                 Assert.IsTrue(sawJump, "응원 발판을 밟은 뒤 직접 점프");
             }

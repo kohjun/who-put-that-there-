@@ -16,7 +16,9 @@ nav select{margin-left:auto}
 nav:has(button:nth-child(10)) select{grid-column:6;grid-row:1 / 3;width:100%;min-width:0}
 nav:has(button:nth-child(10)) button{white-space:nowrap;padding-inline:4px}
 nav:has(button:nth-child(12)){grid-template-columns:repeat(6,minmax(0,1fr)) 182px}
-nav:has(button:nth-child(12)) select{grid-column:7}}
+nav:has(button:nth-child(12)) select{grid-column:7}
+nav:has(button:nth-child(14)){grid-template-columns:repeat(7,minmax(0,1fr)) 168px;font-size:15px}
+nav:has(button:nth-child(14)) select{grid-column:8}}
 section button[aria-pressed=true]{background:#ffc933;color:#11294e}
 button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #004b50;outline-offset:3px}
 figure{width:100%;padding:0;margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#d9f8ff}

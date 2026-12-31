@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043')
 
 
 def shots(release="035"):
@@ -64,7 +64,17 @@ def shots(release="035"):
                            ('Finish_006', '결승선 접근'), ('Finish_026', '완주와 관전'), ('Finish_040', '결승선 측면')):
             yield '출발과 결승', label, 'film/' + key, True
         for index, label in enumerate(('Sky Factory', *TRACKS)):
-            yield '공중 모형', label, f'film/Parade{index:02}_000', False
+            yield '공중 모형', label, f'film/Parade{index:02}_000', version >= 43
+    if version >= 43:
+        yield '의상 세트', '꾸미기', '74_Outfit', False
+        for i, name in enumerate(('조종사', '복어', '기관사')):
+            for frame in (10, 37):
+                action = ('눈물 닦기' if frame == 10 else '재도전') if i == 1 else ('도약' if frame == 10 else '착지')
+                yield '의상 세트', name + ' ' + action, f'film/Set{i}_{frame:03}', False
+        for key, label in (('Bell_004', '마스코트 접근'), ('Bell_016', '응원 발판'), ('Bell_022', '응원 점프'),
+                           ('Reef_009', '산호길 입구'), ('Reef_033', '산호길 중앙'),
+                           ('Dial_009', '태엽길 입구'), ('Dial_033', '태엽길 중앙')):
+            yield '응원과 샛길', label, 'film/' + key, False
 
 
 def encoded(file):
@@ -95,7 +105,9 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '042':
+    if release == '043':
+        template = template.replace('22_Drive-1', 'Act_007-1')
+    elif release == '042':
         template = template.replace('22_Drive-1', '14_Wave-2')
     elif release == '041':
         template = template.replace('22_Drive-1', 'Bounce_007-2')

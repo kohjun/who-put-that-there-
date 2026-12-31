@@ -45,6 +45,19 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual({key for _, _, key, pair in shots if not pair},
                          {f"film/Parade{i:02}_000" for i in range(13)})
 
+    def test_outfits_and_demos_have_no_false_before_image(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        previous = {key for _, _, key, _ in compare.shots("042")}
+        latest = list(compare.shots("043"))
+        self.assertEqual({key for _, _, key, pair in latest if pair}, previous)
+        extras = {key for _, _, key, pair in latest if not pair}
+        self.assertEqual(len(extras), 14)
+        self.assertTrue(extras.isdisjoint(previous))
+        self.assertIn("film/Bell_022", extras)
+        self.assertIn("74_Outfit", extras)
+
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory
         spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")
