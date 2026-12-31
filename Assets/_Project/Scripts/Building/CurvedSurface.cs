@@ -23,6 +23,21 @@ namespace WhoPutThatThere
             Quad(Ink, a + lower, a + BaseDrop, b + BaseDrop, b + lower);
         }
 
+        // 위쪽 폭은 설치·점프 판정 그대로 둔다. 아래쪽만 중심선 쪽으로 접고 밝은
+        // 어깨를 남겨, 아래층에서 봐도 도로가 어느 방향으로 빠져나가는지 알 수 있게 한다.
+        private void ProfiledLip(Vector3 a, Vector3 b, Vector3 insetA, Vector3 insetB, bool rib)
+        {
+            var upper = Vector3.down * .16f;
+            var middle = Vector3.down * .38f;
+            var shoe = Vector3.down * .54f;
+            Quad(rib ? Mark : Rim, a, a + upper, b + upper, b);
+            var u = a + middle + insetA * .24f;
+            var v = b + middle + insetB * .24f;
+            Quad(Rim, a + upper, u, v, b + upper);
+            Quad(rib ? Rim : Ink, u, a + insetA + shoe, b + insetB + shoe, v);
+            Quad(Ink, a + insetA + shoe, a + insetA + BaseDrop, b + insetB + BaseDrop, b + insetB + shoe);
+        }
+
         private List<Vector2> Trackway(CourseTile tile)
         {
             int count = CurvedPath.Count(tile.Kind);
@@ -53,9 +68,14 @@ namespace WhoPutThatThere
                 var right = Track(tile, i, 1);
                 var nextLeft = Track(tile, i + 1, -1);
                 var nextRight = Track(tile, i + 1, 1);
-                SideLip(left, nextLeft, i % 8 == 0 ? Mark : Rim);
-                SideLip(nextRight, right, i % 8 == 0 ? Mark : Rim);
-                Quad(Ink, right + BaseDrop, nextRight + BaseDrop, nextLeft + BaseDrop, left + BaseDrop);
+                const float fold = .064f;
+                var inset = i == 0 ? Vector3.zero : (right - left) * fold;
+                var ahead = i + 1 == count ? Vector3.zero : (nextRight - nextLeft) * fold;
+                bool rib = i % 8 < 2;
+                ProfiledLip(left, nextLeft, inset, ahead, rib);
+                ProfiledLip(nextRight, right, -ahead, -inset, rib);
+                Quad(Ink, right + BaseDrop - inset, nextRight + BaseDrop - ahead,
+                    nextLeft + BaseDrop + ahead, left + BaseDrop + inset);
             }
 
             var uv = Projection();
@@ -104,8 +124,8 @@ namespace WhoPutThatThere
                 FanFace(Top, Vector3.zero, a * 3.38f, b * 3.38f);
                 Quad(Mark, a * 3.38f, a * 3.5f, b * 3.5f, b * 3.38f);
                 Quad((i & 7) < 2 ? Mark : Rim, a * 3.5f, a * 4, b * 4, b * 3.5f);
-                SideLip(a * 4, b * 4, (i & 7) < 2 ? Mark : Rim);
-                FanFace(Ink, BaseDrop, b * 4 + BaseDrop, a * 4 + BaseDrop);
+                ProfiledLip(a * 4, b * 4, a * -.25f, b * -.25f, (i & 7) < 2);
+                FanFace(Ink, BaseDrop, b * 3.75f + BaseDrop, a * 3.75f + BaseDrop);
             }
         }
     }

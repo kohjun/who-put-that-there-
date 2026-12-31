@@ -4,33 +4,79 @@ using Object = UnityEngine.Object;
 
 namespace WhoPutThatThere
 {
-    // 같은 스킨의 마지막 서브메시를 한 번 더 그린다. 관절·LOD나 원본 재질을 복제하지 않는다.
+    // 두 가지 도료와 윤곽선을 주자·전시대가 공유한다. 원본 스킨과 플레이어별 색상 블록은 수정하지 않는다.
     internal sealed class WindupInk : System.IDisposable
     {
-        private static Material ink;
+        private static Material ink, frame, suit;
+        private static WindupSkin stock;
         private static int users;
-        private readonly SkinnedMeshRenderer[] parts;
+        private readonly Renderer[] parts;
         private readonly WindupSkin skin;
 
         internal static WindupInk Attach(WindupRig rig)
         {
             if (!Application.isPlaying || !rig.Skin || !rig.isActiveAndEnabled ||
                 SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return null;
-            if (!ink)
+            if (users == 0)
             {
-                var shader = Resources.Load<Shader>("VFX/WindupInk");
-                if (!shader || !shader.isSupported) return null;
-                ink = new Material(shader) { name = "WindupInk", hideFlags = HideFlags.HideAndDontSave };
+                var line = Resources.Load<Shader>("VFX/WindupInk");
+                if (line && line.isSupported)
+                    ink = new Material(line) { name = "WindupInk", hideFlags = HideFlags.HideAndDontSave };
+                stock = Resources.Load<WindupSkin>(WindupSkin.Resource);
+                var finish = Resources.Load<Shader>("VFX/WindupFinish");
+                if (stock && stock.Ready && finish && finish.isSupported)
+                {
+                    frame = Coating(finish, stock.paint, true);
+                    suit = Coating(finish, stock.enamel, false);
+                }
             }
             return new WindupInk(rig);
+        }
+
+        // 원본과 다른 셰이더, 표면 설정, 작업복 텍스처를 쓰면 그 재질을 그대로 둔다.
+        private static Material Coating(Shader finish, Material source, bool palette)
+        {
+            if (!source.shader || source.shader.name != "Universal Render Pipeline/Lit" ||
+                source.GetFloat("_Surface") != 0 || source.GetFloat("_AlphaClip") != 0 ||
+                source.IsKeywordEnabled("_NORMALMAP") || source.IsKeywordEnabled("_PARALLAXMAP") ||
+                source.IsKeywordEnabled("_OCCLUSIONMAP")) return null;
+
+            if (palette)
+            {
+                if (source.name != "Porcelain" || !source.GetTexture("_BaseMap") ||
+                    !source.GetTexture("_MetallicGlossMap") || !source.GetTexture("_EmissionMap") ||
+                    !source.IsKeywordEnabled("_METALLICSPECGLOSSMAP") || !source.IsKeywordEnabled("_EMISSION")) return null;
+            }
+            else
+            {
+                var texture = source.GetTexture("_BaseMap");
+                if (source.name != "Suit" || (texture && texture != Texture2D.whiteTexture) ||
+                    source.IsKeywordEnabled("_EMISSION") || source.IsKeywordEnabled("_METALLICSPECGLOSSMAP") ||
+                    source.GetFloat("_Metallic") != 0) return null;
+            }
+            var material = new Material(finish)
+            {
+                name = "WindupFinish_" + source.name,
+                hideFlags = HideFlags.HideAndDontSave
+            };
+            material.SetColor("_BaseColor", source.GetColor("_BaseColor"));
+            material.SetFloat("_Smoothness", source.GetFloat("_Smoothness"));
+            if (palette)
+            {
+                material.SetTexture("_BaseMap", source.GetTexture("_BaseMap"));
+                material.SetTexture("_MetallicGlossMap", source.GetTexture("_MetallicGlossMap"));
+                material.SetTexture("_EmissionMap", source.GetTexture("_EmissionMap"));
+                material.SetColor("_EmissionColor", source.GetColor("_EmissionColor"));
+                material.EnableKeyword("_METALLICSPECGLOSSMAP");
+            }
+            return material;
         }
 
         private WindupInk(WindupRig rig)
         {
             ++users;
             skin = rig.Skin;
-            // 표준 프레임·작업복의 근거리 LOD만 처리한다. 화면 대부분이 보이는 원거리 모델은 원래 비용을 유지한다.
-            parts = rig.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            parts = rig.GetComponentsInChildren<Renderer>(true);
             VisualBudget.Changed += Quality;
             Quality(VisualBudget.Economy);
         }
@@ -40,19 +86,34 @@ namespace WhoPutThatThere
             foreach (var r in parts)
             {
                 if (!r || !skin) continue;
+                var current = r.sharedMaterial;
+                if (!current) continue;
+                // 대기실에서 복제한 모델에는 이미 런타임 도료와 윤곽선이 있을 수 있다.
+                var original = current == frame ? skin.paint : current == suit ? skin.enamel : current;
+                if (original != skin.paint && original != skin.enamel) continue;
                 var mats = r.sharedMaterials;
-                if (mats.Length == 2 && mats[1] == ink)
+                bool lined = mats.Length == 2 && ink && mats[1] == ink;
+                if (mats.Length != 1 && !lined) continue;
+                bool near = false;
+                bool coat = !economy && skin == stock;
+                if (r is SkinnedMeshRenderer body)
                 {
-                    // 전시용으로 복제된 주자에는 두 번째 재질이 이미 있을 수 있다.
-                    if (economy) r.sharedMaterials = new[] { mats[0] };
-                    continue;
+                    var model = body.sharedMesh;
+                    bool main = original == skin.paint;
+                    near = model && model.subMeshCount == 1 && model == (main ? skin.frame : skin.suit);
+                    coat &= near || model == (main ? skin.frameFar : skin.suitFar);
                 }
-                if (economy || mats.Length != 1) continue;
-                var model = r.sharedMesh;
-                if (!model || model.subMeshCount != 1) continue;
-                if (model == skin.frame && mats[0] == skin.paint ||
-                    model == skin.suit && mats[0] == skin.enamel)
-                    r.sharedMaterials = new[] { mats[0], ink };
+                else
+                {
+                    coat &= r is MeshRenderer && original == skin.paint &&
+                        r.name is "Visor" or "Eyes" or "Headgear" or "Mark" or "Patch";
+                }
+
+                var replacement = original == skin.paint ? frame : suit;
+                var desired = coat && replacement ? replacement : original;
+                bool outline = near && !economy && ink;
+                if (desired == current && lined == outline) continue;
+                r.sharedMaterials = outline ? new[] { desired, ink } : new[] { desired };
             }
         }
 
@@ -62,7 +123,10 @@ namespace WhoPutThatThere
             Quality(true);
             if (--users > 0) return;
             if (ink) Object.Destroy(ink);
-            ink = null;
+            if (frame) Object.Destroy(frame);
+            if (suit) Object.Destroy(suit);
+            ink = frame = suit = null;
+            stock = null;
         }
     }
 }

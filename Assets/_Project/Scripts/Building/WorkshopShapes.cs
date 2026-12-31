@@ -104,14 +104,14 @@ namespace WhoPutThatThere
             for (int i = start; i < points.Count; ++i) points[i] = offset + turn * points[i];
         }
 
-        private void Decoration(TileKind kind)
+        private void Decoration(TileKind kind, CourseTheme theme, CourseProfile profile)
         {
             if (kind == TileKind.Checkpoint)
             {
                 // 통과 가능한 민트 게이트와 체크 표식. 실제 복귀점은 상판 중앙이다.
                 Block(Rim, 0, .034f, 0, 4, 2, .04f, .16f);
                 Block(Top, 0, .047f, 0, 3.66f, 1.68f, .016f, .19f);
-                Block(Mark, 0, 3.36f, 0, 3.84f, .24f, .17f, .08f);
+                CheckpointCrown(theme, profile);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float x = 1.82f * side;

@@ -59,6 +59,32 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void ResultPoseFollowsTheRoundClockAndOnlyRetriesOnce()
+        {
+            Assert.AreEqual(RobotGesture.Defeat, Showroom.ResultPose(true, 1, .84f, out float age));
+            var sad = RobotAct.Sample(RobotGesture.Defeat, age);
+            Assert.AreEqual(RobotMood.Sad, sad.Mood);
+            Assert.Less(sad.Glance, -.9f);
+            Assert.Less(sad.LeftPitch, -70);
+            Assert.AreEqual(0, sad.RightReach);
+            Assert.AreEqual(RobotGesture.Defeat, Showroom.ResultPose(true, 1, 2.35f, out age));
+            var retry = RobotAct.Sample(RobotGesture.Defeat, age);
+            Assert.AreEqual(RobotMood.Focus, retry.Mood);
+            Assert.Greater(retry.Right, 70);
+            Assert.Greater(retry.RightReach, .16f);
+            Assert.Less(retry.Crouch, sad.Crouch);
+            Assert.AreEqual(default(RobotAct), RobotAct.Sample(RobotGesture.Defeat, RobotAct.DefeatDuration));
+            Assert.AreEqual(RobotGesture.Cheer, Showroom.ResultPose(true, 1, RobotAct.DefeatDuration, out age));
+            Assert.AreEqual(0f, age);
+            Assert.AreEqual(RobotGesture.Victory, Showroom.ResultPose(false, 0, 2.8f, out age));
+            var salute = RobotAct.Sample(RobotGesture.Victory, age);
+            Assert.Greater(salute.Right, 105);
+            Assert.Greater(salute.RightReach, .3f);
+            Assert.Greater(salute.Wrist, 40);
+            Assert.AreEqual(RobotGesture.Cheer, Showroom.ResultPose(false, 2, 1.4f, out age));
+        }
+
+        [Test]
         public void TemporaryGesturesReturnToTheChosenFaceAndPose()
         {
             foreach (var gesture in new[] { RobotGesture.Wave, RobotGesture.Cheer, RobotGesture.Bow })

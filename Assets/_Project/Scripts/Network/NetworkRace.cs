@@ -16,6 +16,8 @@ namespace WhoPutThatThere
         private readonly CourseDevices devices;
         private readonly TrapInteraction interaction;
         private int predictedTick;
+        private int standingOnPad;
+        private readonly bool hasPad;
         private RunnerCorrection correction;
         private readonly RunnerVisual[] visuals = new RunnerVisual[RoomSession.Capacity];
         private readonly PlayerMotor[] runners = new PlayerMotor[RoomSession.Capacity];
@@ -85,6 +87,7 @@ namespace WhoPutThatThere
             devices.BeginRace();
             local = room.LocalSlot;
             course = map;
+            hasPad = CheerPad.Supported(room.Layout);
             ParkTerrain();
             RaceId = room.RaceId;
             // 비활성 부모 아래 복제해서 소유자 입력의 OnEnable이 한 번도 실행되지 않게 한다.
@@ -285,6 +288,7 @@ namespace WhoPutThatThere
             {
                 AdvanceCourse(tick);
                 bool resolved = false;
+                int contacts = 0;
                 for (int i = 0; i < runners.Length; ++i)
                 {
                     var player = room.Players[i];
@@ -293,19 +297,25 @@ namespace WhoPutThatThere
                     var next = i == local ? input : player.Consume();
                     int before = player.Warps + player.Respawns;
                     HostStep(i, next);
+                    if (hasPad && !player.Done && before == player.Warps + player.Respawns &&
+                        CheerPad.Touching(course.Spawn, runners[i].transform.position, player.Pose))
+                        contacts |= 1 << i;
                     interaction?.Record(i, next.Buttons, tick, before != player.Warps + player.Respawns,
                         PlayerMotor.ToNumerics(runners[i].SupportMomentum));
                     resolved |= !done && (player.Done || player.Respawns != respawns[i]);
                     respawns[i] = player.Respawns;
                 }
                 // 모든 이동과 피격을 먼저 확정해 앞 슬롯의 주자도 같은 틱에 뒤 슬롯을 구할 수 있다.
+                // 모든 주자가 같은 이동 조건으로 틱을 끝낸 뒤 한 번만 발동한다.
+                if ((contacts & ~standingOnPad) != 0) room.Cheer(tick);
+                standingOnPad = contacts;
                 int reacted = interaction?.Resolve(tick) ?? 0;
                 if (reacted != 0)
                     for (int slot = 0; slot < runners.Length; ++slot)
                         if ((reacted & (1 << slot)) != 0)
                             runners[slot].RestorePose(room.Players[slot].Pose);
                 // 한 틱에 여러 명이 장치를 밟거나 피격돼도 완성된 상태를 한 번만 보낸다.
-                if (reacted != 0 || tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
+                if (room.CheerTick == tick || reacted != 0 || tick % RoomSession.SnapshotInterval == 0 || (room.IsMatch && resolved) ||
                     devices.Simulation.LastActivationTick == tick) room.Publish(tick);
             }
             else if (!room.Players[local].Done)
@@ -355,7 +365,7 @@ namespace WhoPutThatThere
             bool active = !player.Done;
             bool reset = !room.IsMatch && active && (input.Buttons & MoveButtons.Reset) != 0;
             Vector3 before = motor.Center;
-            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && room.BoostActive, tick <= player.ProtectedUntil);
+            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && Boosted(motor, tick), tick <= player.ProtectedUntil);
             bool fell = motor.transform.position.y < course.FallY;
             bool finished = active && !reset && !fell && course.CrossedGoal(before, motor.Center);
             if ((fell && !room.EliminationRace) || reset)
@@ -395,12 +405,15 @@ namespace WhoPutThatThere
             room.SetResult(slot, pose, fell, reset, finished, tick);
         }
 
+        private bool Boosted(PlayerMotor motor, int at) => room.BoostActive ||
+            CheerPad.Affects(room.CheerTick, at, course.Spawn, motor.transform.position);
+
         private void Predict(MoveInput input)
         {
             // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
             AdvanceCourse(++predictedTick);
             if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
-            else devices.Move(runners[local], ToCommand(input), room.BoostActive,
+            else devices.Move(runners[local], ToCommand(input), Boosted(runners[local], predictedTick),
                 predictedTick <= room.Players[local].ProtectedUntil);
         }
 

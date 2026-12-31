@@ -1,0 +1,177 @@
+Shader "WhoPutThatThere/WindupFinish"
+{
+    Properties
+    {
+        [MainColor] _BaseColor ("Paint", Color) = (1,1,1,1)
+        [MainTexture] _BaseMap ("Swatches", 2D) = "white" {}
+        _Smoothness ("Smoothness", Range(0,1)) = .42
+        _MetallicGlossMap ("Finish", 2D) = "black" {}
+        _EmissionMap ("LED", 2D) = "black" {}
+        [HDR] _EmissionColor ("LED color", Color) = (0,0,0,0)
+        [HideInInspector] _Cull ("Cull", Float) = 2
+        [HideInInspector] _ZWrite ("ZWrite", Float) = 1
+    }
+    SubShader
+    {
+        Tags { "RenderType"="Opaque" "RenderPipeline"="UniversalPipeline" }
+        Pass
+        {
+            Name "WindupFinish"
+            Tags { "LightMode"="UniversalForwardOnly" }
+            HLSLPROGRAM
+            #pragma target 3.5
+            #pragma vertex RobotVertex
+            #pragma fragment RobotFragment
+            #pragma multi_compile_instancing
+            #pragma multi_compile_fog
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_local_fragment _ _METALLICSPECGLOSSMAP
+            // 깊이와 그림자 패스도 같은 UnityPerMaterial 레이아웃을 쓴다.
+            #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
+            #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+
+            struct RobotInput
+            {
+                float3 positionOS : POSITION;
+                float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            struct RobotVaryings
+            {
+                float4 positionCS : SV_POSITION;
+                float3 world : TEXCOORD0;
+                half3 normal : TEXCOORD1;
+                half4 face : TEXCOORD2;
+                half4 fillAndFog : TEXCOORD3;
+                UNITY_VERTEX_INPUT_INSTANCE_ID
+            };
+
+            RobotVaryings RobotVertex(RobotInput v)
+            {
+                RobotVaryings o;
+                UNITY_SETUP_INSTANCE_ID(v);
+                UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.world = TransformObjectToWorld(v.positionOS);
+                o.positionCS = TransformWorldToHClip(o.world);
+                o.normal = TransformObjectToWorldNormal(v.normalOS);
+                o.face = half4(v.uv, v.positionOS.xy);
+                // 전시대의 따뜻한 보조 조명은 정점에서 계산한다. 코스에는 주자마다 조명을 붙이지 않는다.
+                half3 fill = 0;
+                #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
+                    uint count = GetAdditionalLightsCount();
+                    for (uint index = 0; index < count; ++index)
+                    {
+                        Light lamp = GetAdditionalLight(index, o.world);
+                        fill += lamp.color * lamp.distanceAttenuation * saturate(dot(lamp.direction, o.normal));
+                    }
+                #endif
+                o.fillAndFog = half4(saturate(fill), ComputeFogFactor(o.positionCS.z));
+                return o;
+            }
+
+            // 불투명한 바이저의 윗부분에만 촬영 조명을 비춘다. 가운데 눈은 머리 각도와 관계없이 비워 둔다.
+            half GlassReflection(half2 xy, half3 reflected)
+            {
+                half2 p = xy + half2(.075h * reflected.x, .027h * reflected.y);
+                p.y += .29h * p.x * p.x;
+                half stripe = 1.0h - smoothstep(.011h, .039h, abs(p.y - .185h));
+                half window = 1.0h - smoothstep(.09h, .141h, abs(p.x - .184h));
+                return stripe * window * smoothstep(.105h, .14h, xy.y);
+            }
+
+            half4 RobotFragment(RobotVaryings i) : SV_Target
+            {
+                UNITY_SETUP_INSTANCE_ID(i);
+                half3 n = NormalizeNormalPerPixel(i.normal);
+                half3 v = GetWorldSpaceNormalizeViewDir(i.world);
+                #if defined(_MAIN_LIGHT_SHADOWS_SCREEN)
+                    float4 shadow = ComputeScreenPos(TransformWorldToHClip(i.world));
+                #else
+                    float4 shadow = TransformWorldToShadowCoord(i.world);
+                #endif
+                Light key = GetMainLight(shadow);
+                half3 paint = _BaseColor.rgb;
+                half3 led = 0;
+                half smoothness = _Smoothness;
+                half metal = 0;
+                half glass = 0;
+                half gold = 0;
+                #if defined(_METALLICSPECGLOSSMAP)
+                    // WindupBaker의 16칸 팔레트. 두 LOD와 꾸미기 부품에 동일한 재질을 사용한다.
+                    half2 uv = i.face.xy;
+                    paint *= SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, uv).rgb;
+                    half4 finish = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, uv);
+                    led = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv).rgb * _EmissionColor.rgb;
+                    half slot = floor(uv.x * 16.0h);
+                    glass = 1.0h - step(.5h, abs(slot - 10.0h));
+                    gold = 1.0h - step(.5h, abs(slot - 1.0h));
+                    smoothness *= finish.a;
+                    metal = max(finish.r * (1.0h - glass), gold * .42h);
+                #endif
+
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    paint = SRGBToLinear(paint);
+                    led = SRGBToLinear(led);
+                #endif
+                half3 sky = saturate(SampleSH(half3(0,1,0)));
+                half3 ground = saturate(SampleSH(half3(0,-1,0)));
+                // 환경의 색을 남기되 역광이나 야간에도 플레이어 색 구분을 유지한다.
+                half3 dome = lerp(half3(.62h,.8h,1), sky, .39h);
+                half3 floorTint = lerp(half3(.95h,.64h,.49h), ground, .54h);
+                half top = saturate(n.y * .5h + .5h);
+                half3 indirect = lerp(floorTint * .36h, dome * .82h, top);
+                half3 direct = key.color * (key.shadowAttenuation * key.distanceAttenuation);
+                half nl = dot(n, key.direction);
+                half nv = saturate(dot(n, v));
+                half diffuse = saturate((nl + .24h) / 1.24h);
+                half3 viewN = TransformWorldToViewDir(n);
+                half side = saturate(dot(viewN, half3(-.75h,.58h,.32h)));
+                half3 irradiance = .23h + indirect + diffuse * direct + i.fillAndFog.rgb * .31h;
+                irradiance += half3(.28h,.24h,.17h) * side;
+                #if !defined(_METALLICSPECGLOSSMAP)
+                    // 머리와 작업복이 맞닿는 곳의 접촉 음영. 몸통과 턱에만 적용한다.
+                    irradiance *= .76h + .24h * smoothstep(.035h, .19h, abs(i.face.w + .094h));
+                #endif
+                half3 diffusePaint = paint * irradiance;
+                half3 r = reflect(-v, n);
+                half horizon = smoothstep(-.14h,.28h,r.y);
+                half3 room = lerp(floorTint * .34h, dome, horizon);
+                half ribbon = 1.0h - smoothstep(.012h,.22h - .13h * smoothness, abs(r.y - .52h));
+                half3 alloy = paint * (room + .62h * diffuse * direct + .3h);
+                half3 base = lerp(diffusePaint, alloy, metal);
+                half3 specularTint = lerp(half3(1,1,1), paint, metal);
+                half3 h = SafeNormalize(v + key.direction);
+                half glint = pow(saturate(dot(n, h)), 17.0h + 138.0h * smoothness * smoothness);
+                half coat = smoothstep(.23h,.69h,smoothness);
+                half edge = 1.0h - nv;
+                half fresnel = .035h + .965h * edge * edge * edge * edge * edge;
+                // 표면을 바라보는 각도에 따라 바탕색의 몫을 줄이고 도막 반사를 더한다.
+                half film = fresnel * (.26h + coat * .42h);
+                half3 color = lerp(base, room * specularTint, film);
+                color += specularTint * direct * glint * saturate(nl * 5.0h) * (.12h + .62h * coat);
+                color += ribbon * (.018h + .085h * coat) * (1.0h - glass) * specularTint * smoothstep(.08h,.38h,n.y);
+                // 곡면 외곽부의 차가운 역광과 반대편의 넓은 반사판으로 실루엣을 분리한다.
+                half kicker = saturate(dot(viewN, half3(.92h,.39h,0)));
+                color += dome * kicker * kicker * edge * (.17h + .21h * coat);
+                color += glass * (GlassReflection(i.face.zw, r) * .24h + .025h * smoothstep(.05h,.24h,i.face.w)) * dome;
+                color += led * .92h;
+                // 밝은 실외와 전시대의 조명이 겹쳐도 가장 밝은 채널부터 부드럽게 압축한다.
+                half3 excess = max(0, color - .78h);
+                color = min(.78h, color) + excess / (1.0h + excess * 4.55h);
+                #if defined(UNITY_COLORSPACE_GAMMA)
+                    color = LinearToSRGB(color);
+                #endif
+                return half4(MixFog(color, i.fillAndFog.w), 1.0h);
+            }
+            ENDHLSL
+        }
+        UsePass "Universal Render Pipeline/Lit/ShadowCaster"
+        UsePass "Universal Render Pipeline/Lit/DepthOnly"
+        UsePass "Universal Render Pipeline/Lit/DepthNormals"
+    }
+    FallBack "Universal Render Pipeline/Lit"
+}

@@ -8,6 +8,9 @@ namespace WhoPutThatThere
     // 같은 손짓을 대기실 모형과 레이스 모델 양쪽에 적용한다. 모터와 캡슐은 갱신하지 않는다.
     internal struct RobotAct
     {
+        internal const float VictoryDuration = 3.6f;
+        internal const float DefeatDuration = 3.25f;
+
         internal float Left, Right, Forward, Nodding, Tilt, Look, Crouch, Wrist, Curl, Lift, Face;
         internal float LeftWrist, LeftPitch, RightPitch, Twist, Step, Glance;
         internal float EyeLift, EyeBeat, EyeRoll, LeftReach, RightReach;
@@ -37,11 +40,11 @@ namespace WhoPutThatThere
         {
             t = Mathf.Max(0, t);
             if (gesture == RobotGesture.Idle) return Rest(Mathf.Repeat(t, 12));
-            if (gesture == RobotGesture.Victory) return Celebrate(Mathf.Repeat(t, 3.6f));
+            if (gesture == RobotGesture.Victory) return Celebrate(Mathf.Repeat(t, VictoryDuration));
+            if (gesture == RobotGesture.Defeat) return Retry(t);
 
             var pose = new RobotAct();
-            float amount = gesture == RobotGesture.Defeat ? Mathf.SmoothStep(0, 1, t * 4) :
-                Hold(t, 0, RoomSession.GestureDuration, .26f);
+            float amount = Hold(t, 0, RoomSession.GestureDuration, .26f);
             float wave = Mathf.Sin(14 * t);
             switch (gesture)
             {
@@ -101,23 +104,6 @@ namespace WhoPutThatThere
                     pose.LeftPitch = pose.RightPitch = -18 * depth;
                     if (t > 1.21f && t < 1.56f) pose.Mood = RobotMood.Laugh;
                     break;
-                case RobotGesture.Defeat:
-                    // 고개를 숙였다가 한쪽 장갑 너머로 잠시 상대를 바라본다.
-                    float peek = Hold(Mathf.Repeat(t, 3), .46f, 1.66f, .38f);
-                    pose.Forward = 13 * amount - 7 * peek;
-                    pose.Nodding = (13 + 3 * Mathf.Sin(t * 3)) * amount - 17 * peek;
-                    pose.Left = -5 * amount + 14 * peek;
-                    pose.Right = -5 * amount;
-                    pose.LeftPitch = -69 * peek;
-                    pose.Curl = 14 * peek;
-                    pose.Look = -19 * peek;
-                    pose.Tilt = 11 * peek;
-                    pose.Glance = -.93f * peek;
-                    pose.EyeLift = -.8f * amount + 1.2f * peek;
-                    pose.Crouch = .054f * amount;
-                    pose.Face = .67f * amount;
-                    if (amount > .5f) pose.Mood = RobotMood.Sad;
-                    break;
             }
             return pose;
         }
@@ -176,6 +162,52 @@ namespace WhoPutThatThere
             return pose;
         }
 
+        // 손목이 먼저 지나치고 감쇠하면서 돌아온다. 장면을 건너뛰어도 같은 시각이면 같은 자세다.
+        private static float Follow(float t, float start)
+        {
+            float age = Mathf.Max(0, t - start);
+            return Mathf.Sin(22 * age) * Mathf.Exp(-8 * age) * Mathf.Clamp01((.55f - age) * 10);
+        }
+
+        private static RobotAct Retry(float t)
+        {
+            // 한 번 어깨가 처지고, 장갑으로 눈가를 훔친 뒤 다시 한쪽 주먹을 쥔다.
+            // 실패에 머무르지 않고 중립 자세로 돌아온다.
+            if (t >= DefeatDuration) return default;
+            float slump = Hold(t, .06f, 1.96f, .33f);
+            float peek = Hold(t, .43f, 1.59f, .33f);
+            float wipe = Hold(t, .61f, 1.43f, .21f) * Mathf.Sin((t - .66f) * 13);
+            float rise = Hold(t, 1.6f, 3.18f, .4f);
+            float fist = Hold(t, 1.87f, 3.06f, .34f);
+            float flex = Follow(t, 2.13f);
+            float nod = Hold(t, 2.43f, 2.93f, .25f);
+            return new RobotAct
+            {
+                Forward = 15 * slump - 9 * peek - 5 * rise + 6 * nod,
+                Nodding = 12 * slump - 16 * peek - 8 * rise + 15 * nod,
+                Tilt = 15 * peek + 5 * wipe - 12 * fist,
+                Look = -18 * peek + 12 * rise,
+                Twist = 14 * peek - 21 * fist,
+                Crouch = .072f * slump + .03f * nod,
+                Left = -6 * slump + 16 * peek + 19 * fist,
+                Right = -6 * slump + 84 * fist + 17 * flex,
+                LeftPitch = -90 * peek - 14 * wipe,
+                RightPitch = -26 * fist,
+                LeftWrist = 18 * peek - 36 * wipe,
+                Wrist = 38 * fist + 40 * flex,
+                LeftReach = .19f * peek,
+                RightReach = .2f * fist,
+                Curl = 30 * peek + 17 * fist,
+                Glance = -.94f * peek + .64f * rise,
+                EyeLift = -.7f * slump + peek + .5f * rise,
+                EyeBeat = .7f * rise - .5f * nod,
+                Step = -26 * fist,
+                Face = .67f * slump,
+                Mood = nod > .6f ? RobotMood.Wink : fist > .24f ? RobotMood.Focus :
+                    slump > .42f ? RobotMood.Sad : RobotMood.Outfit
+            };
+        }
+
         private static RobotAct Celebrate(float t)
         {
             // 모았다가 한 번 높게 뛰고 양손을 번갈아 든 뒤 마지막에 별눈으로 정면을 본다.
@@ -189,29 +221,35 @@ namespace WhoPutThatThere
             float side = right - left;
             float crown = Hold(t, 2.47f, 3.5f, .21f);
             float gaze = Hold(t, .83f, 1.59f, .13f) - Hold(t, 1.59f, 2.34f, .13f);
+            // 별눈과 함께 좌우로 뻗고, 양팔을 차례로 휘두른 뒤 마지막 한 손을 위로 뻗는다.
+            float peak = Hold(t, .29f, .75f, .2f);
+            float salute = Hold(t, 2.54f, 3.36f, .22f);
+            float kick = Follow(t, 2.72f);
+            float press = Hold(t, 2.26f, 2.64f, .19f);
+            float settle = Follow(t, .8f);
             return new RobotAct
             {
-                Crouch = .084f * load + .069f * land,
+                Crouch = .084f * load + .069f * land + .053f * press,
                 Lift = .165f * jump,
-                Left = 83 * open + 93 * left + 16 * right + 37 * finale,
-                Right = 83 * open + 93 * right + 16 * left + 96 * finale,
+                Left = 83 * open + 93 * left + 16 * right + 37 * finale + 21 * peak - 15 * salute,
+                Right = 83 * open + 93 * right + 16 * left + 96 * finale + 21 * peak + 10 * salute + 11 * kick,
                 LeftReach = .24f * jump + .28f * left,
-                RightReach = .24f * jump + .28f * right + .25f * crown,
-                LeftPitch = -23 * (load + land + finale),
-                RightPitch = -23 * (load + land),
-                Forward = 16 * (load + land) - 7 * jump,
-                Nodding = -8 * jump + 12 * land - 4 * finale,
-                Tilt = -14 * side + 12 * finale,
-                Twist = -19 * side - 22 * finale,
+                RightReach = .24f * jump + .28f * right + .25f * crown + .1f * salute,
+                LeftPitch = -23 * (load + land + finale) - 35 * salute,
+                RightPitch = -23 * (load + land) - 24 * press,
+                Forward = 16 * (load + land) - 7 * jump + 11 * press - 8 * salute,
+                Nodding = -8 * jump + 12 * land - 4 * finale + 9 * settle - 8 * kick,
+                Tilt = -14 * side + 12 * finale - 9 * peak + 6 * salute,
+                Twist = -19 * side - 22 * finale + 11 * peak - 12 * salute,
                 Look = 13 * side + 5 * finale,
                 Glance = gaze,
                 EyeLift = .83f * jump - land + .56f * crown,
                 EyeBeat = jump + crown * (.62f + .38f * Mathf.Cos(16 * (t - 2.8f))),
                 Curl = 26 * (load + land) + 13 * (right + left + finale),
-                Step = 42 * jump + 29 * side + 32 * crown,
-                LeftWrist = -33 * (jump + left + finale),
-                Wrist = 33 * (jump + right + finale),
-                Mood = jump > .05f || finale > .48f ? RobotMood.Star :
+                Step = 42 * jump + 29 * side + 32 * crown + 9 * salute,
+                LeftWrist = -33 * (jump + left + finale) + 25 * settle,
+                Wrist = 33 * (jump + right + finale) + 44 * kick - 25 * settle,
+                Mood = land > .7f ? RobotMood.Squeeze : jump > .05f || finale > .48f ? RobotMood.Star :
                     open + left + right > .55f ? RobotMood.Laugh : RobotMood.Outfit
             };
         }

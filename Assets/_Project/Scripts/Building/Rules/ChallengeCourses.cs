@@ -21,9 +21,9 @@ namespace WhoPutThatThere
             map.Tiles[0] = CourseTile.At(TileKind.Start, 0, -8, index == 1 ? 96 : 0);
             switch (index)
             {
-                case 0: Spire(map); CourseAttractions.Skyhook(map); break;
-                case 1: Foundry(map); CourseAttractions.SlagChute(map); break;
-                case 2: Crossfire(map); CourseAttractions.CandyCannon(map); break;
+                case 0: Spire(map); CourseAttractions.Skyhook(map); CourseAttractions.Flywheel(map); break;
+                case 1: Foundry(map); CourseAttractions.SlagChute(map); CourseAttractions.Crucible(map); break;
+                case 2: Crossfire(map); CourseAttractions.CandyCannon(map); CourseAttractions.CandyFloss(map); break;
             }
             return map;
         }

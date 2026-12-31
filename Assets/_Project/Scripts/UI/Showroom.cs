@@ -135,6 +135,20 @@ namespace WhoPutThatThere
             return col;
         }
 
+        // 중간 라운드에서는 미완주도 장면에 반영한다. 마지막 시상식과 최종 결과는 누적 순위가 우선이다.
+        internal static RobotGesture ResultPose(bool retry, int rank, float elapsed, out float age)
+        {
+            age = Mathf.Max(0, elapsed);
+            if (retry)
+            {
+                if (age < RobotAct.DefeatDuration) return RobotGesture.Defeat;
+                age -= RobotAct.DefeatDuration;
+            }
+            else if (rank == 0) return RobotGesture.Victory;
+            age = Mathf.Repeat(Mathf.Max(0, age - rank * .21f), RoomSession.GestureDuration + .45f);
+            return RobotGesture.Cheer;
+        }
+
         internal void PrepareAwards(RoomSession room, float age)
         {
             if (prizeOrder != room.Standings)
@@ -262,10 +276,9 @@ namespace WhoPutThatThere
                 var gesture = room.Gesture(slot, out float age);
                 if (result)
                 {
-                    float elapsed = Time.unscaledTime - podiumStart;
-                    age = rank == 0 ? elapsed
-                        : Mathf.Repeat(Mathf.Max(0, elapsed - rank * .21f), RoomSession.GestureDuration + .45f);
-                    gesture = rank == 0 ? RobotGesture.Victory : RobotGesture.Cheer;
+                    bool round = room.State == RoomState.RoundResult && room.Round < room.Options.Rounds;
+                    float elapsed = round ? AwardShow.Age(room.Remaining) : Time.unscaledTime - podiumStart;
+                    gesture = ResultPose(round && player.FinishPlace == 0, rank, elapsed, out age);
                 }
                 // 대기 동작의 시점만 나눈다. 실제 손짓과 순위 연출은 정해진 시계를 따른다.
                 if (gesture == RobotGesture.Idle) age += slot * .73f;

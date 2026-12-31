@@ -18,6 +18,14 @@ namespace WhoPutThatThere
         private const float Duration = .38f;
         private readonly ImpactCascade[] bursts = new ImpactCascade[RoomSession.Capacity];
         private readonly Contact[] contacts = new Contact[RoomSession.Capacity * 2];
+        // 경기 중 설치 좌표는 고정된다. 시점이 4m 이동하기 전에는 후보를 재사용하고
+        // 실제 거리·시야·활성 여부는 매번 다시 검사한다. 포털 양쪽과 최대 이동 폭도 포함한다.
+        private const float Margin = 4;
+        private readonly int[] candidates = new int[RoomSession.MaxDevices];
+        private Vector3 origin;
+        private int sampled = -1;
+        internal int Candidates { get; private set; }
+        internal int Scans { get; private set; }
         private readonly int[] nearby = new int[VisibleLimit];
         private readonly float[] distances = new float[VisibleLimit];
         private readonly SignalMesh mesh;
@@ -40,6 +48,8 @@ namespace WhoPutThatThere
         {
             if (current == null) return;
             current = null;
+            sampled = -1;
+            Scans = Candidates = 0;
             ContactCount = 0;
             System.Array.Clear(bursts, 0, bursts.Length);
             System.Array.Clear(contacts, 0, contacts.Length);
@@ -84,12 +94,41 @@ namespace WhoPutThatThere
             ContactCount++;
         }
 
+        internal static bool CouldReach(Vector3 eye, in PlacedDevice device, in DeviceSpec spec)
+        {
+            float limit = Radius + Margin;
+            if (device.Kind == DeviceKind.TeleportPortal &&
+                (PlayerMotor.ToUnity(device.Exit) - eye).sqrMagnitude <= limit * limit) return true;
+            // 흔들리는 추는 발사 원점에서 아래로 매달렸다가 위로 회전한다.
+            if (device.Kind == DeviceKind.Pendulum) limit += Mathf.Abs(PendulumLogic.Height) + 2 * spec.ArmLength;
+            else if (device.Kind == DeviceKind.RotatingHammer) limit += 1 + spec.ArmLength;
+            else if (device.Kind == DeviceKind.Cannon) limit += spec.Travel + spec.Depth + Mathf.Abs(CannonLogic.Height);
+            else limit += spec.Travel;
+            return (PlayerMotor.ToUnity(device.Position) - eye).sqrMagnitude <= limit * limit;
+        }
+
+        private void Scan(RoomSession room, Vector3 eye)
+        {
+            if (sampled == room.Devices.Count && (eye - origin).sqrMagnitude <= Margin * Margin) return;
+            origin = eye;
+            sampled = room.Devices.Count;
+            Scans++;
+            Candidates = 0;
+            for (int i = 0; i < sampled; ++i)
+            {
+                var d = room.Devices[i];
+                if (sampled <= VisibleLimit || CouldReach(eye, d, room.Spec(d.Kind))) candidates[Candidates++] = i;
+            }
+        }
+
         // 출구 쪽 관전자도 포함한다. 맵 전체 크기와 무관하게 카메라 주변 48개만 그린다.
         private int Nearest(RoomSession room, Vector3 eye, Vector3 look, int tick, float fraction)
         {
+            Scan(room, eye);
             int count = 0;
-            for (int i = 0; i < room.Devices.Count; ++i)
+            for (int candidate = 0; candidate < Candidates; ++candidate)
             {
+                int i = candidates[candidate];
                 var d = room.Devices[i];
                 int activated = room.TriggerTicks[i];
                 if (activated >= 0 || d.Kind == DeviceKind.Cannon)

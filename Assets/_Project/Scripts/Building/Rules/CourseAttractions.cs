@@ -4,7 +4,7 @@ namespace WhoPutThatThere
 {
     // 공식 코스를 처음 만들 때만 추가한다. 저장본을 열 때는 사용자가 수정한 발판·장치 그대로 쓴다.
     // 기존 경로와 체크포인트를 유지해, 지름길에서 떨어지면 마지막으로 밟은 체크포인트로 돌아간다.
-    internal static class CourseAttractions
+    internal static partial class CourseAttractions
     {
         // 모든 인수는 지도에서 읽는 X, Z, 높이 순서다. 크기는 회전 후의 실제 가로·세로다.
         private static void Floor(CourseLayout m, int x, int z, int y, int width, int depth,

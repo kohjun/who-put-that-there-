@@ -8,9 +8,9 @@ namespace WhoPutThatThere
     internal sealed class SignalMesh
     {
         public const int MaxQuads = 2048;
-        private readonly List<Vector3> vertices = new List<Vector3>(MaxQuads * 4);
-        private readonly List<Color32> colors = new List<Color32>(MaxQuads * 4);
-        private readonly List<int> indices = new List<int>(MaxQuads * 6);
+        private readonly List<Vector3> vertices;
+        private readonly List<Color32> colors;
+        private readonly List<int> indices;
         private readonly Mesh mesh;
         private readonly MeshRenderer renderer;
         private readonly Material material;
@@ -19,9 +19,12 @@ namespace WhoPutThatThere
 
         public int Count => vertices.Count / 4;
 
-        public SignalMesh(Transform parent)
+        public SignalMesh(Transform parent, int capacity = MaxQuads, string name = "DeviceSignals")
         {
-            var go = new GameObject("DeviceSignals");
+            vertices = new List<Vector3>(capacity * 4);
+            colors = new List<Color32>(capacity * 4);
+            indices = new List<int>(capacity * 6);
+            var go = new GameObject(name);
             go.transform.SetParent(parent, false);
             renderer = go.AddComponent<MeshRenderer>();
             renderer.shadowCastingMode = ShadowCastingMode.Off;

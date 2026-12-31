@@ -6,12 +6,14 @@ namespace WhoPutThatThere
     internal static class WindupWardrobe
     {
         private const int Ink = 0, Gold = 1, Cream = 2, Rubber = 4, Rose = 6, Light = 8, Teal = 11;
-        private static readonly Mesh[] Extras = new Mesh[9];
+        private static readonly Mesh[] Extras = new Mesh[9 + 2 * RoomOutfit.SetCount];
         private static readonly Vector3 Face = new Vector3(90, 0, 0);
 
-        internal static Mesh Head(WindupSkin skin, int index) => index < 4 ? skin.hats[index] : Extra(index - 4);
+        internal static Mesh Head(WindupSkin skin, int index) => index < 4 ? skin.hats[index]
+            : index < RoomOutfit.HeadCount ? Extra(index - 4) : Extra(9 + index - RoomOutfit.HeadCount);
         internal static Mesh Eyes(WindupSkin skin, int index) => index < 3 ? skin.eyes[index] : Extra(index + 1);
-        internal static Mesh Suit(WindupSkin skin, int index) => index < 3 ? skin.patches[index] : Extra(index + 3);
+        internal static Mesh Suit(WindupSkin skin, int index) => index < 3 ? skin.patches[index]
+            : index < RoomOutfit.SuitCount ? Extra(index + 3) : Extra(9 + RoomOutfit.SetCount + index - RoomOutfit.SuitCount);
 
         // 전시용 복제본은 평소 눈, 꾸미기 눈 또는 연기 중인 눈을 물려받을 수 있다.
         internal static bool KnownEyes(WindupSkin skin, Mesh mesh) => mesh &&
@@ -23,7 +25,9 @@ namespace WhoPutThatThere
             var mould = new ToyMould();
             if (id <= 3) Helmet(mould, id);
             else if (id <= 5) Expression(mould, id);
-            else Jacket(mould, id);
+            else if (id <= 8) Jacket(mould, id);
+            else if (id < 9 + RoomOutfit.SetCount) Cap(mould, id - 9);
+            else ClubPin(mould, id - 9 - RoomOutfit.SetCount);
             return Extras[id] = Finish(mould, "WindupPart_" + id);
         }
 
@@ -89,6 +93,83 @@ namespace WhoPutThatThere
                     m.Box(Gold, new Vector3(-.194f, .438f, .27f), new Vector3(.136f, .136f, .107f),
                         new Vector3(0, 0, 45), true);
                     break;
+            }
+        }
+
+        // 모자와 등표는 기존 장식 슬롯 두 개를 쓴다. 오른쪽 뒤의 신호등과 눈 앞은 비운다.
+        private static void Cap(ToyMould m, int set)
+        {
+            const int Orange = 9;
+            switch (set)
+            {
+                case 0: // 비행 고글과 귀 뒤쪽 꼬리날개
+                    m.Box(Ink, new Vector3(0, .437f, .247f), new Vector3(.634f, .081f, .11f), default, true);
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        var eye = new Vector3(s * .151f, .504f, .299f);
+                        m.Hoop(Gold, eye, .12f, .026f, 14);
+                        m.Oval(Ink, eye, new Vector3(.115f, .115f, .038f), 12);
+                        m.Oval(Cream, eye + new Vector3(.032f, .044f, .033f), new Vector3(.021f, .021f, .01f), 7, 4);
+                        var front = new Vector3(s * .292f, .438f, .228f);
+                        m.Spar(Ink, front, new Vector3(s * .485f, .249f, .109f), .078f);
+                        m.Spar(Cream, new Vector3(s * .445f, .247f, .098f), new Vector3(s * .69f, .345f, -.085f), .079f);
+                        m.Spar(Gold, new Vector3(s * .454f, .196f, .108f), new Vector3(s * .611f, .225f, -.068f), .061f);
+                    }
+                    break;
+                case 1: // 둥근 복어 모자. 양옆 지느러미는 뒤에서도 보인다.
+                    m.Lathe(new Vector3(-.029f, .412f, .052f), 20,
+                        (0, 0, Cream), (.004f, .232f, Cream), (.086f, .266f, Cream),
+                        (.116f, .262f, Orange), (.216f, .205f, Orange), (.272f, .12f, Orange), (.288f, 0, Orange));
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        m.Oval(Teal, new Vector3(-.029f + s * .286f, .534f, .031f),
+                            new Vector3(.131f, .053f, .084f), 10, 5);
+                        var eye = new Vector3(-.029f + s * .118f, .556f, .268f);
+                        m.Oval(Ink, eye, new Vector3(.034f, .048f, .032f), 8, 5);
+                        m.Oval(Cream, eye + new Vector3(.008f, .016f, .025f), Vector3.one * .011f, 6, 4);
+                    }
+                    m.Ring(Ink, new Vector3(-.029f, .51f, .313f), .05f, 0, .017f, Face, 10);
+                    m.Hoop(Teal, new Vector3(-.029f, .51f, .32f), .047f, .021f, 12);
+                    break;
+                case 2: // 한쪽으로 치우친 기관사 제복 모자
+                    var hub = new Vector3(-.078f, .428f, .059f);
+                    m.Lathe(hub, 22, (0, 0, Ink), (.01f, .275f, Ink), (.08f, .28f, Ink),
+                        (.112f, .285f, Gold), (.164f, .345f, Teal), (.199f, .328f, Teal),
+                        (.222f, .28f, Teal), (.244f, 0, Teal));
+                    m.Oval(Ink, hub + new Vector3(0, .031f, .272f), new Vector3(.286f, .039f, .152f), 14, 5);
+                    m.Ring(Gold, hub + new Vector3(0, .145f, .311f), .078f, 0, .036f, Face, 12);
+                    m.Oval(Cream, hub + new Vector3(0, .145f, .33f), new Vector3(.044f, .044f, .021f), 10, 5);
+                    break;
+            }
+        }
+
+        private static void ClubPin(ToyMould m, int set)
+        {
+            int color = set == 0 ? Cream : set == 1 ? Teal : Gold;
+            var pin = new Vector3(0, -.286f, .297f);
+            for (int s = -1; s <= 1; s += 2)
+            {
+                m.Box(color, new Vector3(s * .154f, -.377f, -.203f), new Vector3(.137f, .054f, .068f),
+                    new Vector3(0, s * -30, s * (set == 0 ? 27 : set == 1 ? -32 : 0)), true);
+            }
+            if (set == 0)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    m.Spar(Cream, pin, pin + new Vector3(s * .143f, .052f, -.033f), .062f);
+                m.Ring(Gold, pin, .064f, 0, .076f, Face, 8);
+            }
+            else if (set == 1)
+            {
+                m.Hoop(Teal, pin, .09f, .034f, 16);
+                for (int i = 0; i < 4; ++i)
+                    m.Hoop(Cream, pin, .09f, .037f, 2, 90 * i - 22.5f, 45);
+            }
+            else
+            {
+                for (int s = -1; s <= 1; s += 2)
+                    m.Box(Ink, pin + Vector3.right * (s * .067f), new Vector3(.099f, .099f, .054f),
+                        new Vector3(0, 0, 45), true);
+                m.Ring(Gold, pin, .043f, 0, .078f, Face, 8);
             }
         }
 

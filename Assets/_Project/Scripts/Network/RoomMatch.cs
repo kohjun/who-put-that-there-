@@ -22,6 +22,7 @@ namespace WhoPutThatThere
         private void ResetRoundRecords()
         {
             Timing.Reset();
+            CheerTick = CheerClock.Ready;
             SnapshotTick = FinishCount = publishedFinishes = 0;
             departures = null;
             Array.Clear(hitTargets, 0, hitTargets.Length);

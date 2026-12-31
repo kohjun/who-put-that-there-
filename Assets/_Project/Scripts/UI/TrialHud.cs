@@ -60,6 +60,7 @@ namespace WhoPutThatThere
                 float mid = w / 2;
                 if (!trial.Captured) Banner(mid, 116, 490, Application.isFocused
                     ? UiLanguage.T(TrialText.Resume, "Move the mouse to resume") : MultiplayerText.Resume, true);
+                else if (trial.Cheering) Banner(mid, h - 136, 510, MatchText.Cheer);
                 else if (trial.Runner.IsHanging) Banner(mid, h - 136, 465, UiLanguage.T(TrialText.Hanging, "Hanging    Space   Climb    Ctrl   Drop"));
                 else if (clock.State == TrialClock.Stage.Ready) Banner(mid, h - 136, 400, UiLanguage.T(TrialText.Ready, "Leave the plaza to start the clock!"));
                 else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    Still timing"));

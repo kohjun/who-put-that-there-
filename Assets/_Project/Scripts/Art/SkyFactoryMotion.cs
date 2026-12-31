@@ -13,6 +13,7 @@ namespace WhoPutThatThere
         private readonly Shader enamel;
         private CourseTheme theme;
         private CourseSkyline skyline, skyPort;
+        internal CourseSkyline District => theme == CourseTheme.Sky ? skyPort : skyline;
         private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
         private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
         private readonly List<(Transform node, Vector3 basePoint)> steam = new List<(Transform, Vector3)>();

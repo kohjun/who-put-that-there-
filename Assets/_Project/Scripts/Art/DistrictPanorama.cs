@@ -13,6 +13,7 @@ namespace WhoPutThatThere
         private CourseProfile profile;
         private Mesh signature, parade;
         private readonly MeshFilter floatModel;
+        internal Mesh Parade => parade;
         private LandmarkMotion floatMotion;
         private ParadeBerth airspace;
         internal Vector3 ClearSight(Vector3 p) => airspace.ClearSight(p);

@@ -82,6 +82,27 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void OnlyHostCanStartASharedCheerAndAllSnapshotsRestoreItsAge()
+        {
+            StartRace();
+            Assert.IsFalse(guest.Cheer(1));
+            Assert.IsTrue(host.Cheer(1));
+            Assert.IsFalse(host.Cheer(1));
+            host.Publish(5);
+            Until(() => guest.SnapshotTick == 5);
+            Assert.AreEqual(1, guest.CheerTick);
+            Assert.IsTrue(CheerClock.Active(guest.CheerTick, 150));
+            Assert.IsFalse(CheerClock.Active(guest.CheerTick, 151));
+            Assert.IsFalse(host.Cheer(240));
+            host.Publish(241);
+            Until(() => guest.SnapshotTick == 241);
+            Assert.AreEqual(CheerClock.Ready, guest.CheerTick);
+            Assert.IsTrue(host.Cheer(242));
+            host.ReturnToLobby();
+            Assert.AreEqual(CheerClock.Ready, host.CheerTick);
+        }
+
+        [Test]
         public void ZeroDefaultsReplacePriorSnapshotWithoutQuantizingMotion()
         {
             StartRace();
@@ -101,8 +122,8 @@ namespace WhoPutThatThere.Tests
             host.SetResult(0, default, false, false, false);
             host.Publish(4);
             Assert.That(tap.LastBytes, Is.LessThan(populated));
-            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 28바이트(보호 종료 틱, 등반 상태 포함).
-            Assert.That(tap.LastBytes, Is.EqualTo(70));
+            // 메시지 머리 13바이트, 장치 마스크 1바이트, 기본 상태 2명 각 28바이트(보호 종료 틱, 등반 상태 포함), 응원 1바이트.
+            Assert.That(tap.LastBytes, Is.EqualTo(71));
             Until(() => guest.SnapshotTick == 4);
             Assert.That(guest.Players[0].Pose, Is.EqualTo(default(RunnerPose)));
         }
@@ -185,6 +206,7 @@ namespace WhoPutThatThere.Tests
         [TestCase("extra")]
         [TestCase("mask")]
         [TestCase("nan")]
+        [TestCase("cheer")]
         [TestCase("checkpoint")]
         public void MalformedSnapshotDoesNotReusePriorBytes(string corruption)
         {
@@ -202,9 +224,10 @@ namespace WhoPutThatThere.Tests
                     case "extra": Array.Resize(ref bytes, bytes.Length + 1); break;
                     case "mask": bytes[13] = 0x80; break; // 장치 1개인데 8번 비트가 켜져 있다.
                     case "checkpoint": bytes[22] = 1; break; // 체크포인트가 없는 맵
+                    case "cheer": bytes[bytes.Length - 1] = 6; break; // 경주 시작 전 발동은 불가
                     case "nan": // 기본 상태의 마지막 필드인 두 번째 주자의 Yaw
-                        bytes[bytes.Length - 2] = 0xc0;
-                        bytes[bytes.Length - 1] = 0x7f;
+                        bytes[bytes.Length - 3] = 0xc0;
+                        bytes[bytes.Length - 2] = 0x7f;
                         break;
                 }
                 return bytes;

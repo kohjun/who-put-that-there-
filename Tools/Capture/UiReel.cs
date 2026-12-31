@@ -359,10 +359,18 @@ namespace WhoPutThatThere.Tests
             if (rise != 0)
                 map.Tiles.RemoveAll(t => t.Kind == TileKind.Deck && t.X == 0 && t.Length == (i == 1 ? 4 : 2) &&
                     t.Z == (i == 1 ? 18 : 17));
+            // 편집 예제의 치수는 원래 본선에만 적용한다. 추가 갈림길은 기본 크기와 방향을 유지한다.
+            int originalEnd = map.Tiles.FindLastIndex(t => t.IsTrap);
             for (int index = 0; index < map.Tiles.Count; index++)
             {
                 var t = map.Tiles[index];
                 if (t.Kind == TileKind.Start) continue;
+                if (index > originalEnd && originalEnd >= 0)
+                {
+                    t.Height += rise;
+                    map.Tiles[index] = t;
+                    continue;
+                }
                 if (t.Kind == TileKind.Spiral)
                 {
                     t.X = 7;

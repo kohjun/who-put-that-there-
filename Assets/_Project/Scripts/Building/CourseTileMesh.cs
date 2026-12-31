@@ -23,10 +23,11 @@ namespace WhoPutThatThere
             else if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
-            else if (tile.IsDecoration) Decoration(kind);
+            else if (tile.IsDecoration) Decoration(kind, theme, profile);
             else if (theme != CourseTheme.Sky)
             {
                 DistrictFloor(tile, theme, profile, pattern);
+                if ((pattern & CourseSeams.Plinth) != 0) Plinth(theme, profile);
                 return Finish("Workshop" + theme + kind);
             }
             else if (tile.IsIncline) Incline(tile, profile, pattern);

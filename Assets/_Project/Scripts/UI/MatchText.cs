@@ -52,6 +52,7 @@ namespace WhoPutThatThere
         internal static string CardRule => UiLanguage.T("매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.", "Pick one device from three random cards.");
         internal static string RespawnHint => UiLanguage.T("추락하면 마지막 체크포인트나 출발점에서 다시 시작합니다.", "Fall and retry from your last checkpoint or start.");
         internal static string EliminationHint => UiLanguage.T("추락하면 라운드가 끝날 때까지 관전합니다.", "One fall ends your run. Watch your friends race.");
+        internal static string Cheer => UiLanguage.T("마스코트 응원    이동 속도와 점프 높이 증가", "Mascot boost    Run faster and jump higher");
         internal static string Boost => UiLanguage.English ? BoostEn : BoostKo;
         private static readonly string BoostEn = $"Final minute    Speed +{PlayerMotor.BoostSpeedPercent}%    Jump height +{PlayerMotor.BoostHeightPercent}%";
         private static readonly string BoostKo = $"마지막 1분    이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";

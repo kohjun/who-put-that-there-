@@ -23,6 +23,11 @@ namespace WhoPutThatThere.Tests
                 Assert.That(GamePreferences.LoadOutfit(), Is.EqualTo(35));
                 GamePreferences.SaveOutfit(239);
                 Assert.That(GamePreferences.LoadOutfit(), Is.EqualTo(239));
+                GamePreferences.SaveOutfit(RoomOutfit.Collection(2, 4));
+                GamePreferences.SaveOutfit(255);
+                Assert.AreEqual(254, GamePreferences.LoadOutfit());
+                PlayerPrefs.SetInt(key, 255);
+                Assert.AreEqual(0, GamePreferences.LoadOutfit());
                 PlayerPrefs.SetInt(key, 257);
                 Assert.That(GamePreferences.LoadOutfit(), Is.Zero);
                 PlayerPrefs.SetInt(key, -1);
@@ -33,6 +38,50 @@ namespace WhoPutThatThere.Tests
                 if (existed) PlayerPrefs.SetInt(key, saved);
                 else PlayerPrefs.DeleteKey(key);
                 PlayerPrefs.Save();
+            }
+        }
+
+        [Test]
+        public void ChoosingIndividualPartsAfterASetRestoresTheOtherPartAndKeepsTheEyes()
+        {
+            byte custom = RoomOutfit.Encode(7, 3, 5);
+            byte first = OutfitMenu.Choose(custom, custom, 7, 3, 5, 0);
+            Assert.AreEqual(RoomOutfit.Collection(0, 3), first);
+            byte second = OutfitMenu.Choose(first, custom, 8, 4, 6, 2);
+            Assert.AreEqual(RoomOutfit.Collection(2, 4), second);
+            Assert.AreEqual(RoomOutfit.Collection(2, 1), OutfitMenu.Choose(second, custom, 10, 1, 8, 2));
+            Assert.AreEqual(RoomOutfit.Encode(1, 4, 5), OutfitMenu.Choose(second, custom, 1, 4, 8, 2));
+            Assert.AreEqual(RoomOutfit.Encode(7, 4, 1), OutfitMenu.Choose(second, custom, 10, 4, 1, 2));
+            Assert.AreEqual(RoomOutfit.Encode(7, 4, 5), OutfitMenu.Choose(second, custom, 10, 4, 8, -1));
+        }
+
+        [Test]
+        public void NewCapsAndChestMarksShareSixMeshesWithSpaceAboveTheVisor()
+        {
+            var parts = new System.Collections.Generic.HashSet<Mesh>();
+            for (int i = 0; i < RoomOutfit.SetCount; i++)
+            {
+                int head = RoomOutfit.HeadCount + i;
+                int suit = RoomOutfit.SuitCount + i;
+                var cap = WindupWardrobe.Head(null, head);
+                var badge = WindupWardrobe.Suit(null, suit);
+                Assert.IsTrue(parts.Add(cap));
+                Assert.IsTrue(parts.Add(badge));
+                Assert.That(cap.bounds.max.y, Is.LessThan(.78f));
+                Assert.That(cap.bounds.max.x, Is.LessThan(.79f));
+                Assert.That(cap.bounds.min.x, Is.GreaterThan(-.79f));
+                Assert.IsTrue(System.Array.TrueForAll(cap.vertices,
+                    p => p.y > .21f || Mathf.Abs(p.x) > .39f));
+                Assert.That(badge.bounds.min.z, Is.GreaterThan(-.35f));
+                Assert.That(badge.bounds.max.z, Is.GreaterThan(.30f));
+                Assert.AreSame(cap, WindupWardrobe.Head(null, head));
+                Assert.AreSame(badge, WindupWardrobe.Suit(null, suit));
+            }
+            Assert.AreEqual(6, parts.Count);
+            foreach (var part in parts)
+            {
+                Assert.That(part.triangles.Length / 3, Is.InRange(1, 1400));
+                Assert.IsTrue(System.Array.TrueForAll(part.uv, uv => uv.x > 0 && uv.x < .75f));
             }
         }
 

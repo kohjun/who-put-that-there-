@@ -22,9 +22,9 @@ namespace WhoPutThatThere
             map.Tiles.Add(CourseTile.At(TileKind.Sign, -5, 5));
             switch (index)
             {
-                case 0: Clock(map); CourseAttractions.Domino(map); break;
-                case 1: Railway(map); CourseAttractions.Turnstile(map); break;
-                case 2: Downtown(map); CourseAttractions.Rooftops(map); break;
+                case 0: Clock(map); CourseAttractions.Domino(map); CourseAttractions.OuterDial(map); break;
+                case 1: Railway(map); CourseAttractions.Turnstile(map); CourseAttractions.BaggageLift(map); break;
+                case 2: Downtown(map); CourseAttractions.Rooftops(map); CourseAttractions.FireEscape(map); break;
             }
             return map;
         }

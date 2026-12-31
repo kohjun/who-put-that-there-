@@ -14,6 +14,10 @@ namespace WhoPutThatThere
         [SerializeField] private KeyCode retryKey = KeyCode.T;
 
         private Vector3 previousCenter;
+        private bool onPad;
+        internal int CheerTick { get; private set; } = CheerClock.Ready;
+        internal int RaceTick => (int)(Clock.Seconds * RoomSession.TickRate);
+        internal bool Cheering => CheerPad.Affects(CheerTick, RaceTick, course.Spawn, runner.transform.position);
 
         public SteamParty Steam { get; set; }
         public TrialClock Clock { get; } = new TrialClock();
@@ -82,6 +86,8 @@ namespace WhoPutThatThere
         public void Restart()
         {
             Clock.Restart();
+            CheerTick = CheerClock.Ready;
+            controls.CheerBoost = onPad = false;
             controls.MovementEnabled = true;
             ReturnToStart();
         }
@@ -125,6 +131,7 @@ namespace WhoPutThatThere
 
         private void OnDisable()
         {
+            if (controls) controls.CheerBoost = false;
             if (view) view.Shots.Reset();
         }
 
@@ -148,6 +155,11 @@ namespace WhoPutThatThere
                 }
             }
 
+            bool contact = Clock.State == TrialClock.Stage.Running &&
+                CheerPad.Touching(course.Spawn, feet, runner.CapturePose());
+            if (contact && !onPad && CheerClock.Available(CheerTick, RaceTick)) CheerTick = RaceTick;
+            onPad = contact;
+            controls.CheerBoost = Clock.State == TrialClock.Stage.Running && Cheering;
             if (feet.y >= course.FallY) return;
 
             Clock.RecordFall();

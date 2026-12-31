@@ -27,7 +27,7 @@ namespace WhoPutThatThere
         private void WriteSnapshot()
         {
             // 장치 8개당 1바이트. 발동한 장치만 틱을 덧붙인다.
-            // 560개 전부 발동하고 16명 모두 함정에 걸려도 상한은 13 + 70 + 2240 + 16 × 107 = 4035바이트다.
+            // 560개 전부 발동하고 16명 모두 함정에 걸려도 상한은 13 + 70 + 2240 + 16 × 107 + 1 = 4036바이트다.
             for (int start = 0; start < devices.Count; start += 8)
             {
                 int count = Math.Min(8, devices.Count - start);
@@ -50,6 +50,7 @@ namespace WhoPutThatThere
 
             foreach (var player in Players)
                 if (player != null) WriteRunner(player);
+            writer.Write(CheerClock.Encode(CheerTick, SnapshotTick));
         }
 
         private void ReadSnapshot(BinaryReader reader)
@@ -65,6 +66,7 @@ namespace WhoPutThatThere
 
             foreach (var player in Players)
                 if (player != null) ReadRunner(reader, player);
+            CheerTick = CheerClock.Decode(reader.ReadByte(), SnapshotTick);
         }
 
         private void WriteRunner(RoomPlayer player)

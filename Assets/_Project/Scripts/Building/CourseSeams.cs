@@ -7,10 +7,13 @@ namespace WhoPutThatThere
     internal sealed class CourseSeams
     {
         private readonly HashSet<(int, int, int, int)> ends = new();
+        private CourseLayout layout;
+        internal const byte Plinth = 32;
 
         // 타일 순서가 뒤집혀도 같은 결과가 나와야 하므로 등록과 조회를 분리한다.
         internal void Index(CourseLayout map)
         {
+            layout = map;
             ends.Clear();
             foreach (var tile in map.Tiles)
             {
@@ -18,6 +21,23 @@ namespace WhoPutThatThere
                 for (int local = 0; local < 4; local += tile.EndOnly ? 2 : 1)
                     ends.Add(End(tile, local, false));
             }
+        }
+
+        // 지상 6m 이하의 하부 건축은 다른 발판 밑으로 통과하는 경로나 옆에서 뛰어드는
+        // 주자가 있는 곳에서는 뺀다. 편집과 미리보기가 같은 캐시 키를 사용한다.
+        internal byte Mould(CourseTile tile)
+        {
+            byte code = Pattern(tile);
+            if (layout == null || layout.Theme == CourseTheme.Sky ||
+                tile.Kind is not (TileKind.Deck or TileKind.Plaza) || tile.Width < 8 || tile.Depth < 8)
+                return code;
+            foreach (var lower in layout.Tiles)
+            {
+                if (lower.Height >= tile.Height || lower.Height + lower.Rise < tile.Height - 16) continue;
+                if (System.Math.Abs(lower.X - tile.X) <= 5 + lower.Width * .5f &&
+                    System.Math.Abs(lower.Z - tile.Z) <= 5 + lower.Depth * .5f) return code;
+            }
+            return (byte)(code | Plinth);
         }
 
         private static (int, int, int, int) End(CourseTile tile, int local, bool opposite)

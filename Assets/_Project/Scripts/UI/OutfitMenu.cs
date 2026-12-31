@@ -17,14 +17,16 @@ namespace WhoPutThatThere
         private static readonly string[] EnglishHeads = { "Plain", "Wings", "Star", "Ears", "Crown", "Headset", "Sprout", "Bow" };
         private static readonly string[] EnglishEyes = { "Bright", "Smile", "Focus", "Amazed", "Hearts" };
         private static readonly string[] EnglishSuits = { "Plain", "Stripes", "Bolt", "Rescue", "Beat", "Check" };
-        private static readonly string[] Actions = { "인사", "환호", "꾸벅" };
-        private static readonly string[] EnglishActions = { "Wave", "Cheer", "Bow" };
+        private static readonly string[] Sets = { "직접 조합", "조종사", "복어", "기관사" };
+        private static readonly string[] EnglishSets = { "Custom", "Pilot", "Pufferfish", "Conductor" };
+        private static readonly string[] Actions = { "F6  인사", "F7  환호", "F8  꾸벅" };
+        private static readonly string[] EnglishActions = { "F6  Wave", "F7  Cheer", "F8  Bow" };
 
         private readonly SoloTrial practice;
         private readonly GUIStyle label;
         private readonly OutfitPreview preview;
         private readonly System.Random random = new System.Random();
-        private byte draft;
+        private byte draft, custom;
         private readonly ToyControls buttonArt = new ToyControls();
         private readonly MenuFocus focus = new MenuFocus();
         private string id;
@@ -42,6 +44,7 @@ namespace WhoPutThatThere
         private void Show(byte style)
         {
             draft = style;
+            if (style < RoomOutfit.CombinationCount) custom = style;
             id = English ? $"Style {style + 1} of {RoomOutfit.Count}" : $"{RoomOutfit.Count}개 중 {style + 1}번째";
             preview.Show(style);
         }
@@ -51,44 +54,50 @@ namespace WhoPutThatThere
             focus.Begin(0);
             ToyUi.Window(0, 0, Width, Height);
             ToyUi.Gauge(Inset, Inset, 384, Height - 2 * Inset, Paper, 20);
-            Text(Inset, 43, 384, id, 16, Muted);
+            Text(Controls + 174, Inset, 136, id, 16, Muted);
             if (preview.Texture)
             {
+                if (Event.current.type == EventType.Repaint)
+                {
+                    var key = RobotAct.Key();
+                    if (key != RobotGesture.Idle) Play(key);
+                }
                 float elapsed = Time.unscaledTime - start;
-                if (elapsed >= RoomSession.GestureDuration) gesture = RobotGesture.Idle;
+                float duration = gesture == RobotGesture.Victory ? RobotAct.VictoryDuration :
+                    gesture == RobotGesture.Defeat ? RobotAct.DefeatDuration : RoomSession.GestureDuration;
+                if (elapsed >= duration) gesture = RobotGesture.Idle;
                 if (Event.current.type == EventType.Repaint)
                     preview.Animate(gesture, gesture == RobotGesture.Idle ? Time.unscaledTime : elapsed);
-                var area = new Rect(54, 96, 348, 372);
+                var area = new Rect(54, 48, 348, 372);
                 preview.Draw(area, 14);
-                if (Button(54, 488, 108, T("왼쪽", "Left"), Well)) preview.Turn(-45);
-                if (Button(174, 488, 108, T("정면", "Front"), Well)) preview.Front();
-                if (Button(294, 488, 108, T("오른쪽", "Right"), Well)) preview.Turn(45);
+                if (Button(54, 430, 108, T("왼쪽", "Left"), Well)) preview.Turn(-45);
+                if (Button(174, 430, 108, T("정면", "Front"), Well)) preview.Front();
+                if (Button(294, 430, 108, T("오른쪽", "Right"), Well)) preview.Turn(45);
                 for (int i = 0; i < 3; ++i)
                 {
                     var action = (RobotGesture)(i + 1);
-                    if (Button(54 + i * 120, 550, 108, (English ? EnglishActions : Actions)[i],
-                        gesture == action ? Mint : Well))
-                    {
-                        gesture = action;
-                        start = Time.unscaledTime;
-                    }
+                    if (Button(54 + i * 120, 490, 108, (English ? EnglishActions : Actions)[i],
+                        gesture == action ? Mint : Well)) Play(action);
                 }
+                if (Button(54, 550, 168, T("승리 동작", "Victory"),
+                    gesture == RobotGesture.Victory ? Mint : Well)) Play(RobotGesture.Victory);
+                if (Button(234, 550, 168, T("실패 동작", "Defeat"),
+                    gesture == RobotGesture.Defeat ? Mint : Well)) Play(RobotGesture.Defeat);
             }
             else Text(Inset, 268, 384, T("미리 보기를 사용할 수 없어요.", "Preview unavailable"), 18, Ink);
 
-            Text(Controls, Inset, 300, Title, 32, Ink, true);
+            Text(Controls, Inset, 170, Title, 32, Ink, true);
             if (Button(780, Inset, 114, T("기본형", "Default"), Well)) Show(0);
             if (Button(906, Inset, 114, T("무작위", "Shuffle"), Well))
                 Show((byte)((draft + random.Next(1, RoomOutfit.Count)) % RoomOutfit.Count));
 
-            int head = Row(103, T("머리 장식", "Headgear"), English ? EnglishHeads : Heads, RoomOutfit.Head(draft), 4);
-            int eyes = Row(282, T("눈 모양", "Expression"), English ? EnglishEyes : Eyes, RoomOutfit.Eyes(draft), 5);
-            int suit = Row(401, T("작업복 무늬", "Uniform"), English ? EnglishSuits : Suits, RoomOutfit.Suit(draft), 6);
-            byte next = RoomOutfit.Encode(head, eyes, suit);
+            int head = Row(94, T("머리 장식", "Headgear"), English ? EnglishHeads : Heads, RoomOutfit.Head(draft), 4);
+            int eyes = Row(257, T("눈 모양", "Expression"), English ? EnglishEyes : Eyes, RoomOutfit.Eyes(draft), 5);
+            int suit = Row(358, T("작업복 무늬", "Uniform"), English ? EnglishSuits : Suits, RoomOutfit.Suit(draft), 6);
+            int set = Row(459, T("의상 세트", "Outfit sets"), English ? EnglishSets : Sets, RoomOutfit.SetIndex(draft) + 1, 4) - 1;
+            byte next = Choose(draft, custom, head, eyes, suit, set);
             if (next != draft) Show(next);
 
-            Text(Controls, 505, Content, T("대기실과 레이스에서 F6 인사    F7 환호    F8 꾸벅",
-                "Lobby and race      F6 Wave    F7 Cheer    F8 Bow"), 16, Muted, true);
             bool cancel = Button(Controls, 568, 276, PauseText.Cancel, Well);
             bool save = Button(744, 568, 276, PauseText.Apply, Gold);
             if (save)
@@ -97,6 +106,23 @@ namespace WhoPutThatThere
                 GamePreferences.SaveOutfit(draft);
             }
             return save || cancel;
+        }
+
+        private void Play(RobotGesture value)
+        {
+            gesture = value;
+            start = Time.unscaledTime;
+        }
+
+        // 세트에서 눈만 바꿀 수 있다. 머리나 작업복을 따로 누르면 기존 조합에서 그 부분만 바꾼다.
+        internal static byte Choose(byte shown, byte custom, int head, int eyes, int suit, int set)
+        {
+            if (set >= 0 && (set != RoomOutfit.SetIndex(shown) ||
+                head == RoomOutfit.Head(shown) && suit == RoomOutfit.Suit(shown)))
+                return RoomOutfit.Collection(set, eyes);
+            if (head >= RoomOutfit.HeadCount) head = RoomOutfit.Head(custom);
+            if (suit >= RoomOutfit.SuitCount) suit = RoomOutfit.Suit(custom);
+            return RoomOutfit.Encode(head, eyes, suit);
         }
 
         private int Row(int y, string name, string[] options, int selected, int columns)

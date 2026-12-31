@@ -11,6 +11,8 @@ namespace WhoPutThatThere
         private SkyFactoryMotion factory;
         private RaceParticles particles;
         private DeviceSignals signals;
+        private CheerDisplay bell;
+        private Camera lens;
         private RunnerShade shade;
         private bool racing, grounded;
         private RunnerPose previous;
@@ -25,7 +27,8 @@ namespace WhoPutThatThere
                 view = trial.gameObject.AddComponent<RacePresentation>();
             if (view.practice) return;
             view.practice = trial;
-            view.factory = new SkyFactoryMotion(trial.Course.transform, Camera.main);
+            view.lens = Camera.main;
+            view.factory = new SkyFactoryMotion(trial.Course.transform, view.lens);
             if (SystemInfo.graphicsDeviceType != UnityEngine.Rendering.GraphicsDeviceType.Null)
                 view.shade = new RunnerShade(view.transform);
             var surface = trial.Course.GetComponentInChildren<MeshRenderer>();
@@ -45,7 +48,19 @@ namespace WhoPutThatThere
                     room.Players, room.Layout) :
                 LandmarkSignal.Solo(Time.time, practice.Runner.CapturePose(),
                     practice.Clock.State == TrialClock.Stage.Finished);
+            int at = room == null ? practice.RaceTick : landmark.Tick;
+            int start = room?.CheerTick ?? practice.CheerTick;
+            bool show = room == null ? practice.enabled && practice.Clock.State != TrialClock.Stage.Finished :
+                room.State is RoomState.Countdown or RoomState.Racing && CheerPad.Supported(room.Layout);
+            if (show && CheerClock.Active(start, at)) landmark = landmark.Encourage(at - start);
             factory.Tick(Time.time, room?.State == RoomState.Building, room?.Layout, landmark);
+
+            if (show && lens && factory.District != null)
+            {
+                bell ??= new CheerDisplay(transform);
+                bell.Show(factory.District, practice.Course.Spawn, lens.transform, start, at);
+            }
+            else bell?.Hide();
 
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
             if (room == null ? practice.enabled : running || room.State == RoomState.Countdown)
@@ -133,6 +148,7 @@ namespace WhoPutThatThere
 
         private void OnDisable()
         {
+            bell?.Hide();
             factory?.Restore();
             shade?.Hide();
             particles?.Clear();
@@ -141,6 +157,7 @@ namespace WhoPutThatThere
 
         private void OnDestroy()
         {
+            bell?.Dispose();
             factory?.Dispose();
             shade?.Dispose();
             particles?.Dispose();

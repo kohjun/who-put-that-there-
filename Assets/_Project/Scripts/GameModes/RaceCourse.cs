@@ -14,6 +14,11 @@ namespace WhoPutThatThere
         public BoxCollider Goal => goal;
         public float FallY => fallY;
 
+        private FactoryRibbons ribbons;
+
+        private void Awake() => ribbons = FactoryRibbons.Attach(transform);
+        private void OnDestroy() => ribbons?.Dispose();
+
         public void Configure(Transform start, BoxCollider finish)
         {
             spawn = start;

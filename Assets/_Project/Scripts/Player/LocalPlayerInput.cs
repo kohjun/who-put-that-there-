@@ -136,6 +136,8 @@ namespace WhoPutThatThere
             Cursor.visible = !capture;
         }
 
+        internal bool CheerBoost { get; set; }
+
         private void Update()
         {
             if (!motor || !view || MenuOpen) return;
@@ -152,7 +154,7 @@ namespace WhoPutThatThere
             else SetCaptured(false);
             // 커서가 풀려도 중력, 발판 이동, 기절 시간은 계속 적용한다.
             if (!ExternalSimulation)
-                motor.Simulate(ConsumeCommand(), Time.deltaTime);
+                motor.Simulate(ConsumeCommand(), Time.deltaTime, boosted: CheerBoost);
         }
 
         // 잠금이 풀린 뒤에는 창 안에서 움직인 마우스만 인정한다. 포커스가

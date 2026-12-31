@@ -20,6 +20,8 @@ namespace WhoPutThatThere
         private CourseLayout positioned;
         private ClockworkHeart heart;
         internal Transform Root { get; }
+        internal Mesh Mascot => panorama.Parade;
+        internal Material Paint => material;
 
         private static Color32 Swatch(uint rgb) =>
             new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);

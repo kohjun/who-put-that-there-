@@ -190,6 +190,15 @@ namespace WhoPutThatThere.Tests
                 }
             }
             Debug.Log($"WPTT Relay 열차 | 3명 28m | 확인 {blue.Timing.Samples}/{rose.Timing.Samples}건 | 평균 {blue.Timing.AverageMs}/{rose.Timing.AverageMs}ms");
+            // 열차 시험 후 한 명이 출발대의 마스코트 발판을 밟는다.
+            // 두 클라이언트가 같은 발동 틱을 받는지 실제 Relay를 거쳐 확인한다.
+            var pad = CheerPad.Center(course.Spawn);
+            server.Runner(blue.LocalSlot).Respawn(pad + Vector3.up * .05f, course.Spawn.rotation);
+            for (int i = 0; i < 10; ++i) server.Simulate(default, false);
+            Assert.Greater(host.CheerTick, endTick);
+            yield return Until("응원 발판", () => blue.SnapshotTick == endTick + 10 && rose.SnapshotTick == endTick + 10);
+            Assert.AreEqual(host.CheerTick, blue.CheerTick);
+            Assert.AreEqual(host.CheerTick, rose.CheerTick);
             rose.Leave();
             yield return Until("중도 퇴장", () => host.Count == 2 && blue.Count == 2);
             Assert.That(host.State, Is.EqualTo(RoomState.Racing));

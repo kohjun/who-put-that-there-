@@ -394,8 +394,12 @@ namespace WhoPutThatThere.Tests
 
             // 공식 경로의 광장은 통과 순서대로 저장된다. 지름길이나 구조용 발판은 건너뛴다.
             int previousEdge = 0;
-            foreach (var tile in map.Tiles)
+            // 본선 뒤의 선택 경로는 결승으로 향하는 순서에 섞지 않는다.
+            int routeEnd = map.Tiles.FindIndex(t => t.IsTrap);
+            Assert.Greater(routeEnd, 1);
+            for (int i = 0; i < routeEnd; ++i)
             {
+                var tile = map.Tiles[i];
                 if (tile.Kind is TileKind.Curve or TileKind.Spiral)
                 {
                     var track = new TrackDriver(tile, stage.transform.position, theme == CourseTheme.Scrap);

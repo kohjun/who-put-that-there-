@@ -220,7 +220,7 @@ namespace WhoPutThatThere
                 var piece = pieces[i];
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(piece);
                 // 장치만 편집하거나 일부 조각만 바뀌었으면 나머지 메시와 물리 변환을 건드리지 않는다.
-                var pattern = seams.Pattern(tile);
+                var pattern = seams.Mould(tile);
                 if (!reskin && i < activeCount && piece.Tile.Equals(tile) && piece.Pattern == pattern)
                 {
                     if (piece.Mechanism != null) machines.Add(piece.Mechanism);
@@ -324,7 +324,7 @@ namespace WhoPutThatThere
             if (valid == previewValid && tile.Equals(previewTile) && preview.Root.gameObject.activeSelf) return;
             previewValid = valid;
             previewTile = tile;
-            preview.Show(tile, MeshFor(tile, seams.Pattern(tile)), RotorFor(tile.Kind), valid ? allowed : blocked, KitFor(tile));
+            preview.Show(tile, MeshFor(tile, seams.Mould(tile)), RotorFor(tile.Kind), valid ? allowed : blocked, KitFor(tile));
         }
 
         private MapTrapModel.Kit KitFor(CourseTile tile) =>
@@ -464,8 +464,9 @@ namespace WhoPutThatThere
         private Mesh MeshFor(CourseTile tile, byte pattern)
         {
             // 이음 방향과 금형까지 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
-            var style = tile.IsProp ? CourseTheme.Sky : theme;
-            var trim = tile.IsProp || tile.IsKinetic ? CourseProfile.Standard : profile;
+            bool plain = tile.IsProp && tile.Kind != TileKind.Checkpoint;
+            var style = plain ? CourseTheme.Sky : theme;
+            var trim = plain || tile.IsKinetic ? CourseProfile.Standard : profile;
             var key = (style, trim, tile.Kind, tile.SizeCode, tile.ShapeCode, tile.IsShaped ? (byte)0 : pattern);
             if (!meshes.TryGetValue(key, out var mesh))
             {

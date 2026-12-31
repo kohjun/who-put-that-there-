@@ -70,6 +70,44 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void RemoteRunnerStartsOneSharedBoostButHoldingThePadCannotRepeatIt()
+        {
+            var start = course.Spawn;
+            Vector3 foot = CheerPad.Center(start);
+            var guest = serverWorld.Runner(1);
+            guest.Respawn(foot + Vector3.up * .05f, start.rotation);
+            for (int i = 0; i < 10; i++) serverWorld.Simulate(default, false);
+            Assert.IsTrue(guest.IsGrounded);
+            int when = host.CheerTick;
+            Assert.That(when, Is.InRange(1, 10));
+            PollUntil(() => client.SnapshotTick == 10);
+            Assert.AreEqual(when, client.CheerTick);
+            Assert.IsTrue(CheerPad.Affects(when, 10, start, serverWorld.Runner(0).transform.position));
+            Assert.IsFalse(CheerPad.Affects(when, 10, start, start.position + Vector3.forward * 29));
+            Assert.IsFalse(CheerPad.Touching(start, foot + Vector3.up, guest.CapturePose()));
+
+            var control = Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            control.Respawn(start.position, start.rotation);
+            for (int i = 0; i < 10; ++i) control.Simulate(default, NetworkRace.Step);
+            var jump = new PlayerCommand(Vector3.zero, false, true, false);
+            control.Simulate(jump, NetworkRace.Step);
+            serverWorld.Simulate(jump, false);
+            Assert.Greater(serverWorld.Runner(0).CapturePose().Vertical, control.CapturePose().Vertical);
+            for (int i = 0; i < CheerClock.Recharge; ++i)
+            {
+                serverWorld.Simulate(default, false);
+                host.Poll(0);
+                client.Poll(0);
+            }
+            Assert.AreEqual(when, host.CheerTick);
+            guest.Respawn(start.position, start.rotation);
+            serverWorld.Simulate(default, false);
+            guest.Respawn(foot + Vector3.up * .05f, start.rotation);
+            for (int i = 0; i < 10; i++) serverWorld.Simulate(default, false);
+            Assert.Greater(host.CheerTick, when + CheerClock.Recharge);
+        }
+
+        [Test]
         public void AllSixteenSlotsHaveDistinctSupportedSpawnPointsOnSkyFactory()
         {
             var more = new RoomSession[RoomSession.Capacity - 2];

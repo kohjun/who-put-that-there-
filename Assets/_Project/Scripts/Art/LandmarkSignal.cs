@@ -23,6 +23,12 @@ namespace WhoPutThatThere
         internal static LandmarkSignal Ambient(float time) =>
             new LandmarkSignal(Mathf.RoundToInt(time * RoomSession.TickRate), 0, 0, 0);
 
+        internal LandmarkSignal Encourage(int elapsed)
+        {
+            float bounce = Mathf.Sin(elapsed * (Mathf.PI * 4 / RoomSession.TickRate));
+            return new LandmarkSignal(Tick, Mathf.Max(Cheer, .76f + bounce * .24f), Impact, Lean * 12, Networked);
+        }
+
         private static float Lift(in RunnerPose pose)
         {
             if (pose.Dive > 0) return 1;

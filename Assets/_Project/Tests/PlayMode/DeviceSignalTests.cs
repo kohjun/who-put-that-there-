@@ -30,6 +30,37 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void DistantDevicesAreSkippedUntilViewMovesButExitAndMovingHazardsStay()
+        {
+            using var room = new RoomSession();
+            Assert.IsTrue(room.StartLab(CourseLayout.Template(), out string reason), reason);
+            room.SetLabPlaying(true);
+            var items = (List<PlacedDevice>)room.Devices;
+            var far = System.Numerics.Vector3.UnitZ * 112;
+            items.Add(new PlacedDevice { Kind = DeviceKind.TeleportPortal, Position = far,
+                Exit = System.Numerics.Vector3.UnitZ * 8 });
+            items.Add(new PlacedDevice { Kind = DeviceKind.MovingWall, Rotation = 2,
+                Position = System.Numerics.Vector3.UnitZ * 32 });
+            while (items.Count < RoomSession.MaxDevices)
+                items.Add(new PlacedDevice { Kind = DeviceKind.IceFloor, Position = far });
+            signals = new DeviceSignals(fixture.transform);
+            for (int i = 0; i <= 30; ++i)
+            {
+                fixture.transform.position = Vector3.forward * (i / 8f);
+                signals.Tick(room, fixture.transform, .01f);
+            }
+            Assert.AreEqual(1, signals.Scans);
+            Assert.AreEqual(2, signals.Candidates);
+            fixture.transform.position = Vector3.forward * 110;
+            signals.Tick(room, fixture.transform, .01f);
+            Assert.AreEqual(2, signals.Scans);
+            Assert.AreEqual(RoomSession.MaxDevices - 1, signals.Candidates);
+            signals.Clear();
+            signals.Tick(room, fixture.transform, .01f);
+            Assert.AreEqual(1, signals.Scans);
+        }
+
+        [Test]
         public void EachDeviceHasItsOwnGeometryWithoutPhysicalObjects()
         {
             Assert.That(Resources.Load<Shader>("VFX/DeviceSignals"), Is.Not.Null);
