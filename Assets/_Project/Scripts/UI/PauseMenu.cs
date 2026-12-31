@@ -269,7 +269,7 @@ namespace WhoPutThatThere
                     else solo.Restart();
                 }
             }
-            else if (customize) { ReleasePreview(); outfit = new OutfitMenu(solo, font); }
+            else if (customize) OpenOutfit();
             else if (settings) OpenSettings();
             else if (quit) AskToQuit();
         }
@@ -277,6 +277,13 @@ namespace WhoPutThatThere
         internal void AskToQuit()
         {
             if (page == Page.Home) page = Page.Quit;
+        }
+
+        internal void OpenOutfit()
+        {
+            if (outfit != null || page != Page.Home || !solo.enabled) return;
+            ReleasePreview();
+            outfit = new OutfitMenu(solo, font);
         }
 
         internal void OpenSettings()

@@ -230,6 +230,8 @@ jobs:
           done
           for index in {000..059}; do
             test -s "TestResults/UiCapture/Bounce_${index}.png"
+            test -s "TestResults/UiCapture/Reef_${index}.png"
+            test -s "TestResults/UiCapture/Dial_${index}.png"
           done
           for index in {000..044}; do
             test -s "TestResults/UiCapture/Start_${index}.png"
@@ -241,6 +243,10 @@ jobs:
             done
           done
           for index in {000..047}; do
+            test -s "TestResults/UiCapture/Bell_${index}.png"
+            for style in 0 1 2; do
+              test -s "TestResults/UiCapture/Set${style}_${index}.png"
+            done
             for course in 0 1 2; do
               test -s "TestResults/UiCapture/Ride${course}_${index}.png"
             done
@@ -255,7 +261,7 @@ jobs:
             test -s "TestResults/UiCapture/${index}_Drive.png"
             test -s "TestResults/UiCapture/$((index+20))_Course.png"
           done
-          for view in 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
+          for view in 74_Outfit 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
             test -s "TestResults/UiCapture/$view.png" || { echo "::error::게임 UI 누락 $view"; exit 1; }
           done
       - name: 게임 UI 원본 보관
@@ -387,10 +393,10 @@ jobs:
             for f in "$src/"*.png; do
               name="${f##*/}"
               [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 15000000 && "$(file -b --mime-type "$f")" == image/png ]]
-              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Start|Finish|Parade[01][0-9])_[0-9]{3})[.]png$ ]]; then
+              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Start|Finish|Parade[01][0-9]|Bell|Reef|Dial|Set[012])_[0-9]{3})[.]png$ ]]; then
                 cp "$f" "./film/$name"
               else
-                [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit)(En|Full)?[.]png$ ]]
+                [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit|Outfit)(En|Full)?[.]png$ ]]
                 cp "$f" "./$name"
               fi
             done

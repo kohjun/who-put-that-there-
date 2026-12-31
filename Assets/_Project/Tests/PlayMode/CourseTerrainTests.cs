@@ -42,6 +42,76 @@ namespace WhoPutThatThere.Tests
         private static bool Hit(Ray ray) =>
             Physics.Raycast(ray, 12, 1, QueryTriggerInteraction.Ignore);
 
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void FactoryRibbonsCarryTheRunnerAndHideUnderTheWorkshop(int side)
+        {
+            var tile = FactoryRibbons.Lane(side);
+            var start = stage.transform.TransformPoint(tile.X, .23f, 7.55f);
+            var runner = Add<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            runner.Respawn(start, Quaternion.identity);
+            Physics.SyncTransforms();
+            var driver = new TrackDriver(tile, stage.transform.position);
+            for (int i = 0; i < 700 && !driver.Finished; ++i)
+                runner.Simulate(driver.Next(runner.transform.position), Dt);
+            Assert.IsTrue(driver.Finished, runner.transform.position.ToString());
+            Assert.That(runner.transform.position.y, Is.InRange(2.65f, 3.15f));
+            var ray = Down(tile.X, 15);
+            Assert.IsTrue(Physics.Raycast(ray, out var hit, 12, 1, QueryTriggerInteraction.Ignore));
+            Assert.AreEqual(1.5f, hit.point.y, .015f);
+            Assert.That(hit.collider, Is.TypeOf<MeshCollider>());
+            Assert.AreSame(((MeshCollider)hit.collider).sharedMesh, hit.collider.GetComponent<MeshFilter>().sharedMesh);
+            terrain.Apply(CourseLayout.Empty());
+            Assert.IsFalse(Hit(ray));
+            terrain.Restore();
+            Assert.IsTrue(Hit(ray));
+        }
+
+        [TestCase(CourseTheme.Candy, -17, 18, 2)]
+        [TestCase(CourseTheme.Bubble, -23, 22, 10)]
+        [TestCase(CourseTheme.Midnight, -18, 26, 6)]
+        [TestCase(CourseTheme.Express, -14, 16, 2)]
+        public void ElevatedBendsFollowTheSharedCenterLine(CourseTheme theme, int x, int z, int h)
+        {
+            var map = CourseCodec.Decode(CourseCodec.Encode(OfficialCourses.Create(theme)));
+            terrain.Apply(map);
+            int index = map.Tiles.FindIndex(t => t.Kind == TileKind.Curve && t.X == x && t.Z == z);
+            Assert.Greater(index, 1);
+            var tile = map.Tiles[index];
+            for (int i = 1; i < CurvedPath.Sections; i += 3)
+            {
+                var p = CurvedPath.Row(tile, i, 0);
+                var ray = new Ray(stage.transform.TransformPoint(x + p.x, h + 1, z + p.z), Vector3.down);
+                Assert.That(terrain.Pick(ray, true), Is.EqualTo(index));
+                Assert.IsTrue(Physics.Raycast(ray, out var hit, 2, 1, QueryTriggerInteraction.Ignore));
+                Assert.AreEqual(h, hit.point.y, .01f);
+            }
+        }
+
+        [Test]
+        public void LowDeckDisablesThePlinthWithoutChangingTheFloor()
+        {
+            var map = CourseLayout.Empty();
+            map.Theme = CourseTheme.Candy;
+            var tile = CourseTile.At(TileKind.Plaza, 16, 32, 8);
+            map.Tiles.Add(tile);
+            terrain.Apply(map);
+            var ray = Down(16, 32);
+            Assert.IsTrue(Physics.Raycast(ray, out var original, 3, 1, QueryTriggerInteraction.Ignore));
+            var deck = original.collider.GetComponentInParent<MeshFilter>();
+            var column = deck.sharedMesh;
+            Assert.Less(column.bounds.min.y, -5f);
+            map.Tiles.Add(CourseTile.At(TileKind.Deck, 16, 32));
+            terrain.Apply(map);
+            Assert.GreaterOrEqual(deck.sharedMesh.bounds.min.y, -1.01f);
+            Assert.IsTrue(Physics.Raycast(ray, out var hidden, 3, 1, QueryTriggerInteraction.Ignore));
+            Assert.AreSame(original.collider, hidden.collider);
+            Assert.AreEqual(original.point.y, hidden.point.y, .001f);
+            map.Tiles.RemoveAt(3);
+            terrain.Apply(map);
+            Assert.AreSame(column, deck.sharedMesh);
+        }
+
         [Test]
         public void CurvedColliderAndEditorPickAgreeEvenAfterReplacingTheTile()
         {

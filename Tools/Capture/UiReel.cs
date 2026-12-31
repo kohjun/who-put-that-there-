@@ -183,6 +183,15 @@ namespace WhoPutThatThere.Tests
             Draw();
             yield return null;
             Both("01_Menu");
+            var oldOutfit = trial.Outfit;
+            trial.ApplyOutfit(RoomOutfit.Collection(1, 0));
+            menu.OpenOutfit();
+            yield return null;
+            yield return null;
+            Both("74_Outfit");
+            menu.Close();
+            trial.ApplyOutfit(oldOutfit);
+            menu.ShowTitle();
             menu.OpenSettings();
             Both("07_Settings");
             menu.Close();
@@ -491,7 +500,11 @@ namespace WhoPutThatThere.Tests
                         t.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset));
                         lens.fieldOfView = 47;
                         Save(i == 0 ? "14_Wave" : "15_Cheer");
-                        if (i == 0) yield return RecordAct(actor, aim, offset);
+                        if (i == 0)
+                        {
+                            yield return RecordAct(actor, aim, offset);
+                            yield return RecordSets(actor, aim, offset);
+                        }
                     }
                 }
                 finally
@@ -501,6 +514,8 @@ namespace WhoPutThatThere.Tests
                 }
                 if (i >= 1 && i <= 3) yield return RecordRun(i);
                 if (i >= 9) yield return RecordMachines(i - 9);
+                if (i == 2 || i == 9) yield return RecordBypass(i == 2);
+                if (i == 2) yield return RecordCheer();
                 yield return PhotographParade(i + 1);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
@@ -736,6 +751,127 @@ namespace WhoPutThatThere.Tests
         }
 
         // 같은 주행 모델과 카메라에서 손짓, 환호, 고개 숙이기와 승리를 비교한다.
+        // 갈림길 진입 위치만 지정한다. 곡면 진행은 실제 모터와 입력으로 확인한다.
+        private IEnumerator RecordBypass(bool sea)
+        {
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var saved = new Pose(lens.transform.position, lens.transform.rotation);
+            float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
+            try
+            {
+                input.enabled = camera.enabled = false;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                var bend = host.Room.Layout.Tiles.Find(t => t.Kind == TileKind.Curve && t.X == (sea ? -23 : -22));
+                Assert.AreEqual(TileKind.Curve, bend.Kind);
+                var drive = new TrackDriver(bend);
+                motor.Respawn(new Vector3(bend.X, bend.Height + .06f, bend.Z - bend.Length * .5f - 1.1f), Quaternion.identity);
+                string key = sea ? "Reef" : "Dial";
+                int falls = host.Room.Players[0].Falls;
+                float farthest = 0;
+                for (int n = 0; n < 120; n++)
+                {
+                    Vector3 feet = motor.transform.position;
+                    input.RecordMovement(drive.Next(feet));
+                    yield return null;
+                    if (n % 2 == 0) continue;
+                    feet = motor.transform.position;
+                    farthest = Mathf.Max(farthest, feet.z - (bend.Z - bend.Length * .5f));
+                    var focus = feet + Vector3.up * .88f + Vector3.forward * 1.6f;
+                    var eye = focus + new Vector3(-4.9f + 2.8f * n / 120, 4.4f, -7.6f);
+                    lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
+                    lens.fieldOfView = 57;
+                    Photo($"{key}_{n / 2:D3}");
+                }
+                Assert.IsTrue(drive.Finished, key);
+                Assert.Greater(farthest, bend.Length - 1.1f);
+                Assert.AreEqual(falls, host.Room.Players[0].Falls, key);
+            }
+            finally
+            {
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+                input.ClearCommands();
+                input.enabled = camera.enabled = true;
+                lens.transform.SetPositionAndRotation(saved.position, saved.rotation);
+                lens.fieldOfView = fov;
+            }
+        }
+
+        // 주자가 응원 발판에 닿기 전부터 달린다. 발동 시각은 실제 실험실 판정만 읽는다.
+        private IEnumerator RecordCheer()
+        {
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var saved = new Pose(lens.transform.position, lens.transform.rotation);
+            float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
+            var pad = CheerPad.Center(trial.Course.Spawn);
+            try
+            {
+                input.enabled = camera.enabled = false;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                motor.Respawn(pad + new Vector3(0, .07f, -5.7f), Quaternion.identity);
+                bool sawJump = false;
+                for (int n = 0; n < 96; n++)
+                {
+                    input.RecordMovement(new PlayerCommand(n < 31 ? Vector3.forward : Vector3.zero, false, n == 34, false));
+                    yield return null;
+                    if (n % 2 == 0) continue;
+                    var focus = Vector3.Lerp(motor.transform.position, pad + Vector3.right * 1.5f, .43f)
+                        + Vector3.up * 1.18f;
+                    var eye = focus + Quaternion.Euler(0, -157 + n * .98f, 0) * new Vector3(0, 2.4f, 6.5f);
+                    lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
+                    lens.fieldOfView = 48;
+                    Photo($"Bell_{n / 2:D3}");
+                    if (motor.transform.position.y > pad.y + 1 && host.Room.CheerTick > 0) sawJump = true;
+                }
+                Assert.IsTrue(sawJump, "응원 발판을 밟은 뒤 직접 점프");
+            }
+            finally
+            {
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+                input.ClearCommands();
+                input.enabled = camera.enabled = true;
+                lens.transform.SetPositionAndRotation(saved.position, saved.rotation);
+                lens.fieldOfView = fov;
+            }
+        }
+
+        private IEnumerator RecordSets(RunnerVisual actor, Vector3 aim, Vector3 offset)
+        {
+            float delta = Time.captureDeltaTime;
+            byte old = actor.Outfit;
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
+                for (int i = 0; i < RoomOutfit.SetCount; ++i)
+                {
+                    actor.SetOutfit(RoomOutfit.Collection(i, i));
+                    actor.Perform(RobotGesture.Idle);
+                    yield return null;
+                    actor.Perform(i == 1 ? RobotGesture.Defeat : RobotGesture.Victory);
+                    for (int frame = 0; frame < 48; ++frame)
+                    {
+                        yield return null;
+                        var arm = Quaternion.Euler(0, Mathf.Sin(frame / 47f * Mathf.PI * 2) * 18, 0) * offset * 1.16f;
+                        lens.transform.SetPositionAndRotation(aim + arm + Vector3.up * .31f, Quaternion.LookRotation(-arm));
+                        lens.fieldOfView = 48;
+                        Photo($"Set{i}_{frame:D3}");
+                    }
+                }
+            }
+            finally
+            {
+                actor.SetOutfit(old);
+                actor.Perform(RobotGesture.Idle);
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+            }
+        }
+
         private IEnumerator RecordAct(RunnerVisual actor, Vector3 aim, Vector3 offset)
         {
             float delta = Time.captureDeltaTime;
