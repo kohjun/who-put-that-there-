@@ -1108,32 +1108,57 @@ namespace WhoPutThatThere.Tests
         {
             var runners = host.Room.Players;
             var start = Array.ConvertAll(runners, p => p.Pose.Position.Z);
-            float delta = Time.captureDeltaTime;
+            var jumped = new bool[runners.Length];
+            var prev = new Pose(lens.transform.position, lens.transform.rotation);
+            float delta = Time.captureDeltaTime, fov = lens.fieldOfView;
             try
             {
                 host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
-                for (int tick = 1; tick <= 48; tick++)
+                for (int tick = 1; tick <= 72; tick++)
                 {
                     foreach (var guest in guests)
                     {
                         guest.Poll(host.CaptureInterval);
-                        bool jump = tick == 6 + guest.LocalSlot;
-                        guest.Submit(new MoveInput(tick, 0, tick <= 30 ? 1 : 0,
-                            tick > 30 ? MoveButtons.None : jump ? MoveButtons.Sprint | MoveButtons.Jump : MoveButtons.Sprint));
+                        int slot = guest.LocalSlot;
+                        // 출발 줄 사이의 1.55m에 맞춰 각 줄의 이륙을 5틱씩 늦춘다.
+                        // 첫 틈(7~8.5m)을 통과한 뒤 첫 발판 중앙에서 감속한다.
+                        bool jump = tick == 16 + 5 * (slot / 4) + slot % 4;
+                        bool run = runners[slot].Pose.Position.Z < 10.8f;
+                        guest.Submit(new MoveInput(tick, 0, run ? 1 : 0,
+                            !run ? MoveButtons.None : jump ? MoveButtons.Sprint | MoveButtons.Jump : MoveButtons.Sprint));
                     }
                     yield return null;
-                    if (tick % 2 == 0) Photo($"Pack_{tick/2-1:D3}");
+                    foreach (var guest in guests)
+                    {
+                        int slot = guest.LocalSlot;
+                        jumped[slot] |= runners[slot].Pose.Position.Y > .8f;
+                    }
+                    if (tick >= 12 && tick < 60 && tick % 2 == 0)
+                    {
+                        var focus = new Vector3(0, 1.1f, Mathf.Clamp(.286f * tick - 3.1f, 0, 11.6f));
+                        var arm = new Vector3(6.5f, 7.5f, -7.5f);
+                        lens.transform.SetPositionAndRotation(focus + arm, Quaternion.LookRotation(-arm));
+                        lens.fieldOfView = 52;
+                        Photo($"Pack_{(tick-12)/2:D3}");
+                    }
                 }
                 Assert.AreEqual(16, host.Room.Count);
                 foreach (var guest in guests)
                 {
                     int i = guest.LocalSlot;
-                    Assert.Greater(runners[i].Acknowledged, 30);
-                    Assert.Greater(runners[i].Pose.Position.Z - start[i], 1f, $"출발 {i}");
+                    var member = runners[i];
+                    string detail = $"출발 {i} 위치 {member.Pose.Position} 확인 {member.Acknowledged} 복귀 {member.Respawns}";
+                    Assert.Greater(member.Acknowledged, 60, detail);
+                    Assert.Greater(member.Pose.Position.Z - start[i], 1f, detail);
+                    Assert.IsTrue(jumped[i] && member.Pose.Grounded, detail);
+                    Assert.Zero(member.Respawns, detail);
+                    Assert.That(member.Pose.Position.Z, Is.InRange(8.5f, 15f), detail);
                 }
             }
             finally
             {
+                lens.transform.SetPositionAndRotation(prev.position, prev.rotation);
+                lens.fieldOfView = fov;
                 host.CaptureInterval = 0;
                 Time.captureDeltaTime = delta;
             }
