@@ -49,6 +49,7 @@ namespace WhoPutThatThere
         internal bool NeedsFocus => !Application.isBatchMode && !Captured;
         internal bool Cheering => solo && solo.Course && solo.Runner &&
             CheerPad.Affects(Room.CheerTick, DeviceTick, solo.Course.Spawn, solo.Runner.transform.position);
+        internal bool ShowCheer => LandmarkRule.ShowNotice(Room.Power, Room.CheerTick, DeviceTick, Cheering);
         public bool MenuOpen => controls.MenuOpen;
         public Camera Lens { get; private set; }
 

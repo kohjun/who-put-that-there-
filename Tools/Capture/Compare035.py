@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044')
 
 
 def shots(release="035"):
@@ -66,15 +66,23 @@ def shots(release="035"):
         for index, label in enumerate(('Sky Factory', *TRACKS)):
             yield '공중 모형', label, f'film/Parade{index:02}_000', version >= 43
     if version >= 43:
-        yield '의상 세트', '꾸미기', '74_Outfit', False
+        yield '의상 세트', '꾸미기', '74_Outfit', version >= 44
         for i, name in enumerate(('조종사', '복어', '기관사')):
             for frame in (10, 37):
                 action = ('눈물 닦기' if frame == 10 else '재도전') if i == 1 else ('도약' if frame == 10 else '착지')
-                yield '의상 세트', name + ' ' + action, f'film/Set{i}_{frame:03}', False
+                yield '의상 세트', name + ' ' + action, f'film/Set{i}_{frame:03}', version >= 44
         for key, label in (('Bell_004', '마스코트 접근'), ('Bell_016', '응원 발판'), ('Bell_022', '응원 점프'),
                            ('Reef_009', '산호길 입구'), ('Reef_033', '산호길 중앙'),
                            ('Dial_009', '태엽길 입구'), ('Dial_033', '태엽길 중앙')):
-            yield '응원과 샛길', label, 'film/' + key, False
+            yield '응원과 샛길', label, 'film/' + key, version >= 44
+    if version >= 44:
+        yield '응원과 샛길', '공중에서 한 번 더', 'film/Bell_029', True
+        yield '응원과 샛길', '두 번째 도약 후', 'film/Bell_036', True
+        for i, label in enumerate(('Sky Factory', *TRACKS)):
+            yield '작업장', label, f'film/Works{i:02}_000', False
+        for key, label in (('Clock', '태엽 시계탑'), ('Comet', '한밤의 작업장'), ('Depart', '하늘 환승역')):
+            for n, step in ((17, '발동'), (27, '도약')):
+                yield '맵별 능력', label + ' ' + step, f'film/{key}_{n:03}', False
 
 
 def encoded(file):
@@ -105,7 +113,9 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '043':
+    if release == '044':
+        template = template.replace('22_Drive-1', 'Bell_029-1')
+    elif release == '043':
         template = template.replace('22_Drive-1', 'Act_007-1')
     elif release == '042':
         template = template.replace('22_Drive-1', '14_Wave-2')

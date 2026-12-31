@@ -49,7 +49,8 @@ namespace WhoPutThatThere
                     room.Players, room.Layout) :
                 LandmarkSignal.Solo(Time.time, practice.Runner.CapturePose(),
                     practice.Clock.State == TrialClock.Stage.Finished);
-            int at = room == null ? practice.RaceTick : landmark.Tick;
+            // 원경은 받은 자세로 재현하되 로컬 응원과 발판은 이동 판정과 같은 예측 틱에 꺼진다.
+            int at = room == null ? practice.RaceTick : multiplayer.DeviceTick;
             int start = room?.CheerTick ?? practice.CheerTick;
             bool show = room == null ? practice.enabled && practice.Clock.State != TrialClock.Stage.Finished :
                 room.State is RoomState.Countdown or RoomState.Racing && CheerPad.Supported(room.Layout);

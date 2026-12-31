@@ -20,6 +20,38 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [Test]
+        public void CustomCourseRequiresTheRightMachineAndUsesGateKinds()
+        {
+            var map = KineticCourses.Create(1);
+            map.Theme = CourseTheme.Clockwork;
+            // 환승역 상층에는 회전교가 따로 있다. 마지막 회전교를 지울 때만 기본 능력으로 바뀐다.
+            Assert.AreEqual(LandmarkPower.Brake, LandmarkRule.For(map));
+            map.Tiles.RemoveAll(tile => tile.IsKinetic && tile.Kind != TileKind.Train);
+            Assert.AreEqual(LandmarkPower.Pause, LandmarkRule.For(map));
+            map.Theme = CourseTheme.Midnight;
+            Assert.AreEqual(LandmarkPower.Comet, LandmarkRule.For(map));
+            map = KineticCourses.Create(0);
+            map.Tiles.RemoveAll(tile => tile.IsKinetic && tile.Kind != TileKind.Rotor);
+            map.Theme = CourseTheme.Express;
+            Assert.AreEqual(LandmarkPower.Chute, LandmarkRule.For(map));
+            map = ChallengeCourses.Create(0);
+            map.Tiles.Reverse();
+            Assert.AreEqual(LandmarkPower.Moon, LandmarkRule.For(map));
+        }
+
+        [Test]
+        public void PassengersOutsideTheStartAreaOnlySeeActiveMachineNotices()
+        {
+            foreach (var power in new[] { LandmarkPower.Brake, LandmarkPower.Depart, LandmarkPower.Brace })
+            {
+                Assert.IsTrue(LandmarkRule.ShowNotice(power, 5, 5, false));
+                Assert.IsFalse(LandmarkRule.ShowNotice(power, 5, 5 + CheerClock.Duration, false));
+            }
+            Assert.IsFalse(LandmarkRule.ShowNotice(LandmarkPower.Bubble, 5, 12, false));
+            Assert.IsTrue(LandmarkRule.ShowNotice(LandmarkPower.Bubble, 5, 12, true));
+        }
+
         [TestCase(KineticKind.Train, .78f, KineticMotion.TrainPeriod)]
         [TestCase(KineticKind.Rotor, -.95f, KineticMotion.RotorPeriod)]
         [TestCase(KineticKind.Tower, -.85f, KineticMotion.TowerPeriod)]

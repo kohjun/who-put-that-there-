@@ -38,7 +38,8 @@ namespace WhoPutThatThere
                     var player = room.Players[i];
                     if (player == null || player.Done || cheap && i != follow) continue;
                     var root = game.Runner(i);
-                    if (root && root.gameObject.activeInHierarchy) DrawRunner(root, player.Pose, start);
+                    if (root && root.gameObject.activeInHierarchy)
+                        DrawRunner(root, i == room.LocalSlot ? solo.Runner.CapturePose() : player.Pose, start);
                 }
             }
             mesh.Submit();
@@ -73,6 +74,7 @@ namespace WhoPutThatThere
             Vector3 at = feet + Vector3.up * .25f, side = root.right, forward = root.forward;
             float loop = Mathf.Repeat(seconds * 1.6f, 1);
             bool airborne = !pose.Grounded;
+            bool free = pose.Ledge <= 0 && pose.Dive <= 0 && pose.Recovery <= 0;
             switch (power)
             {
                 case LandmarkPower.Bubble:
@@ -91,7 +93,7 @@ namespace WhoPutThatThere
                     mesh.Stroke(clock, clock + (lens.right * Mathf.Cos(t) + lens.up * Mathf.Sin(t)) * .24f, .05f, Lemon);
                     break;
                 case LandmarkPower.Chute:
-                    if (!airborne || pose.Vertical >= 0) break;
+                    if (!free || !airborne || pose.Vertical >= 0) break;
                     Vector3 apex = feet + Vector3.up * 2.23f;
                     for (int s = -1; s <= 1; s += 2)
                     {
@@ -111,7 +113,8 @@ namespace WhoPutThatThere
                     }
                     break;
                 case LandmarkPower.Wings:
-                    if (airborne && pose.Vertical < 0)
+                    // 날개는 하강할 때 활공 입력을 받을 수 있다는 신호다.
+                    if (free && airborne && pose.Vertical < 0)
                         for (int s = -1; s <= 1; s += 2)
                             for (int f = 0; f < 3; ++f)
                             {

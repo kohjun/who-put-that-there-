@@ -418,7 +418,8 @@ namespace WhoPutThatThere
         // 서버와 로컬 재예측이 같은 틱에서 같은 능력을 적용한다. 막판 강화와 기본 증가는 한 번만 곱한다.
         private void Move(PlayerMotor motor, PlayerCommand command, int at, RoomPlayer player, bool active)
         {
-            bool cheer = active && CheerPad.Affects(room.CheerTick, at, course.Spawn, motor.transform.position);
+            // T의 모든 이동이 끝나고 발동하므로 T+1부터 T+150까지 150개 입력을 강화한다.
+            bool cheer = active && CheerPad.Affects(room.CheerTick, at - 1, course.Spawn, motor.transform.position);
             devices.MovePowered(motor, command, active && (room.BoostActive || cheer), at <= player.ProtectedUntil,
                 cheer ? room.Power : LandmarkPower.None);
         }

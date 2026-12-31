@@ -107,6 +107,32 @@ namespace WhoPutThatThere.Tests
             Assert.Greater(host.CheerTick, when + CheerClock.Recharge);
         }
 
+        [TestCase(0)]
+        [TestCase(1)]
+        public void SharedPowerHasExactlyFiveSecondsOfPlayableInputs(int after)
+        {
+            var spawn = course.Spawn;
+            serverWorld.Runner(1).Respawn(CheerPad.Center(spawn) + Vector3.up * .05f, spawn.rotation);
+            for (int tick = 0; tick < 10; tick++) serverWorld.Simulate(default, false);
+            Assert.Greater(host.CheerTick, 0);
+            var control = Spawn<PlayerMotor>("Characters/WhoPutThatThereRunner");
+            control.Respawn(spawn.position, spawn.rotation);
+            int last = host.CheerTick + CheerClock.Duration;
+            for (int tick = 11; tick < last + after; ++tick)
+            {
+                serverWorld.Simulate(default, false);
+                control.Simulate(default, NetworkRace.Step);
+                host.Poll(0);
+                client.Poll(0);
+            }
+            var jump = new PlayerCommand(Vector3.zero, false, true, false);
+            serverWorld.Simulate(jump, false);
+            control.Simulate(jump, NetworkRace.Step);
+            float delta = serverWorld.Runner(0).CapturePose().Vertical - control.CapturePose().Vertical;
+            if (after == 0) Assert.Greater(delta, 1f);
+            else Assert.That(delta, Is.EqualTo(0f).Within(.001f));
+        }
+
         [Test]
         public void AllSixteenSlotsHaveDistinctSupportedSpawnPointsOnSkyFactory()
         {

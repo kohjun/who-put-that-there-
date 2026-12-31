@@ -750,7 +750,7 @@ namespace WhoPutThatThere
                 {
                     var r = strip.Controls;
                     if (game.NeedsFocus) TrialPair(r, Copy.Resume, WorkshopText.TestKeys, Gold);
-                    else if (game.Cheering) TrialPair(r, MatchText.Cheer(room.Power), WorkshopText.TestKeys, Paper);
+                    else if (game.ShowCheer) TrialPair(r, MatchText.Cheer(room.Power), WorkshopText.TestKeys, Paper);
                     else
                     {
                         ToyUi.Gauge(r.x, r.y, r.width, r.height, Paper, 20);
@@ -784,7 +784,7 @@ namespace WhoPutThatThere
                 Text(w / 2 - 140, 24, 280, 58, result, 24, Ink);
                 match.DrawSpectator(w, h, result);
             }
-            if (!me.Done && (game.NeedsFocus || game.Cheering))
+            if (!me.Done && (game.NeedsFocus || game.ShowCheer))
             {
                 bool resume = game.NeedsFocus;
                 ToyUi.Gauge(w / 2 - 240, 107, 480, 42, resume ? Gold : Paper, 21);

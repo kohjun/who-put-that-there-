@@ -157,14 +157,14 @@ namespace WhoPutThatThere.Tests
             Physics.SyncTransforms();
             const int endTick = KineticMotion.TrainPeriod / 2;
             float elapsed = 0;
-            int tick = 0;
+            int tick = 0, target = endTick;
             void Frame(float delta)
             {
                 Assert.That(host.Count, Is.EqualTo(3));
                 a.Synchronize();
                 b.Synchronize();
                 elapsed += Mathf.Min(delta, .2f);
-                while (elapsed >= NetworkRace.Step && tick < endTick)
+                while (elapsed >= NetworkRace.Step && tick < target)
                 {
                     a.Simulate(default, false);
                     b.Simulate(default, false);
@@ -208,6 +208,25 @@ namespace WhoPutThatThere.Tests
                 Assert.AreEqual(host.Power, peer.Power);
                 Assert.AreEqual(position, new KineticMotion(KineticKind.Train, 0, peak, peer.MachineClock).Travel);
             }
+            // 앞에서 계산한 시각까지 실제로 두 주자를 더 태운다. 호스트 위치와 두 참가자의
+            // 수신 자세, 남은 입력을 재예측한 탑승자 자신의 캡슐을 각자의 틱에서 대조한다.
+            tick = endTick + 10;
+            elapsed = 0;
+            target = peak + (RoomSession.SnapshotInterval - peak % RoomSession.SnapshotInterval) % RoomSession.SnapshotInterval;
+            yield return Until("응원 중 열차 탑승", () => tick == target &&
+                blue.SnapshotTick == target && rose.SnapshotTick == target, Frame);
+            float expected = 31 + new KineticMotion(KineticKind.Train, 0, target, host.MachineClock).Travel;
+            foreach (int slot in new[] { host.LocalSlot, rose.LocalSlot })
+            {
+                Assert.That(server.Runner(slot).transform.position.z, Is.EqualTo(expected).Within(.3f));
+                foreach (var peer in new[] { blue, rose })
+                {
+                    Assert.IsTrue(peer.Players[slot].Pose.Grounded);
+                    Assert.That(peer.Players[slot].Pose.Position.Z, Is.EqualTo(expected).Within(.3f));
+                }
+            }
+            float predicted = 31 + new KineticMotion(KineticKind.Train, 0, b.DeviceTick, rose.MachineClock).Travel;
+            Assert.That(b.Runner(rose.LocalSlot).transform.position.z, Is.EqualTo(predicted).Within(.3f));
             rose.Leave();
             yield return Until("중도 퇴장", () => host.Count == 2 && blue.Count == 2);
             Assert.That(host.State, Is.EqualTo(RoomState.Racing));

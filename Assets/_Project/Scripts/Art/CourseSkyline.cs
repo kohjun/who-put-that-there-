@@ -99,7 +99,7 @@ namespace WhoPutThatThere
                 low = Mathf.Min(low, t.Height);
                 high = Mathf.Max(high, t.Height + t.Rise);
             }
-            var start = layout.Tiles[0];
+            var start = layout.Tiles.Find(t => t.Kind == TileKind.Start);
             var berth = panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1),
                 new Vector3(start.X, start.Height, start.Z), CourseTerrain.ProfileFor(layout));
             for (int i = 0; i < Count; i++)

@@ -260,10 +260,10 @@ namespace WhoPutThatThere
                     ToyUi.Gauge(24, y, 182 + bounce * 2, 40, Gold, 16);
                     ui.Text(24, y, 182 + bounce * 2, 40, reward, 18 + Mathf.RoundToInt(bounce), Ink);
                 }
-                if (live && (room.BoostActive || game.Cheering))
+                if (live && (room.BoostActive || game.ShowCheer))
                 {
                     ToyUi.Gauge(w / 2 - 230, 154, 460, 36, MyRow, 15);
-                    ui.Text(w / 2 - 230, 154, 460, 36, game.Cheering ? Copy.Cheer(room.Power) : Copy.Boost, 18, Teal);
+                    ui.Text(w / 2 - 230, 154, 460, 36, game.ShowCheer ? Copy.Cheer(room.Power) : Copy.Boost, 18, Teal);
                 }
                 if (local.Player.Done) DrawSpectator(w, h, local.State);
                 if (game.NeedsFocus && !local.Player.Done)

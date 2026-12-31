@@ -14,13 +14,18 @@ namespace WhoPutThatThere
     {
         internal static CourseProfile ProfileFor(CourseLayout layout)
         {
-            // 해당 테마에 다른 금형이 있을 때에만 교체한다. 무관한 장식을 놓아도 기존 조각은 유지한다.
-            if (layout.Theme is CourseTheme.Clockwork or CourseTheme.Express or CourseTheme.Midnight)
-                foreach (var tile in layout.Tiles)
-                    if (tile.IsKinetic) return CourseProfile.Transit;
-            if (layout.Tiles.Count < 2) return CourseProfile.Standard;
-            var start = layout.Tiles[0];
-            var end = layout.Tiles[1];
+            // 편집기로 섞어 쓴 기계가 실제로 없는 능력을 켜지 않도록 종류까지 맞춘다.
+            // 저장 파일은 두 관문의 존재만 보장하며 배열 순서는 보장하지 않는다.
+            CourseTile start = default, end = default;
+            foreach (var tile in layout.Tiles)
+            {
+                if (tile.Kind == TileKind.Start) start = tile;
+                if (tile.Kind == TileKind.Finish) end = tile;
+                if ((layout.Theme, tile.Kind) is (CourseTheme.Clockwork, TileKind.Rotor)
+                    or (CourseTheme.Express, TileKind.Train) or (CourseTheme.Midnight, TileKind.Tower))
+                    return CourseProfile.Transit;
+            }
+            if (!start.IsGate || !end.IsGate) return CourseProfile.Standard;
             int climb = end.Height - start.Height;
             int high = layout.Theme == CourseTheme.Sky ? 12 : 64;
             if (climb >= high && layout.Theme is CourseTheme.Sky or CourseTheme.Clockwork) return CourseProfile.Ascent;
@@ -29,6 +34,11 @@ namespace WhoPutThatThere
                 Math.Max(Math.Abs(start.X - end.X), Math.Abs(start.Z - end.Z)) >= 192) return CourseProfile.Sprint;
             return CourseProfile.Standard;
         }
+
+        // 이동 지형은 코스 전체에서 변한다. 반경 밖의 탑승자에게도 원인을 표시한다.
+        internal static bool ShowNotice(LandmarkPower power, int start, int tick, bool inRange) =>
+            CheerClock.Active(start, tick) && (inRange ||
+                power is LandmarkPower.Brake or LandmarkPower.Depart or LandmarkPower.Brace);
 
         internal static LandmarkPower For(CourseLayout layout)
         {

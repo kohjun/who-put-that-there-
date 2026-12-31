@@ -57,6 +57,12 @@ class CaptureTests(unittest.TestCase):
         self.assertTrue(extras.isdisjoint(previous))
         self.assertIn("film/Bell_022", extras)
         self.assertIn("74_Outfit", extras)
+        shots = list(compare.shots("044"))
+        self.assertEqual({key for _, _, key, pair in shots if pair},
+                         {key for _, _, key, _ in latest} | {"film/Bell_029", "film/Bell_036"})
+        self.assertEqual({key for _, _, key, pair in shots if not pair},
+                         {f"film/Works{i:02}_000" for i in range(13)} |
+                         {f"film/{key}_{n:03}" for key in ("Clock", "Comet", "Depart") for n in (17, 27)})
 
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory

@@ -39,8 +39,12 @@ namespace WhoPutThatThere
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var p = new Vector3(sign * 4.5f, -4, -1);
-                for (int i = 0; i < 8; i++)
-                    shop.Ring(i % 2 == 0 ? 6 : 4, p + Vector3.up * i, .76f, 0, 1);
+                // 여섯 가게의 사탕 막대는 줄무늬 사이에 가려진 뚜껑 14장을 만들지 않는다.
+                // 양 끝만 닫고 옆면에서만 색을 바꿔 줄 수와 높이를 그대로 유지한다.
+                const float radius = .76f;
+                shop.Lathe(p, 16, (-.5f, 0, 6), (-.5f, radius, 6),
+                    (.5f, radius, 6), (1.5f, radius, 4), (2.5f, radius, 6), (3.5f, radius, 4),
+                    (4.5f, radius, 6), (5.5f, radius, 4), (6.5f, radius, 6), (7.5f, radius, 4), (7.5f, 0, 4));
             }
             shop.Ring(6, Vector3.down * 3, .44f, 0, 6);
             mint.Ring(1, Vector3.zero, 4.25f, 0, 1.6f, Face, 32);

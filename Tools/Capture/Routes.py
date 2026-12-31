@@ -34,12 +34,12 @@ def runs(source, target, counts):
 
 def compare(before, after, target, counts, release='038'):
     # 같은 코스의 첫 입력을 맞춘다. 주행 속도를 유지하고 짧은 쪽은 마지막 프레임을 유지한다.
-    previous = {'038': '037', '040': '039', '042': '041', '043': '042'}[release]
+    previous = {'038': '037', '040': '039', '042': '041', '043': '042', '044': '043'}[release]
     inputs = sequences(before, counts[previous]) + sequences(after, counts[release])
     labels = [('나선 경사로', '반지름 5m   상승 6m', '반지름 7m   상승 8m'),
               ('원형 섬', '지름 8m', '가로 12m와 10m 교차 배치'),
               ('곡선 도로', '굽이 6   평지', '굽이 −7   상승 3m')]
-    if release in ('040', '042', '043'):
+    if release in ('040', '042', '043', '044'):
         labels = [(name, '0.' + previous[1:], '0.' + release[1:])
                   for name in ('태엽 시계탑', '비눗방울 만', '한밤의 작업장')]
     filters = []
@@ -68,10 +68,13 @@ def action_compare(before, after, output, release="041"):
     clips += [(f'Machine{i}_', 30, 10, name)
               for i, name in enumerate(('태엽 대회전', '하늘 환승역', '와르르 빌딩숲'))]
     versions = ('0.40', '0.41')
-    if release in ('042', '043'):
+    if release in ('042', '043', '044'):
         clips = [('Act_', 126, 15, '손짓과 환호'), ('Start_', 45, 15, '출발'),
                  ('Bounce_', 60, 30, '범퍼 반동'), ('Finish_', 54, 15, '결승과 관전')]
-        versions = ('0.42', '0.43') if release == '043' else ('0.41', '0.42')
+        versions = (f'0.{int(release) - 1}', f'0.{int(release)}')
+    if release == '044':
+        clips = [('Bell_', 48, 15, '비눗방울 만 공중 도약'), ('Bounce_', 60, 30, '범퍼 반동'),
+                 ('Chase_', 45, 15, '질주와 착지'), ('Dial_', 60, 15, '태엽 대회전')]
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
     for i, (key, count, fps, name) in enumerate(clips):
@@ -82,7 +85,7 @@ def action_compare(before, after, output, release="041"):
                 f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
                 f"text='{label}    {name}'[side{index}]")
         filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps=30[pair{i}]')
-    if release in ('042', '043'):
+    if release in ('042', '043', '044'):
         filters.append('[pair0][pair1][pair2][pair3]concat=n=4:v=1:a=0,fps=30')
     else:
         filters.extend(('[pair0]split[hit][detail]', '[detail]setpts=3*PTS,fps=30[slow]',
@@ -95,6 +98,17 @@ def parade(source, target):
     for i in (2, 3, 10, 12):
         inputs.extend(sequence(source, f'Parade{i:02}_', 24, 15))
     encode(target, *inputs, '-filter_complex', '[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0', '-an')
+
+
+def powers(source, prefix):
+    # 작업장은 발동 장면과 분리한다. 네 곳 모두 게임 속 모형을 같은 속도로 보여 준다.
+    for title, keys, frames in (('Powers', ('Clock', 'Bell', 'Comet', 'Depart'), 48),
+                                ('Works', ('Works01', 'Works03', 'Works07', 'Works11'), 24)):
+        inputs = []
+        for key in keys:
+            inputs.extend(sequence(source, key + '_', frames, 15))
+        encode(prefix.with_name(prefix.name + '_' + title + '.mp4'), *inputs, '-filter_complex',
+               '[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0', '-an')
 
 
 def specials(source, prefix):
@@ -153,34 +167,36 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040', '041', '042', '043'):
-        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044'):
+        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
     counts = {'036': (43, 50, 43), '037': (104, 50, 80), '038': (132, 50, 90), '039': (132, 50, 90)}
-    counts['043'] = counts['042'] = counts['041'] = counts['040'] = counts['039']
-    if args.release == '043':
+    counts['044'] = counts['043'] = counts['042'] = counts['041'] = counts['040'] = counts['039']
+    if args.release == '044':
+        powers(args.source, prefix)
+    if args.release in ('043', '044'):
         specials(args.source, prefix)
-    if args.release in ('042', '043'):
+    if args.release in ('042', '043', '044'):
         parade(args.source, prefix.with_name(prefix.name + '_Parade.mp4'))
         for key, count in (('Act', 126), ('Start', 45), ('Finish', 54)):
             encode(prefix.with_name(prefix.name + '_' + key + '.mp4'),
                    *sequence(args.source, key + '_', count, 15), '-an')
-    if args.release in ('041', '042', '043'):
+    if args.release in ('041', '042', '043', '044'):
         upper_routes(args.source, prefix.with_name(prefix.name + '_Ride.mp4'))
         encode(prefix.with_name(prefix.name + '_Chase.mp4'), *sequence(args.source, 'Chase_', 45, 15), '-an')
-    if args.release in ('040', '041', '042', '043'):
+    if args.release in ('040', '041', '042', '043', '044'):
         bounce(args.source, prefix.with_name(prefix.name + '_Bounce.mp4'))
-    if args.release in ('039', '040', '041', '042', '043'):
+    if args.release in ('039', '040', '041', '042', '043', '044'):
         mouse_look(args.source, prefix.with_name(prefix.name + '_Mouse.mp4'))
     runs(args.source, prefix.with_name(prefix.name + '_Run.mp4'), counts[args.release])
     awards(args.source, prefix.with_name(prefix.name + '_Awards.mp4'), args.release != '036')
-    if args.previous and args.release in ('042', '043'):
+    if args.previous and args.release in ('042', '043', '044'):
         compare(args.previous, args.source, prefix.with_name(prefix.name + '_Courses.mp4'), counts, args.release)
-    if args.previous and args.release in ('041', '042', '043'):
+    if args.previous and args.release in ('041', '042', '043', '044'):
         action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), args.release)
     elif args.previous:
         compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), counts, args.release)
