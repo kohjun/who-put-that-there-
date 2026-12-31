@@ -34,7 +34,15 @@ namespace WhoPutThatThere
         }
 
         // 원본과 다른 셰이더, 표면 설정, 작업복 텍스처를 쓰면 그 재질을 그대로 둔다.
-        private static Material Coating(Shader finish, Material source, bool palette)
+        // 에디터에서 저장한 Lit의 로컬 키워드는 재임포트와 그래픽 API에 따라 다시 만들어진다.
+        // 원본을 식별할 때는 WindupBaker가 만든 세 개의 실제 팔레트와 치수를 확인한다.
+        private static bool Swatch(Material source, string slot, string name)
+        {
+            var texture = source.GetTexture(slot);
+            return texture && texture.name == name && texture.width == 16 && texture.height == 1;
+        }
+
+        internal static Material Coating(Shader finish, Material source, bool palette)
         {
             if (!source.shader || source.shader.name != "Universal Render Pipeline/Lit" ||
                 source.GetFloat("_Surface") != 0 || source.GetFloat("_AlphaClip") != 0 ||
@@ -43,15 +51,14 @@ namespace WhoPutThatThere
 
             if (palette)
             {
-                if (source.name != "Porcelain" || !source.GetTexture("_BaseMap") ||
-                    !source.GetTexture("_MetallicGlossMap") || !source.GetTexture("_EmissionMap") ||
-                    !source.IsKeywordEnabled("_METALLICSPECGLOSSMAP") || !source.IsKeywordEnabled("_EMISSION")) return null;
+                if (source.name != "Porcelain" || !Swatch(source, "_BaseMap", "Swatches") ||
+                    !Swatch(source, "_MetallicGlossMap", "Finish") || !Swatch(source, "_EmissionMap", "LED")) return null;
             }
             else
             {
                 var texture = source.GetTexture("_BaseMap");
                 if (source.name != "Suit" || (texture && texture != Texture2D.whiteTexture) ||
-                    source.IsKeywordEnabled("_EMISSION") || source.IsKeywordEnabled("_METALLICSPECGLOSSMAP") ||
+                    source.GetTexture("_EmissionMap") || source.GetTexture("_MetallicGlossMap") ||
                     source.GetFloat("_Metallic") != 0) return null;
             }
             var material = new Material(finish)

@@ -13,6 +13,7 @@ namespace WhoPutThatThere
                 Bounds b = floor.bounds;
                 field.AddDeck(b.min.x, b.max.x, b.min.z, b.max.z, b.max.y);
             }
+            course.Ribbons?.Register(field);
             return field;
         }
     }

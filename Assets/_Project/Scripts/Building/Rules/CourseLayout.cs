@@ -188,6 +188,8 @@ namespace WhoPutThatThere
         public string Name = "Sky Factory";
         public bool IsCustom;
         public CourseTheme Theme;
+        // 저장·전송하지 않는다. 각 방에서 프리셋과 실제 장치 치수로 복구한다.
+        internal int HiddenRibbons;
 
         public static CourseLayout Empty()
         {

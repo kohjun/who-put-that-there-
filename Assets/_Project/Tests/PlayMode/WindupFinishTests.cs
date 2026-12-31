@@ -30,6 +30,33 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void PaletteSurvivesKeywordReimportWithoutReplacingCustomTextures()
+        {
+            var skin = Resources.Load<WindupSkin>(WindupSkin.Resource);
+            var source = new Material(skin.paint) { name = skin.paint.name };
+            var shader = Resources.Load<Shader>("VFX/WindupFinish");
+            Material finish = null, custom = null;
+            try
+            {
+                source.DisableKeyword("_METALLICSPECGLOSSMAP");
+                source.DisableKeyword("_EMISSION");
+                finish = WindupInk.Coating(shader, source, true);
+                Assert.IsTrue(finish, $"기본 도료 {source.name}, {source.GetTexture("_BaseMap")?.name}");
+                Assert.IsTrue(finish.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
+                Assert.AreSame(skin.paint.GetTexture("_EmissionMap"), finish.GetTexture("_EmissionMap"));
+                source.SetTexture("_BaseMap", Texture2D.whiteTexture);
+                custom = WindupInk.Coating(shader, source, true);
+                Assert.IsNull(custom);
+            }
+            finally
+            {
+                Object.Destroy(custom);
+                Object.Destroy(finish);
+                Object.Destroy(source);
+            }
+        }
+
+        [Test]
         public void LobbyCloneAndBothLevelsKeepTintsAndReleaseOnlyTheirOwnCoating()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(Prefab);
@@ -49,7 +76,9 @@ namespace WhoPutThatThere.Tests
                 var block = new MaterialPropertyBlock();
                 bool enhanced = SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null && !VisualBudget.Economy;
                 string expected = enhanced ? "WhoPutThatThere/WindupFinish" : "Universal Render Pipeline/Lit";
-                Assert.AreEqual(expected, visor.sharedMaterial.shader.name);
+                Assert.AreEqual(expected, visor.sharedMaterial.shader.name, $"바이저 {visor.sharedMaterial.name}, " +
+                    $"주행 {first[0].renderers[0].sharedMaterial.name}, 작업복 {second[0].renderers[1].sharedMaterial.name}, " +
+                    $"API {SystemInfo.graphicsDeviceType}, 지원 {Resources.Load<Shader>("VFX/WindupFinish").isSupported}");
                 Assert.AreEqual("Universal Render Pipeline/Lit", skin.paint.shader.name);
                 Assert.AreEqual("Universal Render Pipeline/Lit", skin.enamel.shader.name);
                 for (int i = 0; i < 2; ++i)
@@ -59,7 +88,7 @@ namespace WhoPutThatThere.Tests
                     foreach (string slot in new[] { "_BaseMap", "_MetallicGlossMap", "_EmissionMap" })
                         Assert.AreSame(skin.paint.GetTexture(slot), body.GetTexture(slot));
                     var suit = first[i].renderers[1];
-                    Assert.AreEqual(expected, suit.sharedMaterial.shader.name);
+                    Assert.AreEqual(expected, suit.sharedMaterial.shader.name, $"작업복 {i}, {suit.sharedMaterial.name}");
                     Assert.AreSame(suit.sharedMaterial, second[i].renderers[1].sharedMaterial);
                     suit.GetPropertyBlock(block);
                     Assert.AreEqual(Color.cyan, block.GetColor("_BaseColor"));
@@ -79,7 +108,7 @@ namespace WhoPutThatThere.Tests
                 }
                 root.SetActive(false);
                 Assert.AreSame(skin.paint, first[0].renderers[0].sharedMaterial);
-                Assert.AreEqual(expected, second[1].renderers[1].sharedMaterial.shader.name);
+                Assert.AreEqual(expected, second[1].renderers[1].sharedMaterial.shader.name, "절약 모드 종료 후 원거리 작업복");
                 Assert.AreSame(custom, visor.sharedMaterial);
                 preview.gameObject.SetActive(false);
                 Assert.AreSame(custom, visor.sharedMaterial);

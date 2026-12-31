@@ -13,15 +13,15 @@ namespace WhoPutThatThere
         private BuildField skyField;
 
         public bool CanUseLayout(CourseLayout source, out string reason) =>
-            TryPreviewLayout(source, out _, out reason);
+            ResolveCourse(source, specs, out _, out _, out reason);
 
         // 미리보기에도 저장될 높이와 중립 소유권을 그대로 돌려준다. 현재 코스는 건드리지 않는다.
         internal bool TryPreviewLayout(CourseLayout source, out CourseLayout preview, out string reason) =>
-            ResolveCourse(source, specs, out preview, out _, out reason);
+            ResolveCourse(source, specs, out preview, out _, out reason, editing: true);
 
         // 지형 변경과 모든 장치 재검사가 끝난 뒤에만 기존 맵을 바꾼다. 저장된 소유자·높이는 신뢰하지 않는다.
         private bool ResolveCourse(CourseLayout source, DeviceSpec[] definitions, out CourseLayout resolved,
-            out BuildField map, out string reason)
+            out BuildField map, out string reason, bool editing = false)
         {
             reason = string.Empty;
             resolved = null;
@@ -39,13 +39,21 @@ namespace WhoPutThatThere
                 copy.Devices.Clear();
                 foreach (var request in source.Devices)
                 {
-                    if (!map.Validate(request, definitions, copy.Devices, false, out var placed, out reason))
+                    if (!map.ValidateBase(request, definitions, copy.Devices, false, out var placed, out reason))
                     {
                         reason = $"기존 장치 {copy.Devices.Count + 1}번을 확인하세요. {reason}";
                         return false;
                     }
                     placed.Owner = -1;
                     placed.Round = 0;
+                    int mask = map.RibbonMask(placed, definitions[(int)placed.Kind]);
+                    // 저장 파일과 되돌리기에서만 기존 위치를 복원한다. 묶음 이동·복사는 새 배치다.
+                    if (mask != 0 && editing && (Layout == null || !Layout.Devices.Contains(placed)))
+                    {
+                        reason = BuildField.RibbonConflict;
+                        return false;
+                    }
+                    copy.HiddenRibbons |= mask;
                     copy.Devices.Add(placed);
                 }
                 resolved = copy;
@@ -55,7 +63,7 @@ namespace WhoPutThatThere
 
         private bool ApplyCourse(CourseLayout source, DeviceSpec[] definitions, out string reason, bool keepLayers = false)
         {
-            if (!ResolveCourse(source, definitions, out var resolved, out var map, out reason)) return false;
+            if (!ResolveCourse(source, definitions, out var resolved, out var map, out reason, keepLayers)) return false;
             // 레이아웃과 판정장을 바꾸기 직전에 한 번만 검사한다. 거부 시 현재 맵과 이력을 그대로 유지한다.
             if (keepLayers && source?.IsCustom == true && !source.KeepsDeviceLayers(resolved, out reason)) return false;
             specs = definitions;
@@ -138,6 +146,13 @@ namespace WhoPutThatThere
         public bool RemoveLabDevice(int index)
         {
             if (!IsLab || State != RoomState.Building || (uint)index >= devices.Count) return false;
+            if (Layout.HiddenRibbons != 0)
+            {
+                // 참조도 교체해 마지막 간섭 장치가 사라진 프레임에 지형을 복구한다.
+                var next = Layout.Clone();
+                next.Devices.RemoveAt(index);
+                return SetLabLayout(next, out _, true);
+            }
             devices.RemoveAt(index);
             Layout.Devices.RemoveAt(index);
             BuildMessage = string.Empty;

@@ -67,6 +67,74 @@ namespace WhoPutThatThere.Tests
             Assert.IsTrue(Hit(ray));
         }
 
+        private void ConfigureFactory(RoomSession room)
+        {
+            // 원점의 씬과 겹치지 않게 위로 옮기되 설치 격자의 월드 XZ는 그대로 둔다.
+            stage.transform.position = Vector3.up * 48;
+            Physics.SyncTransforms();
+            var specs = new DeviceSpec[DeviceSpec.Count];
+            for (int i = 0; i < specs.Length; ++i) specs[i] = DeviceSpec.Default((DeviceKind)i);
+            room.ConfigureBuild(SkyBuildField.Read(course), specs);
+        }
+
+        [TestCase(DeviceKind.FakeFloor, 9.5f, 9, 0)]
+        [TestCase(DeviceKind.BlinkPlatform, -9.5f, 9, 0)]
+        [TestCase(DeviceKind.MovingPlatform, 7, 9, 1)]
+        [TestCase(DeviceKind.MovingWall, -4, 18, 3)]
+        public void FactoryRibbonsRejectOnlyOverlappingPlacementPaths(DeviceKind kind, float x, float z, int turn)
+        {
+            using var room = new RoomSession();
+            ConfigureFactory(room);
+            Assert.IsTrue(room.StartLab(null, out var reason), reason);
+            Assert.IsFalse(room.CanPlace(kind, x, z, turn, 0, 0, out _, out reason));
+            Assert.AreEqual(BuildField.RibbonConflict, reason);
+            room.Place(kind, x, z, turn, 0, 0);
+            Assert.IsEmpty(room.Devices);
+            Assert.AreEqual(BuildField.RibbonConflict, room.BuildMessage);
+            Assert.IsTrue(room.CanPlace(DeviceKind.FakeFloor, 7, 9, 0, 0, 0, out _, out reason), reason);
+            Assert.IsTrue(room.CanPlace(DeviceKind.JumpPad, 4, 11, 0, 0, 0, out _, out reason), reason);
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void StoredFactoryDeviceReplacesOnlyItsRibbonUntilRemoved(int side)
+        {
+            using var room = new RoomSession();
+            ConfigureFactory(room);
+            var original = new CourseLayout();
+            float y = course.transform.Find("01_Launch/FirstHop/Deck").GetComponent<BoxCollider>().bounds.max.y;
+            original.Devices.Add(new PlacedDevice
+            {
+                Kind = DeviceKind.FakeFloor, Position = new System.Numerics.Vector3(side * 9.5f, y, 9)
+            });
+            byte[] file = CourseCodec.Encode(original);
+            Assert.IsTrue(room.StartLab(CourseCodec.Decode(file), out var reason), reason);
+            terrain.Apply(room.Layout);
+            Assert.IsFalse(Hit(Down(side * 11, 15)));
+            Assert.IsTrue(Hit(Down(-side * 11, 15)));
+            Assert.AreEqual(1, room.Devices.Count);
+            CollectionAssert.AreEqual(file, CourseCodec.Encode(room.Layout));
+
+            var moved = room.Layout.Clone();
+            var device = moved.Devices[0];
+            device.Position.X *= -1;
+            moved.Devices[0] = device;
+            Assert.IsFalse(room.TryPreviewLayout(moved, out _, out reason));
+            Assert.AreEqual(BuildField.RibbonConflict, reason);
+            Assert.IsFalse(new CourseWorkshop(room).Change(moved, out reason));
+            var before = room.Layout;
+            Assert.IsTrue(room.RemoveLabDevice(0));
+            Assert.AreNotSame(before, room.Layout);
+            terrain.Apply(room.Layout);
+            Assert.IsTrue(Hit(Down(side * 11, 15)));
+            Assert.IsTrue(Hit(Down(-side * 11, 15)));
+            Assert.IsTrue(room.SetLabLayout(before, out reason), reason);
+            terrain.Apply(room.Layout);
+            Assert.IsFalse(Hit(Down(side * 11, 15)));
+            terrain.Restore();
+            Assert.IsTrue(Hit(Down(side * 11, 15)));
+        }
+
         [TestCase(CourseTheme.Candy, -17, 18, 2)]
         [TestCase(CourseTheme.Bubble, -23, 22, 10)]
         [TestCase(CourseTheme.Midnight, -18, 26, 6)]

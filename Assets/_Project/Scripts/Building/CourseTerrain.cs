@@ -181,7 +181,7 @@ namespace WhoPutThatThere
             HidePreview();
             if (layout == null || !layout.IsCustom)
             {
-                Restore();
+                Restore(layout?.HiddenRibbons ?? 0);
                 return;
             }
 
@@ -335,8 +335,11 @@ namespace WhoPutThatThere
             if (preview != null && preview.Root) preview.Root.gameObject.SetActive(false);
         }
 
-        public void Restore()
+        public void Restore() => Restore(0);
+
+        private void Restore(int hiddenRibbons)
         {
+            if (course) course.Ribbons?.SetHidden(hiddenRibbons);
             if (course && course.Terrain == this) course.Terrain = null;
             machines.Clear();
             traps.Clear();

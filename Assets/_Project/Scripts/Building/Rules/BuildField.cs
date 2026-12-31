@@ -53,6 +53,7 @@ namespace WhoPutThatThere
 
         private readonly List<Rect> decks = new List<Rect>();
         private readonly List<Rect> excluded = new List<Rect>();
+        private List<(int Side, Rect Strip)> ribbons;
         private readonly Rect bounds;
         private readonly bool custom;
 
@@ -69,6 +70,26 @@ namespace WhoPutThatThere
 
         internal void Exclude(float left, float right, float back, float front, float height, int rise, TileKind kind, int underhang = 1) =>
             excluded.Add(new Rect(left, right, back, front, height, rise, underhang, kind));
+
+        internal const string RibbonConflict = "장치 또는 이동 경로가 공장 경사로와 겹칩니다.";
+
+        internal void ReserveRibbon(int side, float left, float right, float back, float front)
+        {
+            ribbons ??= new List<(int, Rect)>(2 * CurvedPath.Sections);
+            ribbons.Add((1 << side, new Rect(left, right, back, front)));
+        }
+
+        internal int RibbonMask(PlacedDevice device, DeviceSpec spec)
+        {
+            // 평평한 상판 밖으로 나갈 수 있는 장치만 검사한다. 발판과 벽은 왕복 구간을 포함한다.
+            if (ribbons == null || !Travels(device.Kind) &&
+                device.Kind != DeviceKind.BlinkPlatform && device.Kind != DeviceKind.FakeFloor) return 0;
+            var area = Footprint(device.Position, device.Rotation, spec, Travels(device.Kind));
+            int mask = 0;
+            foreach (var band in ribbons)
+                if (band.Strip.Overlaps(area)) mask |= band.Side;
+            return mask;
+        }
 
         private bool SameLayer(float a, float b) => !custom || Math.Abs(a - b) < CourseLayout.LayerSpacing;
 
@@ -124,6 +145,16 @@ namespace WhoPutThatThere
         }
 
         public bool Validate(PlacedDevice request, DeviceSpec[] specs, IReadOnlyList<PlacedDevice> existing,
+            bool entryOnly, out PlacedDevice result, out string reason, bool exactHeight = false)
+        {
+            if (!ValidateBase(request, specs, existing, entryOnly, out result, out reason, exactHeight)) return false;
+            if (RibbonMask(result, specs[(int)result.Kind]) == 0) return true;
+            reason = RibbonConflict;
+            return false;
+        }
+
+        // 기존 코스는 먼저 원래 지지면으로 복구하고, 충돌하는 추가 경사로만 뺀다.
+        internal bool ValidateBase(PlacedDevice request, DeviceSpec[] specs, IReadOnlyList<PlacedDevice> existing,
             bool entryOnly, out PlacedDevice result, out string reason, bool exactHeight = false)
         {
             result = request;

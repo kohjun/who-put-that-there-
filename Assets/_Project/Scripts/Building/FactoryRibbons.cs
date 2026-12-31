@@ -58,9 +58,50 @@ namespace WhoPutThatThere
                 var mesh = lanes[i] = new CourseTileMesh().Make(tile);
                 lane.AddComponent<MeshFilter>().sharedMesh = mesh;
                 lane.AddComponent<MeshRenderer>().sharedMaterials = new[] { i == 0 ? mint : orange, frame, frame, white };
-                // 경사로는 장치를 설치할 수 없는 구간이다. SkyBuildField는 평평한 상자만 읽는다.
                 lane.AddComponent<MeshCollider>().sharedMesh = mesh;
             }
+        }
+
+        // 전체 도로의 바운딩 박스는 본선까지 덮는다. 실제 메시와 같은 단면 사이의
+        // 폭만 예약하여 출발대 옆 빈틈에 둘 수 있는 발판은 그대로 허용한다.
+        internal void Register(BuildField field)
+        {
+            for (int i = 0; i < lanes.Length; ++i)
+            {
+                var tile = Lane(i == 0 ? -1 : 1);
+                var lane = group.transform.GetChild(i);
+                Vector3 Edge(int row, int side)
+                {
+                    var p = CurvedPath.Row(tile, row, side);
+                    return lane.TransformPoint(p.x, p.y, p.z);
+                }
+                Vector3 left = Edge(0, -1), right = Edge(0, 1);
+                for (int row = 1; row <= CurvedPath.Sections; ++row)
+                {
+                    var min = Vector3.Min(left, right);
+                    var max = Vector3.Max(left, right);
+                    left = Edge(row, -1);
+                    right = Edge(row, 1);
+                    min = Vector3.Min(min, Vector3.Min(left, right));
+                    max = Vector3.Max(max, Vector3.Max(left, right));
+                    field.ReserveRibbon(i, min.x, max.x, min.z, max.z);
+                }
+            }
+        }
+
+        internal void SetHidden(int mask)
+        {
+            if (!group) return;
+            bool changed = false;
+            for (int i = 0; i < lanes.Length; ++i)
+            {
+                var lane = group.transform.GetChild(i).gameObject;
+                bool visible = (mask & (1 << i)) == 0;
+                if (lane.activeSelf == visible) continue;
+                lane.SetActive(visible);
+                changed = true;
+            }
+            if (changed) Physics.SyncTransforms();
         }
 
         public void Dispose()
