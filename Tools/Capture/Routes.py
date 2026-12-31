@@ -100,6 +100,40 @@ def parade(source, target):
     encode(target, *inputs, '-filter_complex', '[0:v][1:v][2:v][3:v]concat=n=4:v=1:a=0', '-an')
 
 
+def overview(before, after, output):
+    # 원본 HUD가 보이도록 720p 화면 위에만 자막을 덧붙인다. 범퍼는 양쪽 모두 절반 속도다.
+    clips = [
+        (before, 'Bell', 48, '비눗방울 만', '한 번 점프'),
+        (after, 'Bell', 48, '비눗방울 만', '공중에서 Space 한 번 더'),
+        (before, 'Bounce', 60, '범퍼 충돌', '0.5배속'),
+        (after, 'Bounce', 60, '범퍼 충돌', '0.5배속'),
+        (after, 'Clock', 48, '태엽 시계탑', '점프 정점에서 잠시 체공'),
+        (after, 'Comet', 48, '한밤의 작업장', 'Ctrl로 길게 다이빙'),
+        (after, 'Depart', 48, '하늘 환승역', '열차 가속 발동'),
+        (after, 'Works01', 24, '사탕 조립소', '아이스크림 가게'),
+        (after, 'Works03', 24, '비눗방울 만', '산호와 불가사리'),
+        (after, 'Works07', 24, '천공 도약탑', '행성 관측소'),
+        (after, 'Works11', 24, '하늘 환승역', '케이블카'),
+    ]
+    font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
+    inputs, filters = [], []
+    for i, (source, key, count, title, hint) in enumerate(clips):
+        inputs.extend(sequence(source, key + '_', count, 15))
+        # 접촉과 착지 후 멈춰 있는 마지막 2초를 생략한다.
+        trim = 'trim=end_frame=30,' if key == 'Bounce' else ''
+        version = '0.43' if source == before else '0.44'
+        header = 'DBF5FF' if source == before else 'FFCE40'
+        filters.append(
+            f'[{i}:v]{trim}pad=1280:800:0:80:color=0x{header},'
+            f"drawtext=fontfile='{font}':fontsize=32:fontcolor=0x11294E:x=32:y=(80-th)/2:"
+            f"text='{version}    {title}',"
+            f"drawtext=fontfile='{font}':fontsize=25:fontcolor=0x11294E:x=w-tw-32:y=(80-th)/2:"
+            f"text='{hint}'[v{i}]")
+    channels = ''.join(f'[v{i}]' for i in range(len(clips)))
+    filters.append(channels + f'concat=n={len(clips)}:v=1:a=0,fps=15')
+    encode(output, *inputs, '-filter_complex', ';'.join(filters), '-an')
+
+
 def powers(source, prefix):
     # 작업장은 발동 장면과 분리한다. 네 곳 모두 게임 속 모형을 같은 속도로 보여 준다.
     for title, keys, frames in (('Powers', ('Clock', 'Bell', 'Comet', 'Depart'), 48),
@@ -178,6 +212,8 @@ if __name__ == '__main__':
     counts['044'] = counts['043'] = counts['042'] = counts['041'] = counts['040'] = counts['039']
     if args.release == '044':
         powers(args.source, prefix)
+        if args.previous:
+            overview(args.previous, args.source, prefix.with_name(prefix.name + '_Overview.mp4'))
     if args.release in ('043', '044'):
         specials(args.source, prefix)
     if args.release in ('042', '043', '044'):

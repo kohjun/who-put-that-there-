@@ -541,20 +541,25 @@ namespace WhoPutThatThere.Tests
                 f => f.name == (workshop ? "WorkshopStand" : "SkyParade"));
             Assert.IsTrue(parade, $"{key} {index}");
             var model = parade.transform;
-            var rotation = model.rotation * Quaternion.Euler(10, 196, 0);
+            var rotation = model.rotation * (workshop ? Quaternion.Euler(12, 201, 0) : Quaternion.Euler(10, 196, 0));
             var inverse = Quaternion.Inverse(rotation);
             var vertices = parade.sharedMesh.vertices;
             var bounds = new Bounds(inverse * model.TransformPoint(vertices[0]), Vector3.zero);
             foreach (var point in vertices) bounds.Encapsulate(inverse * model.TransformPoint(point));
+            var parts = workshop ? model.GetComponentsInChildren<MeshFilter>() : Array.Empty<MeshFilter>();
+            var layers = Array.ConvertAll(parts, part => part.gameObject.layer);
+            int originalMask = lens.cullingMask;
             if (workshop)
             {
-                foreach (var part in model.GetComponentsInChildren<MeshFilter>())
+                Assert.AreEqual(2, parts.Length);
+                foreach (var part in parts)
                     foreach (var v in part.sharedMesh.vertices)
                         bounds.Encapsulate(inverse * part.transform.TransformPoint(v));
-                bounds.Expand(bounds.size * .12f);
+                bounds.Expand(bounds.size * .06f);
             }
             Vector3 aim = rotation * bounds.center;
             float reach = Mathf.Max(bounds.extents.y, bounds.extents.x * 9 / 16) * 3.85f + bounds.extents.z * .6f;
+            if (workshop) reach = Mathf.Max(bounds.extents.y, bounds.extents.x * 9 / 16) * 2.96f + bounds.extents.z;
             var eye = aim - rotation * Vector3.forward * reach;
             var saved = new Pose(lens.transform.position, lens.transform.rotation);
             var previous = lens.targetTexture;
@@ -563,6 +568,14 @@ namespace WhoPutThatThere.Tests
             int count = (workshop ? index is 1 or 3 or 7 or 11 : index is 2 or 3 or 10 or 12) ? 24 : 1;
             try
             {
+                // 작업장 도감만 본체와 가동부를 분리 촬영한다. 정상 주행 화면에서는
+                // 앞에 다리나 계단이 있어도 그대로 기록한다. 오브젝트와 조명은 이동하지 않는다.
+                if (workshop)
+                {
+                    const int previewLayer = 29;
+                    foreach (var part in parts) part.gameObject.layer = previewLayer;
+                    lens.cullingMask = 1 << previewLayer;
+                }
                 host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
                 for (int frame = 0; frame < count; ++frame)
                 {
@@ -580,6 +593,9 @@ namespace WhoPutThatThere.Tests
             }
             finally
             {
+                for (int i = 0; i < parts.Length; ++i)
+                    if (parts[i]) parts[i].gameObject.layer = layers[i];
+                lens.cullingMask = originalMask;
                 RenderTexture.active = active;
                 lens.targetTexture = previous;
                 lens.transform.SetPositionAndRotation(saved.position, saved.rotation);
