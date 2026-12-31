@@ -11,7 +11,11 @@ namespace WhoPutThatThere
         private readonly CourseTheme theme;
         private readonly MeshFilter front;
         private CourseProfile profile;
-        private Mesh signature;
+        private Mesh signature, parade;
+        private readonly MeshFilter floatModel;
+        private LandmarkMotion floatMotion;
+        private ParadeBerth airspace;
+        internal Vector3 ClearSight(Vector3 p) => airspace.ClearSight(p);
         private LandmarkMotion motion;
         private readonly bool liquid;
         private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
@@ -35,6 +39,8 @@ namespace WhoPutThatThere
             front = monuments[1].GetComponent<MeshFilter>();
             front.name = "CourseLandmark";
             Add(airships, courier);
+            floatModel = airships[1].GetComponent<MeshFilter>();
+            floatModel.name = "SkyParade";
             liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
             sea = DistrictSea.Create(root, theme, part);
             Quality(VisualBudget.Economy);
@@ -47,8 +53,8 @@ namespace WhoPutThatThere
             if (blocks[3]) blocks[3].gameObject.SetActive(!economy);
             foreach (var cloud in clouds)
                 if (cloud) cloud.gameObject.SetActive(!economy || sea == null);
-            for (int i = 1; i < airships.Length; ++i)
-                if (airships[i]) airships[i].gameObject.SetActive(!economy);
+            for (int i = 0; i < airships.Length; ++i)
+                if (airships[i]) airships[i].gameObject.SetActive(!economy || i == 1);
         }
 
         internal LandmarkBerth Arrange(Vector3 min, Vector3 max, Vector3 start, CourseProfile style)
@@ -62,8 +68,16 @@ namespace WhoPutThatThere
                 front.sharedMesh = replacement;
                 if (signature) Object.Destroy(signature);
                 signature = replacement;
+
+                floatMotion = new LandmarkMotion();
+                var next = SkyParade.Model(theme, profile, floatMotion);
+                floatMotion.Bind(next, true);
+                floatModel.sharedMesh = next;
+                if (parade) Object.Destroy(parade);
+                parade = next;
             }
             var berth = new LandmarkBerth(theme, style, min, max, start, signature.bounds);
+            airspace = new ParadeBerth(min, max, start, berth.Left, parade.bounds, theme, profile);
             sea?.Arrange(min, max);
             var center = (min + max) * .5f;
             var size = max - min;
@@ -100,15 +114,15 @@ namespace WhoPutThatThere
                     var p = i == 2 ? new Vector3(berth.Left ? max.x + 16 : min.x - 16, max.y + 5, max.z + 56) :
                         berth.Left ? new Vector3(max.x + 39, center.y + 4, Mathf.Lerp(min.z, max.z, .53f)) :
                         new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f));
-                    monuments[i].localPosition = p;
+                    monuments[i].localPosition = airspace.ClearSight(p);
                     monuments[i].localRotation = Quaternion.Euler(0, i == 2 ? 193 : berth.Left ? -64 : 116, 0);
                     monuments[i].localScale = Vector3.one * (i == 0 ? 1.08f : 1.24f);
                 }
                 // 좌우 큰 건물보다 안쪽의 비행로를 쓴다. 맵 폭을 넘지 않는 중심 궤도와 분리한다.
-                lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :
-                    i == 1 ? new Vector3(max.x + 24, center.y + 19, center.z + 12) :
-                    new Vector3(center.x, max.y + 20, min.z - 30);
-                airships[i].localScale = Vector3.one * (1.1f + i * .32f);
+                if (i != 1)
+                    lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :
+                        new Vector3(center.x, max.y + 20, min.z - 30);
+                airships[i].localScale = Vector3.one * (i == 1 ? airspace.Scale : 1.1f + i * .32f);
             }
             return berth;
         }
@@ -116,8 +130,11 @@ namespace WhoPutThatThere
         internal void Tick(float time, in LandmarkSignal signal)
         {
             motion?.Pose(signal, VisualBudget.Economy);
-            int count = VisualBudget.Economy ? 1 : airships.Length;
-            for (int i = 0; i < count; ++i)
+            floatMotion?.Pose(signal, VisualBudget.Economy);
+            airspace.Present(airships[1], signal);
+            if (VisualBudget.Economy) return;
+            if (signal.Networked) time = signal.Seconds;
+            for (int i = 0; i < airships.Length; i += 2)
             {
                 float phase = time * .082f + i * 2.3f;
                 float turn = Mathf.Cos(phase), along = Mathf.Sin(phase);
@@ -136,6 +153,7 @@ namespace WhoPutThatThere
             Object.Destroy(basin);
             Object.Destroy(landmark);
             Object.Destroy(signature);
+            Object.Destroy(parade);
             Object.Destroy(courier);
         }
     }

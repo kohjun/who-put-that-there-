@@ -15,7 +15,7 @@ namespace WhoPutThatThere
         private readonly MeshRenderer renderer;
         private readonly Material material;
         private Matrix4x4 local;
-        private Vector3 look, right, up;
+        private Vector3 eye, look, right, up;
 
         public int Count => vertices.Count / 4;
 
@@ -40,6 +40,7 @@ namespace WhoPutThatThere
             indices.Clear();
             colors.Clear();
             local = renderer.transform.worldToLocalMatrix;
+            eye = camera.position;
             look = camera.forward;
             right = camera.right;
             up = camera.up;
@@ -82,10 +83,23 @@ namespace WhoPutThatThere
                 axis = right;
             }
             axis = axis.normalized * (width * .5f);
-            vertices.Add(local.MultiplyPoint3x4(a - axis));
-            vertices.Add(local.MultiplyPoint3x4(a + axis));
-            vertices.Add(local.MultiplyPoint3x4(b + axis * taper));
-            vertices.Add(local.MultiplyPoint3x4(b - axis * taper));
+            Add(a - axis, a + axis, b + axis * taper, b - axis * taper, tint);
+        }
+
+        // 신호 셰이더는 양면 투명이다. 볼록한 파편은 카메라를 향한 면만 올려 뒷면이 비치지 않게 한다.
+        internal void Face(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint)
+        {
+            if (Count < MaxQuads && Vector3.Dot(Vector3.Cross(b - a, c - a), eye - a) > 0)
+                Add(a, b, c, d, tint);
+        }
+
+        private void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint)
+        {
+            int start = vertices.Count;
+            vertices.Add(local.MultiplyPoint3x4(a));
+            vertices.Add(local.MultiplyPoint3x4(b));
+            vertices.Add(local.MultiplyPoint3x4(c));
+            vertices.Add(local.MultiplyPoint3x4(d));
             for (int i = 0; i < 4; ++i) colors.Add(tint);
             indices.Add(start);
             indices.Add(start + 1);

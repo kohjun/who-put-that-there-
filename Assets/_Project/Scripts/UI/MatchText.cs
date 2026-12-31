@@ -2,6 +2,8 @@ namespace WhoPutThatThere
 {
     internal static class MatchText
     {
+        internal static string Replay => UiLanguage.T("결승 다시 보기     Space   건너뛰기", "Finish replay     Space   Skip");
+        internal static string WatchNow => UiLanguage.T("Space   바로 관전", "Space   Watch now");
         internal static string Scores => UiLanguage.T("순위 보기", "Show scores");
         internal static string Awards => UiLanguage.T("시상식", "Awards");
         internal static string Menu => UiLanguage.T("멀티플레이", "Multiplayer");

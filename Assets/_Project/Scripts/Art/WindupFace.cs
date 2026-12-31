@@ -5,9 +5,10 @@ namespace WhoPutThatThere
     // 기존 Eyes 한 장을 잠시 바꾼다. 표정마다 공유 메시 한 개만 만들고 렌더러와 재질을 늘리지 않는다.
     internal static class WindupFace
     {
-        private const int Light = 8, Highlight = 5, Gold = 1, Rose = 6;
-        private static readonly Vector3 Normal = new Vector3(90, 0, 0);
+        private const int Light = 8, Highlight = 5, Gold = 1, Glass = 10, Rose = 6;
         private static readonly Mesh[] Expressions = new Mesh[(int)RobotMood.Sad + 1];
+
+        internal static bool Contains(Mesh mesh) => mesh && System.Array.IndexOf(Expressions, mesh) >= 0;
 
         internal static Mesh Get(RobotMood mood)
         {
@@ -18,72 +19,55 @@ namespace WhoPutThatThere
             var m = new ToyMould();
             for (int side = -1; side <= 1; side += 2)
             {
-                var eye = new Vector3(.15f * side, 0, .012f);
+                var eye = new Vector3(.15f * side, 0, .014f);
+                // 바깥 눈꼬리부터 안쪽까지 좌우를 반전한다. 광원 반사는 같은 방향에 둔다.
+                Vector3 Point(float x, float y, float z = 0) => eye + new Vector3(side * x, y, z);
                 switch (mood)
                 {
                     case RobotMood.Wink:
                         if (side < 0)
                         {
-                            Stroke(m, eye, .117f, .033f, -8);
-                            Stroke(m, eye + new Vector3(-.045f, .018f, .001f), .036f, .022f, -36);
+                            m.Lid(Light, Point(-.065f, .006f), Point(0, .072f), Point(.075f, -.012f), .023f);
+                            m.Lid(Light, Point(.025f, .017f), Point(.05f, .017f), Point(.074f, .038f), .013f);
                         }
                         else
                         {
-                            m.Oval(Light, eye, new Vector3(.048f, .071f, .018f), 10, 5);
-                            Glint(m, eye);
+                            m.Iris(Light, eye, .055f, .089f);
+                            m.Iris(Highlight, Point(.023f, .042f, .004f), .021f, .027f);
                         }
                         break;
                     case RobotMood.Laugh:
-                        // 웃을 때는 양쪽 눈꼬리가 함께 내려간다.
-                        for (int half = -1; half <= 1; half += 2)
-                            Stroke(m, eye + new Vector3(.034f * half, .004f, .001f * half),
-                                .085f, .035f, -half * 36);
+                        m.Lid(Light, Point(-.064f, -.015f), Point(-.013f, .121f), Point(.071f, -.021f), .024f);
                         break;
                     case RobotMood.Star:
-                        m.Box(Gold, eye, new Vector3(.092f, .092f, .018f), new Vector3(0, 0, 45));
-                        Stroke(m, eye + .004f * Vector3.forward, .143f, .031f, 90);
-                        Stroke(m, eye + .006f * Vector3.forward, .126f, .031f, 0);
-                        m.Ring(Highlight, eye + new Vector3(.084f * side, .065f, 0), .016f, 0, .012f, Normal, 6);
+                        m.Iris(Gold, eye, .103f, .103f, 10, .56f);
+                        m.Iris(Highlight, Point(0, 0, .004f), .063f, .063f, 10, .56f);
                         break;
                     case RobotMood.Wide:
-                        m.Ring(Light, eye, .079f, .053f, .019f, Normal, 16);
-                        m.Ring(Highlight, eye, .026f, 0, .018f, Normal, 10);
-                        Glint(m, eye);
+                        m.Iris(Light, eye, .083f, .098f);
+                        m.Iris(Glass, Point(0, 0, .003f), .05f, .063f);
+                        m.Iris(Highlight, Point(0, 0, .006f), .021f, .028f);
+                        m.Iris(Highlight, eye + new Vector3(.042f, .053f, .008f), .023f, .023f);
                         break;
                     case RobotMood.Focus:
-                        Stroke(m, eye + .022f * Vector3.up, .139f, .034f, 21 * side);
-                        m.Ring(Light, eye - .011f * Vector3.up, .034f, 0, .016f, Normal, 12);
+                        m.Iris(Light, Point(.003f, -.009f), .043f, .045f);
+                        m.Lid(Light, Point(-.068f, -.012f), Point(.018f, .026f), Point(.068f, .062f), .021f);
                         break;
                     case RobotMood.Squeeze:
                         for (int half = -1; half <= 1; half += 2)
-                            Stroke(m, eye + new Vector3(0, .029f * half, .001f * half),
-                                .11f, .031f, 31 * side * half);
+                            m.Lid(Highlight, Point(-.063f, 0), Point(.015f, .013f * half),
+                                Point(.062f, .059f * half), .019f);
                         break;
                     case RobotMood.Dizzy:
-                        Stroke(m, eye, .145f, .04f, -45, Rose);
-                        Stroke(m, eye + .002f * Vector3.forward, .145f, .04f, 45);
+                        m.Coil(side < 0 ? Rose : Light, eye, side);
                         break;
                     case RobotMood.Sad:
-                        Stroke(m, eye, .124f, .032f, -18 * side);
-                        if (side > 0)
-                            m.Oval(Highlight, eye + new Vector3(.035f, -.071f, 0),
-                                new Vector3(.017f, .031f, .013f), 8, 4);
+                        m.Lid(Light, Point(-.063f, .035f), Point(.004f, -.054f), Point(.071f, -.019f), .021f);
+                        if (side > 0) m.Iris(Highlight, Point(.055f, -.079f), .018f, .029f, 12);
                         break;
                 }
             }
             return Expressions[index] = WindupWardrobe.Finish(m, "Visor_" + mood);
-        }
-
-        private static void Glint(ToyMould m, Vector3 eye) =>
-            m.Ring(Highlight, eye + new Vector3(.035f, .051f, .014f), .021f, 0, .01f, Normal, 8);
-
-        private static void Stroke(ToyMould m, Vector3 center, float span, float width, float angle, int color = Light)
-        {
-            var tilt = new Vector3(0, 0, angle);
-            m.Box(color, center, new Vector3(span, width, .012f), tilt);
-            var tip = Quaternion.Euler(tilt) * Vector3.right * (.5f * span);
-            m.Ring(color, center - tip, width * .5f, 0, .0128f, Normal, 8);
-            m.Ring(color, center + tip, width * .5f, 0, .0128f, Normal, 8);
         }
     }
 }

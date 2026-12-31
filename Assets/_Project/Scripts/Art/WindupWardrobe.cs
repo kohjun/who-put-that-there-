@@ -13,6 +13,10 @@ namespace WhoPutThatThere
         internal static Mesh Eyes(WindupSkin skin, int index) => index < 3 ? skin.eyes[index] : Extra(index + 1);
         internal static Mesh Suit(WindupSkin skin, int index) => index < 3 ? skin.patches[index] : Extra(index + 3);
 
+        // 전시용 복제본은 평소 눈, 꾸미기 눈 또는 연기 중인 눈을 물려받을 수 있다.
+        internal static bool KnownEyes(WindupSkin skin, Mesh mesh) => mesh &&
+            (System.Array.IndexOf(skin.eyes, mesh) >= 0 || mesh == Extras[4] || mesh == Extras[5] || WindupFace.Contains(mesh));
+
         private static Mesh Extra(int id)
         {
             if (Extras[id]) return Extras[id];

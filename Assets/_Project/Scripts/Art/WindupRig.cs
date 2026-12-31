@@ -19,7 +19,8 @@ namespace WhoPutThatThere
         private Mesh chosenEyes, shownEyes;
         private RobotMood expression;
         private bool checkedVisor, stockVisor;
-        private float shift;
+        private Vector3 visorOffset;
+        private float visorRoll;
         private WindupInk ink;
 
         private void OnEnable() => ink ??= WindupInk.Attach(this);
@@ -177,39 +178,66 @@ namespace WhoPutThatThere
             if (!checkedVisor)
             {
                 var visor = joints[1].Find("Visor");
-                stockVisor = visor && visor.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh == skin.visor;
+                stockVisor = visor && visor.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh == skin.visor
+                    && WindupWardrobe.KnownEyes(skin, eyes.sharedMesh);
                 checkedVisor = true;
             }
-            chosenEyes = WindupWardrobe.Eyes(skin, RoomOutfit.Eyes(style));
-            eyes.sharedMesh = shownEyes = chosenEyes;
-            expression = RobotMood.Outfit;
-            shift = 0;
-            if (stockVisor) eyes.transform.localPosition = EyeOrigin;
+            if (shownEyes && eyes.sharedMesh != shownEyes) stockVisor = false;
+            if (stockVisor)
+            {
+                chosenEyes = WindupWardrobe.Eyes(skin, RoomOutfit.Eyes(style));
+                eyes.sharedMesh = shownEyes = chosenEyes;
+                expression = RobotMood.Outfit;
+                visorOffset = Vector3.zero;
+                visorRoll = 0;
+                eyes.transform.localPosition = EyeOrigin;
+                eyes.transform.localRotation = Quaternion.identity;
+                eyes.transform.localScale = Vector3.one;
+            }
             SetPart(hat, WindupWardrobe.Head(skin, RoomOutfit.Head(style)));
             SetPart(patch, WindupWardrobe.Suit(skin, RoomOutfit.Suit(style)));
         }
 
         // 모자나 작업복을 바꾸지 않고 눈만 교체한다. 플레이 중 별도로 바꾼 눈에는 덮어쓰지 않는다.
-        internal bool ShowFace(RobotMood mood, float glance)
+        internal bool ShowFace(RobotMood mood, float glance) => ShowFace(mood, glance, 1, default);
+
+        internal bool ShowFace(RobotMood mood, float glance, float opening, in RobotAct act)
         {
             if (!stockVisor) return false;
+            if (eyes.sharedMesh != shownEyes)
+            {
+                stockVisor = false;
+                return false;
+            }
             if (expression != mood)
             {
-                if (eyes.sharedMesh != shownEyes)
-                {
-                    stockVisor = false;
-                    return false;
-                }
                 shownEyes = mood == RobotMood.Outfit ? chosenEyes : WindupFace.Get(mood);
                 eyes.sharedMesh = shownEyes;
                 expression = mood;
             }
-            float offset = mood == RobotMood.Outfit ? .024f * Mathf.Clamp(glance, -1, 1) : 0;
-            if (shift != offset)
+
+            // 시선은 눈꺼풀과 독립적으로 움직인다. 짧은 감정 표현은 평소 깜박임보다 우선한다.
+            var visor = eyes.transform;
+            var offset = new Vector3(.032f * Mathf.Clamp(glance, -1, 1), .032f * Mathf.Clamp(act.EyeLift, -1, 1), 0);
+            if (visorOffset != offset)
             {
-                shift = offset;
-                eyes.transform.localPosition = EyeOrigin + Vector3.right * shift;
+                visorOffset = offset;
+                visor.localPosition = EyeOrigin + offset;
             }
+            if (visorRoll != act.EyeRoll)
+            {
+                visorRoll = act.EyeRoll;
+                visor.localRotation = Quaternion.Euler(0, 0, visorRoll);
+            }
+            float accent = Mathf.Clamp01(act.EyeBeat);
+            float height = mood switch
+            {
+                RobotMood.Sad => .84f,
+                RobotMood.Outfit => opening,
+                RobotMood.Squeeze => 1 - .34f * accent,
+                _ => 1 + .2f * accent
+            };
+            visor.localScale = new Vector3(1 + .07f * accent, height, 1);
             return mood != RobotMood.Outfit;
         }
 
@@ -247,7 +275,6 @@ namespace WhoPutThatThere
             joints[3].localRotation = Quaternion.Euler(-8, 0, -13);
             joints[4].localRotation = Quaternion.Euler(-8, 0, 13);
             ShowFace(RobotMood.Outfit, 0);
-            eyes.transform.localScale = Vector3.one;
             hat.transform.localRotation = Quaternion.identity;
         }
 

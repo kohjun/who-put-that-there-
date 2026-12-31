@@ -34,8 +34,12 @@ namespace WhoPutThatThere
         public RoomSession Room { get; } = new RoomSession();
         private LocalPair pair;
         public int Spectating { get; private set; } = -1;
+        internal bool FinishCamera => view && view.Shots.Playing;
+        internal Vector3 ReplayFeet => view.Shots.Feet;
+        internal bool Replay => view && view.Shots.ShowingRun;
         public bool Busy => Room.Busy;
         internal SoloTrial Practice => solo;
+        internal float DeviceFraction => Mathf.Clamp01(accumulated / NetworkRace.Step);
         internal int DeviceTick => race?.DeviceTick ?? Room.SnapshotTick;
         internal SteamParty Steam => solo ? solo.Steam : null;
         public string ConnectionStatus => Room.ConnectionStatus;
@@ -223,6 +227,7 @@ namespace WhoPutThatThere
 
         private void Update()
         {
+            view.Shots.Restore();
             if (!Application.isFocused || controls.MenuOpen) reset = false;
             if (!controls.MenuOpen && Room.State == RoomState.Lobby && !Room.IsHost && Application.isFocused &&
                 Input.GetKeyDown(KeyCode.E))
@@ -313,6 +318,7 @@ namespace WhoPutThatThere
             }
 
             race.Synchronize();
+            if (Lens) race.SetAudience(Lens.transform.position, Spectating);
             if (Room.State == RoomState.Countdown) return;
             var local = Room.Players[Room.LocalSlot];
             controls.MovementEnabled = !local.Done;
@@ -326,11 +332,24 @@ namespace WhoPutThatThere
             race.Interpolate(elapsed, accumulated / NetworkRace.Step);
             // 방장의 완주와 관전 대상의 순간이동은 위 틱에서 발생할 수 있다.
             // 보간까지 마친 표시 위치로 같은 프레임에 카메라를 옮긴다.
-            if (local.Done)
+            if (local.Done) controls.MovementEnabled = false;
+            if (!Room.IsLab && Spectating < 0 && !local.Eliminated)
             {
-                controls.MovementEnabled = false;
-                UpdateSpectator();
+                if (local.Done && !controls.MenuOpen && Application.isFocused &&
+                    (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)))
+                    view.Shots.Skip();
+                if (view.Shots.Track(Runner(Room.LocalSlot), solo.Course.Goal, local.FinishPlace > 0,
+                    view.enabled && view.Reaction > 0 && !controls.MenuOpen, elapsed)) return;
             }
+            if (local.Done) UpdateSpectator();
+        }
+
+        // 일반 추적과 로봇의 LateUpdate를 마친 뒤 최종 표시 자세만 기록한다.
+        private void LateUpdate()
+        {
+            if (race == null || !view || controls.MenuOpen || Room.IsLab) return;
+            if (Room.State == RoomState.Countdown) view.Shots.Grid(view, solo.Course.Spawn, Room.Remaining);
+            else if (Room.State == RoomState.Racing && Spectating < 0) view.Shots.Present(view, Time.unscaledTime);
         }
 
         private void UpdateSpectator()
@@ -376,6 +395,7 @@ namespace WhoPutThatThere
             ClosePause();
             Spectating = -1;
             spectatedTeleports = 0;
+            if (view) view.Shots.Reset();
             race.Dispose();
             race = null;
             accumulated = 0;

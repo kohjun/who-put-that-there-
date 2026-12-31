@@ -21,7 +21,12 @@ namespace WhoPutThatThere
                 float r = 2.8f + (i * 3 % 5) * .59f;
                 var p = new Vector3(x, y, z);
                 int paint = j % 3, light = night ? 4 + i % 4 : 3 + i % 3;
-                if (soft)
+                // 긴 건물 열을 끊고 테마별 지붕선을 만든다. 바깥 두 그룹은 셋씩 모으고
+                // 가운데는 트여 있어 다음 점프 지점 위로 지붕과 안테나가 솟지 않는다.
+                bool feature = i is 0 or 2 or 5 or 7 or 11 or 13 or 16;
+                if (feature)
+                    Rooftop(m, theme, p, r, i);
+                else if (soft)
                 {
                     m.Ring(paint, p - Vector3.up * 33, r, 0, 66, default, 8);
                     m.Oval(light, p, new Vector3(r + .6f, 3 + i % 3, r + .6f), 8, 4);
@@ -35,7 +40,7 @@ namespace WhoPutThatThere
                         m.Box(row % 3 == 0 ? light : 3, p + new Vector3(0, -2 - row * 2.7f, 3.51f),
                             new Vector3(1.5f * r, .86f, .18f));
                 }
-                if (j % 3 == 0)
+                if (!feature && j % 3 == 0)
                 {
                     m.Box(0, p + Vector3.up * 6, new Vector3(.8f, 13, .8f));
                     m.Oval(7, p + Vector3.up * 12.5f, Vector3.one * 1.15f, 8, 4);
@@ -48,6 +53,67 @@ namespace WhoPutThatThere
                 }
             }
             return m.Finish("DistantDistrict");
+        }
+
+        private static void Rooftop(ToyMould m, CourseTheme theme, Vector3 p, float r, int id)
+        {
+            // 실루엣이 읽히는 외곽선에 정점을 쓰고 멀리서 보이지 않는 면은 열어 둔다.
+            switch (theme)
+            {
+                case CourseTheme.Candy:
+                    // 과자 가게를 내려다보는 리본 모양 지붕과 체리.
+                    m.Lathe(p, 9, (-64, r, 0), (-8, r, 2), (-5, r + 2, 3), (-4, r + 2, 1),
+                        (-3, r + 1.6f, 6), (0, r + 1, 6), (3, r * .41f, 3), (4, 0, 3));
+                    m.Oval(1, p + Vector3.up * 4.24f, Vector3.one * 1.94f, 8, 5);
+                    m.Spar(0, p + Vector3.up * 5, p + new Vector3(id % 2 == 0 ? 2 : -2, 8, 0), .64f);
+                    break;
+                case CourseTheme.Clockwork:
+                    // 청록빛 구리 돔과 천체 관측 고리.
+                    m.Lathe(p, 10, (-61, r, 0), (-8, r, 1), (-7, r + 1, 2), (-6, r + 1, 4),
+                        (-2, r + 1, 2), (-1, r + 2, 4), (2, r + 1, 5), (5, r * .4f, 5), (8, 0, 4));
+                    m.Hoop(3, p + Vector3.up * 9, 2.12f, .68f, 12);
+                    m.Box(4, p + new Vector3(0, -19, r), new Vector3(1.2f, 18, .5f));
+                    break;
+                case CourseTheme.Bubble:
+                    // 수면에서 둥글게 솟은 버섯 산호와 그 위의 방울.
+                    m.Lathe(p, 10, (-53, r, 0), (-12, r * .65f, 1), (-5, r * .68f, 2),
+                        (-3, r + 2, 3), (-2, r + 2, 6), (1, r + 1.2f, 5), (3, 0, 5));
+                    m.Oval(4, p + Vector3.up * 8, Vector3.one * 2.58f);
+                    m.Oval(6, p + new Vector3(-1, 9, 1.62f), Vector3.one, 8, 4);
+                    break;
+                case CourseTheme.Midnight:
+                    // 번갈아 밀린 층과 사각 네온 간판이 밤의 작업장을 감싼다.
+                    m.Box(0, p - Vector3.up * 34, new Vector3(r * 2, 62, 7));
+                    for (int k = 0; k < 4; k++)
+                    {
+                        var deck = p + new Vector3(k % 2 == 0 ? -1 : 1, 3 - 5 * k, 0);
+                        m.Box(1, deck, new Vector3(r * 2.5f, 4.97f, 8));
+                        m.Box((id + k) % 2 == 1 ? 4 : 7, deck, new Vector3(r * 2.56f, .48f, 8.1f));
+                    }
+                    m.Box(7, p + Vector3.up * 8, new Vector3(5, 5, 1.2f), Vector3.forward * 45);
+                    m.Box(0, p + Vector3.up * 8, new Vector3(3, 3, 1.5f), Vector3.forward * 45);
+                    break;
+                case CourseTheme.Scrap:
+                    // 용광로 굴뚝의 좁은 허리와 그 위의 연기.
+                    m.Lathe(p, 9, (-62, 2 * r, 0), (-24, r + 2, 1), (-11, r, 2), (-8, r, 7),
+                        (-4, r + 1, 1), (-3, r + 1, 4), (-1, r + 1.4f, 0), (0, r - .45f, 4));
+                    for (int i = 0; i < 3; i++)
+                        m.Oval(i == 0 ? 3 : 1, p + new Vector3(i * i, 4 + 4 * i, 0), Vector3.one * (i + 2.49f), 8, 4);
+                    break;
+                case CourseTheme.Express:
+                    // 공항 관제탑과 방향 지시등.
+                    m.Lathe(p, 10, (-62, r, 0), (-9, r, 1), (-7, r + 2, 6), (-6, r + 2, 7),
+                        (-2, r + 3, 2), (-1, r + 3, 0), (0, r + 2, 6), (.22f, 0, 6));
+                    m.Spar(1, p, p + Vector3.up * 7, .71f);
+                    m.Oval(7, p + Vector3.up * 7, Vector3.one * 1.47f, 8, 4);
+                    break;
+                default:
+                    // 공장의 급수 탑과 감속기.
+                    m.Lathe(p, 10, (-64, r, 0), (-17, r, 0), (-14, r + 2, 1), (-8, r + 2, 2),
+                        (-7, r + 2, 6), (-4, r + 2, 2), (-2, r + 1, 6), (-1, 0, 6));
+                    m.Hoop(4, p + Vector3.up * 2, 3.28f, 1.19f, 12);
+                    break;
+            }
         }
 
         internal static Mesh Basin(CourseTheme theme)

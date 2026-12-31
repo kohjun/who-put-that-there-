@@ -222,6 +222,108 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void DelayedSnapshotsBlendWithoutChangingHostOrReplayingReset()
+        {
+            var move = new PlayerCommand(Vector3.forward, true, false, false);
+            var remote = clientWorld.Runner(0);
+            for (int i = 0; i < 2; ++i) serverWorld.Simulate(move, false);
+            PollUntil(() => client.SnapshotTick == 2);
+            clientWorld.Synchronize();
+            clientWorld.Interpolate(NetworkRace.Step * 2);
+            var start = remote.transform.position;
+            // 4틱의 패킷은 읽되 화면을 갱신하기 전에 6틱 패킷까지 함께 도착한다.
+            for (int i = 0; i < 4; ++i) serverWorld.Simulate(move, false);
+            PollUntil(() => client.SnapshotTick == 6);
+            clientWorld.Synchronize();
+            var end = serverWorld.Runner(0).transform.position;
+            Assert.Greater(end.z, start.z);
+            clientWorld.Interpolate(NetworkRace.Step * 1.5f);
+            Assert.Less(Vector3.Distance(remote.transform.position, Vector3.Lerp(start, end, .5f)), .002f);
+            clientWorld.Interpolate(NetworkRace.Step * 1.51f);
+            Assert.Less(Vector3.Distance(remote.transform.position, end), .002f);
+            Assert.AreEqual(end, serverWorld.Runner(0).transform.position);
+            serverWorld.Simulate(move, false);
+            serverWorld.Simulate(default, true);
+            PollUntil(() => client.SnapshotTick == 8);
+            clientWorld.Synchronize();
+            clientWorld.Interpolate(0);
+            Assert.Less(Vector3.Distance(remote.transform.position, serverWorld.Runner(0).transform.position), .002f);
+            Assert.AreEqual(NetworkRace.Step * 2, NetworkRace.BlendWindow(6, 8));
+        }
+
+        [Test]
+        public void DistantAnimationSamplesLessOftenUntilSpectatedOrHit()
+        {
+            var motor = clientWorld.Runner(0);
+            var visual = motor.GetComponentInChildren<RunnerVisual>();
+            var pose = motor.CapturePose();
+            pose.Grounded = true;
+            motor.DisplayPose(pose);
+            visual.Animate(.02f);
+            float step = 1f / 60;
+            var far = motor.transform.position + Vector3.forward * 80;
+            clientWorld.SetAudience(far, -1);
+            int poses = 0;
+            for (int i = 0; i < 60; ++i)
+                if (visual.PoseStep(step) > 0) ++poses;
+            Assert.AreEqual(15, poses);
+            clientWorld.SetAudience(far, 0);
+            Assert.AreEqual(step, visual.PoseStep(step));
+            clientWorld.SetAudience(far, -1);
+            Assert.AreEqual(0, visual.PoseStep(step));
+            pose.Stun = .2f;
+            motor.DisplayPose(pose);
+            Assert.AreEqual(2 * step, visual.PoseStep(step));
+            pose.Stun = 0;
+            motor.DisplayPose(pose);
+            visual.Perform(RobotGesture.Cheer);
+            Assert.AreEqual(step, visual.PoseStep(step));
+        }
+
+        [Test]
+        public void FinishReplayLeavesSimulationAndGuestResultsAlone()
+        {
+            var runner = serverWorld.Runner(0);
+            var lens = new GameObject("FinishLens");
+            lens.transform.SetParent(stage.transform);
+            lens.AddComponent<Camera>().enabled = false;
+            var view = lens.AddComponent<RaceCamera>();
+            view.Configure(runner.transform);
+            var goal = course.Goal;
+            var center = goal.transform.TransformPoint(goal.center);
+            runner.Respawn(new Vector3(center.x, course.Spawn.position.y, center.z - 7), Quaternion.identity);
+            view.Snap();
+            var shots = view.Shots;
+            int tick = 0;
+            while (!host.Players[0].Done && tick < 60)
+            {
+                ++tick;
+                serverWorld.Simulate(new PlayerCommand(Vector3.forward, true, false, false), false);
+                bool done = host.Players[0].Done;
+                shots.Track(runner.transform, goal, done, true, NetworkRace.Step);
+                shots.Present(view, tick * NetworkRace.Step);
+            }
+            Assert.AreEqual(1, host.Players[0].FinishPlace);
+            Assert.IsTrue(shots.Playing);
+            var finish = runner.transform.position;
+            var display = runner.GetComponentInChildren<RunnerVisual>().transform;
+            var rest = display.localPosition;
+            shots.Track(runner.transform, goal, true, true, .36f);
+            shots.Present(view, (tick + 11) * NetworkRace.Step);
+            Assert.IsTrue(shots.ShowingRun);
+            Assert.Less(shots.Feet.z, finish.z - 1);
+            Assert.AreEqual(finish, runner.transform.position);
+            // 연습 레이스는 짝수 틱에만 발행한다. 리플레이를 보는 사이에도 방은 계속 진행한다.
+            if (tick % RoomSession.SnapshotInterval != 0) serverWorld.Simulate(default, false);
+            PollUntil(() => client.Players[0].FinishPlace == 1);
+            Assert.AreEqual(host.Players[0].Score, client.Players[0].Score);
+            view.Look(Vector2.right);
+            Assert.IsFalse(shots.Playing);
+            Assert.AreEqual(rest, display.localPosition);
+            Assert.IsFalse(shots.Track(runner.transform, goal, true, true, .5f));
+        }
+
+        [Test]
         public void GuestResetSnapsImmediatelyAndDoesNotRepeatWhenAcknowledged()
         {
             var local = clientWorld.Runner(1);

@@ -29,6 +29,8 @@ namespace WhoPutThatThere
             if (model) model.SetOutfit(style);
         }
 
+        internal Vector3 ReplayFeet => view.Shots.Feet;
+        internal bool Replay => view && view.Shots.ShowingRun;
         public bool Captured => controls.Captured;
         public float Progress => Clock.State == TrialClock.Stage.Finished
             ? 1f : course.Progress(runner.transform.position);
@@ -94,6 +96,7 @@ namespace WhoPutThatThere
 
         private void Update()
         {
+            view.Shots.Restore();
             if (pause && pause.IsOpen) return;
             if (Application.isFocused && Input.GetKeyDown(KeyCode.F2))
             {
@@ -110,6 +113,20 @@ namespace WhoPutThatThere
             var action = RobotAct.Key();
             if (action != RobotGesture.Idle) runner.GetComponentInChildren<RunnerVisual>()?.Perform(action);
             Tick(Time.deltaTime);
+            if (Clock.State == TrialClock.Stage.Finished && Application.isFocused && Input.GetKeyDown(KeyCode.Space))
+                view.Shots.Skip();
+            view.Shots.Track(runner.transform, course.Goal, Clock.State == TrialClock.Stage.Finished,
+                view.enabled && view.Reaction > 0, Time.deltaTime);
+        }
+
+        private void LateUpdate()
+        {
+            if (view && (!pause || !pause.IsOpen)) view.Shots.Present(view, Time.time);
+        }
+
+        private void OnDisable()
+        {
+            if (view) view.Shots.Reset();
         }
 
         // 이동 처리 직후 한 번 실행한다. 자동 테스트에서도 같은 순서를 사용한다.

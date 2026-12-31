@@ -113,7 +113,7 @@ namespace WhoPutThatThere
                 if (theme == CourseTheme.Scrap) progress = 1 - progress;
                 float h = Mathf.Lerp(low, high, progress);
                 var station = stations[i];
-                station.localPosition = berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z));
+                station.localPosition = panorama.ClearSight(berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z)));
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
                 station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
                 station.localScale = Vector3.one * (.72f + i * 3 % 5 * .1f);

@@ -74,6 +74,62 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void GlancesLeadTheHandsAndLandingsSwitchTheSupportFoot()
+        {
+            var wave = RobotAct.Sample(RobotGesture.Wave, .61f);
+            Assert.Greater(wave.RightReach, .15f);
+            Assert.Greater(wave.Step, 25);
+            Assert.Greater(wave.EyeBeat, .95f);
+            var first = RobotAct.Sample(RobotGesture.Cheer, .42f);
+            var second = RobotAct.Sample(RobotGesture.Cheer, 1.05f);
+            Assert.Less(first.Step, -30);
+            Assert.Greater(second.Step, 30);
+            Assert.Greater(first.LeftReach, first.RightReach);
+            Assert.Greater(second.RightReach, second.LeftReach);
+            var look = RobotAct.Sample(RobotGesture.Victory, .96f);
+            Assert.Greater(look.Glance, .95f);
+            Assert.AreEqual(0, look.RightReach);
+            var finale = RobotAct.Sample(RobotGesture.Victory, 2.8f);
+            Assert.Greater(finale.RightReach, .2f);
+            Assert.Greater(finale.EyeBeat, .98f);
+            foreach (var gesture in new[] { RobotGesture.Wave, RobotGesture.Cheer, RobotGesture.Bow })
+            {
+                var end = RobotAct.Sample(gesture, RoomSession.GestureDuration);
+                Assert.AreEqual(0, end.EyeLift);
+                Assert.AreEqual(0, end.EyeBeat);
+                Assert.AreEqual(0, end.LeftReach + end.RightReach);
+                Assert.AreEqual(0, end.Step);
+            }
+        }
+
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void SecondHitStartsAFreshExpressionAndReversesTheBrace(int rate)
+        {
+            var motion = new RunnerMotion();
+            var pose = new RunnerPose { Velocity = Vec.UnitX * 12, Stun = .23f };
+            RobotAct Draw()
+            {
+                for (int i = 0; i < rate / 10; ++i) motion.Step(pose, 1f / rate, 2.65f);
+                return RobotAct.Stagger(motion);
+            }
+            var first = Draw();
+            Assert.Greater(first.LeftReach, .28f);
+            Assert.Greater(first.EyeRoll, 5);
+            var held = Draw();
+            Assert.Less(held.EyeRoll, 0, "기절 상태를 반복해서 그려도 눈의 움직임이 이어진다.");
+            pose.Velocity *= -1;
+            pose.Stun += .14f;
+            var next = Draw();
+            Assert.That(next.EyeRoll, Is.EqualTo(first.EyeRoll).Within(.001f));
+            Assert.AreEqual(first.LeftReach, next.RightReach);
+            Assert.AreEqual(first.Glance, -next.Glance);
+            pose = default;
+            Assert.AreEqual(default(RobotAct), Draw());
+        }
+
+        [Test]
         public void TrapBodyLanguageUsesTheRemainingTicksAndStopsOnRelease()
         {
             var signatures = new System.Collections.Generic.HashSet<RobotAct>();

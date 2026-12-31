@@ -18,6 +18,11 @@ namespace WhoPutThatThere
         private readonly List<int> indices = new(RoomSession.Capacity * Segments * 15);
         private readonly Vector3[] circle = new Vector3[Segments];
         private Matrix4x4 local;
+        private readonly Plane[] frustum = new Plane[6];
+
+        // 회전하거나 흔들리는 카메라에서도 화면 가장자리에 그림자가 먼저 사라지지 않게 한다.
+        internal static bool InView(Plane[] planes, Vector3 feet) =>
+            GeometryUtility.TestPlanesAABB(planes, new Bounds(feet - Vector3.up * .72f, Vector3.one * 2.4f));
 
         internal RunnerShade(Transform parent)
         {
@@ -37,23 +42,27 @@ namespace WhoPutThatThere
             for (int i = 0; i < Segments; ++i) circle[i] = SignalMesh.Radial(i * (360f / Segments));
         }
 
-        internal void Tick(PlayerMotor localPlayer, RoomSession room, LocalMultiplayer game)
+        internal void Tick(PlayerMotor localPlayer, RoomSession room, LocalMultiplayer game, Vector3? replayFeet = null)
         {
             points.Clear();
             colors.Clear();
             indices.Clear();
             local = display.transform.worldToLocalMatrix;
-            if (room == null) Stamp(localPlayer.transform, localPlayer.GroundMask);
+            if (room == null) Stamp(localPlayer.transform, localPlayer.GroundMask, replayFeet);
             else if (game && game.Lens)
             {
                 Vector3 eye = game.Lens.transform.position;
+                GeometryUtility.CalculateFrustumPlanes(game.Lens, frustum);
                 int follow = game.Spectating < 0 ? room.LocalSlot : game.Spectating;
                 for (int slot = 0; slot < room.Players.Length; ++slot)
                 {
                     if (room.Players[slot] == null || (VisualBudget.Economy && slot != follow)) continue;
                     var runner = game.Runner(slot);
-                    if (runner && runner.gameObject.activeInHierarchy && (runner.position - eye).sqrMagnitude < 24 * 24)
-                        Stamp(runner, localPlayer.GroundMask);
+                    if (!runner || !runner.gameObject.activeInHierarchy) continue;
+                    Vector3? replay = slot == room.LocalSlot ? replayFeet : null;
+                    var feet = replay ?? runner.position;
+                    if ((feet - eye).sqrMagnitude >= 24 * 24 || (slot != follow && !InView(frustum, feet))) continue;
+                    Stamp(runner, localPlayer.GroundMask, replay);
                 }
             }
             display.enabled = points.Count > 0;
@@ -64,9 +73,9 @@ namespace WhoPutThatThere
             mesh.SetTriangles(indices, 0);
         }
 
-        private void Stamp(Transform runner, int layers)
+        private void Stamp(Transform runner, int layers, Vector3? replay)
         {
-            if (!Physics.Raycast(runner.position + Vector3.up * .28f, Vector3.down, out var hit,
+            if (!Physics.Raycast((replay ?? runner.position) + Vector3.up * .28f, Vector3.down, out var hit,
                 1.78f, layers, QueryTriggerInteraction.Ignore) || hit.normal.y < .6f ||
                 hit.collider is not (BoxCollider or MeshCollider)) return;
             var box = hit.collider as BoxCollider;

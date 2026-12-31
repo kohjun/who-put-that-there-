@@ -239,13 +239,13 @@ namespace WhoPutThatThere
 
             if (state == RoomState.Countdown)
             {
-                float mid = w * .5f, y = h * .37f;
-                float pulse = 97 + 6 * Mathf.Repeat((float)room.Remaining, 1);
+                float mid = w * .5f, y = 94;
+                float pulse = 60 + 5 * Mathf.Repeat((float)room.Remaining, 1);
                 ToyUi.Gauge(mid - pulse, y - pulse, pulse * 2, pulse * 2, Gold, pulse);
-                ui.Text(0, y - 81, w, 107, clock, 82, Ink);
-                ui.Text(0, y + 26, w, 32, Copy.Ready, 20, Ink);
-                ToyUi.Gauge(mid - 288, y + 104, 576, 40, Cloud, 17);
-                ui.Text(mid - 288, y + 104, 576, 40, countdownHint, 18, Ink);
+                ui.Text(mid - 58, y - 52, 116, 78, clock, 64, Ink);
+                ui.Text(mid - 58, y + 22, 116, 26, Copy.Ready, 18, Ink);
+                ToyUi.Gauge(mid - 288, h - 122, 576, 40, Cloud, 17);
+                ui.Text(mid - 288, h - 122, 576, 40, countdownHint, 18, Ink);
             }
             else
             {
@@ -392,6 +392,13 @@ namespace WhoPutThatThere
         {
             var target = (uint)game.Spectating < room.Players.Length ? room.Players[game.Spectating] : null;
             float y = h - 157;
+            if (game.FinishCamera)
+            {
+                ToyUi.Gauge(w / 2 - 242, y + 19, 484, 55, Paper, 21);
+                ui.Text(w / 2 - 242, y + 19, 142, 55, outcome, 20, Teal);
+                ui.Text(w / 2 - 98, y + 19, 340, 55, game.Replay ? Copy.Replay : Copy.WatchNow, 18, Ink);
+                return;
+            }
             if (target == null)
             {
                 string hint = room.IsMatch ? Copy.Settling : room.IsHost ? Copy.PracticeOverHost : Copy.PracticeOver;

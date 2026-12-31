@@ -23,6 +23,7 @@ namespace WhoPutThatThere
         private readonly SignalMesh mesh;
         private readonly MapTrapSignals traps;
         private readonly DeviceStrokes strokes;
+        private readonly DeviceFragments fragments = new DeviceFragments();
         private readonly RunnerVisual[] arms = new RunnerVisual[RoomSession.Capacity];
         private int race = -1;
         private RoomSession current;
@@ -84,19 +85,22 @@ namespace WhoPutThatThere
         }
 
         // 출구 쪽 관전자도 포함한다. 맵 전체 크기와 무관하게 카메라 주변 48개만 그린다.
-        private int Nearest(RoomSession room, Vector3 eye, Vector3 look)
+        private int Nearest(RoomSession room, Vector3 eye, Vector3 look, int tick, float fraction)
         {
             int count = 0;
             for (int i = 0; i < room.Devices.Count; ++i)
             {
                 var d = room.Devices[i];
+                int activated = room.TriggerTicks[i];
+                if (activated >= 0 || d.Kind == DeviceKind.Cannon)
+                    fragments.Collect(i, d, room.Spec(d.Kind), tick, fraction, activated);
                 // 접촉 때만 표시하는 장치는 주변 경고 수를 깎지 않는다.
                 if (d.Kind is DeviceKind.JumpPad or DeviceKind.IceFloor or DeviceKind.SpeedPad or
                     DeviceKind.Banana or DeviceKind.StickyFloor or DeviceKind.Bumper) continue;
                 if (d.Kind is DeviceKind.Mine or DeviceKind.FakeFloor)
                 {
                     int trigger = room.TriggerTicks[i];
-                    if (trigger < 0 || room.SnapshotTick - trigger >= DeviceEffects.Ticks(room.Spec(d.Kind).Delay) + 13)
+                    if (trigger < 0 || tick - trigger >= DeviceEffects.Ticks(room.Spec(d.Kind).Delay) + 13)
                         continue;
                 }
 
@@ -213,22 +217,24 @@ namespace WhoPutThatThere
             if (game && game.Spectating < 0 && room.State == RoomState.Racing)
                 Landing(mesh, game.Practice ? game.Practice.Runner : null);
 
-            int count = Nearest(room, eye, camera.forward);
+            bool economy = VisualBudget.Economy;
+            fragments.Begin(eye, camera.forward, economy);
+            int count = Nearest(room, eye, camera.forward, tick, game ? game.DeviceFraction : 0);
             for (int n = 0; n < count && mesh.Count < SignalMesh.MaxQuads - 32; ++n)
             {
                 int id = nearby[n];
                 var d = room.Devices[id];
-                int frame = d.Kind is DeviceKind.Lava or DeviceKind.Mine or DeviceKind.FakeFloor
-                    ? room.SnapshotTick : tick;
-                strokes.Device(d, room.Spec(d.Kind), frame, room.TriggerTicks[id]);
+                // 경고 종료, 지지면 소실과 파편이 같은 표시 틱을 사용한다. 발동 기록은 호스트만 쓴다.
+                strokes.Device(d, room.Spec(d.Kind), tick, room.TriggerTicks[id]);
             }
             // 조작에 필요한 선과 함정 예고가 먼저다. 여유가 있는 만큼만 연쇄를 보탠다.
-            bool economy = VisualBudget.Economy;
             for (int n = 0; n < bursts.Length && mesh.Count <= SignalMesh.MaxQuads - 36; ++n)
             {
                 int slot = (Mathf.Max(0, room.LocalSlot) + n) % bursts.Length;
                 if (bursts[slot].Active) bursts[slot].Draw(mesh, camera, economy);
             }
+            // 화면을 채우는 장식 파편은 경고선과 주자별 반응 뒤에 남은 예산만 쓴다.
+            fragments.Draw(room, strokes, mesh, economy);
             mesh.Submit();
         }
     }

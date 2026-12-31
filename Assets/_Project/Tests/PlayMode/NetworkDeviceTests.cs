@@ -78,6 +78,40 @@ namespace WhoPutThatThere.Tests
             });
         }
 
+        // 같은 접촉 틱과 촬영 위치에서는 관전자와 호스트가 같은 파편을 얻는다.
+        private void CompareFragments(int tick, int expected)
+        {
+            var eye = new GameObject("FragmentCamera");
+            var mesh = new SignalMesh(eye.transform);
+            try
+            {
+                eye.transform.position = PlayerMotor.ToUnity(host.Devices[0].Position) + new Vector3(2, 3, -4);
+                var fragments = new DeviceFragments();
+                var strokes = new DeviceStrokes(mesh);
+                Vector3[] Render(RoomSession room)
+                {
+                    mesh.Begin(eye.transform);
+                    fragments.Begin(eye.transform.position, eye.transform.forward, false);
+                    for (int i = 0; i < room.Devices.Count; i++)
+                    {
+                        var d = room.Devices[i];
+                        fragments.Collect(i, d, room.Spec(d.Kind), tick, .25f, room.TriggerTicks[i]);
+                    }
+                    Assert.That(fragments.Count, Is.EqualTo(expected));
+                    fragments.Draw(room, strokes, mesh, false);
+                    mesh.Submit();
+                    Assert.That(mesh.Count, Is.Positive);
+                    return eye.GetComponentInChildren<MeshFilter>().sharedMesh.vertices;
+                }
+                Assert.That(Render(guest), Is.EqualTo(Render(host)));
+            }
+            finally
+            {
+                mesh.Dispose();
+                Object.Destroy(eye);
+            }
+        }
+
         [Test]
         public void MineWarningThenBlastReachesBothRunnersAndTheGuest()
         {
@@ -95,6 +129,7 @@ namespace WhoPutThatThere.Tests
             for (int tick = 2; tick <= 7; ++tick) authority.Simulate(default, false);
             Until(() => guest.SnapshotTick == 7);
             Assert.That(replicaEffects.Motion(0, 7).Solid, Is.False);
+            CompareFragments(7, 1);
             Assert.That(guest.TriggerTicks[0], Is.EqualTo(1), "지뢰 폭발은 최초 발동 틱을 유지한다.");
             for (int slot = 0; slot < 2; ++slot)
             {
@@ -140,6 +175,7 @@ namespace WhoPutThatThere.Tests
             replica.Synchronize();
             authority.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
             replica.Interpolate(NetworkRace.Step * RoomSession.SnapshotInterval);
+            CompareFragments(1, 2);
             Assert.That(guest.TriggerTicks[0], Is.EqualTo(1), "망치");
             Assert.That(guest.TriggerTicks[1], Is.EqualTo(1), "같은 틱에 먼저 밟은 점프 발판");
             for (int i = 0; i < 2; i++)

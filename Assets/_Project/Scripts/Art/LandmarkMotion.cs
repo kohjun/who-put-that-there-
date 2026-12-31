@@ -7,7 +7,8 @@ namespace WhoPutThatThere
     internal enum LandmarkJoint
     {
         Winder, Exhaust, Strawberry, Kernel, Tentacle, Bubble, Hand, Bell, Wing, Sand,
-        Spoke, Cabin, Gaze, Feather, Pendulum, Fuselage, Propeller, Steam, Nut, Spark, Lava
+        Spoke, Cabin, Gaze, Feather, Pendulum, Fuselage, Propeller, Steam, Nut, Spark, Lava,
+        Sway, Procession, Cuckoo, Boil
     }
 
     // 별도 렌더러나 물리 관절을 만들지 않는다. 생성 시 관절별 정점 범위를 기록하고,
@@ -39,7 +40,7 @@ namespace WhoPutThatThere
         internal void Add(ToyMould model, int first, LandmarkJoint joint, Vector3 pivot = default, int id = 0) =>
             links.Add(new Link(joint, first, model.VertexCount, pivot, id));
 
-        internal void Bind(Mesh target)
+        internal void Bind(Mesh target, bool flying = false)
         {
             mesh = target;
             mesh.MarkDynamic();
@@ -49,7 +50,7 @@ namespace WhoPutThatThere
             normals = (Vector3[])restNormals.Clone();
             // 가장 큰 궤적(프로펠러, 추, 불꽃)까지 포함한 경계를 배치와 컬링에 함께 사용한다.
             var bounds = mesh.bounds;
-            bounds.Expand(new Vector3(6, 14, 2));
+            bounds.Expand(flying ? new Vector3(4, 8, 5) : new Vector3(6, 14, 2));
             mesh.bounds = bounds;
         }
 
@@ -90,6 +91,19 @@ namespace WhoPutThatThere
             offset = Vector3.zero;
             switch (link.Joint)
             {
+                case LandmarkJoint.Sway:
+                    // 매단 짐은 줄이 고정된 곳을 중심으로 흔들린다.
+                    rotation = Turn((10 + 13 * cheer) * Mathf.Sin(t * 2.1f + .75f * i));
+                    break;
+                case LandmarkJoint.Procession:
+                    rotation = Quaternion.AngleAxis(t * 48 + 13 * signal.Lean, Vector3.up);
+                    break;
+                case LandmarkJoint.Cuckoo:
+                    offset.z = .31f * Mathf.Sin(t * 4.1f) + .83f * cheer;
+                    break;
+                case LandmarkJoint.Boil:
+                    offset.y = (.86f + .93f * cheer) * (1 + Mathf.Sin(t * 4 + i * 1.91f));
+                    break;
                 case LandmarkJoint.Winder:
                     rotation = Quaternion.AngleAxis(32 * Mathf.Sin(t * 1.9f) + 71 * cheer, Vector3.up);
                     break;

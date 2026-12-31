@@ -53,6 +53,7 @@ namespace WhoPutThatThere
                 if (finished)
                 {
                     DrawResult(h);
+                    if (trial.Replay) Banner(w * .5f, h - 90, 370, MatchText.Replay);
                     return;
                 }
                 DrawHeader(w, TrialText.ProgressPercent(progress, false));

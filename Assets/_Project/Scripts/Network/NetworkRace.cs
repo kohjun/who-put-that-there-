@@ -38,6 +38,7 @@ namespace WhoPutThatThere
                 if (continuing) from = display.InverseTransformPoint(visible);
             }
 
+            internal bool OnPlatform => display;
             internal NVector3 Position(NVector3 start, NVector3 end, float amount)
             {
                 if (!display) return NVector3.Lerp(start, end, amount);
@@ -51,7 +52,25 @@ namespace WhoPutThatThere
         private readonly int local;
         private int tick;
         private int lastSnapshot;
-        private float blendAge;
+        private float blendAge, blendDuration = BlendTime;
+
+        // 한 번에 두 번 이상의 스냅샷이 도착하면 먼 위치를 평소 한 구간 안에서 급히 건너지 않는다.
+        // 연속되는 짧은 타격 패킷이 다시 오면 정상 속도로 복귀한다. 호스트 틱과 입력 예측은 그대로 둔다.
+        internal static float BlendWindow(int previous, int next)
+        {
+            if (previous <= 0 || next - previous <= RoomSession.SnapshotInterval) return BlendTime;
+            return Mathf.Min(BlendTime * 1.5f, (next - previous) * Step);
+        }
+
+        internal void SetAudience(Vector3 eye, int spectating)
+        {
+            for (int i = 0; i < visuals.Length; ++i)
+            {
+                if (i == local || !visuals[i]) continue;
+                var distanceSq = (runners[i].transform.position - eye).sqrMagnitude;
+                visuals[i].SetDistance(i == spectating ? 0 : distanceSq);
+            }
+        }
         // 장치 연출은 마지막 수신 시각 대신 현재 화면의 장치 위치를 산출한 틱을 따른다.
         internal int DeviceTick => room.IsHost ? tick : predictedTick;
         public int RaceId { get; }
@@ -212,6 +231,7 @@ namespace WhoPutThatThere
                 }
             }
             if (!updated) return;
+            blendDuration = BlendWindow(lastSnapshot, room.SnapshotTick);
             lastSnapshot = room.SnapshotTick;
             blendAge = 0;
         }
@@ -235,11 +255,13 @@ namespace WhoPutThatThere
             }
             if (lastSnapshot == 0) return;
             correction?.Advance(delta);
-            blendAge += delta;
-            float t = Mathf.Clamp01(blendAge / BlendTime);
+            bool settled = blendAge >= blendDuration;
+            blendAge += Mathf.Max(0, delta);
+            float t = Mathf.Clamp01(blendAge / blendDuration);
             for (int i = 0; i < runners.Length; i++)
             {
-                if (i == local || !runners[i]) continue;
+                // 같은 끝 자세를 매 렌더마다 다시 쓰지 않는다. 움직이는 발판 위에서는 계속 갱신한다.
+                if (i == local || !runners[i] || (settled && !riders[i].OnPlatform)) continue;
                 var pose = room.Players[i].Pose;
                 pose.Position = riders[i].Position(blendFrom[i].Position, pose.Position, t);
                 pose.Yaw = Mathf.LerpAngle(blendFrom[i].Yaw, pose.Yaw, t);

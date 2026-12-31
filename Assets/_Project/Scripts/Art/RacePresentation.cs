@@ -3,7 +3,7 @@ using UnityEngine;
 namespace WhoPutThatThere
 {
     // 렌더 프레임에서 이미 결정된 결과만 읽는다. 예측 보정 중에는 입력이나 판정을 재생하지 않는다.
-    [DisallowMultipleComponent]
+    [DisallowMultipleComponent, DefaultExecutionOrder(70)]
     public sealed class RacePresentation : MonoBehaviour
     {
         private SoloTrial practice;
@@ -49,7 +49,12 @@ namespace WhoPutThatThere
 
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
             if (room == null ? practice.enabled : running || room.State == RoomState.Countdown)
-                shade?.Tick(practice.Runner, room, multiplayer);
+            {
+                Vector3? replay = null;
+                if (room == null && practice.Replay) replay = practice.ReplayFeet;
+                else if (room != null && multiplayer.Replay) replay = multiplayer.ReplayFeet;
+                shade?.Tick(practice.Runner, room, multiplayer, replay);
+            }
             else shade?.Hide();
             // 장치 연출은 전용 메시를 써서 16명이 한꺼번에 완주해도 가려지지 않는다.
             if (running && room != null && multiplayer.Lens)

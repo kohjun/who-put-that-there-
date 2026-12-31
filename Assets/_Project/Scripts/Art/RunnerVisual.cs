@@ -142,21 +142,26 @@ namespace WhoPutThatThere
             leftArm.localRotation = Quaternion.Euler(-8 + act.LeftPitch, 0, -13 - breath * 3f - act.Left);
             rightArm.localRotation = Quaternion.Euler(-8 + act.RightPitch, 0, 13 + breath * 3f + act.Right);
             key.localRotation = Quaternion.Euler(0, 0, elapsed * 32f + act.Nodding + act.Lift * 260);
-            Express(act.Mood, Blink(elapsed) * (1 - act.Face), act.Glance);
+            leftArm.localScale = Vector3.one + act.LeftReach * Vector3.up;
+            rightArm.localScale = Vector3.one + act.RightReach * Vector3.up;
+            Express(act.Mood, Blink(elapsed) * (1 - act.Face), act, 0);
             rig.PreviewLimbs(act);
             rig.Accessory(-act.Nodding * .42f, breath * 2f - act.Tilt * .5f);
         }
 
-        private void Express(RobotMood mood, float openness, float glance)
+        private void Express(RobotMood mood, float openness, in RobotAct act, float turn)
         {
-            // 짧게 보이는 윙크·별눈을 깜박임이 가리지 않게 한다. 사용자 모델에는 기존 스케일만 적용한다.
-            if (rig && rig.ShowFace(mood, glance))
-                openness = mood == RobotMood.Sad ? .77f : mood == RobotMood.Dizzy ? .84f : 1;
-            eyes.localScale = new Vector3(1, openness, 1);
+            if (rig) rig.ShowFace(mood, act.Glance + turn * .6f, openness, act);
+            else eyes.localScale = new Vector3(1, openness, 1);
         }
 
-        private static float Blink(float time) =>
-            Mathf.Clamp(Mathf.Abs(Mathf.Repeat(time, 3.4f) - 1.1f) * 14f, .08f, 1);
+        // 눈을 빨리 감고 한 프레임 쉬었다가 조금 느리게 뜬다. 매 프레임 누적하지 않는다.
+        private static float Blink(float time)
+        {
+            float t = Mathf.Repeat(time, 3.4f) - 1.1f;
+            return t < 0 ? Mathf.SmoothStep(.08f, 1, -t / .054f)
+                         : Mathf.SmoothStep(.08f, 1, (t - .025f) / .109f);
+        }
 
         private ImpactRig impact;
         public bool RagdollActive => impact?.Active == true;
@@ -248,7 +253,30 @@ namespace WhoPutThatThere
             PrepareSignal();
         }
 
-        private void LateUpdate() => Animate(Time.deltaTime);
+        // 원격 주자의 뼈대 계산만 덜 자주 한다. 표시 기준점, 지면과 캡슐은 매 프레임 그대로 움직인다.
+        private float poseInterval, poseDebt;
+        internal void SetDistance(float metresSquared)
+        {
+            float near = VisualBudget.Economy ? 12 : 22;
+            poseInterval = metresSquared < near * near ? 0 : metresSquared < 4 * near * near ? 1f / 30f : 1f / 15f;
+        }
+
+        internal float PoseStep(float delta)
+        {
+            poseDebt += delta;
+            if (poseDebt + .00001f < poseInterval && motor && motor.IsGrounded && motor.CanControl &&
+                gesture == RobotGesture.Idle && !RagdollActive && !motion.Stunned && !motion.Diving &&
+                motion.Grounded && reachUntil <= Time.time && delta > 0) return 0;
+            float elapsed = poseDebt;
+            poseDebt = 0;
+            return elapsed;
+        }
+
+        private void LateUpdate()
+        {
+            float step = PoseStep(Time.deltaTime);
+            if (step > 0 || poseInterval == 0 || Time.deltaTime == 0) Animate(step);
+        }
 
         internal void Animate(float dt)
         {
@@ -424,7 +452,9 @@ namespace WhoPutThatThere
             restingTime = still && gesture == RobotGesture.Idle ? restingTime + dt : 0;
             // 순간이동과 착지 직후에는 먼저 중립 자세를 복원한 뒤 대기 동작으로 넘어간다.
             RobotAct act = default;
-            if (pose.TrapTicks > 0 && !motion.Stunned && !motion.Diving && !motion.Hanging)
+            if (motion.Stunned)
+                act = RobotAct.Stagger(motion);
+            else if (pose.TrapTicks > 0 && !motion.Diving && !motion.Hanging)
                 act = RobotAct.Trapped(pose);
             else if (motion.GetUp > 0 && !reaching && gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
                 act = RobotAct.Stand(motion);
@@ -432,7 +462,11 @@ namespace WhoPutThatThere
             {
                 if (restingTime > .5f) act = RobotAct.Sample(gesture, restingTime - .5f + breathPhase);
             }
-            else if (still || free && gesture == RobotGesture.Wave) act = RobotAct.Sample(gesture, elapsed);
+            else if (still || free && gesture == RobotGesture.Wave)
+            {
+                act = RobotAct.Sample(gesture, elapsed);
+                if (!still) act.Step = 0; // 움직이며 손을 흔들 때는 실제 보폭을 우선한다.
+            }
             pitch += act.Forward;
             hip -= act.Forward;
             roll += act.Tilt * .32f;
@@ -464,6 +498,8 @@ namespace WhoPutThatThere
                 act.Curl = (pushing ? 8 : 43) * follow;
                 act.Wrist = (pushing ? 23 : -12) * follow;
                 act.LeftWrist = -act.Wrist;
+                act.Glance = reachWeight * reachTurn / 49f;
+                act.EyeBeat = follow;
                 twist = Mathf.Lerp(twist, reachTurn, reachWeight);
                 arm = Mathf.Lerp(arm, pushing ? -100f : -74f, reachWeight);
                 armSwing *= 1 - reachWeight;
@@ -495,9 +531,12 @@ namespace WhoPutThatThere
             Pose(rightArm, arm - armSwing + act.RightPitch, spread + act.Right, blend);
             Pose(leftLeg, hip - kick - Mathf.Max(0, act.Step), 0, blend);
             Pose(rightLeg, hip + kick - Mathf.Max(0, -act.Step), 0, blend);
-            var reach = new Vector3(1, motion.Hanging ? 1.23f : 1, 1);
-            leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, reach), blend);
-            rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, reach), blend);
+            // 태엽 인형의 짧은 팔을 손짓 방향으로만 잠시 늘려 큰 머리 뒤에 장갑이 숨지 않게 한다.
+            float extension = motion.Hanging ? .23f : 0;
+            var leftReach = Vector3.one + Vector3.up * (extension + (rig ? act.LeftReach : 0));
+            var rightReach = Vector3.one + Vector3.up * (extension + (rig ? act.RightReach : 0));
+            leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, leftReach), blend);
+            rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, rightReach), blend);
             if (rig)
                 rig.Animate(motion, pace, phase, swing, kick,
                     wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
@@ -510,8 +549,12 @@ namespace WhoPutThatThere
             float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
             var mood = RobotAct.Reaction(motion, pose, act.Mood, reaching, pushing);
-            Express(mood, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f),
-                act.Glance + turn * .6f);
+            if (!motion.Stunned && !motion.Grounded && pose.TrapTicks == 0)
+            {
+                act.EyeLift = Mathf.Clamp(pose.Velocity.Y / 9f, -1, 1);
+                act.EyeBeat = Mathf.Max(motion.Launch, Mathf.InverseLerp(10, 18, motion.FallSpeed));
+            }
+            Express(mood, motion.Stunned ? .18f : open * (1f - brace * .62f + motion.Launch * .2f), act, turn);
 
             float lift = stepping ? crossing * crossing * pace * strideLift * (1 + .48f * sprint) : 0;
             float lower = motion.StepRise + down * (motion.Grounded ? .2f : .05f);

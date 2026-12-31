@@ -38,7 +38,11 @@ namespace WhoPutThatThere
             set
             {
                 reaction = float.IsFinite(value) ? Mathf.Clamp01(value) : 0;
-                if (reaction == 0) RestoreField();
+                if (reaction == 0)
+                {
+                    Shots.Skip();
+                    RestoreField();
+                }
             }
         }
 
@@ -54,6 +58,7 @@ namespace WhoPutThatThere
             set => invertY = value;
         }
 
+        internal RaceShots Shots { get; } = new RaceShots();
         private Camera lens;
         private float pitch;
         private Vector3 pivot;
@@ -65,12 +70,17 @@ namespace WhoPutThatThere
         public void Configure(Transform followTarget)
         {
             RestoreField();
+            Shots.Reset();
             target = followTarget;
             initialized = false;
         }
 
         private void OnEnable() => Snap();
-        private void OnDisable() => RestoreField();
+        private void OnDisable()
+        {
+            Shots.Reset();
+            RestoreField();
+        }
 
         // 설치 카메라나 외부 연출에서 직접 바꾼 값은 덮어쓰지 않는다.
         private void RestoreField()
@@ -99,6 +109,7 @@ namespace WhoPutThatThere
         public void Snap()
         {
             RestoreField();
+            Shots.Reset();
             if (!target) return;
             if (!lens) lens = GetComponent<Camera>();
             followed = target.GetComponentInParent<PlayerMotor>();
@@ -117,6 +128,7 @@ namespace WhoPutThatThere
         public void Look(Vector2 delta)
         {
             if (!initialized) Snap();
+            if (delta.sqrMagnitude > .01f) Shots.Skip();
             // 축 값은 프레임당 마우스 변위이므로 deltaTime을 다시 곱하지 않는다.
             Yaw = Mathf.Repeat(Yaw + delta.x * sensitivity, 360f);
             pitch = Mathf.Clamp(pitch + (invertY ? delta.y : -delta.y) * sensitivity, minPitch, maxPitch);
@@ -138,6 +150,35 @@ namespace WhoPutThatThere
             Place(Time.deltaTime);
         }
 
+        // 주행 방향은 고정하고 카메라 위치만 바꾼다. 연출이 끝나면 같은 프레임의 추적 위치로 돌아간다.
+        internal void Frame(Vector3 aim, Vector3 arm, float follow)
+        {
+            if (!target || !lens) return;
+            Vector3 origin = Vector3.Lerp(aim, target.position + Vector3.up * pivotHeight, follow);
+            Vector3 offset = Vector3.Lerp(aim + arm, transform.position, follow) - origin;
+            float reach = offset.magnitude;
+            if (reach < .1f) return;
+            Vector3 ray = offset / reach;
+            float radius = NearRadius();
+            if (Physics.SphereCast(origin, radius, ray, out var hit, reach + clearance,
+                obstacleLayers, QueryTriggerInteraction.Ignore))
+                reach = Mathf.Min(reach, hit.distance - clearance);
+            if (Physics.Raycast(origin, ray, out hit, Mathf.Max(0, reach), obstacleLayers, QueryTriggerInteraction.Ignore))
+                reach = Mathf.Min(reach, hit.distance - radius - clearance);
+            if (reach < 1f) return;
+            Vector3 position = origin + ray * reach;
+            if (Physics.CheckSphere(position, radius, obstacleLayers, QueryTriggerInteraction.Ignore)) return;
+            Quaternion rotation = Quaternion.Slerp(Quaternion.LookRotation(-ray), transform.rotation, follow);
+            transform.SetPositionAndRotation(position, rotation);
+        }
+
+        private float NearRadius()
+        {
+            float half = lens.nearClipPlane * Mathf.Tan(lens.fieldOfView * .5f * Mathf.Deg2Rad);
+            return Mathf.Max(probeRadius, Mathf.Sqrt(lens.nearClipPlane * lens.nearClipPlane
+                + half * half * (1f + lens.aspect * lens.aspect)));
+        }
+
         internal void Place(float dt)
         {
             Vector3 focus = target.position + Vector3.up * pivotHeight;
@@ -155,9 +196,7 @@ namespace WhoPutThatThere
             else RestoreField();
 
             // 근평면의 네 귀퉁이까지 포함하는 구를 사용해 화면 가장자리가 벽을 뚫지 않게 한다.
-            float halfHeight = lens.nearClipPlane * Mathf.Tan(lens.fieldOfView * 0.5f * Mathf.Deg2Rad);
-            float radius = Mathf.Max(probeRadius, Mathf.Sqrt(lens.nearClipPlane * lens.nearClipPlane
-                + halfHeight * halfHeight * (1f + lens.aspect * lens.aspect)));
+            float radius = NearRadius();
 
             // 넉백이나 급격한 낙하로 추적점이 지형 너머로 뒤처지면 즉시 복귀한다.
             // 시점을 돌리지 않고 지연 거리만 제한해 급강하 도중에도 아래쪽 착지 지점을 볼 수 있게 한다.

@@ -255,6 +255,83 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(before, runner.CapturePose());
         }
 
+        [Test]
+        public void EveryVisorTriangleFacesTheCameraWithoutAnInvertedInnerCurve()
+        {
+            foreach (RobotMood mood in System.Enum.GetValues(typeof(RobotMood)))
+            {
+                if (mood == RobotMood.Outfit) continue;
+                var mesh = WindupFace.Get(mood);
+                var vertices = mesh.vertices;
+                var triangles = mesh.triangles;
+                Assert.That(triangles.Length / 3, Is.LessThanOrEqualTo(184), mood.ToString());
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    var a = vertices[triangles[i]];
+                    var b = vertices[triangles[i + 1]];
+                    var c = vertices[triangles[i + 2]];
+                    if (!(Vector3.Cross(b - a, c - a).z > 0)) Assert.Fail($"{mood} 삼각형 {i / 3}");
+                }
+            }
+        }
+
+        [Test]
+        public void PreviewCanSeekThroughTheJumpWithoutCarryingAPreviousReaction()
+        {
+            model.PreparePreview();
+            var eyes = model.transform.Find("Head/Eyes");
+            var hand = model.transform.Find("RightArm");
+            model.PreviewPose(RobotGesture.Victory, .52f);
+            var apex = eyes.localPosition;
+            var scale = eyes.localScale;
+            Assert.Greater(scale.y, 1.15f);
+            Assert.Greater(hand.localScale.y, 1.2f);
+            model.PreviewPose(RobotGesture.Defeat, .84f);
+            Assert.Less(eyes.localPosition.x, -.02f);
+            Assert.That(hand.localScale, Is.EqualTo(Vector3.one));
+            model.PreviewPose(RobotGesture.Victory, .52f);
+            Assert.AreEqual(apex, eyes.localPosition);
+            Assert.AreEqual(scale, eyes.localScale);
+            model.PreviewPose(RobotGesture.Idle, 0);
+            Assert.AreEqual(Vector3.one, eyes.localScale);
+            Assert.AreEqual(Vector3.one, hand.localScale);
+            Assert.That(eyes.localPosition.y, Is.LessThan(apex.y - .02f));
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void HeadReactionResetsOnBothPeersAfterASecondHit(bool remote)
+        {
+            var body = runner.GetComponent<CharacterController>();
+            body.enabled = !remote;
+            var eyes = model.transform.Find("Head/Eyes");
+            var pose = new RunnerPose { Position = new Vec(500, 20, 500), Grounded = true };
+            void Draw(int frames)
+            {
+                if (remote) runner.DisplayPose(pose);
+                else runner.RestorePose(pose);
+                var before = runner.CapturePose();
+                for (int i = 0; i < frames; i++) model.Animate(Step);
+                Assert.AreEqual(before, runner.CapturePose());
+            }
+            Draw(1);
+            var origin = eyes.localPosition;
+            pose.Stun = .2f;
+            pose.Velocity = Vec.UnitX * 12;
+            Draw(6);
+            Assert.Less(eyes.localPosition.x, -.02f);
+            Assert.Greater(Quaternion.Angle(Quaternion.identity, eyes.localRotation), 5);
+            pose.Stun = .34f;
+            pose.Velocity *= -1;
+            Draw(6);
+            Assert.Greater(eyes.localPosition.x, .02f);
+            pose = new RunnerPose { Position = pose.Position };
+            Draw(1);
+            Assert.AreEqual(origin, eyes.localPosition);
+            Assert.AreEqual(Quaternion.identity, eyes.localRotation);
+            Assert.IsTrue(body.enabled == !remote);
+        }
+
         [TestCase(false)]
         [TestCase(true)]
         public void BubbleShoveAndReleaseRestoreTheSelectedEyesOnBothRunners(bool remote)

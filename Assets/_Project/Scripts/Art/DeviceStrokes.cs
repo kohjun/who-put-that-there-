@@ -224,9 +224,16 @@ namespace WhoPutThatThere
                     int cracked = elapsed - DeviceEffects.Ticks(s.Delay);
                     if (cracked < 0)
                     {
+                        // 회전한 직사각형에서도 깨지는 판의 실제 대각선과 균열 끝을 맞춘다.
+                        float stress = (elapsed + 1f) / DeviceEffects.Ticks(s.Delay);
+                        float length = .26f + .23f * stress;
                         for (int i = 0; i < 4; i++)
-                            Bolt(floor, floor + Radial(i * 90 + 45) * s.Width * .55f,
-                                Radial(i * 90) * .18f, Honey);
+                        {
+                            var along = dir * (i < 2 ? s.Depth : -s.Depth);
+                            var across = side * (i % 2 == 0 ? s.Width : -s.Width);
+                            var edge = floor + (along + across) * length;
+                            Bolt(floor, edge, (along - across) * .048f, stress < .75f ? Honey : Red);
+                        }
                     }
                     else if (cracked < Mathf.Min(13, DeviceEffects.Ticks(s.Restore)))
                         Spray(floor, cracked / 13f, -.35f, 9, Cream);
