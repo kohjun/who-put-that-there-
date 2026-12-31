@@ -35,18 +35,20 @@ namespace WhoPutThatThere
                 ? new[] { "Device", "Placed", "Coins spent", "Hits", "Chains", "Hit points", "Capped" }
                 : new[] { "설치 장치", "설치 수", "쓴 코인", "적중", "연속", "타격 점수", "반복 제한" };
             string TimeLabel(double value) => value.ToString("F1", CultureInfo.InvariantCulture) + (en ? "s" : "초");
-            int finishes = 0, hits = 0;
+            int finishes = 0, hits = 0, cheers = 0;
             foreach (var r in data.Rounds)
             {
                 finishes += r.Finishes;
                 hits += r.Hits;
+                cheers += r.Cheers;
                 rounds.Add(new[] { (rounds.Count + 1).ToString(), r.Starts.ToString(), r.Finishes.ToString(),
                     $"{r.FinishRate}%", r.Finishes == 0 ? "-" : TimeLabel(r.First), r.Finishes == 0 ? "-" : TimeLabel(r.Last),
                     r.Respawns.ToString(), r.Issued > 0 ? r.Spent.ToString() : UiLanguage.T("카드", "Cards"),
                     r.Issued > 0 ? r.Issued.ToString() : "-", r.Hits.ToString(), r.Chains.ToString(),
                     r.Points.ToString(), r.LimitedHits.ToString() });
             }
-            summary = en ? $"{finishes} finishes     {hits} hits" : $"완주 {finishes}회     장치 적중 {hits}회";
+            summary = en ? $"Finishes {finishes}    Hits {hits}    Cheers {cheers}"
+                : $"완주 {finishes}회    적중 {hits}회    응원 {cheers}회";
             for (int i = 0; i < DeviceSpec.Count; ++i)
             {
                 var d = data.Device((DeviceKind)i);
@@ -67,8 +69,8 @@ namespace WhoPutThatThere
             ToyUi.Window(x, y, RoomLayout.Width, 666);
             x += 36;
             ui.Text(x, y + 10, 226, 52, Title, 32, Ink, true);
-            ui.Text(x + 234, y + 10, 350, 52, summary, 20, Teal, true);
-            ui.Text(x + 584, y + 10, 400, 52, UiLanguage.T("출발 인원에 중도 퇴장자 포함",
+            ui.Text(x + 226, y + 10, 366, 52, summary, 16, Teal, true);
+            ui.Text(x + 596, y + 10, 388, 52, UiLanguage.T("출발 인원에 중도 퇴장자 포함",
                 "Starts include players who left during the race."), 16, Muted, right: true);
             Table(x, y + 69, RoundWidths, roundLabels, rounds, 0, rounds.Count, ref selectedRound);
             ui.Text(x, y + 273, 244, 45, UiLanguage.T("장치별 기록", "Device stats"), 20, Ink, true);

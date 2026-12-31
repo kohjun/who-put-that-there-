@@ -348,12 +348,16 @@ namespace WhoPutThatThere.Tests
                     }
                     var t = guest.Timing;
                     Assert.Greater(t.Corrections, 0);
+                    Assert.Greater(t.PeakTicks, 0);
+                    Assert.GreaterOrEqual(t.PeakAdvance, 0);
+                    Assert.That(t.PeakPending, Is.InRange(0, RoomSession.TickRate));
                     Assert.LessOrEqual(t.MedianCorrectionCm, t.P95CorrectionCm);
                     Assert.LessOrEqual(t.P95CorrectionCm, t.MaxCorrectionCm);
                     string Bin(int cm) => cm >= RoomTiming.CorrectionOverflowCm ? cm + "+" : cm.ToString();
                     Debug.Log($"WPTT Relay 주행 | {round}라운드 | 완주 {r.First:F2}초 {r.Last:F2}초 | 복귀 {r.Respawns}회 | " +
                         $"확인 {t.Samples}건 평균 {t.AverageMs}ms | 최대 수신 간격 {t.MaxGapMs}ms | 최대 보정 {t.MaxCorrectionCm}cm | 즉시 표시 {t.MaxVisualStepCm}cm | " +
-                        $"보정 {t.Corrections}건 P50 {Bin(t.MedianCorrectionCm)}cm P95 {Bin(t.P95CorrectionCm)}cm 중복 조정 {t.AdjustedSnapshots}회");
+                        $"보정 {t.Corrections}건 P50 {Bin(t.MedianCorrectionCm)}cm P95 {Bin(t.P95CorrectionCm)}cm 중복 조정 {t.AdjustedSnapshots}회 | " +
+                        $"최대 시점 간격 {t.PeakTicks}틱 확인 증가 {t.PeakAdvance}건 대기 {t.PeakPending}건");
                     continue;
                 }
                 guest.Place(DeviceKind.JumpPad, 0, 10 + 10 * round, 0, 0, 0);

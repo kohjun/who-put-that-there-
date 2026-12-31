@@ -12,7 +12,9 @@ namespace WhoPutThatThere
         private readonly Mesh sheet;
         private readonly Texture2D flow;
         private readonly Transform root;
-        private readonly bool liquid;
+        private readonly float drop;
+
+        internal static float Drop(CourseTheme theme) => theme is CourseTheme.Bubble or CourseTheme.Scrap ? 16 : 37;
 
         internal static DistrictSea Create(Transform parent, CourseTheme theme, System.Func<Transform, Mesh, Transform> part)
         {
@@ -23,7 +25,8 @@ namespace WhoPutThatThere
 
         private DistrictSea(Transform parent, CourseTheme theme, System.Func<Transform, Mesh, Transform> part, Shader shader)
         {
-            liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
+            drop = Drop(theme);
+            bool liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
             sheet = Grid();
             root = part(parent, sheet);
             flow = Curl();
@@ -59,7 +62,7 @@ namespace WhoPutThatThere
 
         internal void Arrange(Vector3 min, Vector3 max)
         {
-            root.localPosition = new Vector3((min.x + max.x) * .5f, min.y - (liquid ? 16 : 37), (min.z + max.z) * .5f);
+            root.localPosition = new Vector3((min.x + max.x) * .5f, min.y - drop, (min.z + max.z) * .5f);
             root.localScale = new Vector3(max.x - min.x + 480, 1, max.z - min.z + 480);
         }
 

@@ -51,6 +51,75 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(1, step);
         }
 
+        [Test]
+        public void BurstConsumesAtMostOneExtraStepPerSnapshotWithoutDeferringNewActions()
+        {
+            var player = new RoomPlayer();
+            Assert.IsTrue(player.Enqueue(Run(1)));
+            Assert.AreEqual(1, player.Consume().Sequence);
+            // 3틱 동안 이전 명령을 유지하다가 6틱의 직진 명령이 한꺼번에 도착했다.
+            for (int i = 0; i < RoomPlayer.HeldTicks; ++i) Assert.AreEqual(1, player.Consume().Sequence);
+            for (int i = 2; i <= 7; ++i) Assert.IsTrue(player.Enqueue(Run(i)));
+            Assert.AreEqual(3, player.Consume().Sequence);
+            Assert.AreEqual(4, player.Consume().Sequence);
+            Assert.AreEqual(5, player.Consume().Sequence);
+            Assert.AreEqual(6, player.Consume().Sequence);
+            Assert.AreEqual(7, player.Consume().Sequence);
+            for (int i = 8; i <= 13; ++i) Assert.IsTrue(player.Enqueue(Run(i)));
+            Assert.AreEqual(9, player.Consume().Sequence);
+            var jump = new MoveInput(14, -1, 0, MoveButtons.Jump);
+            Assert.IsTrue(player.Enqueue(jump));
+            Assert.AreEqual(12, player.Consume().Sequence);
+            Assert.AreEqual(13, player.Consume().Sequence);
+            Assert.AreEqual(jump, player.Consume());
+            Assert.AreEqual(MoveButtons.None, player.Consume().Buttons);
+        }
+
+        [Test]
+        public void TenTickBurstSpreadsTheReplayCorrectionAndLeavesNoPermanentBacklog()
+        {
+            var player = new RoomPlayer();
+            var replay = new RoomReplay();
+            var pending = Window(1);
+            int delivered = 0, distance = 0, previous = 0, total = 0;
+            // 등속 이동의 한 틱을 단위 거리로 둔다. 9틱간 보류한 명령과 새 입력을 함께 전달한다.
+            for (int tick = 1; tick <= 40; ++tick)
+            {
+                pending.Enqueue(Run(tick + 6));
+                if (tick < 5 || tick >= 14)
+                    while (delivered < tick) Assert.IsTrue(player.Enqueue(Run(++delivered)));
+                if (player.Consume().Z > 0) ++distance;
+                if (tick % 2 != 0) continue;
+                MoveInput last = default;
+                while (pending.Peek().Sequence <= player.Acknowledged) last = pending.Dequeue();
+                int skipped = replay.Repeated(2, player.Acknowledged, last, pending, Grounded, false);
+                int lead = distance + pending.Count - skipped - tick - 6;
+                int step = Math.Abs(lead - previous);
+                Assert.LessOrEqual(step, 1, $"스냅샷 {tick}");
+                total += step;
+                previous = lead;
+            }
+            Assert.AreEqual(4, total);
+            Assert.AreEqual(38, player.Acknowledged);
+            Assert.AreEqual(-4, previous);
+        }
+
+        [Test]
+        public void PeakKeepsTheMatchingSnapshotAndResetsForRematch()
+        {
+            var timing = new RoomTiming();
+            timing.Correction(.2f, 0, 0, 2, 1, 8);
+            timing.Correction(1.15f, .16f, 1, 4, 7, 11);
+            timing.Correction(.9f, .45f, 0, 1, 2, 4);
+            Assert.AreEqual(115, timing.MaxCorrectionCm);
+            Assert.AreEqual(45, timing.MaxVisualStepCm);
+            Assert.AreEqual(4, timing.PeakTicks);
+            Assert.AreEqual(7, timing.PeakAdvance);
+            Assert.AreEqual(11, timing.PeakPending);
+            timing.Reset();
+            Assert.Zero(timing.PeakTicks + timing.PeakAdvance + timing.PeakPending);
+        }
+
         [TestCase(MoveButtons.Jump)]
         [TestCase(MoveButtons.Dive)]
         [TestCase(MoveButtons.Reset)]

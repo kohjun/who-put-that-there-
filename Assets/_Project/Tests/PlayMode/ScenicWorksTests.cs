@@ -12,6 +12,7 @@ namespace WhoPutThatThere.Tests
         public void EachProfileHasItsOwnWorkingShopWithSharedPartsAndTheSamePoseAtTheSameHostTick()
         {
             var designs = new List<Vector3[]>();
+            var villages = new List<Vector3[]>();
             var parent = new GameObject("WorksFixture");
             var shader = Shader.Find("Universal Render Pipeline/Lit");
             try
@@ -28,6 +29,17 @@ namespace WhoPutThatThere.Tests
                     var parts = sky.Root.GetComponentsInChildren<MeshFilter>(true);
                     var shops = parts.Where(p => p.name == "WorkshopStand").ToArray();
                     var movers = parts.Where(p => p.name == "WorkshopMobile").ToArray();
+                    var terraces = parts.Where(p => p.name == "WorkshopTerrace").ToArray();
+                    Assert.AreEqual(2, terraces.Length);
+                    Assert.AreSame(terraces[0].sharedMesh, terraces[1].sharedMesh);
+                    var village = terraces[0].sharedMesh;
+                    Assert.That(village.vertexCount, Is.InRange(1000, 3000), map.Name);
+                    var coast = village.vertices;
+                    Assert.IsFalse(villages.Any(other => other.SequenceEqual(coast)), map.Name);
+                    villages.Add(coast);
+                    CheckFaces(village);
+                    Assert.Less(parts.Where(p => p.name != "DistrictSea").Sum(p => p.sharedMesh.vertexCount),
+                        100000, map.Name);
                     Assert.AreEqual(2, shops.Length);
                     Assert.AreEqual(2, movers.Length);
                     Assert.AreSame(shops[0].sharedMesh, shops[1].sharedMesh);
@@ -44,7 +56,20 @@ namespace WhoPutThatThere.Tests
                         Assert.That(side, Is.InRange(.72f, .92f), map.Name);
                         Assert.IsEmpty(shop.GetComponentsInChildren<Collider>(true));
                     }
-                    foreach (var item in shops.Concat(movers))
+                    foreach (var terrace in terraces)
+                    {
+                        var site = shops.Single(o => o.transform.position == terrace.transform.position);
+                        Assert.AreEqual(site.transform.rotation, terrace.transform.rotation);
+                        Assert.AreEqual(site.transform.lossyScale, terrace.transform.lossyScale);
+                        Assert.IsEmpty(terrace.GetComponentsInChildren<Collider>(true));
+                        Assert.AreEqual(LayerMask.NameToLayer("Ignore Raycast"), terrace.gameObject.layer);
+                    }
+                    // 출발선에서 볼 때 기념물 앞에 같은 방향의 공방이 놓이면 안 된다.
+                    var icon = sky.Root.Find("CourseLandmark");
+                    var behind = terraces.Single(t => (t.transform.position.x - origin.x) *
+                        (icon.position.x - origin.x) > 0);
+                    Assert.That(behind.GetComponent<Renderer>().bounds.min.z, Is.GreaterThan(icon.position.z + 8), map.Name);
+                    foreach (var item in shops.Concat(movers).Concat(terraces))
                     {
                         Assert.IsTrue(item.sharedMesh.uv.All(p => p.x > 0 && p.x < 1), map.Name);
                         Assert.IsTrue(item.sharedMesh.normals.All(n => n.sqrMagnitude > .99f && n.sqrMagnitude < 1.01f), map.Name);
@@ -59,7 +84,7 @@ namespace WhoPutThatThere.Tests
                     Assert.AreEqual(rest, arm.localRotation, map.Name);
                     Assert.AreEqual(home, arm.localPosition, map.Name);
                     if (i == 0) continue;
-                    foreach (var part in shops.Concat(movers)) CheckMargin(map, part);
+                    foreach (var part in shops.Concat(movers).Concat(terraces)) CheckMargin(map, part);
                 }
                 Assert.AreEqual(13, designs.Count);
             }
@@ -77,21 +102,29 @@ namespace WhoPutThatThere.Tests
                 sky.Tick(map, 0, true);
                 var shop = sky.Root.Find("WorkshopStand");
                 var part = shop.GetComponent<MeshFilter>();
+                var terrace = sky.Root.Find("WorkshopTerrace").GetComponent<MeshFilter>();
+                var firstVillage = terrace.sharedMesh;
                 var first = part.sharedMesh;
                 sky.Tick(map, 1, false);
                 Assert.IsFalse(shop.gameObject.activeInHierarchy);
+                Assert.IsFalse(terrace.gameObject.activeInHierarchy);
                 map.Tiles.Add(CourseTile.At(TileKind.Step, -160, 100));
                 sky.Tick(map, 2, true);
                 Assert.AreSame(first, part.sharedMesh);
                 CheckMargin(map, part);
+                CheckMargin(map, terrace);
+                Assert.AreSame(firstVillage, terrace.sharedMesh);
                 sky.Tick(ChallengeCourses.Create(2), 3, true);
                 Assert.AreNotSame(first, part.sharedMesh);
+                Assert.AreNotSame(firstVillage, terrace.sharedMesh);
                 using (var quality = new VisualBudget())
                 {
                     quality.Apply(true);
                     Assert.AreEqual(!VisualBudget.Economy, shop.gameObject.activeInHierarchy);
+                    Assert.AreEqual(!VisualBudget.Economy, terrace.gameObject.activeInHierarchy);
                 }
                 Assert.IsTrue(shop.gameObject.activeInHierarchy);
+                Assert.IsTrue(terrace.gameObject.activeInHierarchy);
             }
             finally { Object.Destroy(parent); }
         }
@@ -114,18 +147,23 @@ namespace WhoPutThatThere.Tests
             var mesh = mould.Finish("Pipe");
             try
             {
-                var v = mesh.vertices;
-                var n = mesh.normals;
-                var idx = mesh.triangles;
-                Assert.AreEqual((12 + 48) * 8 * 6, idx.Length);
-                for (int i = 0; i < idx.Length; i += 3)
-                {
-                    int a = idx[i], b = idx[i + 1], c = idx[i + 2];
-                    var normal = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
-                    Assert.Greater(Vector3.Dot(normal, n[a] + n[b] + n[c]), 0);
-                }
+                Assert.AreEqual((12 + 48) * 8 * 6, mesh.triangles.Length);
+                CheckFaces(mesh);
             }
             finally { Object.Destroy(mesh); }
+        }
+
+        private static void CheckFaces(Mesh mesh)
+        {
+            var v = mesh.vertices;
+            var n = mesh.normals;
+            var idx = mesh.triangles;
+            for (int i = 0; i < idx.Length; i += 3)
+            {
+                int a = idx[i], b = idx[i + 1], c = idx[i + 2];
+                var normal = Vector3.Cross(v[b] - v[a], v[c] - v[a]);
+                Assert.Greater(Vector3.Dot(normal, n[a] + n[b] + n[c]), 0);
+            }
         }
     }
 }

@@ -18,6 +18,61 @@ namespace WhoPutThatThere.Tests
             Velocity = Vector3.UnitY * vertical, Vertical = vertical
         };
 
+        [TestCase(0f)]
+        [TestCase(22f)]
+        [TestCase(53f)]
+        public void StepContactUsesExistingKneeAndPreservesSegmentLengths(float before)
+        {
+            const float upper = .08316f, lower = .07854f;
+            const float radians = (float)Math.PI / 180;
+            double Length(float angle) => Math.Sqrt(upper * upper + lower * lower +
+                2 * upper * lower * Math.Cos(angle * radians));
+            var adjustment = RunnerMotion.TerrainFold(upper, lower, before, .008f);
+            Assert.That(adjustment.Thigh, Is.Positive);
+            Assert.That(Length(before) - Length(before + adjustment.Knee), Is.EqualTo(.008).Within(.00001));
+            var limit = RunnerMotion.TerrainFold(upper, lower, before, .25f);
+            Assert.That(before + limit.Knee, Is.InRange(77f, 78.01f));
+            Assert.That(RunnerMotion.TerrainFold(0, lower, before, .03f).Knee, Is.Zero);
+            Assert.That(RunnerMotion.TerrainFold(upper, lower, before, -.03f).Knee, Is.Zero);
+        }
+
+        [TestCase(-1)]
+        [TestCase(1)]
+        public void HandsShareLandingWeightThenReleaseAfterFeet(int sign)
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), Dt, Stride);
+            var hit = Ground();
+            hit.Stun = .22f;
+            hit.Velocity = Vector3.UnitX * (sign * 9);
+            motion.Step(hit, Dt, Stride);
+            Assert.That(motion.PalmLoad(true) + motion.PalmLoad(false), Is.Zero);
+            for (int i = 0; i < 7; i++) motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.PalmLoad(sign > 0), Is.GreaterThan(.65f));
+            Assert.That(motion.PalmLoad(sign < 0), Is.LessThan(.13f));
+            Assert.That(RunnerMotion.ResidualPose(0, 0), Is.EqualTo(1));
+            Assert.That(RunnerMotion.ResidualPose(12, .12f), Is.Zero);
+            Assert.That(RunnerMotion.ResidualPose(7, .12f), Is.Positive);
+            Assert.That(RunnerMotion.ResidualPose(7, .19f), Is.Zero);
+            for (int i = 0; i < 16; i++) motion.Step(Ground(), Dt, Stride);
+            Assert.That(motion.PalmLoad(true) + motion.PalmLoad(false), Is.Zero);
+        }
+
+        [Test]
+        public void SupportAlternatesAndBothBootsPlantOnLanding()
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Ground(Stride * 2), 0, Stride);
+            Assert.That(motion.Support(true), Is.Zero);
+            Assert.That(motion.Support(false), Is.EqualTo(1f));
+            for (int i = 0; i < 15; i++) motion.Step(Ground(Stride * 2), Dt, Stride);
+            Assert.That(motion.Support(true), Is.EqualTo(1f));
+            Assert.That(motion.Support(false), Is.Zero);
+            motion.Step(Air(-17), Dt, Stride);
+            motion.Step(Ground(Stride * 2), .045f, Stride);
+            Assert.That(Math.Min(motion.Support(true), motion.Support(false)), Is.GreaterThan(.96f));
+        }
+
         [Test]
         public void GaitFollowsDistanceAndFreezesOnCarriedOrAirborneRunner()
         {

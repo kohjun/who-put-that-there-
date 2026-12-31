@@ -10,6 +10,9 @@ namespace WhoPutThatThere
         private readonly Rigidbody torso;
         private readonly Transform[] bones;
         private readonly Rigidbody[] bodies, parents;
+        private readonly Quaternion[] lastHit, locomotion;
+        private float released;
+        private bool recovering, displayed;
         public bool Active => root && root.activeSelf;
         internal bool Articulated => bodies.Length > 5;
         internal Transform Root => root.transform;
@@ -19,6 +22,8 @@ namespace WhoPutThatThere
             bones = rig ? rig.ImpactBones() : new[] { head, armL, armR, legL, legR };
             bodies = new Rigidbody[bones.Length];
             parents = new Rigidbody[bones.Length];
+            lastHit = new Quaternion[bones.Length];
+            locomotion = new Quaternion[bones.Length];
             torso = NewBody("Anchor");
             torso.isKinematic = true;
             torso.interpolation = RigidbodyInterpolation.Interpolate;
@@ -72,6 +77,7 @@ namespace WhoPutThatThere
 
         public void Begin(Vector3 localImpact, Quaternion orientation)
         {
+            recovering = false;
             bool chained = Active;
             root.SetActive(true);
             torso.rotation = orientation;
@@ -132,8 +138,44 @@ namespace WhoPutThatThere
             }
         }
 
+        // 네트워크 스냅샷이 기절 말미를 건너뛰어도 실제로 보이던 마지막 뼈 자세에서 시작한다.
+        // 물리 관절은 즉시 끄므로 조작·재피격에 대기 시간이 없다.
+        internal void Recover()
+        {
+            Release();
+            for (int i = 0; i < bones.Length; ++i) lastHit[i] = bones[i].localRotation;
+            released = 0;
+            recovering = true;
+        }
+
+        internal void RestorePose()
+        {
+            if (!displayed) return;
+            for (int i = 0; i < bones.Length; ++i) bones[i].localRotation = locomotion[i];
+            displayed = false;
+        }
+
+        internal void Settle(float dt)
+        {
+            if (!recovering) return;
+            released += Mathf.Max(0, dt);
+            if (RunnerMotion.ResidualPose(7, released) == 0)
+            {
+                recovering = false;
+                return;
+            }
+            for (int i = 0; i < bones.Length; ++i)
+            {
+                locomotion[i] = bones[i].localRotation;
+                float weight = RunnerMotion.ResidualPose(i, released);
+                bones[i].localRotation = Quaternion.Slerp(locomotion[i], lastHit[i], weight);
+            }
+            displayed = true;
+        }
+
         public void Release()
         {
+            recovering = false;
             if (root) root.SetActive(false);
         }
 

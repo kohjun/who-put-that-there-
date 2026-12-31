@@ -34,6 +34,7 @@ namespace WhoPutThatThere
         public WindupSkin Skin => skin;
         internal Transform LeftSole => leftSole;
         internal Transform RightSole => rightSole;
+        internal Transform Hand(bool left) => joints[left ? 9 : 10];
 
         // 몸통과 태엽은 기존 애니메이션을 유지한다. 순서는 모델의 스킨 바인딩과 같다.
         internal Transform[] ImpactBones() => new[]
@@ -272,6 +273,8 @@ namespace WhoPutThatThere
                 bone.localRotation = Quaternion.identity;
                 bone.localScale = Vector3.one;
             }
+            // 접지 중 복제한 수상식·상점 모델에서도 기계식 고관절의 이동을 되돌린다.
+            for (int i = 5; i <= 6; i++) joints[i].localPosition = skin.pivots[i] - skin.pivots[0];
             joints[3].localRotation = Quaternion.Euler(-8, 0, -13);
             joints[4].localRotation = Quaternion.Euler(-8, 0, 13);
             ShowFace(RobotMood.Outfit, 0);
@@ -290,14 +293,11 @@ namespace WhoPutThatThere
         {
             float load = Mathf.Clamp01(Mathf.Max(motion.Landing, Mathf.Max(motion.GetUp, motion.Recovery)));
             if (motion.Speed < .05f && load < .01f) return;
-            float crossing = Mathf.Cos(motion.Phase * 2f * Mathf.PI);
-            float pace = Mathf.Clamp01(motion.Speed / 5f) * (1 - load);
             var up = transform.parent.TransformDirection(new Vector3(0, 1, -motion.Grade).normalized);
             for (int i = 0; i < 2; i++)
             {
                 var boot = joints[13 + i];
-                float swing = Mathf.SmoothStep(0, 1, .5f + (i == 0 ? crossing : -crossing) * 1.4f);
-                float weight = (1 - pace * swing) * Mathf.Clamp01(blend * 2.2f);
+                float weight = motion.Support(i == 0) * Mathf.Clamp01(blend * 2.2f);
                 if (weight < .001f) continue;
                 var correction = Quaternion.FromToRotation(boot.up, up);
                 boot.rotation = Quaternion.Slerp(Quaternion.identity, correction, weight) * boot.rotation;

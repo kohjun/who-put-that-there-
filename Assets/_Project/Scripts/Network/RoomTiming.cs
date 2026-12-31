@@ -18,6 +18,10 @@ namespace WhoPutThatThere
         public int AverageMs => Samples == 0 ? 0 : (int)Math.Round(total * 1000 / Samples);
         public int MaxGapMs { get; private set; }
         public int MaxCorrectionCm { get; private set; }
+        // 최대 오차가 발생한 스냅샷 한 건의 호스트 경과 틱, 확인 순번 증가량, 남은 입력 수.
+        public int PeakTicks { get; private set; }
+        public int PeakAdvance { get; private set; }
+        public int PeakPending { get; private set; }
         public int MaxVisualStepCm { get; private set; }
         public int Corrections { get; private set; }
         public int AdjustedSnapshots { get; private set; }
@@ -35,6 +39,7 @@ namespace WhoPutThatThere
         internal void Reset()
         {
             lastSnapshot = -1;
+            PeakTicks = PeakAdvance = PeakPending = 0;
             Corrections = AdjustedSnapshots = 0;
             Array.Clear(corrections, 0, corrections.Length);
             total = 0;
@@ -59,13 +64,20 @@ namespace WhoPutThatThere
             Samples++;
         }
 
-        internal void Correction(float metres, float visualStep, int repeated = 0)
+        internal void Correction(float metres, float visualStep, int repeated = 0,
+            int ticks = 0, int advance = 0, int pending = 0)
         {
             int cm = Math.Max(0, (int)Math.Round(metres * 100));
             ++corrections[Math.Min(cm, CorrectionOverflowCm)];
             ++Corrections;
             if (repeated > 0) ++AdjustedSnapshots;
-            MaxCorrectionCm = Math.Max(MaxCorrectionCm, cm);
+            if (Corrections == 1 || cm > MaxCorrectionCm)
+            {
+                MaxCorrectionCm = cm;
+                PeakTicks = ticks;
+                PeakAdvance = advance;
+                PeakPending = pending;
+            }
             MaxVisualStepCm = Math.Max(MaxVisualStepCm, (int)Math.Round(visualStep * 100));
         }
     }

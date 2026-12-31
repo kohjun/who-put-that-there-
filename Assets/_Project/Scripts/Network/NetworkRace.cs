@@ -54,15 +54,17 @@ namespace WhoPutThatThere
         private readonly Queue<MoveInput> predictions = new Queue<MoveInput>();
         private readonly int local;
         private int tick;
-        private int lastSnapshot;
+        private int lastSnapshot, lastAcknowledged;
         private float blendAge, blendDuration = BlendTime;
 
-        // 한 번에 두 번 이상의 스냅샷이 도착하면 먼 위치를 평소 한 구간 안에서 급히 건너지 않는다.
-        // 연속되는 짧은 타격 패킷이 다시 오면 정상 속도로 복귀한다. 호스트 틱과 입력 예측은 그대로 둔다.
-        internal static float BlendWindow(int previous, int next)
+        // 패킷이 예정보다 일찍 오면 아직 화면에 그리지 못한 구간도 다음 보간에 포함한다.
+        // 예를 들어 2틱 중 1틱만 그렸다면 다음 2틱까지 총 3틱 동안 이동한다.
+        // 지각·유실 시에는 최대 1틱의 지연만 허용하고 마지막 확정 위치를 넘어가지 않는다.
+        internal static float BlendWindow(int previous, int next, float remaining = 0)
         {
-            if (previous <= 0 || next - previous <= RoomSession.SnapshotInterval) return BlendTime;
-            return Mathf.Min(BlendTime * 1.5f, (next - previous) * Step);
+            if (previous <= 0) return BlendTime;
+            float duration = (next - previous) * Step + Mathf.Max(0, remaining);
+            return Mathf.Clamp(duration, BlendTime, BlendTime + Step);
         }
 
         internal void SetAudience(Vector3 eye, int spectating)
@@ -232,9 +234,11 @@ namespace WhoPutThatThere
                         {
                             float distance = Vector3.Distance(predicted, motor.transform.position);
                             float visible = correction.Reconcile(predicted);
-                            room.Timing.Correction(distance, visible, repeated);
+                            room.Timing.Correction(distance, visible, repeated, room.SnapshotTick - lastSnapshot,
+                                member.Acknowledged - lastAcknowledged, predictions.Count);
                         }
                     }
+                    lastAcknowledged = member.Acknowledged;
                     if (newRelocations > 0) LocalRespawned?.Invoke();
                 }
                 else
@@ -244,7 +248,12 @@ namespace WhoPutThatThere
                 }
             }
             if (!updated) return;
-            blendDuration = BlendWindow(lastSnapshot, room.SnapshotTick);
+            float remaining = blendDuration - blendAge;
+            // 수신이 정상 주기로 돌아오면 한 구간에서 최대 1/4틱씩만 따라잡는다.
+            // 한 번 빨리 온 패킷으로 모든 후속 화면이 계속 늦어지지 않게 한다.
+            if (blendAge >= BlendTime && room.SnapshotTick - lastSnapshot == RoomSession.SnapshotInterval)
+                remaining -= Step * .25f;
+            blendDuration = BlendWindow(lastSnapshot, room.SnapshotTick, remaining);
             lastSnapshot = room.SnapshotTick;
             blendAge = 0;
         }

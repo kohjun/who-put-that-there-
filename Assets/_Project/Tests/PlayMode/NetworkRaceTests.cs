@@ -286,6 +286,38 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void EarlySnapshotPreservesUnfinishedRemoteTravelAndStopsAtConfirmedPose()
+        {
+            var remote = clientWorld.Runner(0);
+            var start = remote.transform.position;
+            var pose = serverWorld.Runner(0).CapturePose();
+            void Send(int tick)
+            {
+                pose.Position = PlayerMotor.ToNumerics(start + Vector3.forward * (.2f * tick));
+                host.SetResult(0, pose, false, false, false, tick);
+                host.Publish(tick);
+                PollUntil(() => client.SnapshotTick == tick);
+                clientWorld.Synchronize();
+            }
+            Send(2);
+            clientWorld.Interpolate(NetworkRace.Step);
+            Assert.That(remote.transform.position.z, Is.EqualTo(start.z + .2f).Within(.002f));
+            Send(4);
+            clientWorld.Interpolate(NetworkRace.Step);
+            Assert.That(remote.transform.position.z, Is.EqualTo(start.z + .4f).Within(.002f));
+            clientWorld.Interpolate(NetworkRace.Step);
+            Assert.That(remote.transform.position.z, Is.EqualTo(start.z + .6f).Within(.002f));
+            for (int tick = 6; tick <= 12; tick += 2)
+            {
+                Send(tick);
+                clientWorld.Interpolate(NetworkRace.Step * 2);
+            }
+            Assert.That(remote.transform.position.z, Is.EqualTo(start.z + 2.4f).Within(.002f));
+            clientWorld.Interpolate(NetworkRace.Step * 4);
+            Assert.That(remote.transform.position.z, Is.EqualTo(start.z + 2.4f).Within(.002f));
+        }
+
+        [Test]
         public void DelayedSnapshotsBlendWithoutChangingHostOrReplayingReset()
         {
             var move = new PlayerCommand(Vector3.forward, true, false, false);

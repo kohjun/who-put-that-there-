@@ -38,6 +38,7 @@ namespace WhoPutThatThere
             if (!IsHost || State != RoomState.Racing || tick <= SnapshotTick ||
                 !CheerClock.Available(CheerTick, tick)) return false;
             CheerTick = tick;
+            Report?.Cheer();
             return true;
         }
     }

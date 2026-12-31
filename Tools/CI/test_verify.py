@@ -54,13 +54,14 @@ class VerifyTests(unittest.TestCase):
                "확인 212건 평균 324ms | 최대 수신 간격 271ms | 최대 보정 287cm | 즉시 표시 202cm")
         case = root.find(".//test-case")
         corrected = lag + " | 보정 200건 P50 0cm P95 200+cm 중복 조정 15회"
+        peak = corrected + " | 최대 시점 간격 4틱 확인 증가 6건 대기 9건"
         jpg = "WPTT JPG 0709 | draw 135 read 4 save 5 ms"
         ride = "WPTT Relay 열차 | 3명 28m | 확인 61/70건 | 평균 56/68ms"
         grid = "WPTT Grid | SW 16 Full | 720p 20 P50 80.10ms P95 110.15ms"
         render = "WPTT Render | SW 2 Eco | 720p 20 P50 83.04ms P95 114.90ms"
-        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}\n{corrected} secret\n{ride}\n{render} ignored\n{grid}\n{jpg}"
+        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}\n{corrected} secret\n{peak} private\n{ride}\n{render} ignored\n{grid}\n{jpg}"
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
-        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race, lag, corrected, ride, render, grid, jpg])
+        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race, lag, corrected, peak, ride, render, grid, jpg])
         case.set("result", "Failed")
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
         self.assertEqual(list(verify.play_samples(self.xml)), [])

@@ -107,6 +107,28 @@ namespace WhoPutThatThere.Tests
             Assert.That(runner.Velocity.y, Is.GreaterThan(0));
         }
 
+        [TestCase(CourseTheme.Candy, -51, 122, 18, -48, 132, 18)]
+        [TestCase(CourseTheme.Midnight, 16, 132, 4, 10, 142, 2)]
+        [TestCase(CourseTheme.Express, 14, 172, 2, 10, 174, 2)]
+        public void SideApproachesSupportLandingsAndJumpsAfterTransmission(CourseTheme theme,
+            int x, int z, int height, int lastX, int lastZ, int lastHeight)
+        {
+            var source = OfficialCourses.Create(theme);
+            Layout(CourseCodec.Decode(CourseCodec.Encode(source)));
+            var runner = Runner();
+            void Probe(int px, int pz, int y)
+            {
+                runner.Respawn(new Vector3(Offset + px, y + .8f, pz), Quaternion.identity);
+                for (int i = 0; i < 25; i++) runner.Simulate(default, NetworkRace.Step);
+                Assert.That(runner.IsGrounded, Is.True);
+                Assert.That(runner.transform.position.y, Is.EqualTo(y).Within(.2f));
+                runner.Simulate(new PlayerCommand(Vector3.zero, false, true, false), NetworkRace.Step);
+                Assert.Greater(runner.Velocity.y, 0f);
+            }
+            Probe(x, z, height);
+            Probe(lastX, lastZ, lastHeight);
+        }
+
         [Test]
         public void CollapseDropsRiderAndRewindRestoresTheSameRoof()
         {

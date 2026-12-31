@@ -64,6 +64,7 @@ namespace WhoPutThatThere
         private readonly Queue<MoveInput> inputs = new Queue<MoveInput>();
         private MoveInput previous;
         private int missed;
+        private int catchUpCooldown;
         private int received;
 
         internal bool Enqueue(MoveInput input)
@@ -86,6 +87,7 @@ namespace WhoPutThatThere
 
         public MoveInput Consume()
         {
+            if (catchUpCooldown > 0) --catchUpCooldown;
             if (inputs.Count == 0)
             {
                 if (++missed > HeldTicks) return default;
@@ -94,9 +96,24 @@ namespace WhoPutThatThere
 
             missed = 0;
             var input = inputs.Dequeue();
+            // 전송 지연 뒤 같은 방향의 달리기만 한꺼번에 도착하면, 확인 순번을 한 번에
+            // 여러 틱 앞당길수록 참가자의 미확인 이동 거리도 그만큼 갑자기 짧아진다.
+            // 한 구간에 여분 한 틱만 정리한다. 0.2초를 넘긴 기록, 새 방향과 단발 동작은
+            // 종전 규칙으로 바로 처리하므로 이 제한 때문에 점프가 밀리지 않는다.
+            bool uniform = inputs.Count > 2 && SameRun(previous, input);
+            if (uniform)
+            {
+                foreach (var next in inputs)
+                    if (!SameRun(input, next)) { uniform = false; break; }
+            }
             while (inputs.Count > 2 && (input.Buttons & ~MoveButtons.Sprint) == 0)
             {
                 // 별도 틱의 점프와 다이빙 등을 합치면 모터가 한쪽만 실행하게 된다.
+                if (uniform)
+                {
+                    if (inputs.Count < RecentTicks && catchUpCooldown > 0) break;
+                    catchUpCooldown = RoomSession.SnapshotInterval;
+                }
                 var next = inputs.Peek();
                 if (inputs.Count < RecentTicks &&
                     (next.Buttons != input.Buttons || next.X != input.X || next.Z != input.Z)) break;
@@ -107,9 +124,13 @@ namespace WhoPutThatThere
             return input;
         }
 
+        private static bool SameRun(MoveInput a, MoveInput b) =>
+            a.X == b.X && a.Z == b.Z && a.Buttons == b.Buttons &&
+            (a.Buttons & ~MoveButtons.Sprint) == 0 && (a.X != 0 || a.Z != 0);
+
         internal void Reset()
         {
-            FinishPlace = Falls = Respawns = Acknowledged = missed = received = 0;
+            FinishPlace = Falls = Respawns = Acknowledged = missed = received = catchUpCooldown = 0;
             LastDevice = -1;
             EliminatedBy = -1;
             CheckpointIndex = -1;

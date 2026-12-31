@@ -35,6 +35,7 @@ namespace WhoPutThatThere
         private int pauseSeconds;
         private readonly VisualBudget budget = new VisualBudget();
         private FrameMeter meter;
+        private LocalMultiplayer meterRoom;
 
         public bool IsOpen => page != Page.Closed;
 
@@ -56,7 +57,11 @@ namespace WhoPutThatThere
         private void Update()
         {
             if (Input.GetKeyDown(KeyCode.F9)) meter = meter == null ? new FrameMeter() : null;
-            if (Application.isFocused && !IsOpen) meter?.Record(Time.unscaledDeltaTime);
+            if (meter != null && Application.isFocused && !IsOpen)
+            {
+                if (!meterRoom && solo) meterRoom = solo.GetComponent<LocalMultiplayer>();
+                meter.Update(Time.unscaledDeltaTime, meterRoom && meterRoom.isActiveAndEnabled ? meterRoom.Room : null);
+            }
             if (!input || !input.isActiveAndEnabled || !Application.isFocused) return;
             if (IsOpen && frozeTime && Input.GetKeyDown(KeyCode.F2))
             {

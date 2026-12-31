@@ -28,6 +28,22 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void CopyUsesFreshFramesAndKeepsMissingRoomMetricsDistinctFromZero()
+        {
+            var meter = new FrameMeter();
+            Assert.IsEmpty(meter.Snapshot(null));
+            for (int i = 0; i < 98; i++) meter.Record(.013f);
+            meter.Record(.050f);
+            meter.Record(.090f);
+            string[] exported = meter.Snapshot(null).Split('\n');
+            Assert.AreEqual(exported[0].Split('\t').Length, exported[1].Split('\t').Length);
+            StringAssert.Contains("\t100\t13.00\t13.00\t50.00\t2\tNA\tNA\t0\tNA\tNA\tNA", exported[1]);
+            using var guest = new RoomSession();
+            guest.Timing.Correction(.64f, .12f);
+            StringAssert.EndsWith("\t1\t64\t64\t12", meter.Snapshot(guest));
+        }
+
+        [Test]
         public void FrameTailIncludesSpikesAndExpiresWhenTheWindowRolls()
         {
             var meter = new FrameMeter();

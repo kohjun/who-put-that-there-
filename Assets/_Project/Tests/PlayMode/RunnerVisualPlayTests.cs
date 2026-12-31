@@ -61,6 +61,137 @@ namespace WhoPutThatThere.Tests
             Assert.That(controller.enabled, Is.EqualTo(!remote));
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void IndependentBootsFollowStepAndRisingCrossSlopeWithoutChangingPose(bool remote)
+        {
+            var platform = new GameObject("Boot test").AddComponent<BoxCollider>();
+            var step = new GameObject("Step test").AddComponent<BoxCollider>();
+            var rig = visual.GetComponent<WindupRig>();
+            var controller = runner.GetComponent<CharacterController>();
+            controller.enabled = !remote;
+            var position = PlayerMotor.ToUnity(Origin);
+            platform.size = new Vector3(3, .2f, 3);
+            step.size = new Vector3(1, .1f, 2);
+            void Draw()
+            {
+                Physics.SyncTransforms();
+                var pose = new RunnerPose { Position = PlayerMotor.ToNumerics(position), Grounded = true };
+                if (remote) runner.DisplayPose(pose);
+                else runner.RestorePose(pose);
+                var before = runner.CapturePose();
+                for (int i = 0; i < 9; i++) visual.Animate(Frame);
+                Assert.AreEqual(before, runner.CapturePose());
+                Assert.AreEqual(!remote, controller.enabled);
+            }
+            try
+            {
+                platform.transform.position = position - Vector3.up * .1f;
+                step.transform.position = position + new Vector3(-.5f, .05f, 0);
+                Draw();
+                Assert.IsTrue(visual.SupportedLeft && visual.SupportedRight);
+                float gap = rig.LeftSole.position.y - rig.RightSole.position.y;
+                Assert.That(gap, Is.EqualTo(.1f).Within(.015f));
+                Assert.That(Quaternion.Angle(rig.LeftSole.parent.parent.localRotation, Quaternion.identity),
+                    Is.GreaterThan(25f));
+
+                step.isTrigger = true;
+                platform.transform.rotation = Quaternion.Euler(0, 0, 17);
+                var normal = platform.transform.up;
+                platform.transform.position = position - normal * .1f;
+                Draw();
+                Assert.That(Vector3.Dot(normal, rig.LeftSole.up), Is.GreaterThan(.98f));
+                Assert.That(Vector3.Dot(normal, rig.RightSole.up), Is.GreaterThan(.98f));
+                var left = rig.LeftSole.position;
+                var right = rig.RightSole.position;
+                Assert.That(right.y - left.y, Is.GreaterThan(.045f));
+                Assert.That(Mathf.Abs(Vector3.Dot(normal, left - right)), Is.LessThan(.025f));
+
+                position += Vector3.up * .17f;
+                platform.transform.position = position - normal * .1f;
+                Draw();
+                Assert.That(rig.LeftSole.position.y - left.y, Is.EqualTo(.17f).Within(.015f));
+                visual.SetDistance(60 * 60);
+                visual.Animate(Frame);
+                Assert.IsFalse(visual.SupportedLeft || visual.SupportedRight);
+                visual.SetDistance(0);
+                platform.enabled = false;
+                Draw();
+                Assert.IsFalse(visual.SupportedLeft || visual.SupportedRight);
+            }
+            finally
+            {
+                step.enabled = platform.enabled = false;
+                Object.Destroy(step.gameObject);
+                Object.Destroy(platform.gameObject);
+            }
+        }
+
+        [Test]
+        public void GloveUsesOnlySolidGroundAndReleasesTheShoulder()
+        {
+            var floor = new GameObject("Palm support").AddComponent<BoxCollider>();
+            var contact = new GloveContact();
+            try
+            {
+                runner.RestorePose(new RunnerPose { Position = Origin, Grounded = true });
+                visual.Animate(Frame);
+                var wrist = visual.GetComponent<WindupRig>().Hand(true);
+                var shoulder = wrist.parent.parent;
+                var rotation = shoulder.localRotation;
+                var scale = shoulder.localScale;
+                float level = shoulder.position.y - .47f;
+                floor.transform.position = new Vector3(shoulder.position.x, level - .05f, shoulder.position.z);
+                floor.size = new Vector3(2, .1f, 2);
+                floor.isTrigger = true;
+                Physics.SyncTransforms();
+                var reach = new Vector3(-.08f, 0, .1f);
+                contact.Brace(wrist, reach, level, runner.GroundMask, 1);
+                Assert.AreEqual(scale, shoulder.localScale);
+                floor.isTrigger = false;
+                Physics.SyncTransforms();
+                contact.Brace(wrist, reach, level, runner.GroundMask, 1);
+                var palm = wrist.TransformPoint(Vector3.down * .095f);
+                Assert.That(palm.y, Is.EqualTo(level + .14f).Within(.02f));
+                Assert.That(Quaternion.Angle(rotation, shoulder.localRotation), Is.GreaterThan(1));
+                contact.Restore();
+                Assert.That(Quaternion.Angle(rotation, shoulder.localRotation), Is.LessThan(.1f));
+                Assert.AreEqual(scale, shoulder.localScale);
+            }
+            finally
+            {
+                contact.Restore();
+                floor.enabled = false;
+                Object.Destroy(floor.gameObject);
+            }
+        }
+
+        [Test]
+        public void InterruptedStunKeepsVisibleWristThenRestoresLivePoseWithoutFeedback()
+        {
+            var rig = visual.GetComponent<WindupRig>();
+            var bones = rig.ImpactBones();
+            var proxy = new ImpactRig(bones[0], bones[1], bones[2], bones[3], bones[4], rig);
+            try
+            {
+                proxy.Begin(Vector3.right * 9);
+                var wrist = bones[7];
+                wrist.localRotation = Quaternion.Euler(-12, 0, 56);
+                var fallen = wrist.localRotation;
+                proxy.Recover();
+                Assert.IsFalse(proxy.Active);
+                var live = Quaternion.Euler(0, 10, -15);
+                wrist.localRotation = live;
+                proxy.Settle(Frame);
+                Assert.That(Quaternion.Angle(fallen, wrist.localRotation), Is.LessThan(3));
+                proxy.RestorePose();
+                Assert.That(Quaternion.Angle(live, wrist.localRotation), Is.LessThan(.1f));
+                proxy.Settle(.2f);
+                Assert.That(Quaternion.Angle(live, wrist.localRotation), Is.LessThan(.1f));
+            }
+            finally { proxy.Dispose(); }
+        }
+
         [Test]
         public void DiveLeavesCapsuleUprightAndPortalResetsToStanding()
         {

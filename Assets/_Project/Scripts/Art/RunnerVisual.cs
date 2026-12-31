@@ -72,6 +72,10 @@ namespace WhoPutThatThere
         private Vector3 rest, leftArmScale, rightArmScale;
         private Transform leftSole, rightSole;
         private float keyAngle, footOffset, breathPhase;
+        private BootContact leftFoot, rightFoot;
+        private GloveContact leftPalm, rightPalm;
+        internal bool SupportedLeft => leftFoot.Support > .5f;
+        internal bool SupportedRight => rightFoot.Support > .5f;
         private RunnerMotion motion;
         private Quaternion balance, spin;
         private Hinge torso, recoil, neck, arms, knees;
@@ -176,6 +180,8 @@ namespace WhoPutThatThere
 
         private void OnDisable()
         {
+            RestoreLayers();
+            leftFoot = rightFoot = default;
             impact?.Release();
             motion = default;
             reachUntil = 0;
@@ -258,9 +264,20 @@ namespace WhoPutThatThere
             if (step > 0 || poseInterval == 0 || Time.deltaTime == 0) Animate(step);
         }
 
+        private void RestoreLayers()
+        {
+            // 접지는 래그돌의 잔여 회전 이후에 더한 층이다. 적용 순서의 역순으로 거둔다.
+            leftPalm.Restore();
+            rightPalm.Restore();
+            leftFoot.Restore();
+            rightFoot.Restore();
+            impact?.RestorePose();
+        }
+
         internal void Animate(float dt)
         {
             if (!motor) return;
+            RestoreLayers();
             var pose = motor.CapturePose();
             // 호스트의 원격 캐릭터는 캡슐과 모델 사이에 보간용 부모가 있다.
             if (transform.parent) pose.Yaw = transform.parent.eulerAngles.y;
@@ -272,6 +289,8 @@ namespace WhoPutThatThere
             bool reset = motion.Step(pose, dt, strideLength, threshold);
             if (reset)
             {
+                impact?.Release();
+                leftFoot = rightFoot = default;
                 balance = spin = Quaternion.identity;
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
@@ -283,8 +302,12 @@ namespace WhoPutThatThere
                     gesture = RobotGesture.Idle;
                 breathPhase = Mathf.Repeat(pose.Position.X * .31f + pose.Position.Z * .73f, Mathf.PI * 2);
             }
-            if (!motion.Stunned && RagdollActive) impact.Release();
-            else if (motion.Hit && impactResponse > 0) Strike();
+            if (motion.Hit && impactResponse > 0) Strike();
+            else if (motion.Diving || motion.Hanging || motion.Launch > 0 || pose.TrapTicks > 0)
+            {
+                if (!motion.Stunned) impact?.Release();
+            }
+            else if (!motion.Stunned && RagdollActive) impact.Recover();
 
             float blend = reset ? 1f : 1f - Mathf.Exp(-poseResponse * dt);
             float time = Time.time;
@@ -508,6 +531,27 @@ namespace WhoPutThatThere
                 pitch += (pushing ? 18f : -13f) * reachWeight;
                 hip -= (pushing ? 18f : -13f) * reachWeight;
             }
+            bool bracing = !reaching && motion.GetUp > 0 && gesture == RobotGesture.Idle;
+            if (bracing)
+            {
+                // 손바닥을 쓰러진 방향으로 벌려 몸을 받친 뒤, 가슴보다 한 박자 늦게 손목을 거둔다.
+                float left = motion.PalmLoad(true), right = motion.PalmLoad(false);
+                float load = Mathf.Max(left, right);
+                roll += 8f * (left - right);
+                twist += 12f * (right - left);
+                pitch += 13f * load;
+                hip -= 13f * load;
+                act.LeftPitch += 22f * left;
+                act.RightPitch += 22f * right;
+                act.LeftWrist -= 32f * left;
+                act.Wrist += 32f * right;
+                act.Curl -= 18 * load;
+                if (rig)
+                {
+                    act.LeftReach += .27f * left;
+                    act.RightReach += .27f * right;
+                }
+            }
             // 회전은 절대각으로 한 번만 더한다. 중간에 다른 장치에 맞아 축이 바뀌거나
             // 다이빙으로 벗어날 때도 방금 본 자세에서 다음 자세까지 짧게 잇는다.
             float tuckWeight = motion.Tuck;
@@ -547,6 +591,7 @@ namespace WhoPutThatThere
                 if (dt > 0) impact.Drive(transform.localRotation);
                 impact.Blend(1f - Mathf.Exp(-36f * dt), pose.Stun);
             }
+            else impact?.Settle(dt);
             float open = Blink(time + breathPhase) * (1 - act.Face);
             float brace = Mathf.Max(Mathf.Max(landing, motion.GetUp), prepare * .61f);
             var mood = RobotAct.Reaction(motion, pose, act.Mood, reaching, pushing);
@@ -564,6 +609,32 @@ namespace WhoPutThatThere
             if (spin != Quaternion.identity)
                 lift += .35f * Mathf.Max(0, -(transform.localRotation * Vector3.up).y);
             AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f && tuckWeight < .1f, blend);
+            bool contact = stepping && rig && leftSole && rightSole && transform.parent && poseInterval == 0 &&
+                !VisualBudget.Economy && tuckWeight < .1f && gesture == RobotGesture.Idle &&
+                !reaching && pose.TrapTicks <= 0 && motion.Bounce <= 0;
+            if (contact && down < .2f)
+            {
+                float floor = transform.parent.position.y;
+                float follow = 1 - Mathf.Exp(-31f * dt);
+                leftFoot.Probe(leftSole, floor, motor.GroundMask, motion.Support(true), follow);
+                rightFoot.Probe(rightSole, floor, motor.GroundMask, motion.Support(false), follow);
+                float pelvis = BootContact.Pelvis(leftFoot, rightFoot);
+                if (Mathf.Abs(pelvis) > .0001f) transform.position += Vector3.up * pelvis;
+                leftFoot.Plant(pelvis);
+                rightFoot.Plant(pelvis);
+            }
+            else leftFoot = rightFoot = default;
+            if (contact && bracing)
+            {
+                var basis = transform.parent;
+                float floor = basis.position.y;
+                // 달리기 재개 시에는 보폭과 팔치기를 우선한다.
+                float strength = 1f - Mathf.Clamp01(speed / 7f);
+                leftPalm.Brace(rig.Hand(true), basis.TransformDirection(-.1f, 0, .16f), floor,
+                    motor.GroundMask, strength * motion.PalmLoad(true));
+                rightPalm.Brace(rig.Hand(false), basis.TransformDirection(.1f, 0, .16f), floor,
+                    motor.GroundMask, strength * motion.PalmLoad(false));
+            }
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
             float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
             float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f

@@ -11,6 +11,8 @@ namespace WhoPutThatThere
         {
             public int Issued { get; internal set; }
             public int Spent { get; internal set; }
+            public int Cheers { get; internal set; }
+            internal LandmarkPower Power;
             public int Starts { get; internal set; }
             public int Finishes { get; internal set; }
             public int Respawns { get; internal set; }
@@ -40,7 +42,10 @@ namespace WhoPutThatThere
         public IReadOnlyList<RoundData> Rounds => rounds;
         public DeviceData Device(DeviceKind kind) => devices[(int)kind];
 
-        internal void BeginBuild(int issued) => rounds.Add(new RoundData { Issued = issued });
+        internal void BeginBuild(int issued, LandmarkPower power = LandmarkPower.None) =>
+            rounds.Add(new RoundData { Issued = issued, Power = power });
+
+        internal void Cheer() => Current.Cheers++;
 
         internal void Place(DeviceKind kind, int cost)
         {
@@ -82,7 +87,7 @@ namespace WhoPutThatThere
         // 탭으로 구분한 숫자와 고정 열 이름만 허용한다. 클립보드에 쓰는 것은 UI에서 직접 요청할 때뿐이다.
         public string ToTsv()
         {
-            var text = new StringBuilder("round\tstarts\tfinishes\tfirst_ms\tlast_ms\trespawns\tissued\tspent\thits\tcombos\thit_points\tlimited_hits\n");
+            var text = new StringBuilder("round\tstarts\tfinishes\tfirst_ms\tlast_ms\trespawns\tissued\tspent\thits\tcombos\thit_points\tlimited_hits\tlandmark\tcheers\n");
             for (int i = 0; i < rounds.Count; i++)
             {
                 var r = rounds[i];
@@ -92,7 +97,7 @@ namespace WhoPutThatThere
                 if (r.Finishes > 0) text.Append((int)Math.Round(r.Last * 1000));
                 text.Append('\t').Append(r.Respawns).Append('\t').Append(r.Issued).Append('\t').Append(r.Spent)
                     .Append('\t').Append(r.Hits).Append('\t').Append(r.Chains).Append('\t').Append(r.Points)
-                    .Append('\t').Append(r.LimitedHits).AppendLine();
+                    .Append('\t').Append(r.LimitedHits).Append('\t').Append(r.Power).Append('\t').Append(r.Cheers).AppendLine();
             }
             text.AppendLine().AppendLine("device\tplaced\tspent\thits\tcombos\thit_points\tlimited_hits");
             for (int i = 0; i < devices.Length; ++i)

@@ -63,7 +63,7 @@ namespace WhoPutThatThere
         private void BeginRound(bool match, int round, bool withoutDevices = false)
         {
             if (round == 1) Report = match ? new RoomReport() : null;
-            Report?.BeginBuild(Options.UseCredits ? Count * Options.Credits : 0);
+            Report?.BeginBuild(Options.UseCredits ? Count * Options.Credits : 0, Power);
             IsMatch = match;
             Round = round;
             RaceId++;

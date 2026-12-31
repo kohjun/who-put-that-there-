@@ -258,6 +258,45 @@ namespace WhoPutThatThere
             }
         }
 
+        // 발을 앞으로 내딛는 동안은 원래의 보폭을 살린다. 착지와 기상 중에는 두 발로 몸을 받친다.
+        internal float Support(bool left)
+        {
+            float pressure = Math.Clamp(Math.Max(Landing, Math.Max(GetUp, Recovery)), 0, 1);
+            float sweep = (float)Math.Cos(Phase * 2 * Math.PI) * (left ? 1 : -1);
+            float swing = Math.Clamp(.5f + 1.4f * sweep, 0, 1);
+            return 1 - Math.Min(1, Speed / 5) * (1 - pressure) * swing * swing * (3 - 2 * swing);
+        }
+
+        // 왼쪽으로 쓰러지면 왼손으로 먼저 몸을 받친다. 무게가 발로 옮겨가면 양손을 놓는다.
+        internal float PalmLoad(bool left)
+        {
+            if (GetUp <= 0 || Tuck > .1f) return 0;
+            float side = Math.Clamp(.63f + (left ? StrikeSide : -StrikeSide) * .65f, .12f, 1f);
+            float phase = Math.Clamp(RiseProgress / .72f, 0, 1);
+            return side * StrikeForce * (float)Math.Sin(Math.PI * phase);
+        }
+
+        // 기절이 한 프레임에 풀려도 표시됐던 자세를 유지하다가 발과 가슴, 끝으로 손을 놓는다.
+        internal static float ResidualPose(int bone, float elapsed)
+        {
+            float duration = bone == 0 ? .085f : bone is 7 or 8 ? .185f : bone is 1 or 2 or 5 or 6 ? .145f : .11f;
+            float t = Math.Clamp(elapsed / duration, 0, 1);
+            return (1 - t) * (1 - t) * (1 + 2 * t);
+        }
+
+        // 경사진 바닥에서 지지하는 발목을 위로 옮긴다. 두 마디를 늘리지 않고 현재 굽힘에서
+        // 필요한 만큼만 추가로 접어 발목의 전후 위치와 무릎이 향하는 방향을 유지한다.
+        internal static (float Thigh, float Knee) TerrainFold(float upper, float lower, float knee, float rise)
+        {
+            if (rise <= .001f || upper < .0001f || lower < .0001f || knee >= 78) return default;
+            const float radians = (float)Math.PI / 180;
+            float angle = Math.Max(0, knee) * radians;
+            float reach = (float)Math.Sqrt(upper * upper + lower * lower + 2 * upper * lower * Math.Cos(angle));
+            float oldThigh = (float)Math.Atan2(lower * Math.Sin(angle), upper + lower * Math.Cos(angle));
+            var target = BendTo(upper, lower, Math.Max(0, reach - rise));
+            return (target.Thigh - oldThigh / radians, target.Knee - angle / radians);
+        }
+
         // 다리를 지지 방향으로 압축할 때 두 관절이 구부러질 각도다. 두 마디의 실제 길이를 쓰고
         // 무릎이 마디 반대쪽으로 꺾이거나 과도하게 접히지 않도록 최대 굽힘을 78도로 제한한다.
         internal static (float Thigh, float Knee) Fold(float upper, float lower, float pressure)
@@ -265,6 +304,11 @@ namespace WhoPutThatThere
             if (pressure < .001f || upper < .0001f || lower < .0001f) return default;
             pressure = Math.Min(1, pressure);
             float reach = (upper + lower) * (1 - .22f * pressure * pressure);
+            return BendTo(upper, lower, reach);
+        }
+
+        private static (float Thigh, float Knee) BendTo(float upper, float lower, float reach)
+        {
             float cosine = (reach * reach - upper * upper - lower * lower) / (2 * upper * lower);
             float knee = (float)Math.Acos(Math.Clamp(cosine, .208f, 1f));
             float thigh = (float)Math.Atan2(lower * Math.Sin(knee), upper + lower * Math.Cos(knee));

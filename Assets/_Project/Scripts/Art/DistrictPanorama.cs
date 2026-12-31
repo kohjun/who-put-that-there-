@@ -83,7 +83,7 @@ namespace WhoPutThatThere
             var berth = new LandmarkBerth(theme, style, min, max, start, signature.bounds);
             airspace = new ParadeBerth(min, max, start, berth.Left, parade.bounds, theme, profile);
             sea?.Arrange(min, max);
-            works.Arrange(min, max, start, style, berth.Left);
+            works.Arrange(min, max, start, style, berth);
             var center = (min + max) * .5f;
             var size = max - min;
             for (int i = 0; i < 4; ++i)

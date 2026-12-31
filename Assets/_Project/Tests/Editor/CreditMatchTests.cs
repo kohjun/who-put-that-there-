@@ -139,6 +139,11 @@ namespace WhoPutThatThere.Tests
             host.Place(DeviceKind.IceFloor, 0, 20, 0, 0, 0);
             Assert.That(host.Devices.Count, Is.EqualTo(1), "같은 자리의 두 번째 구매는 거절");
             Race();
+            Assert.IsFalse(guest.Cheer(1));
+            Assert.IsTrue(host.Cheer(1));
+            Assert.IsFalse(host.Cheer(2));
+            Assert.AreEqual(1, host.Report.Rounds[0].Cheers);
+            Assert.That(host.Report.ToTsv(), Does.Contain("\tWings\t1"));
             Advance(4);
             host.SetResult(0, default, false, false, true);
             host.SetResult(0, default, false, false, true);
