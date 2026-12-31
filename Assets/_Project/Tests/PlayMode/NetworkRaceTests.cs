@@ -338,6 +338,11 @@ namespace WhoPutThatThere.Tests
             shots.Present(view);
             Assert.IsTrue(shots.ShowingRun);
             Assert.Less(shots.Feet.z, finish.z - 1);
+            Vector3 replayPose = display.position;
+            Assert.IsFalse(shots.RestoreForCapture());
+            shots.Restore();
+            Assert.IsTrue(shots.RestoreForCapture());
+            Assert.Less((display.position - replayPose).magnitude, .001f);
             Assert.AreEqual(finish, runner.transform.position);
             // 연습 레이스는 짝수 틱에만 발행한다. 리플레이를 보는 사이에도 방은 계속 진행한다.
             if (tick % RoomSession.SnapshotInterval != 0) serverWorld.Simulate(default, false);

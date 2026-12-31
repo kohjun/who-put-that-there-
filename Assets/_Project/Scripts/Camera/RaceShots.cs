@@ -9,7 +9,7 @@ namespace WhoPutThatThere
         private FinishTape tape;
         private RunnerVisual actor;
         private Transform root;
-        private float age, clock;
+        private float age, clock, progress;
         private bool handled, skipGrid;
         internal bool Playing { get; private set; }
         internal bool ShowingRun { get; private set; }
@@ -101,6 +101,12 @@ namespace WhoPutThatThere
             return Playing;
         }
 
+#if UNITY_EDITOR
+        // 테스트 코루틴에서 Camera.Render를 직접 호출하는 시점은 Update와 LateUpdate 사이일 수 있다.
+        // 이전 렌즈와 같은 재생 시각의 뼈대만 복원하며 호스트와 애니메이션 시계를 진행하지 않는다.
+        internal bool RestoreForCapture() => ShowingRun && tape != null && !tape.Showing && tape.Show(progress, out _);
+#endif
+
         internal void Present(RaceCamera camera)
         {
             if (!camera.isActiveAndEnabled || !root || !actor || tape == null || !tape.Valid) return;
@@ -120,7 +126,7 @@ namespace WhoPutThatThere
                 }
             }
             var focus = new Pose(root.position, root.rotation);
-            float progress = Mathf.Clamp01((age - .22f) / 1.52f);
+            progress = Mathf.Clamp01((age - .22f) / 1.52f);
             ShowingRun = age >= .22f && progress < 1;
             if (ShowingRun) tape.Show(progress, out focus);
             Feet = focus.position;

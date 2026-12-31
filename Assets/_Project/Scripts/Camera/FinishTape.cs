@@ -24,6 +24,7 @@ namespace WhoPutThatThere
         private bool showing;
         private int At(int index) => (first + index) % Capacity;
         internal float Span => count < 2 ? 0 : Mathf.Min(.88f, times[At(count - 1)] - times[first]);
+        internal bool Showing => showing;
         internal bool Valid => bones.Length > 0 && bones[0];
         internal bool Ready(Vector3 finish) => Valid && Span >= .23f &&
             (feet[At(count - 1)] - finish).sqrMagnitude <= 16;

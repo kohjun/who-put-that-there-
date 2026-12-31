@@ -793,15 +793,21 @@ namespace WhoPutThatThere.Tests
                     yield return null;
                     if (!start && host.Replay && (host.ReplayFeet - trial.Runner.transform.position).sqrMagnitude > 1)
                         crossedAgain = true;
-                    string label = (start ? "Start_" : "Finish_") + i.ToString("D3");
-                    if (i == 6 || i == 26)
+                    var shots = lens.GetComponent<RaceCamera>().Shots;
+                    bool applied = shots.RestoreForCapture();
+                    try
                     {
-                        Save(label);
-                        UiLanguage.English = true;
-                        try { Save(start ? (i == 6 ? "70_Grid" : "71_Grid") : (i == 6 ? "72_Line" : "73_Line"), false); }
-                        finally { UiLanguage.English = false; }
+                        string label = (start ? "Start_" : "Finish_") + i.ToString("D3");
+                        if (i == 6 || i == 26)
+                        {
+                            Save(label);
+                            UiLanguage.English = true;
+                            try { Save(start ? (i == 6 ? "70_Grid" : "71_Grid") : (i == 6 ? "72_Line" : "73_Line"), false); }
+                            finally { UiLanguage.English = false; }
+                        }
+                        else Photo(label);
                     }
-                    else Photo(label);
+                    finally { if (applied) shots.Restore(); }
                 }
                 if (!start)
                 {
