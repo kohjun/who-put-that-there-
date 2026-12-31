@@ -6,8 +6,6 @@ import json
 from pathlib import Path
 import zipfile
 
-from PIL import Image
-
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / 'Assets/_Project/Art/Fonts'
 TRACKS = (
@@ -16,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042')
 
 
 def shots(release="035"):
@@ -34,6 +32,10 @@ def shots(release="035"):
         yield '메뉴와 결과', label, key, True
     yield '로봇 표정', '윙크', '14_Wave', version >= 36
     yield '로봇 표정', '환호', '15_Cheer', version >= 36
+    if version >= 42:
+        for index, label in ((7, '손 흔들기'), (31, '환호와 점프'), (63, '고개 숙이기'),
+                             (80, '승리 도약'), (96, '승리 손짓'), (113, '승리 인사')):
+            yield '로봇 표정', label, f'film/Act_{index:03}', True
     if version >= 36:
         for key, label in (
             ('16_Lift', '시상대 등장'), ('17_Awards', '트로피 수여'),
@@ -55,8 +57,14 @@ def shots(release="035"):
         ):
             yield '물리 반응', label, 'film/' + key, True
         for index, label in enumerate(TRACKS[-3:]):
-            yield '상층 경로', label + ' 전경', f'6{index + 7}_Transit', False
-            yield '상층 경로', label + ' 탑승', f'film/Ride{index}_013', False
+            yield '상층 경로', label + ' 전경', f'6{index + 7}_Transit', version >= 42
+            yield '상층 경로', label + ' 탑승', f'film/Ride{index}_013', version >= 42
+    if version >= 42:
+        for key, label in (('Start_006', '출발선 정면'), ('Start_021', '출발선 측면'), ('Start_041', '출발 준비'),
+                           ('Finish_006', '결승선 접근'), ('Finish_026', '완주와 관전'), ('Finish_040', '결승선 측면')):
+            yield '출발과 결승', label, 'film/' + key, True
+        for index, label in enumerate(('Sky Factory', *TRACKS)):
+            yield '공중 모형', label, f'film/Parade{index:02}_000', False
 
 
 def encoded(file):
@@ -64,6 +72,8 @@ def encoded(file):
 
 
 def generate(before, after, directory, release='035'):
+    from PIL import Image
+
     previous = VERSIONS[VERSIONS.index(release) - 1]
     # 원본은 편집하지 않고 목록에 있는 PNG만 검증해 묶는다.
     data = {}
@@ -85,7 +95,9 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '041':
+    if release == '042':
+        template = template.replace('22_Drive-1', '14_Wave-2')
+    elif release == '041':
         template = template.replace('22_Drive-1', 'Bounce_007-2')
     elif release == '040':
         template = template.replace('22_Drive-1', '05_Race-2')

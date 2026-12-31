@@ -280,6 +280,32 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(step, visual.PoseStep(step));
         }
 
+        [TestCase(1, 0)]
+        [TestCase(5, 0)]
+        [TestCase(20, 6)]
+        public void FinishWithoutAContinuousApproachGoesDirectlyToSpectating(int frames, int jump)
+        {
+            var runner = serverWorld.Runner(0);
+            var goal = course.Goal;
+            var center = goal.transform.TransformPoint(goal.center);
+            var shots = new RaceShots();
+            var rig = new GameObject("ShortTape");
+            rig.transform.SetParent(stage.transform);
+            rig.AddComponent<Camera>().enabled = false;
+            var camera = rig.AddComponent<RaceCamera>();
+            camera.Configure(runner.transform);
+            camera.Snap();
+            runner.Respawn(center - Vector3.forward * jump, Quaternion.identity);
+            for (int i = 0; i < frames; i++)
+            {
+                shots.Track(runner.transform, goal, false, true, NetworkRace.Step);
+                shots.Present(camera, i * NetworkRace.Step);
+            }
+            runner.Respawn(center, Quaternion.identity);
+            Assert.IsFalse(shots.Track(runner.transform, goal, true, true, NetworkRace.Step));
+            Assert.IsFalse(shots.Playing);
+        }
+
         [Test]
         public void FinishReplayLeavesSimulationAndGuestResultsAlone()
         {

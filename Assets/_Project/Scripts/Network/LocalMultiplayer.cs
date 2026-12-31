@@ -335,11 +335,12 @@ namespace WhoPutThatThere
             if (local.Done) controls.MovementEnabled = false;
             if (!Room.IsLab && Spectating < 0 && !local.Eliminated)
             {
-                if (local.Done && !controls.MenuOpen && Application.isFocused &&
+                bool playing = view.Shots.Track(Runner(Room.LocalSlot), solo.Course.Goal, local.FinishPlace > 0,
+                    view.enabled && view.Reaction > 0 && !controls.MenuOpen, elapsed);
+                if (playing && Application.isFocused &&
                     (Input.GetKeyDown(KeyCode.Space) || Input.GetKeyDown(KeyCode.LeftArrow) || Input.GetKeyDown(KeyCode.RightArrow)))
                     view.Shots.Skip();
-                if (view.Shots.Track(Runner(Room.LocalSlot), solo.Course.Goal, local.FinishPlace > 0,
-                    view.enabled && view.Reaction > 0 && !controls.MenuOpen, elapsed)) return;
+                if (view.Shots.Playing) return;
             }
             if (local.Done) UpdateSpectator();
         }

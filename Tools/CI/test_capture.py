@@ -32,3 +32,33 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(MIX.cues("\n".join(rows)), (35, 62, 138))
         with self.assertRaises(KeyError):
             MIX.cues("\n".join(rows[:-2]))
+
+    def test_game_view_pairs_have_unique_files_and_cover_all_courses(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        for version in compare.VERSIONS[1:]:
+            shots = list(compare.shots(version))
+            self.assertEqual(len({Path(key).name for _, _, key, _ in shots}), len(shots))
+        shots = list(compare.shots("042"))
+        self.assertEqual(sum(pair for _, _, _, pair in shots), 75)
+        self.assertEqual({key for _, _, key, pair in shots if not pair},
+                         {f"film/Parade{i:02}_000" for i in range(13)})
+
+    def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
+        from tempfile import TemporaryDirectory
+        spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")
+        routes = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(routes)
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            film = root / 'film'
+            film.mkdir()
+            for i in (0, 2):
+                (film / f'Act_{i:03}.png').touch()
+            with self.assertRaises(ValueError):
+                routes.sequence(root, 'Act_', 3, 15)
+            (film / 'Act_001.png').touch()
+            self.assertEqual(routes.sequence(root, 'Act_', 3, 15)[-1], film / 'Act_%03d.png')
+            with self.assertRaises(ValueError):
+                routes.sequence(root, 'Act_', 2, 15)

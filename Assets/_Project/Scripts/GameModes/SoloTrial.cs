@@ -113,10 +113,9 @@ namespace WhoPutThatThere
             var action = RobotAct.Key();
             if (action != RobotGesture.Idle) runner.GetComponentInChildren<RunnerVisual>()?.Perform(action);
             Tick(Time.deltaTime);
-            if (Clock.State == TrialClock.Stage.Finished && Application.isFocused && Input.GetKeyDown(KeyCode.Space))
-                view.Shots.Skip();
-            view.Shots.Track(runner.transform, course.Goal, Clock.State == TrialClock.Stage.Finished,
+            bool playing = view.Shots.Track(runner.transform, course.Goal, Clock.State == TrialClock.Stage.Finished,
                 view.enabled && view.Reaction > 0, Time.deltaTime);
+            if (playing && Application.isFocused && Input.GetKeyDown(KeyCode.Space)) view.Shots.Skip();
         }
 
         private void LateUpdate()

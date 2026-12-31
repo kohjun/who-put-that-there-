@@ -71,7 +71,11 @@ namespace WhoPutThatThere
                 {
                     root = display;
                     actor = root.GetComponentInChildren<RunnerVisual>();
-                    if (!actor || actor.transform == root) { root = null; return false; }
+                    if (!actor || actor.transform == root)
+                    {
+                        actor = null;
+                        return false;
+                    }
                     if (tape == null || !tape.Matches(actor.transform)) tape = new FinishTape(actor.transform);
                     else tape.Clear();
                 }
@@ -80,7 +84,8 @@ namespace WhoPutThatThere
             if (!handled)
             {
                 handled = true;
-                if (display != root || !actor || tape == null || !tape.Valid) return false;
+                // 결승선 안에서 바로 시작하거나 포털로 건너온 경우, 빈 영상을 기다리지 않고 관전한다.
+                if (display != root || !actor || tape == null || !tape.Ready(display.position)) return false;
                 Playing = true;
                 age = 0;
             }
@@ -101,10 +106,18 @@ namespace WhoPutThatThere
                 return;
             }
             if (!Playing) return;
-            if (age == 0) tape.Add(clock, root, true);
+            if (age == 0)
+            {
+                tape.Add(clock, root, true);
+                if (!tape.Ready(root.position))
+                {
+                    Skip();
+                    return;
+                }
+            }
             var focus = new Pose(root.position, root.rotation);
             float progress = Mathf.Clamp01((age - .22f) / 1.52f);
-            ShowingRun = age >= .22f && progress < 1 && tape.Span >= .23f;
+            ShowingRun = age >= .22f && progress < 1;
             if (ShowingRun) tape.Show(progress, out focus);
             Feet = focus.position;
             // 컷 전에는 결승선의 정면, 다시 볼 때는 옆에서 추적해 발이 닿는 순간을 드러낸다.

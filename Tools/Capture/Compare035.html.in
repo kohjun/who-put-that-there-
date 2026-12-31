@@ -14,7 +14,10 @@ nav{margin:14px 0 16px}nav button{flex:auto}
 nav select{margin-left:auto}
 @media(min-width:891px){nav:has(button:nth-child(10)){display:grid;grid-template-columns:repeat(5,1fr) 196px}
 nav:has(button:nth-child(10)) select{grid-column:6;grid-row:1 / 3;width:100%;min-width:0}
-nav:has(button:nth-child(10)) button{white-space:nowrap;padding-inline:4px}}section button[aria-pressed=true]{background:#ffc933;color:#11294e}
+nav:has(button:nth-child(10)) button{white-space:nowrap;padding-inline:4px}
+nav:has(button:nth-child(12)){grid-template-columns:repeat(6,minmax(0,1fr)) 182px}
+nav:has(button:nth-child(12)) select{grid-column:7}}
+section button[aria-pressed=true]{background:#ffc933;color:#11294e}
 button:focus-visible,a:focus-visible,select:focus-visible{outline:3px solid #004b50;outline-offset:3px}
 figure{width:100%;padding:0;margin:0;position:relative;aspect-ratio:16/9;overflow:hidden;border-radius:16px;background:#d9f8ff}
 img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:contain}
@@ -35,10 +38,10 @@ footer{margin-top:12px;font-size:15px;color:#183e59}footer a{color:#11294e}butto
 <script>
 const data=ALBUMDATA;
 const keys=Object.keys(data), $=s=>document.querySelector(s),nav=$('nav'),screens=$('select'),modes=[...document.querySelectorAll('section button')],old=$('#before'),fresh=$('#after'),slider=$('input'),rule=$('#rule'),save=$('#download');
-let group=0,index=0,mode=2;
+let group=0,index=0,mode=2,preferred=2;
 function refresh(){
  const [name,id,parts]=data[keys[group]][index];
- if(parts.length===1)mode=2;
+ mode=parts.length===1?2:preferred;
  for(const [i,b] of modes.entries()){b.disabled=(i<2&&parts.length===1);b.setAttribute('aria-pressed',i===mode)}
  nav.querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===group));
  screens.value=index; screens.disabled=data[keys[group]].length===1;
@@ -61,10 +64,10 @@ function select(g,i=0){
  refresh()
 }
 keys.forEach((name,g)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>select(g,(group===1||group===2)&&(g===1||g===2)?index:0);nav.insertBefore(b,screens)});
-modes.forEach((b,i)=>b.onclick=()=>{mode=i;refresh()});
+modes.forEach((b,i)=>b.onclick=()=>{preferred=i;refresh()});
 screens.onchange=()=>{index=Number(screens.value);refresh()};
 function openHash(){
- const [id,v]=(location.hash.slice(1)||'22_Drive-1').split('-');mode=['0','1','2'].includes(v)?Number(v):2;
+ const [id,v]=(location.hash.slice(1)||'22_Drive-1').split('-');preferred=['0','1','2'].includes(v)?Number(v):2;
  for(let g=0;g<keys.length;++g){let i=data[keys[g]].findIndex(row=>row[1]===id);if(i>=0)return select(g,i)}select(0)
 }
 window.onhashchange=openHash;openHash()
