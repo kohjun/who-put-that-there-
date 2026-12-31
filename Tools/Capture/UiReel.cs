@@ -493,6 +493,7 @@ namespace WhoPutThatThere.Tests
                 }
                 if (i >= 1 && i <= 3) yield return RecordRun(i);
                 if (i >= 9) yield return RecordMachines(i - 9);
+                yield return PhotographParade(i + 1);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
                 yield return null;
@@ -500,6 +501,53 @@ namespace WhoPutThatThere.Tests
         }
 
         // 움직이는 세 코스를 같은 호스트 틱과 시점에서 비교한다. 세 번째는 실제 추적 카메라도 기록한다.
+        // 주행 중인 맵에서 실제 공중 모형을 찾는다. 오브젝트를 옮기지 않고 카메라만 근접시킨다.
+        private IEnumerator PhotographParade(int index)
+        {
+            var parade = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(), f => f.name == "SkyParade");
+            Assert.IsTrue(parade, $"퍼레이드 {index}");
+            var model = parade.transform;
+            var rotation = model.rotation * Quaternion.Euler(10, 196, 0);
+            var inverse = Quaternion.Inverse(rotation);
+            var vertices = parade.sharedMesh.vertices;
+            var bounds = new Bounds(inverse * model.TransformPoint(vertices[0]), Vector3.zero);
+            foreach (var point in vertices) bounds.Encapsulate(inverse * model.TransformPoint(point));
+            Vector3 aim = rotation * bounds.center;
+            float reach = Mathf.Max(bounds.extents.y, bounds.extents.x * 9 / 16) * 3.85f + bounds.extents.z * .6f;
+            var eye = aim - rotation * Vector3.forward * reach;
+            var saved = new Pose(lens.transform.position, lens.transform.rotation);
+            var previous = lens.targetTexture;
+            var active = RenderTexture.active;
+            float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
+            int count = index is 2 or 3 or 10 or 12 ? 24 : 1;
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
+                for (int frame = 0; frame < count; ++frame)
+                {
+                    if (frame > 0) yield return null;
+                    lens.transform.SetPositionAndRotation(eye, rotation);
+                    lens.fieldOfView = 42;
+                    lens.targetTexture = target;
+                    lens.Render();
+                    RenderTexture.active = target;
+                    image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                    File.WriteAllBytes($"{Folder}/Parade{index:D2}_{frame:D3}.png", image.EncodeToPNG());
+                    RenderTexture.active = active;
+                    lens.targetTexture = previous;
+                }
+            }
+            finally
+            {
+                RenderTexture.active = active;
+                lens.targetTexture = previous;
+                lens.transform.SetPositionAndRotation(saved.position, saved.rotation);
+                lens.fieldOfView = fov;
+                host.CaptureInterval = 0;
+                Time.captureDeltaTime = delta;
+            }
+        }
+
         private IEnumerator RecordMachines(int course)
         {
             var motor = trial.Runner;
@@ -742,7 +790,15 @@ namespace WhoPutThatThere.Tests
                     if (!start) input.RecordMovement(new PlayerCommand(Vector3.forward, true, false, false));
                     foreach (var guest in guests) guest.Poll(host.CaptureInterval);
                     yield return null;
-                    Photo((start ? "Start_" : "Finish_") + i.ToString("D3"));
+                    string label = (start ? "Start_" : "Finish_") + i.ToString("D3");
+                    if (i == 6 || i == 26)
+                    {
+                        Save(label);
+                        UiLanguage.English = true;
+                        try { Save(start ? (i == 6 ? "70_Grid" : "71_Grid") : (i == 6 ? "72_Line" : "73_Line"), false); }
+                        finally { UiLanguage.English = false; }
+                    }
+                    else Photo(label);
                 }
                 if (!start) Assert.AreEqual(1, host.Room.Players[0].FinishPlace);
             }
@@ -806,7 +862,11 @@ namespace WhoPutThatThere.Tests
             else yield return FilmRace(true);
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Racing));
             for (int i = 0; i < 12; ++i) yield return Until(() => true);
-            if (!full) Both("05_Race");
+            if (!full)
+            {
+                Both("05_Race");
+                yield return PhotographParade(0);
+            }
             else Save("13_RaceFull", false);
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
             if (!full) yield return FilmRace(false);

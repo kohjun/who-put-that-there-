@@ -211,6 +211,14 @@ jobs:
             print "::notice::UI views " n+0 " labels " total+0 " warnings " w+0 labels
             if (w) print "::warning::UI" detail
           }' "$audit"
+          for course in {00..12}; do
+            test -s "TestResults/UiCapture/Parade${course}_000.png"
+          done
+          for course in 02 03 10 12; do
+            for index in {001..023}; do
+              test -s "TestResults/UiCapture/Parade${course}_${index}.png"
+            done
+          done
           for index in {000..125}; do
             test -s "TestResults/UiCapture/Act_${index}.png"
           done
@@ -379,7 +387,7 @@ jobs:
             for f in "$src/"*.png; do
               name="${f##*/}"
               [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 15000000 && "$(file -b --mime-type "$f")" == image/png ]]
-              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Start|Finish)_[0-9]{3})[.]png$ ]]; then
+              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Start|Finish|Parade[01][0-9])_[0-9]{3})[.]png$ ]]; then
                 cp "$f" "./film/$name"
               else
                 [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit)(En|Full)?[.]png$ ]]
