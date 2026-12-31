@@ -1,5 +1,46 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.44.0 응원 능력과 작업장
+
+이번 변경은 공개 저장소에서 기법을 검토한 뒤 프로젝트 코드와 자체 모델로 구현했다. 새 외부 바이너리, 패키지, 메시와 텍스처는 추가하지 않았다.
+
+### 주행과 랜드마크
+
+- [Ultimate 2D Controller의 중력 분기](https://github.com/Matthew-J-Spencer/Ultimate-2D-Controller/blob/31b4ee189ed3e0e7ff85ce09db276bda96903d3e/Scripts/PlayerController.cs#L170-L185)와 [Godot 3D 플랫폼 예제의 수직 속도와 공중 조향](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/platformer/player/player.gd#L53-L126)을 확인했다. 두 프로젝트는 각각 [MIT](https://github.com/Matthew-J-Spencer/Ultimate-2D-Controller/blob/31b4ee189ed3e0e7ff85ce09db276bda96903d3e/LICENSE), [MIT](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/LICENSE.md)로 공개됐다. 태엽 시계탑에서는 정점 부근의 중력만, 고철 산맥에서는 조향과 제동만 조절한다.
+- [Jolt Physics의 이동 발판 속도 갱신](https://github.com/jrouwe/JoltPhysics/blob/294d99a680c085d9afcd398a8e38c84854e249eb/Samples/Tests/Character/CharacterVirtualTest.cpp#L136-L159)과 [MIT](https://github.com/jrouwe/JoltPhysics/blob/294d99a680c085d9afcd398a8e38c84854e249eb/LICENSE)를 확인했다. 지지면의 속도와 캐릭터 입력을 구분한다. 기계의 운동은 틱에서 재계산하고 열차에 탄 캐릭터의 기본 달리기 수치는 바꾸지 않는다.
+
+### 공식 코스의 작업장과 기계
+
+- [three.js의 튜브 단면](https://github.com/mrdoob/three.js/blob/869dd06e698c318d3b5832f547feba31984451c2/src/geometries/TubeGeometry.js#L152-L215)과 [곡선 좌표축 회전](https://github.com/mrdoob/three.js/blob/869dd06e698c318d3b5832f547feba31984451c2/src/extras/core/Curve.js#L391-L417)을 검토했다. [MIT](https://github.com/mrdoob/three.js/blob/869dd06e698c318d3b5832f547feba31984451c2/LICENSE). 굽은 구리관과 산호, 사탕 줄무늬를 만들 때 3차 베지어의 접선을 따라 단면을 회전하고 여덟 꼭짓점을 공유한다. 수직으로 꺾여도 고정된 위쪽 축을 다시 고르지 않는다.
+- [Godot TorusMesh의 원주와 단면 분리](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/scene/resources/3d/primitive_meshes.cpp#L2255-L2289)를 검토했다. [MIT](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/LICENSE.txt). 원주를 높이에 따라 감아 아이스크림 크림과 용광로 열선을 만들고 나선의 기울기에 맞춰 표면 법선을 보정했다. 두 자료 모두 기법을 참고해 자체 코드와 도형으로 구현했다. 외부 모델이나 라이브러리를 배포하지 않는다.
+
+`ScenicWorks`는 출발 시야 양옆에 작업장을 하나씩 배치한다. `ScenicModels`와 `ScenicIndustries`가 하늘 공장의 날개 풍차, 사탕 가게의 소용돌이, 체크무늬 경주 천막, 추시계, 행성 관측소, 회전목마, 산호와 진주 불가사리, 헤드폰 음반 가게, 철거 크레인, 등대 프로펠러, 케이블카, 굴착 휠, 용광로를 각각 구성한다. 이동 범위를 포함해 코스 옆 또는 끝에서 10m 여유를 둔다. 각 쌍이 본체와 작동부 메시 두 개, 기존 8색 재질 하나를 공유한다. 추가 렌더러는 총 네 개다. 저사양 모드와 편집 중에는 숨기고 물리와 카메라 충돌에는 참여하지 않는다. 기존 기념물의 응원 신호와 방의 틱으로 동작을 재현하며 패킷을 추가하지 않는다. 공장 원경과 기존 역의 장식도 방의 시각을 따른다.
+
+별도 C# 기하 검사에서 회전 API를 System.Numerics로 대체해 13가지 본체와 작동부를 검사했다. 처음에는 회전목마 꼬리와 불가사리 팔의 굽힘, 등대 지붕 아래에서 면 방향과 법선이 어긋났다. 곡률과 지붕 경사를 수정한 뒤 모든 삼각형의 방향과 법선 길이 검사를 통과했다. 한 쌍이 공유하는 두 메시의 합은 1,691~3,180 정점이다. 이 검사는 최종 렌더링이나 프레임 시간을 검증하지 않는다. `ScenicWorksTests`에서 13개 디자인 구분, 출발 시야, 호스트 틱 재현, 맵 편집 후 재배치, 저사양 모드 복구, 배관 표면 방향을 확인하게 했다.
+
+### 충격과 착지
+
+
+- Guillaume Blanc의 [ozz-animation 두 마디 IK](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/src/animation/runtime/ik_two_bone_job.cc#L181-L207), [MIT](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md). 두 마디의 길이로 각도를 구하고 도달 가능한 범위로 제한하는 원리를 참고했다. 우리 로봇의 하중에 따라 목표 길이를 정하고 무릎을 최대 약 78도로 제한하며 허벅지는 각 마디의 지면 방향 투영으로 정한다.
+- Daniel Holden의 [Motion-Matching 감쇠 계산](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/spring.h#L63-L78) 및 [자세 전환 관성](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/spring.h#L162-L187), [MIT](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/LICENSE). 자세와 잔여 반동을 분리하고 시간으로 감쇠를 푸는 원리를 활용했다. 로봇 관절에는 임계감쇠와 저감쇠를 지원하는 각도·각속도 식을 직접 구현했다.
+- 두 저장소의 기법만 참고했다. 원본 코드와 에셋, 외부 패키지는 가져오지 않았다.
+
+
+### 지연이 있을 때의 주행 보정
+
+- [Mirror의 보정 후 재실행](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Core/Prediction/Prediction.cs#L130-L186) [MIT](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/LICENSE). 보정 시각 이후 남은 이동 구간을 계산하는 접근을 참고했다. 이 게임에서는 30Hz 시뮬레이션 경과 틱과 확인된 입력 개수의 차이로 호스트가 직진을 유지한 구간을 추정한다. 자체 로직을 구현했으며 소스와 패키지를 가져오지 않았다.
+- [Popmotion의 임계 감쇠](https://github.com/Popmotion/popmotion/blob/adf681efd8568ada018ce68082dbd585f25c4c7d/packages/popmotion/src/animations/generators/spring.ts#L143-L151) [MIT](https://github.com/Popmotion/popmotion/blob/adf681efd8568ada018ce68082dbd585f25c4c7d/packages/popmotion/LICENSE.md). 해석식을 검토한 뒤 월드 좌표 오차에 맞춰 감쇠 속도를 계산했다. 새 목표 방향과 일치하는 속도 성분만 유지해 표시 모델이 지나쳤다가 되돌아오는 현상을 방지한다. 기존 보정 시간 설정과 이동 거리 상한, 벽 검사를 유지한다.
+
+[0.43 Relay #72](https://github.com/kohjun/who-put-that-there-/actions/runs/52908340418)의 지연 주입 주행에서 입력 확인 평균은 374~382ms, 최대 보정은 122cm, 즉시 표시 변화는 최대 37cm였다. 입력 수신이 멈추면 호스트는 마지막 이동을 3틱까지 유지하지만 확인 번호는 그대로다. 이때 참가자가 모든 미확인 직진을 다시 예측하면 같은 시간의 이동이 겹칠 수 있다.
+
+`RoomReplay`는 접지 상태에서 동일 방향과 달리기 상태가 이어질 때만 중복 추정분을 이번 재실행에서 최대 3틱까지 제외한다. 최신 입력과 원래 대기열은 보존한다. 방향을 틀거나 새 동작을 누를 때, 이동 발판의 속도가 감지될 때, 기절하거나 순간이동 및 복귀할 때는 일반 재실행으로 돌아간다. 패킷과 호스트의 이동 및 판정은 바꾸지 않았다. 이동 중 실제로 겹친 시간은 추정치다. 시간 차가 해소되면 추정량도 줄인다.
+
+[Shopify Toxiproxy v2.13.0](https://github.com/Shopify/toxiproxy/releases/tag/v2.13.0)의 서버를 저장소에 기록한 SHA-256과 대조한 뒤 양방향 지연 실험에 썼다. [MIT 라이선스](https://github.com/Shopify/toxiproxy/blob/v2.13.0/LICENSE)에 따라 공개된 외부 시험 도구이며 프로젝트나 게임에 동봉하지 않았다.
+
+### 성능 측정
+
+[Unity Performance Testing의 준비 구간과 측정 구간 분리](https://github.com/needle-mirror/com.unity.test-framework.performance/blob/1f3356ce2977d17e02feb92465dc74eee2997e16/Runtime/Measurements/MethodMeasurement.cs#L309-L326)를 참고했다. [Unity Companion License](https://github.com/needle-mirror/com.unity.test-framework.performance/blob/1f3356ce2977d17e02feb92465dc74eee2997e16/LICENSE.md)가 적용된 Unity용 패키지의 공개 미러다. `UiReel.ProfileGrid`에서 화질별로 처음 5프레임을 제외한 20회의 카메라 렌더와 픽셀 회수 시간을 모은다. 로컬 소켓과 소프트웨어 렌더러의 범위를 명시한다.
+
 ## 0.43.0 도료와 주행 경로
 
 ### 태엽 로봇의 외장과 접지

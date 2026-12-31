@@ -1,5 +1,17 @@
 # Who Put That There? 화면 검토
 
+## 0.44.0 능력과 작업장
+
+[8쪽 비교 PDF](Tools/Art/Direction/WPTT044Design.pdf)와 [원본 영상 및 사진 조립 방법](Tools/Capture/README.md#044-능력과-작업장-비교)을 함께 본다. Unity 6000.0.75f1 에디터에서 실제 지형과 캐릭터를 1280×720으로 촬영했다. 게임의 시험 주행과 로컬 세션에서 제어한 입력을 썼다. 카메라 위치와 시각을 정한 장면이며 친구의 인터넷 플레이 녹화와 구분한다.
+
+- 비눗방울 만의 [이전 첫 점프 이후](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Bell_029.png)와 [공중 재도약](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Bell_029.png)을 비교한다. 처음에는 같은 입력으로 뛰고 새 버전에서만 공중에 있을 때 Space를 다시 누른다.
+- [피격](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Bounce_004.png), [반동](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Bounce_007.png), [착지](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Bounce_016.png)에서 로봇 몸통과 손, 발을 비교한다. 지형과 장치의 충돌 판정은 유지했다.
+- 첫 촬영에서 [하늘 환승역의 계단](https://github.com/kohjun/who-put-that-there-/blob/gallery/52930778840/film/Works11_000.png) 등이 일부 작업장을 가렸다. [작업장 근접 장면](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Works11_000.png)에는 같은 장면의 본체와 가동부만 보이게 했다. [주행 화면](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/30_Drive.png)에는 주변의 교량과 계단, HUD가 모두 나온다.
+
+[최종 촬영 #78](https://github.com/kohjun/who-put-that-there-/actions/runs/52934037761)의 [원본 모음](https://github.com/kohjun/who-put-that-there-/tree/gallery/52934037761)은 일반 화면 52장과 영상용 프레임 1,696장이다. [0.43 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52911354628)과 비교한 104쌍에 신규 화면 19장을 더해 PNG 원본 227장을 골랐다. 비교 영상의 범퍼 반응은 두 버전을 같은 속도로 재생한다. 요약 영상에서만 두 버전의 범퍼 구간을 절반 속도로 보여 준다.
+
+오프라인 비교 화면은 Chromium에서 320~1,440px의 여섯 가지 폭으로 확인했다. 123개 장면을 모두 열고 분할선, 프리텐다드 적용, 버전별 저장 파일 이름과 이미지 크기를 확인했다. 윤곽선 검사에서 로비와 설정, 장치 상점의 기존 구분을 유지했다. 한영 화면 84개에서 측정한 문구 2,025개 중 배치 경고는 0건이다.
+
 ## 0.43.0 도료와 갈림길
 
 [8쪽 비교 PDF](Tools/Art/Direction/WPTT043Design.pdf)와 [전후 사진과 영상 생성법](Tools/Capture/README.md#043-도료와-갈림길-비교)을 함께 확인한다. Unity 에디터에서 1280×720으로 촬영했다. 색 보정이나 그림 합성은 하지 않았다. 조명과 공중 모형은 촬영 시점에 따라 달라질 수 있다.

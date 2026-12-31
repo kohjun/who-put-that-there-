@@ -1,5 +1,19 @@
 # Who Put That There? 플레이 촬영
 
+## 0.44 능력과 작업장 비교
+
+[0.43 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52911354628)을 `TestResults/before`에, [0.44 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52934037761)을 `TestResults/after`에 둔다. 양쪽 모두 `film` 폴더를 포함한다. 저장소 루트에서 다음과 같이 실행한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 044 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/CheckOutlines.py --release 044 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Routes.py --release 044 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `Overview`에는 비눗방울 만 점프와 범퍼의 전후 비교, 새 능력 세 가지와 작업장 네 곳이 나온다. 상단에 버전을 표기하고 범퍼 장면만 절반 속도로 재생한다.
+- `Compare`와 `Courses`는 과거와 현재를 왼쪽, 오른쪽에 배치한다. 각 코스의 첫 입력을 맞추고 비눗방울 만 응원에서는 새 버전에서만 두 번째 점프를 누른다. `Powers`는 동작 4개, `Works`는 작업장 4곳을 한 화면씩 보여 준다.
+- HTML과 ZIP은 같은 화면 104쌍과 0.44에 처음 기록한 사진 19장이다. `Bell`은 점프 중 실제 로봇을 따라간다. `Works`는 촬영 중에 카메라에 작업장의 본체와 가동부만 보이게 하고 마치면 렌더링 레이어와 시점을 복구한다. `Parade`는 HUD 없이 공중 모형에 접근한다. 일반 주행에서는 모든 지형을 유지한다. 장치 실험실의 시험 주행, 테스트용 참가자, 정해진 입력과 촬영 각도를 사용한다. 네트워크 오류나 프레임 속도를 영상만으로 판단하지 않는다.
+
 ## 0.43 도료와 갈림길 비교
 
 [0.42 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52900205398)과 [0.43 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52911354628)에서 `film`을 포함한 전체 원본을 각각 `TestResults/before`와 `TestResults/after`에 둔다. 신규 장면에는 이전 사진이 없으므로 이번 버전만 표시한다.
