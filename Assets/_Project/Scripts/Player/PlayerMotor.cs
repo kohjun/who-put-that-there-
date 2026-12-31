@@ -277,7 +277,11 @@ namespace WhoPutThatThere
 
         // 로컬 프레임 또는 네트워크 틱 중 한 곳에서만 호출한다.
         public void Simulate(PlayerCommand command, float deltaTime, Vector3 externalVelocity = default,
-            bool boosted = false)
+            bool boosted = false) => SimulatePowered(command, deltaTime, externalVelocity, boosted, LandmarkPower.None);
+
+        // 능력을 캐릭터에 저장하지 않는다. 재예측 시 해당 틱의 위치와 발동 시각으로 다시 선택한다.
+        internal void SimulatePowered(PlayerCommand command, float deltaTime, Vector3 externalVelocity,
+            bool boosted, LandmarkPower power)
         {
             if (!controller || !controller.enabled || deltaTime <= 0f)
                 return;
@@ -291,7 +295,7 @@ namespace WhoPutThatThere
             Vector3 normal = ResolveGround();
             for (int i = 0; i < count; ++i)
             {
-                Vector3 groundTravel = Step(command, dt, i == 0, normal, externalVelocity, boosted);
+                Vector3 groundTravel = Step(command, dt, i == 0, normal, externalVelocity, boosted, power);
                 normal = ResolveGround(groundTravel);
             }
             Velocity = IsHanging ? Vector3.zero : (transform.position - start) / deltaTime;
@@ -316,8 +320,9 @@ namespace WhoPutThatThere
         }
 
         private Vector3 Step(PlayerCommand command, float dt, bool first, Vector3 normal,
-            Vector3 externalVelocity, bool boosted)
+            Vector3 externalVelocity, bool boosted, LandmarkPower power)
         {
+            if (trapTicks > 0 || !CanControl) power = LandmarkPower.None;
             if (ledgeLeft < 0) ledgeLeft = Mathf.Min(0, ledgeLeft + dt);
             if (IsHanging)
             {
@@ -334,8 +339,9 @@ namespace WhoPutThatThere
                 {
                     Vector3 direction = command.Direction.sqrMagnitude > 0f
                         ? command.Direction.normalized : transform.forward;
-                    planarVelocity = direction * diveSpeed;
-                    verticalSpeed = diveLift;
+                    // 야간에는 길게 돌진하고, 용광로에서는 한 번의 다이빙으로 아래층을 노린다.
+                    planarVelocity = direction * diveSpeed * (power == LandmarkPower.Comet ? 1.45f : 1);
+                    verticalSpeed = power == LandmarkPower.Plunge ? -Mathf.Max(9, diveLift) : diveLift;
                     transform.rotation = Quaternion.LookRotation(direction);
                     diveLeft = diveDuration;
                     recoveryLeft = recoveryDuration;
@@ -345,16 +351,18 @@ namespace WhoPutThatThere
                 }
                 else
                 {
-                    Steer(command, dt, boosted);
+                    Steer(command, dt, boosted, power);
                     float height = boosted ? jumpHeight * (1f + BoostHeightPercent * .01f) : jumpHeight;
                     if ((pressJump || bufferLeft > 0f) && (IsGrounded || coyoteLeft > 0f))
                     {
+                        if (power == LandmarkPower.Spring && command.Sprint && command.Direction.sqrMagnitude > .1f)
+                            height *= 1.32f;
                         verticalSpeed = Mathf.Sqrt(2f * gravity * height);
                         IsGrounded = false;
                         coyoteLeft = bufferLeft = 0f;
                     }
                     else if (pressJump && !airJumpUsed)
-                        TryAirJump(command.Direction, height);
+                        TryAirJump(command.Direction, height, power == LandmarkPower.Bubble);
                 }
             }
             else if (IsGrounded && !IsDiving)
@@ -371,7 +379,17 @@ namespace WhoPutThatThere
             }
             else
             {
-                float next = Mathf.Max(verticalSpeed - gravity * dt, -fallSpeedLimit);
+                // 시간 정지와 저중력은 주자에게만 적용한다. 다른 플레이어와 라운드 시간은 그대로 흐른다.
+                float pull = power switch
+                {
+                    LandmarkPower.Wings when command.Sprint && verticalSpeed < 0 => .4f,
+                    LandmarkPower.Pause when Mathf.Abs(verticalSpeed) <= 2.2f => .26f,
+                    LandmarkPower.Moon => .64f,
+                    _ => 1f
+                };
+                float next = Mathf.Max(verticalSpeed - gravity * pull * dt, -fallSpeedLimit);
+                if (power == LandmarkPower.Chute && next < -4.2f)
+                    next = Mathf.MoveTowards(next, -4.2f, gravity * 3f * dt);
                 motion = planarVelocity + Vector3.up * ((verticalSpeed + next) * 0.5f);
                 verticalSpeed = next;
             }
@@ -450,7 +468,7 @@ namespace WhoPutThatThere
             }
         }
 
-        private void TryAirJump(Vector3 direction, float height)
+        private void TryAirJump(Vector3 direction, float height, bool bubble)
         {
             var heading = direction.sqrMagnitude > .01f ? direction.normalized : transform.forward;
             if (allowWallKick && LedgeProbe.Wall(controller, Center, heading, groundLayers, out var away))
@@ -459,7 +477,7 @@ namespace WhoPutThatThere
                 transform.rotation = Quaternion.LookRotation(away);
                 ledgeLeft = -regrabDelay;
             }
-            else if (!allowAirJump) return;
+            else if (!allowAirJump && !bubble) return;
 
             airJumpUsed = true;
             verticalSpeed = Mathf.Sqrt(2f * gravity * height * airJumpHeightRatio);
@@ -480,7 +498,7 @@ namespace WhoPutThatThere
             return IceFloorLogic.Rate(rate, moving, steeringGrip, brakingGrip);
         }
 
-        private void Steer(PlayerCommand command, float dt, bool boosted)
+        private void Steer(PlayerCommand command, float dt, bool boosted, LandmarkPower power)
         {
             bool moving = command.Direction.sqrMagnitude > 0f;
             float rate = moving ? airAcceleration : airBraking;
@@ -493,6 +511,8 @@ namespace WhoPutThatThere
             }
             float speed = command.Sprint ? sprintSpeed : walkSpeed;
             if (boosted) speed *= 1f + BoostSpeedPercent * .01f;
+            if (!IsGrounded && power == LandmarkPower.Magnet) rate *= moving ? 2.6f : 4f;
+            if (power == LandmarkPower.Rush && command.Sprint) speed *= 1.28f;
             Vector3 target = command.Direction * speed;
             planarVelocity = Vector3.MoveTowards(planarVelocity, target, rate * dt);
             if (moving)

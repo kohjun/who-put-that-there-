@@ -3,8 +3,6 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
-    internal enum CourseProfile : byte { Standard, Ascent, Descent, Sprint, Transit }
-
     // 같은 모양은 메시를 공유한다. 윗판, 테두리, 기계, 표식의 네 색을 한 렌더러로 묶는다.
     internal sealed partial class CourseTileMesh
     {

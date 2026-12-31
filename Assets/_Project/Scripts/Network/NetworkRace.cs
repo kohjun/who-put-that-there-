@@ -19,6 +19,7 @@ namespace WhoPutThatThere
         private int standingOnPad;
         private readonly bool hasPad;
         private RunnerCorrection correction;
+        private RoomReplay replay;
         private readonly RunnerVisual[] visuals = new RunnerVisual[RoomSession.Capacity];
         private readonly PlayerMotor[] runners = new PlayerMotor[RoomSession.Capacity];
         private readonly Transform[] presentation = new Transform[RoomSession.Capacity];
@@ -205,16 +206,25 @@ namespace WhoPutThatThere
                 if (i == local)
                 {
                     var predicted = motor.transform.position;
+                    bool interrupted = !motor.CanControl || !motor.IsGrounded || motor.SupportMomentum.sqrMagnitude > .0001f;
                     motor.RestorePose(member.Pose);
+                    MoveInput confirmed = default;
                     // 직접 누른 T는 예측 시점에 이미 카메라를 옮겼다. 응답이 늦게 도착해도
                     // 그 사이 플레이어가 조정한 시점과 새로 누른 버튼을 다시 초기화하지 않는다.
                     while (predictions.Count > 0 && predictions.Peek().Sequence <= member.Acknowledged)
                     {
-                        var confirmed = predictions.Dequeue();
+                        confirmed = predictions.Dequeue();
                         if (!room.IsMatch && (confirmed.Buttons & MoveButtons.Reset) != 0) --newRelocations;
                     }
                     if (member.Done) predictions.Clear();
-                    foreach (var pending in predictions) Predict(pending);
+                    int repeated = correction == null ? 0 : replay.Repeated(room.SnapshotTick - lastSnapshot,
+                        member.Acknowledged, confirmed, predictions, member.Pose, interrupted || newRelocations > 0);
+                    int omit = repeated;
+                    foreach (var pending in predictions)
+                    {
+                        if (omit > 0) { --omit; continue; }
+                        Predict(pending);
+                    }
                     if (correction != null)
                     {
                         if (newRelocations > 0 || member.Done || room.Timing.Samples == 0) correction.Snap();
@@ -222,7 +232,7 @@ namespace WhoPutThatThere
                         {
                             float distance = Vector3.Distance(predicted, motor.transform.position);
                             float visible = correction.Reconcile(predicted);
-                            room.Timing.Correction(distance, visible);
+                            room.Timing.Correction(distance, visible, repeated);
                         }
                     }
                     if (newRelocations > 0) LocalRespawned?.Invoke();
@@ -241,7 +251,7 @@ namespace WhoPutThatThere
 
         public void Interpolate(float delta, float fraction = 1f)
         {
-            course.Terrain?.PresentSurfaces(DeviceTick, fraction);
+            course.Terrain?.PresentSurfaces(DeviceTick, fraction, room.MachineClock);
             devices.PresentReactions(DeviceTick, fraction);
             if (room.IsHost)
             {
@@ -351,7 +361,7 @@ namespace WhoPutThatThere
         // 수신 위치 복원 전에 발판부터 되돌린다. 재예측·관전도 호스트와 같은 시간 함수를 사용한다.
         private void AdvanceCourse(int at)
         {
-            bool moved = course.Terrain?.MoveSurfaces(at) == true;
+            bool moved = course.Terrain?.MoveSurfaces(at, room.MachineClock) == true;
             devices.SetTick(at, moved);
         }
 
@@ -365,7 +375,7 @@ namespace WhoPutThatThere
             bool active = !player.Done;
             bool reset = !room.IsMatch && active && (input.Buttons & MoveButtons.Reset) != 0;
             Vector3 before = motor.Center;
-            if (!reset) devices.Move(motor, active ? ToCommand(input) : default, active && Boosted(motor, tick), tick <= player.ProtectedUntil);
+            if (!reset) Move(motor, active ? ToCommand(input) : default, tick, player, active);
             bool fell = motor.transform.position.y < course.FallY;
             bool finished = active && !reset && !fell && course.CrossedGoal(before, motor.Center);
             if ((fell && !room.EliminationRace) || reset)
@@ -405,16 +415,20 @@ namespace WhoPutThatThere
             room.SetResult(slot, pose, fell, reset, finished, tick);
         }
 
-        private bool Boosted(PlayerMotor motor, int at) => room.BoostActive ||
-            CheerPad.Affects(room.CheerTick, at, course.Spawn, motor.transform.position);
+        // 서버와 로컬 재예측이 같은 틱에서 같은 능력을 적용한다. 막판 강화와 기본 증가는 한 번만 곱한다.
+        private void Move(PlayerMotor motor, PlayerCommand command, int at, RoomPlayer player, bool active)
+        {
+            bool cheer = active && CheerPad.Affects(room.CheerTick, at, course.Spawn, motor.transform.position);
+            devices.MovePowered(motor, command, active && (room.BoostActive || cheer), at <= player.ProtectedUntil,
+                cheer ? room.Power : LandmarkPower.None);
+        }
 
         private void Predict(MoveInput input)
         {
             // 보정 시점의 발판에서 출발해 미확인 명령마다 정확히 한 틱씩 움직인다.
             AdvanceCourse(++predictedTick);
             if (!room.IsMatch && (input.Buttons & MoveButtons.Reset) != 0) Spawn(local);
-            else devices.Move(runners[local], ToCommand(input), Boosted(runners[local], predictedTick),
-                predictedTick <= room.Players[local].ProtectedUntil);
+            else Move(runners[local], ToCommand(input), predictedTick, room.Players[local], true);
         }
 
         private static PlayerCommand ToCommand(MoveInput input) =>

@@ -29,6 +29,8 @@ namespace WhoPutThatThere
 
     public sealed partial class RoomSession
     {
+        internal LandmarkPower Power { get; private set; } = LandmarkPower.Wings;
+        internal LandmarkClock MachineClock => new LandmarkClock(Power, CheerTick);
         internal int CheerTick { get; private set; } = CheerClock.Ready;
 
         internal bool Cheer(int tick)

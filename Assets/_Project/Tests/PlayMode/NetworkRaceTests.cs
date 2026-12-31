@@ -459,6 +459,39 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void CriticalResponseIsIndependentOfFrameRateAndNeverOvershootsOnReversal()
+        {
+            var motor = clientWorld.Runner(1);
+            var origin = motor.transform.position;
+            using var display = new RunnerCorrection(motor);
+            var correction = Vector3.forward * .6f;
+            display.Reconcile(origin + correction);
+            display.Advance(.01f);
+            float initial = display.Root.position.z - origin.z;
+            Assert.Greater(initial, .6f * Mathf.Exp(-.01f / .05f), "첫 프레임 이동량을 기존 지수 보정보다 작게 한다.");
+            Assert.Less(initial, .6f);
+            display.Advance(.04f);
+            var fine = display.Root.position;
+            display.Snap();
+            display.Reconcile(origin + correction);
+            display.Advance(.05f);
+            Assert.Less(Vector3.Distance(display.Root.position, fine), .001f);
+            display.Reconcile(origin - correction);
+            float gap = display.Root.position.z - origin.z;
+            Assert.Less(gap, 0);
+            for (int i = 0; i < 24; ++i)
+            {
+                display.Advance(.01f);
+                float next = display.Root.position.z - origin.z;
+                Assert.GreaterOrEqual(next, gap);
+                Assert.LessOrEqual(next, 0);
+                gap = next;
+            }
+            Assert.AreEqual(origin, display.Root.position);
+            Assert.AreEqual(origin, motor.transform.position);
+        }
+
+        [Test]
         public void MatchSnapshotSmoothsOnlyLocalDisplayAndClearsOffsetOnRespawnAndWarp()
         {
             host.ReturnToLobby();

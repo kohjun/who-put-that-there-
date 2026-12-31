@@ -57,6 +57,7 @@ namespace WhoPutThatThere
         public void Tick(float time, bool building, CourseLayout layout = null, LandmarkSignal? signal = null)
         {
             // 쿼터뷰에서 공장과 구름이 설치 영역을 가리지 않게 한다.
+            if (signal.HasValue && signal.Value.Networked) time = signal.Value.Seconds;
             var next = layout?.Theme ?? CourseTheme.Sky;
             if (next != theme)
             {

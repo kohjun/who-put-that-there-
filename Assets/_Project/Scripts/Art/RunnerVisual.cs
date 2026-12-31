@@ -1,4 +1,5 @@
 using UnityEngine;
+using Hinge = WhoPutThatThere.RunnerMotion.Hinge;
 
 namespace WhoPutThatThere
 {
@@ -54,6 +55,14 @@ namespace WhoPutThatThere
         [SerializeField, Range(0, 25)] private float balanceLean = 13f;
         [Tooltip("태엽과 안테나가 충격, 방향 전환과 도약에 따라 튀는 정도")]
         [SerializeField, Range(0, 1.5f)] private float springResponse = 1f;
+        [Tooltip("타격된 면이 눌리는 비율. 반대쪽 폭과 높이를 함께 조절해 몸의 부피를 유지한다.")]
+        [SerializeField, Range(0, .24f)] private float impactPinch = .17f;
+        [Tooltip("옆으로 튕길 때 몸이 관성으로 뒤처지는 최대 거리(m)")]
+        [SerializeField, Range(0, .13f)] private float impactLag = .088f;
+        [Tooltip("착지와 일어나기에서 양발로 하중을 받는 다리의 최대 압축 비율")]
+        [SerializeField, Range(0, 1)] private float legPressure = .93f;
+        [Tooltip("다이빙 중 몸을 내밀 때 장갑이 앞으로 뻗는 비율")]
+        [SerializeField, Range(0, .55f)] private float diveReach = .42f;
         [SerializeField] private bool showSignals = true;
         [Tooltip("이전 기본 모델을 직접 수정했다면 자동 외형 전환을 건너뜁니다.")]
         [SerializeField] private bool keepCustomModel = false;
@@ -63,7 +72,6 @@ namespace WhoPutThatThere
         private Vector3 rest, leftArmScale, rightArmScale;
         private Transform leftSole, rightSole;
         private float keyAngle, footOffset, breathPhase;
-        private float hitAge, hitCompression;
         private RunnerMotion motion;
         private Quaternion balance, spin;
         private Hinge torso, recoil, neck, arms, knees;
@@ -176,34 +184,6 @@ namespace WhoPutThatThere
 
         private void OnDestroy() => impact?.Dispose();
 
-        // 표현 전용 회전 스프링. 끝까지 꺾인 관절은 일부 에너지만 반사한 뒤 중립으로 돌아온다.
-        private struct Hinge
-        {
-            private float angle, speed;
-
-            public void Hit(float impulse) => speed += impulse;
-
-            public float Step(float dt, float stiffness, float limit)
-            {
-                if (angle == 0 && speed == 0) return 0;
-                float left = Mathf.Min(dt, .1f);
-                while (left > 0)
-                {
-                    float h = Mathf.Min(left, 1f / 90f);
-                    speed -= (angle * stiffness + speed * 8f) * h;
-                    angle += speed * h;
-                    if (Mathf.Abs(angle) > limit)
-                    {
-                        angle = Mathf.Clamp(angle, -limit, limit);
-                        speed *= -.28f;
-                    }
-                    left -= h;
-                }
-                if (Mathf.Abs(angle) < .04f && Mathf.Abs(speed) < .4f) angle = speed = 0;
-                return angle;
-            }
-        }
-
         public void Configure(PlayerMotor source, Transform helmet, Transform visorEyes, Transform windupKey,
             Transform armL, Transform armR, Transform legL, Transform legR, Renderer[] panels)
         {
@@ -296,7 +276,7 @@ namespace WhoPutThatThere
                 torso = recoil = neck = arms = knees = default;
                 winding = mastPitch = mastRoll = wristPitch = wristRoll = default;
                 headPitch = default;
-                restingTime = footOffset = keyAngle = hitAge = hitCompression = 0;
+                restingTime = footOffset = keyAngle = 0;
                 reachUntil = 0;
                 ornament = default;
                 if (gesture != RobotGesture.Victory && gesture != RobotGesture.Defeat)
@@ -336,6 +316,9 @@ namespace WhoPutThatThere
             float hip = -pitch - motion.Grade * 34f;
             float squash = landing * landingSquash + recovery * .065f - breath * .006f;
             bool stepping = motion.Grounded && !motion.Diving && !motion.Stunned;
+            float kneeBend = 0;
+            float reach = motion.DiveReach;
+            float pushUp = motion.PushUp;
             if (motion.Stunned)
             {
                 pitch = -13f;
@@ -376,12 +359,16 @@ namespace WhoPutThatThere
             }
             else if (motion.Diving)
             {
-                pitch = 74f;
+                // 첫 동작은 장갑이 이끌고 뒷발은 늦게 뻗는다. 착지하면 양손으로 바닥을 짚는다.
+                float handBrace = motion.Grounded ? 1 : Mathf.Clamp01(motion.FallSpeed * .16f);
+                pitch = 70f + reach * 13f - handBrace * 9f;
                 roll = twist = 0;
-                arm = -155f;
-                spread = 20f;
-                hip = 8f;
-                armSwing = kick = 0;
+                arm = -152f - reach * 20f + handBrace * 19f;
+                spread = 30f - reach * 21f + handBrace * 10f;
+                hip = 16f - 17f * reach;
+                armSwing = 0;
+                kick = 10f * (1 - reach);
+                squash += .042f * handBrace - .093f * reach;
             }
             else if (!motion.Grounded)
             {
@@ -393,7 +380,7 @@ namespace WhoPutThatThere
                 spread = 99f + rise * 22f;
                 hip = -pitch + rise * 8f;
                 kick = 24f + rise * 16f;
-                squash = -Mathf.Max(0, rise) * .038f;
+                squash = -Mathf.Max(0, rise) * .038f - .061f * motion.Launch;
                 // 도약 직후 무릎을 모으면서 팔을 당긴 다음 정점에서 활짝 편다.
                 float tuck = jumpTuck * motion.Launch;
                 hip -= tuck;
@@ -434,6 +421,24 @@ namespace WhoPutThatThere
                 pitch += bend;
                 hip -= bend * 1.35f;
                 arm -= bend * 1.7f;
+                if (pose.TrapTicks <= 0)
+                {
+                    // 가슴을 먼저 밀어 올리고 손과 발이 뒤따른다. 보행 중에는 실제 보폭을 유지한다.
+                    float rise = Mathf.Max(pushUp, motion.GetUp);
+                    arm -= 59 * recovery + 28 * rise;
+                    spread += 24 * rise;
+                    pitch += 26 * recovery - 12 * pushUp;
+                    hip -= 26 * recovery - 12 * pushUp;
+                    if (rig)
+                    {
+                        float pressure = Mathf.Max(Mathf.Max(landing * .84f + motion.HardLanding * .28f,
+                            motion.GetUp * .92f), recovery * .96f);
+                        var support = rig.SupportAngles(pressure * legPressure);
+                        kneeBend = support.Knee;
+                        hip += bend * .35f - support.Thigh;
+                        kick *= 1 - .68f * pressure;
+                    }
+                }
                 squash += Mathf.Max(motion.HardLanding * .065f, motion.GetUp * standBend * .003f);
                 float balance = motion.Slip * balanceLean;
                 roll += balance;
@@ -472,13 +477,9 @@ namespace WhoPutThatThere
             roll += act.Tilt * .32f;
             twist += act.Twist;
             squash += act.Crouch;
-            // 타격을 받은 인형만 잠깐 눌렸다가 펴진다. 추가 충격은 진폭을 합산하지 않고 새로 시작한다.
-            if (hitCompression > 0)
-            {
-                hitAge = Mathf.Clamp01(hitAge + dt / .24f);
-                squash += hitCompression * Mathf.Sin(2 * Mathf.PI * hitAge) * (1 - hitAge);
-                if (hitAge >= 1) hitCompression = 0;
-            }
+            // 수직 힘은 높이를 누르고, 수평 타격은 맞은 면을 더 많이 누른다.
+            float strike = motion.Crush * Mathf.Min(1, impactResponse);
+            squash += strike * (.122f - Mathf.Abs(motion.CrushBias) * .068f);
             float tilt = knockdownAngle * impactResponse;
             var axis = motion.KnockTilt;
             float down = Mathf.Clamp01(axis.Length() * impactResponse);
@@ -532,14 +533,14 @@ namespace WhoPutThatThere
             Pose(leftLeg, hip - kick - Mathf.Max(0, act.Step), 0, blend);
             Pose(rightLeg, hip + kick - Mathf.Max(0, -act.Step), 0, blend);
             // 태엽 인형의 짧은 팔을 손짓 방향으로만 잠시 늘려 큰 머리 뒤에 장갑이 숨지 않게 한다.
-            float extension = motion.Hanging ? .23f : 0;
+            float extension = motion.Hanging ? .23f : diveReach * (reach + .52f * recovery);
             var leftReach = Vector3.one + Vector3.up * (extension + (rig ? act.LeftReach : 0));
             var rightReach = Vector3.one + Vector3.up * (extension + (rig ? act.RightReach : 0));
             leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, leftReach), blend);
             rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, rightReach), blend);
             if (rig)
                 rig.Animate(motion, pace, phase, swing, kick,
-                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare);
+                    wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare, kneeBend);
             if (RagdollActive)
             {
                 // 손·발까지 기본 자세를 계산한 뒤 물리를 섞는다. 고개부터 차례로 자세를 되찾는다.
@@ -565,7 +566,8 @@ namespace WhoPutThatThere
             AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f && tuckWeight < .1f, blend);
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
             float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
-            float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f;
+            float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f
+                - reach * 17f + pushUp * 15f;
             if (rig)
                 rig.Accessory((ornament.Step(dt, 243, 11) + lag * .21f - act.Nodding * .25f) * springResponse,
                     (sway * .35f - act.Tilt * .4f) * springResponse);
@@ -575,16 +577,27 @@ namespace WhoPutThatThere
         // 두 다리가 교차할 때만 살짝 뜨고, 다리를 벌렸을 때는 낮은 발이 닿도록 한다.
         private void AlignFeet(float squash, float lift, bool stepping, float blend)
         {
-            transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
+            float height = Mathf.Clamp(1 - squash, .69f, 1.2f);
+            float width = 1 / Mathf.Sqrt(height);
+            float bias = motion.Crush * motion.CrushBias * impactPinch * Mathf.Min(1, impactResponse);
+            float pinch = 1 - Mathf.Min(Mathf.Abs(bias), .24f);
+            float lateral = bias >= 0 ? pinch : 1 / pinch;
+            // X와 Z의 변형을 서로 역수로 적용한다. 누르는 방향이 바뀌어도 부피는 같다.
+            transform.localScale = new Vector3(width * lateral, height, width / lateral);
             float support = 0;
             if (stepping && leftSole && rightSole && transform.parent)
             {
+                if (rig && poseInterval == 0 && !VisualBudget.Economy)
+                    rig.SeatBoots(motion, blend);
                 var parent = transform.parent.worldToLocalMatrix;
                 float low = Mathf.Min(Bottom(parent, leftSole), Bottom(parent, rightSole));
-                support = Mathf.Clamp(transform.localPosition.y - low - rest.y * (1 - squash), -.1f, .1f);
+                support = Mathf.Clamp(transform.localPosition.y - low - rest.y * height, -.12f, .11f);
             }
-            footOffset += (support - footOffset) * blend;
-            transform.localPosition = rest + Vector3.up * (lift + footOffset - rest.y * squash);
+            // 압축될 때 밑창이 바닥으로 파고들지 않게 하고, 지지면을 떠날 때는 천천히 해제한다.
+            float settle = stepping && motion.Landing > 0 ? Mathf.Max(blend, motion.Landing) : blend;
+            footOffset = Mathf.Lerp(footOffset, support, settle);
+            Vector3 shift = PlayerMotor.ToUnity(motion.Inertia) * (impactLag * Mathf.Min(1, impactResponse));
+            transform.localPosition = rest + Vector3.up * (lift + footOffset + rest.y * (height - 1)) + shift;
         }
 
         // 밑창 타원체를 경사면의 상대 높이(y - 경사 × z)로 투영한다.
@@ -625,8 +638,6 @@ namespace WhoPutThatThere
         private void Strike()
         {
             Vector3 hit = Vector3.ClampMagnitude(PlayerMotor.ToUnity(motion.Impact), 16f) * impactResponse;
-            hitAge = 0;
-            hitCompression = .132f * Mathf.Clamp01(hit.magnitude / 14);
             if (Application.isPlaying)
             {
                 var detail = VisualBudget.Economy ? null : rig;

@@ -69,6 +69,7 @@ namespace WhoPutThatThere
             specs = definitions;
             field = map;
             Layout = resolved;
+            Power = LandmarkRule.For(resolved);
             return true;
         }
 

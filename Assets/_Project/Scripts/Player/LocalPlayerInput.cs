@@ -154,7 +154,8 @@ namespace WhoPutThatThere
             else SetCaptured(false);
             // 커서가 풀려도 중력, 발판 이동, 기절 시간은 계속 적용한다.
             if (!ExternalSimulation)
-                motor.Simulate(ConsumeCommand(), Time.deltaTime, boosted: CheerBoost);
+                motor.SimulatePowered(ConsumeCommand(), Time.deltaTime, default, CheerBoost,
+                    CheerBoost ? LandmarkPower.Wings : LandmarkPower.None);
         }
 
         // 잠금이 풀린 뒤에는 창 안에서 움직인 마우스만 인정한다. 포커스가

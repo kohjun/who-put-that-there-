@@ -278,9 +278,36 @@ namespace WhoPutThatThere
             hat.transform.localRotation = Quaternion.identity;
         }
 
+        internal (float Thigh, float Knee) SupportAngles(float pressure)
+        {
+            if (pressure <= 0) return default;
+            return RunnerMotion.Fold(joints[11].localPosition.magnitude, joints[13].localPosition.magnitude, pressure);
+        }
+
+        // 발이 뒤쪽으로 이동하는 반주기에만 체중을 받는다. 착지 직후에는 두 발로 받는다.
+        // 원격 주자도 같은 보폭과 이동 경사를 사용하며 별도의 물리 쿼리가 필요 없다.
+        internal void SeatBoots(in RunnerMotion motion, float blend)
+        {
+            float load = Mathf.Clamp01(Mathf.Max(motion.Landing, Mathf.Max(motion.GetUp, motion.Recovery)));
+            if (motion.Speed < .05f && load < .01f) return;
+            float crossing = Mathf.Cos(motion.Phase * 2f * Mathf.PI);
+            float pace = Mathf.Clamp01(motion.Speed / 5f) * (1 - load);
+            var up = transform.parent.TransformDirection(new Vector3(0, 1, -motion.Grade).normalized);
+            for (int i = 0; i < 2; i++)
+            {
+                var boot = joints[13 + i];
+                float swing = Mathf.SmoothStep(0, 1, .5f + (i == 0 ? crossing : -crossing) * 1.4f);
+                float weight = (1 - pace * swing) * Mathf.Clamp01(blend * 2.2f);
+                if (weight < .001f) continue;
+                var correction = Quaternion.FromToRotation(boot.up, up);
+                boot.rotation = Quaternion.Slerp(Quaternion.identity, correction, weight) * boot.rotation;
+                boot.localRotation = Quaternion.RotateTowards(Quaternion.identity, boot.localRotation, 54f);
+            }
+        }
+
         // 지지하는 발은 경사에 맞추고, 앞으로 넘어오는 발은 무릎부터 접는다.
         internal void Animate(in RunnerMotion motion, float pace, float phase, float swing, float kick,
-            float impulse, float twist, float blend, in RobotAct pose, float prepare)
+            float impulse, float twist, float blend, in RobotAct pose, float prepare, float kneeBend)
         {
             float bend = Mathf.Max(motion.Landing, motion.GetUp);
             float load = Mathf.Max(motion.HardLanding, motion.Recovery);
@@ -293,9 +320,9 @@ namespace WhoPutThatThere
                 float knee, elbow, boot;
                 if (run)
                 {
-                    knee = kneeLift * Mathf.Max(0, side * flight) + 25 * bend + 28 * load +
+                    knee = kneeLift * Mathf.Max(0, side * flight) * (1 - kneeBend / 78f) + kneeBend +
                         1.55f * Mathf.Max(0, side * pose.Step);
-                    elbow = 9 + elbowCurl * (pace - side * swing) * .5f + 18 * load;
+                    elbow = 9 + elbowCurl * (pace - side * swing) * .5f + 18 * load + 24 * motion.PushUp;
                     boot = Mathf.Clamp(side * kick - knee * .66f - motion.Grade * 21, -31, 28);
                 }
                 else if (motion.Stunned)
@@ -306,9 +333,9 @@ namespace WhoPutThatThere
                 }
                 else if (motion.Diving || motion.Hanging)
                 {
-                    knee = motion.Diving ? 11 : 37 + side * swing * 9;
-                    elbow = motion.Diving ? 3 : 13;
-                    boot = motion.Diving ? 38 : -20;
+                    knee = motion.Diving ? 34 - 28 * motion.DiveReach : 37 + side * swing * 9;
+                    elbow = motion.Diving ? 23 - 21 * motion.DiveReach : 13;
+                    boot = motion.Diving ? 45 - 23 * motion.DiveReach : -20;
                 }
                 else
                 {

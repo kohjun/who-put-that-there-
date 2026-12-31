@@ -8,6 +8,10 @@ namespace WhoPutThatThere
     {
         private const int Window = RoomSession.TickRate * 4;
         private readonly double[] sent = new double[Window];
+        // 라운드 전체의 보정량을 cm 단위로 모은다. 200cm 이상은 마지막 구간으로 합치며
+        // 최대 보정과 즉시 표시는 원래대로 상한 없이 기록한다. 프레임별 할당·정렬은 하지 않는다.
+        public const int CorrectionOverflowCm = 200;
+        private readonly int[] corrections = new int[CorrectionOverflowCm + 1];
         private double lastSnapshot, total;
         private int lastAck, latest;
         public int Samples { get; private set; }
@@ -15,10 +19,24 @@ namespace WhoPutThatThere
         public int MaxGapMs { get; private set; }
         public int MaxCorrectionCm { get; private set; }
         public int MaxVisualStepCm { get; private set; }
+        public int Corrections { get; private set; }
+        public int AdjustedSnapshots { get; private set; }
+        public int MedianCorrectionCm => Percentile(50);
+        public int P95CorrectionCm => Percentile(95);
+
+        private int Percentile(int p)
+        {
+            int remaining = (Corrections * p + 99) / 100;
+            for (int i = 0; i < corrections.Length; ++i)
+                if ((remaining -= corrections[i]) <= 0) return i;
+            return CorrectionOverflowCm;
+        }
 
         internal void Reset()
         {
             lastSnapshot = -1;
+            Corrections = AdjustedSnapshots = 0;
+            Array.Clear(corrections, 0, corrections.Length);
             total = 0;
             Samples = lastAck = latest = MaxGapMs = MaxCorrectionCm = MaxVisualStepCm = 0;
         }
@@ -41,9 +59,13 @@ namespace WhoPutThatThere
             Samples++;
         }
 
-        internal void Correction(float metres, float visualStep)
+        internal void Correction(float metres, float visualStep, int repeated = 0)
         {
-            MaxCorrectionCm = Math.Max(MaxCorrectionCm, (int)Math.Round(metres * 100));
+            int cm = Math.Max(0, (int)Math.Round(metres * 100));
+            ++corrections[Math.Min(cm, CorrectionOverflowCm)];
+            ++Corrections;
+            if (repeated > 0) ++AdjustedSnapshots;
+            MaxCorrectionCm = Math.Max(MaxCorrectionCm, cm);
             MaxVisualStepCm = Math.Max(MaxVisualStepCm, (int)Math.Round(visualStep * 100));
         }
     }

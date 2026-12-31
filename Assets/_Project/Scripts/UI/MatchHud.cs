@@ -263,7 +263,7 @@ namespace WhoPutThatThere
                 if (live && (room.BoostActive || game.Cheering))
                 {
                     ToyUi.Gauge(w / 2 - 230, 154, 460, 36, MyRow, 15);
-                    ui.Text(w / 2 - 230, 154, 460, 36, room.BoostActive ? Copy.Boost : Copy.Cheer, 18, Teal);
+                    ui.Text(w / 2 - 230, 154, 460, 36, game.Cheering ? Copy.Cheer(room.Power) : Copy.Boost, 18, Teal);
                 }
                 if (local.Player.Done) DrawSpectator(w, h, local.State);
                 if (game.NeedsFocus && !local.Player.Done)

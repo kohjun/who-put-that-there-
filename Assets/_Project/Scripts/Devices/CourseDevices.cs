@@ -134,19 +134,22 @@ namespace WhoPutThatThere
             }
         }
 
-        public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false, bool protectedRunner = false)
+        public void Move(PlayerMotor motor, PlayerCommand input, bool boosted = false, bool protectedRunner = false) =>
+            MovePowered(motor, input, boosted, protectedRunner, LandmarkPower.None);
+
+        internal void MovePowered(PlayerMotor motor, PlayerCommand input, bool boosted, bool protectedRunner, LandmarkPower power)
         {
             if (protectedRunner)
             {
                 motor.SetGrip(1, 1);
-                motor.Simulate(input, NetworkRace.Step, boosted: boosted);
+                motor.SimulatePowered(input, NetworkRace.Step, default, boosted, power);
                 return;
             }
             var push = motor.AdvanceTrap(room.Layout, ref input);
             var wind = Simulation.EnvironmentVelocity(motor.CapturePose(), out var steering, out var braking, out var pace);
             motor.SetGrip(steering, braking);
             if (pace < 1) input = new PlayerCommand(input.Direction * pace, input.Sprint, input.JumpPressed, input.DivePressed);
-            motor.Simulate(input, NetworkRace.Step, externalVelocity: PlayerMotor.ToUnity(wind) + push, boosted: boosted);
+            motor.SimulatePowered(input, NetworkRace.Step, PlayerMotor.ToUnity(wind) + push, boosted, power);
         }
 
         public void Dispose()

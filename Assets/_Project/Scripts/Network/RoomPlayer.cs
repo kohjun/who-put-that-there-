@@ -82,11 +82,13 @@ namespace WhoPutThatThere
         // 방향 전환은 보존하고, 그보다 오래된 이동은 단발 입력 직전까지 따라잡는다.
         private const int RecentTicks = RoomSession.TickRate / 5;
 
+        internal const int HeldTicks = 3;
+
         public MoveInput Consume()
         {
             if (inputs.Count == 0)
             {
-                if (++missed > 3) return default;
+                if (++missed > HeldTicks) return default;
                 return new MoveInput(Acknowledged, previous.X, previous.Z, previous.Buttons & MoveButtons.Sprint);
             }
 

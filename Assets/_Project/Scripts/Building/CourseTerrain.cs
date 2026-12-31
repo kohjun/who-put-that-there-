@@ -267,15 +267,15 @@ namespace WhoPutThatThere
             return null;
         }
 
-        internal bool MoveSurfaces(int tick)
+        internal bool MoveSurfaces(int tick, LandmarkClock clock = default)
         {
-            foreach (var machine in machines) machine.SetTick(tick);
+            foreach (var machine in machines) machine.SetTick(tick, clock);
             return machines.Count != 0;
         }
 
-        internal void PresentSurfaces(int tick, float fraction)
+        internal void PresentSurfaces(int tick, float fraction, LandmarkClock clock = default)
         {
-            foreach (var machine in machines) machine.Present(tick, fraction);
+            foreach (var machine in machines) machine.Present(tick, fraction, clock);
             foreach (var trap in traps) trap.Present(tick, fraction);
         }
 
@@ -431,23 +431,7 @@ namespace WhoPutThatThere
 
         // 저장 이름이나 슬롯 번호와 무관하게 코스의 높이차와 실제 기계로 조형을 고른다.
         // 별도 바이트를 보내지 않아도 복사한 맵과 클라이언트의 장식이 같다.
-        internal static CourseProfile ProfileFor(CourseLayout layout)
-        {
-            // 해당 테마에 다른 금형이 있을 때에만 교체한다. 무관한 장식을 놓아도 기존 조각은 유지한다.
-            if (layout.Theme is CourseTheme.Clockwork or CourseTheme.Express or CourseTheme.Midnight)
-                foreach (var tile in layout.Tiles)
-                    if (tile.IsKinetic) return CourseProfile.Transit;
-            if (layout.Tiles.Count < 2) return CourseProfile.Standard;
-            var start = layout.Tiles[0];
-            var end = layout.Tiles[1];
-            int climb = end.Height - start.Height;
-            int high = layout.Theme == CourseTheme.Sky ? 12 : 64;
-            if (climb >= high && layout.Theme is CourseTheme.Sky or CourseTheme.Clockwork) return CourseProfile.Ascent;
-            if (climb <= -high && layout.Theme is CourseTheme.Sky or CourseTheme.Scrap) return CourseProfile.Descent;
-            if (layout.Theme == CourseTheme.Candy &&
-                Math.Max(Math.Abs(start.X - end.X), Math.Abs(start.Z - end.Z)) >= 192) return CourseProfile.Sprint;
-            return CourseProfile.Standard;
-        }
+        internal static CourseProfile ProfileFor(CourseLayout layout) => LandmarkRule.ProfileFor(layout);
 
         // 드래그와 실행 취소로 조합이 계속 늘어도 풀과 미리보기가 참조하는 메시만 남긴다.
         private void TrimCache()

@@ -11,6 +11,9 @@ namespace WhoPutThatThere
         private readonly Transform parent;
         private readonly int sibling;
         private Vector3 offset;
+        // (1 + x) e^-x = e^-1인 x. 기존 Inspector의 '37%까지 걸리는 시간'을 그대로 유지한다.
+        private const float Response = 2.1461932f;
+        private float decayRate;
         internal Transform Root { get; }
 
         internal RunnerCorrection(PlayerMotor runner)
@@ -27,6 +30,7 @@ namespace WhoPutThatThere
         internal void Snap()
         {
             offset = Vector3.zero;
+            decayRate = 0;
             Root.localPosition = Vector3.zero;
         }
 
@@ -37,7 +41,10 @@ namespace WhoPutThatThere
             var next = before - motor.transform.position;
             // 큰 수직 보정을 끌면 착지와 턱 잡기가 늦게 보이므로 높이 차이는 더 작게 제한한다.
             next.y = Mathf.Clamp(next.y, -.15f, .15f);
-            offset = Vector3.ClampMagnitude(next, model.CorrectionLimit);
+            next = Vector3.ClampMagnitude(next, model.CorrectionLimit);
+            // 새 오차로 향하는 속도 성분만 이어받는다. 방향이 반대면 정지에서 시작한다.
+            decayRate *= Mathf.Max(0, Vector3.Dot(offset, next)) / Mathf.Max(.000001f, next.sqrMagnitude);
+            offset = next;
             Apply();
             return Vector3.Distance(before, motor.transform.position + offset);
         }
@@ -45,7 +52,14 @@ namespace WhoPutThatThere
         internal void Advance(float delta)
         {
             if (offset == Vector3.zero) return;
-            offset *= Mathf.Exp(-Mathf.Max(0, delta) / Mathf.Max(.001f, model.CorrectionTime));
+            // 임계 감쇠의 해를 직접 적분한다. 프레임 간격이 바뀌어도 목표를 지나치지 않고
+            // 보정 직후 한 프레임에 최대 속도부터 적용하는 현상을 줄인다.
+            float dt = Mathf.Max(0, delta);
+            float omega = Response / Mathf.Max(.001f, model.CorrectionTime);
+            float slope = Mathf.Max(0, omega - decayRate);
+            float weight = 1 + slope * dt;
+            offset *= weight * Mathf.Exp(-omega * dt);
+            decayRate = omega - slope / weight;
             Apply();
         }
 

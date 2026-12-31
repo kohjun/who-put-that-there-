@@ -238,6 +238,84 @@ namespace WhoPutThatThere.Tests
             Assert.That(motion.Impact, Is.EqualTo(Vector3.UnitY * 5));
         }
 
+        [TestCase(30)]
+        [TestCase(60)]
+        [TestCase(120)]
+        public void SideCompressionAndDiveDoNotRetriggerOnRepeatedSnapshots(int fps)
+        {
+            float dt = 1f / fps;
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), dt, Stride);
+            var hit = Air(3);
+            hit.Velocity.X = 12;
+            hit.Stun = .2f;
+            for (int n = 0; n < fps / 10; ++n) motion.Step(hit, dt, Stride);
+            Assert.That(motion.Crush, Is.EqualTo(.34222f).Within(.0001f));
+            Assert.That(motion.CrushBias, Is.EqualTo(1));
+            Assert.That(motion.Inertia.X, Is.EqualTo(-motion.Crush));
+            for (int n = 0; n < fps / 10; ++n) motion.Step(hit, dt, Stride);
+            Assert.That(motion.Inertia.X, Is.Positive);
+            for (int n = 0; n < fps / 5; ++n) motion.Step(hit, dt, Stride);
+            Assert.AreEqual(Vector3.Zero, motion.Inertia);
+            hit.Stun = .5f;
+            hit.Velocity.Z = 16;
+            motion.Step(hit, dt, Stride);
+            Assert.That(motion.CrushBias, Is.EqualTo(-1));
+            Assert.That(motion.Inertia.Z, Is.Negative);
+            var dive = Air(-3);
+            dive.Dive = .24f;
+            dive.Recovery = .4f;
+            for (int n = 0; n < fps / 10; ++n) motion.Step(dive, dt, Stride);
+            Assert.That(motion.Crush, Is.Zero);
+            Assert.That(motion.DiveReach, Is.InRange(.94f, .95f));
+            for (int n = 0; n < fps / 4; ++n) motion.Step(dive, dt, Stride);
+            Assert.That(motion.DiveReach, Is.Zero);
+            motion.Step(new RunnerPose { Grounded = true, Recovery = .2f }, dt, Stride);
+            Assert.That(motion.PushUp, Is.EqualTo(1f));
+            motion.Step(default, dt, Stride);
+            Assert.That(motion.Crush + motion.DiveReach + motion.PushUp, Is.Zero);
+        }
+
+        [TestCase(.08316f, .07854f)]
+        [TestCase(.1f, .1f)]
+        [TestCase(.08f, .13f)]
+        public void FoldingLegUsesBothSegmentLengthsAndKeepsFootUnderHip(float upper, float lower)
+        {
+            var bend = RunnerMotion.Fold(upper, lower, 1);
+            Assert.That(bend.Knee, Is.InRange(77f, 78f));
+            float radians = (float)Math.PI / 180f;
+            double thigh = radians * bend.Thigh, shin = radians * (bend.Knee - bend.Thigh);
+            Assert.That(upper * Math.Sin(thigh) - lower * Math.Sin(shin), Is.Zero.Within(.00001));
+            Assert.That(upper * Math.Cos(thigh) + lower * Math.Cos(shin),
+                Is.EqualTo(.78f * (upper + lower)).Within(.004f));
+            Assert.That(RunnerMotion.Fold(upper, lower, 2).Knee, Is.EqualTo(bend.Knee));
+            Assert.That(RunnerMotion.Fold(upper, lower, -.1f).Knee, Is.Zero);
+            Assert.That(RunnerMotion.Fold(0, lower, 1).Knee, Is.Zero);
+        }
+
+        [TestCase(184f)]
+        [TestCase(330f)]
+        [TestCase(16f)]
+        public void HingeMotionIsIndependentOfFrameSubdivision(float stiffness)
+        {
+            float At(int steps)
+            {
+                var hinge = new RunnerMotion.Hinge();
+                hinge.Hit(170);
+                for (int i = 0; i < steps; ++i) hinge.Step(.1f / steps, stiffness, 28);
+                return hinge.Step(0, stiffness, 28);
+            }
+            float expected = At(1);
+            Assert.That(expected, Is.InRange(5f, 12f));
+            Assert.That(At(3), Is.EqualTo(expected).Within(.0001f));
+            Assert.That(At(6), Is.EqualTo(expected).Within(.0001f));
+            Assert.That(At(12), Is.EqualTo(expected).Within(.0001f));
+            var limited = new RunnerMotion.Hinge();
+            limited.Hit(-9000);
+            Assert.That(limited.Step(.035f, stiffness, 28), Is.EqualTo(-28));
+            Assert.That(limited.Step(.01f, stiffness, 28), Is.GreaterThan(-28));
+        }
+
         [Test]
         public void DivePausesStrideAndFollowsActualRecoveryDuration()
         {

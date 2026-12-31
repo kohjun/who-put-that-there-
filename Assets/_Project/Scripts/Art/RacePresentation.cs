@@ -12,6 +12,7 @@ namespace WhoPutThatThere
         private RaceParticles particles;
         private DeviceSignals signals;
         private CheerDisplay bell;
+        private LandmarkTrail trail;
         private Camera lens;
         private RunnerShade shade;
         private bool racing, grounded;
@@ -61,6 +62,12 @@ namespace WhoPutThatThere
                 bell.Show(factory.District, practice.Course.Spawn, lens.transform, start, at);
             }
             else bell?.Hide();
+            if (show && running && lens && CheerClock.Active(start, at))
+            {
+                trail ??= new LandmarkTrail(transform);
+                trail.Draw(lens.transform, practice, multiplayer, room, at - start);
+            }
+            else trail?.Hide();
 
             bool result = room?.State == RoomState.RoundResult || room?.State == RoomState.FinalResult;
             if (room == null ? practice.enabled : running || room.State == RoomState.Countdown)
@@ -157,6 +164,7 @@ namespace WhoPutThatThere
 
         private void OnDestroy()
         {
+            trail?.Dispose();
             bell?.Dispose();
             factory?.Dispose();
             shade?.Dispose();

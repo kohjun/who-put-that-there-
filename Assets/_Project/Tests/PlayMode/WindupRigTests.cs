@@ -419,6 +419,11 @@ namespace WhoPutThatThere.Tests
                     remote.Animate(Step);
                     Assert.That(Quaternion.Angle(model.transform.localRotation, remote.transform.localRotation),
                         Is.LessThan(.12f));
+                    var size = model.transform.localScale;
+                    Assert.That(size.x * size.y * size.z, Is.EqualTo(1f).Within(.0001f));
+                    Assert.That(Vector3.Distance(size, remote.transform.localScale), Is.LessThan(.0001f));
+                    Assert.That(model.transform.localPosition.x,
+                        Is.EqualTo(remote.transform.localPosition.x).Within(.0001f));
                     Assert.That(Quaternion.Angle(runner.transform.rotation, Quaternion.identity), Is.LessThan(.1f));
                     Assert.AreEqual(pose.Velocity, other.CapturePose().Velocity);
                     Assert.AreEqual(pose.Velocity, runner.CapturePose().Velocity);
@@ -432,6 +437,12 @@ namespace WhoPutThatThere.Tests
                 for (int i = 0; i < 16; ++i)
                 {
                     Draw();
+                    if (i == 2)
+                    {
+                        Assert.That(model.transform.localScale.x, Is.LessThan(.94f));
+                        Assert.That(model.transform.localPosition.x, Is.LessThan(-.04f));
+                    }
+                    if (i == 10) Assert.That(model.transform.localPosition.x, Is.Positive);
                     lowest = Mathf.Min(lowest, model.transform.up.y);
                     Assert.That(sparks.position.y - model.transform.position.y, Is.GreaterThan(.55f));
                 }
@@ -439,6 +450,7 @@ namespace WhoPutThatThere.Tests
                 pose = new RunnerPose { Position = pose.Position };
                 Draw();
                 Assert.IsFalse(model.RagdollActive || remote.RagdollActive);
+                Assert.That(model.transform.localPosition.x, Is.Zero.Within(.0001f));
                 Assert.That(model.transform.up.y, Is.GreaterThan(.98f));
             }
             finally { Object.Destroy(other.gameObject); }

@@ -50,6 +50,11 @@ namespace WhoPutThatThere.Tests
             for (int i = 0; i < 3; ++i) visual.Animate(Frame);
             Assert.That(visual.transform.localScale.y, Is.InRange(.84f, .89f));
             Assert.That(visual.transform.localScale.x, Is.GreaterThan(1.04f));
+            var rig = visual.GetComponent<WindupRig>();
+            var knee = rig.LeftSole.parent.parent;
+            Assert.That(Quaternion.Angle(knee.localRotation, Quaternion.identity), Is.GreaterThan(20f));
+            Assert.That(Vector3.Dot(rig.LeftSole.up, Vector3.up), Is.GreaterThan(.85f));
+            Assert.That(Vector3.Dot(rig.RightSole.up, Vector3.up), Is.GreaterThan(.85f));
             for (int i = 0; i < 40; ++i) visual.Animate(Frame);
             Assert.That(visual.transform.localScale.y, Is.EqualTo(1f).Within(.01f));
             Assert.That(runner.CapturePose(), Is.EqualTo(before));
@@ -67,10 +72,13 @@ namespace WhoPutThatThere.Tests
             });
             for (int i = 0; i < 10; ++i) visual.Animate(Frame);
             Assert.That(visual.transform.up.z, Is.GreaterThan(.85f));
+            var arm = visual.transform.Find("LeftArm");
+            Assert.That(arm.localScale.y, Is.GreaterThan(1.2f));
             Assert.That(runner.transform.up, Is.EqualTo(Vector3.up));
             runner.RestorePose(new RunnerPose { Position = Origin + 5 * Vec.UnitX, Yaw = 90 });
             visual.Animate(Frame);
             Assert.That(visual.transform.up.y, Is.GreaterThan(.99f));
+            Assert.That(arm.localScale.y, Is.EqualTo(1f).Within(.001f));
             Assert.That(visual.transform.localScale.y, Is.EqualTo(1f).Within(.01f));
         }
 

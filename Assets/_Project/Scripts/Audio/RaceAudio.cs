@@ -98,7 +98,7 @@ namespace WhoPutThatThere
             Vector3? previousFeet = observer.Tracking && room.Players[focus]?.Falls > observer.Falls
                 ? PlayerMotor.ToUnity(observer.Previous.Position) : null;
             devices.Nearby(room, eye, previousFeet, bank, voices);
-            transit.Nearby(room.Layout, multiplayer.DeviceTick, eye, bank, voices);
+            transit.Nearby(room.Layout, multiplayer.DeviceTick, eye, bank, voices, room.MachineClock);
             for (int i = 0; i < RoomSession.Capacity; ++i)
             {
                 var player = room.Players[i];

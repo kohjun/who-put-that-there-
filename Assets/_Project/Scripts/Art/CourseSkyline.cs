@@ -136,7 +136,9 @@ namespace WhoPutThatThere
             }
             // 첫 프레임부터 코스 외곽의 비행 궤도를 쓰도록 배치를 먼저 확정한다.
             if (theme != CourseTheme.Sky && positioned != layout) Arrange(layout);
-            panorama.Tick(time, signal ?? LandmarkSignal.Ambient(time));
+            var pulse = signal ?? LandmarkSignal.Ambient(time);
+            if (pulse.Networked) time = pulse.Seconds;
+            panorama.Tick(time, pulse);
             if (theme == CourseTheme.Sky) return;
             if (theme == CourseTheme.Clockwork)
             {

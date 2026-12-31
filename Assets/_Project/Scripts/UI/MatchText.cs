@@ -52,7 +52,23 @@ namespace WhoPutThatThere
         internal static string CardRule => UiLanguage.T("매 라운드 무작위로 받은 세 장 중 하나를 설치합니다.", "Pick one device from three random cards.");
         internal static string RespawnHint => UiLanguage.T("추락하면 마지막 체크포인트나 출발점에서 다시 시작합니다.", "Fall and retry from your last checkpoint or start.");
         internal static string EliminationHint => UiLanguage.T("추락하면 라운드가 끝날 때까지 관전합니다.", "One fall ends your run. Watch your friends race.");
-        internal static string Cheer => UiLanguage.T("마스코트 응원    이동 속도와 점프 높이 증가", "Mascot boost    Run faster and jump higher");
+        internal static string Cheer(LandmarkPower power) => power switch
+        {
+            LandmarkPower.Wings => UiLanguage.T("오리 날개    Shift로 활공", "Duck wings    Hold Shift to glide"),
+            LandmarkPower.Spring => UiLanguage.T("젤리 탄력    달리며 높이 점프", "Jelly spring    Sprint and jump higher"),
+            LandmarkPower.Pause => UiLanguage.T("시계 정지    점프 꼭대기에서 천천히", "Time stop    Float at the top of a jump"),
+            LandmarkPower.Bubble => UiLanguage.T("복어 방울    공중에서 Space 한 번 더", "Puffer bubble    Press Space again in air"),
+            LandmarkPower.Comet => UiLanguage.T("혜성 돌진    Ctrl로 멀리 다이빙", "Comet    Ctrl for a longer dive"),
+            LandmarkPower.Chute => UiLanguage.T("택배 낙하산    천천히 착지", "Parcel chute    Fall slowly"),
+            LandmarkPower.Magnet => UiLanguage.T("자석 장갑    공중에서 빠르게 방향 전환", "Magnet    Turn faster in the air"),
+            LandmarkPower.Moon => UiLanguage.T("달빛 도약    낮아진 중력", "Moon hop    Low gravity"),
+            LandmarkPower.Plunge => UiLanguage.T("용광로 급강하    Ctrl로 내려찍기", "Furnace    Ctrl to plunge"),
+            LandmarkPower.Rush => UiLanguage.T("사탕 질주    Shift로 더 빠르게", "Sugar rush    Hold Shift to sprint faster"),
+            LandmarkPower.Brake => UiLanguage.T("회전목마    회전교 감속 후 복귀", "Carousel    Rotors slow then catch up"),
+            LandmarkPower.Depart => UiLanguage.T("긴급 출발    열차 가속 후 복귀", "Express    Trains accelerate then ease off"),
+            LandmarkPower.Brace => UiLanguage.T("비상 지지대    건물 붕괴 지연", "Braces    Buildings collapse later"),
+            _ => UiLanguage.T("마스코트 응원", "Mascot boost")
+        };
         internal static string Boost => UiLanguage.English ? BoostEn : BoostKo;
         private static readonly string BoostEn = $"Final minute    Speed +{PlayerMotor.BoostSpeedPercent}%    Jump height +{PlayerMotor.BoostHeightPercent}%";
         private static readonly string BoostKo = $"마지막 1분    이동 속도 +{PlayerMotor.BoostSpeedPercent}%    점프 높이 +{PlayerMotor.BoostHeightPercent}%";

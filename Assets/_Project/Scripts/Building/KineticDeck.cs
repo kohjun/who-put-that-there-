@@ -77,18 +77,18 @@ namespace WhoPutThatThere
             return hub && foot.x * foot.x + foot.z * foot.z <= (6 + edge) * (6 + edge) ? visual : null;
         }
 
-        internal void SetTick(int tick)
+        internal void SetTick(int tick, LandmarkClock clock = default)
         {
-            var state = new KineticMotion(kind, turn, tick);
+            var state = new KineticMotion(kind, turn, tick, clock);
             // 붕괴 때 탑에 선 주자를 강제로 아래로 끌지 않는다. 복귀가 끝나야 다시 밟을 수 있다.
             if (deck.enabled != state.Solid) deck.enabled = state.Solid;
             body.SetLocalPositionAndRotation(Vector3.forward * state.Travel, Quaternion.Euler(0, state.Yaw, 0));
         }
 
-        internal void Present(int tick, float fraction)
+        internal void Present(int tick, float fraction, LandmarkClock clock = default)
         {
-            var state = new KineticMotion(kind, turn, tick);
-            var last = tick == 0 ? state : new KineticMotion(kind, turn, tick - 1);
+            var state = new KineticMotion(kind, turn, tick, clock);
+            var last = tick == 0 ? state : new KineticMotion(kind, turn, tick - 1, clock);
             float travel = Mathf.Lerp(last.Travel, state.Travel, fraction);
             float yaw = Mathf.LerpAngle(last.Yaw, state.Yaw, fraction);
             float failure = Mathf.Lerp(last.Failure, state.Failure, fraction);

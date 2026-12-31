@@ -24,6 +24,14 @@ namespace WhoPutThatThere
         public float StrikeAge { get; private set; }
         public float StrikeForce { get; private set; }
         public float StrikeSide => impactAxis.X;
+        // 충격이 들어온 방향의 압축과 그 반동을 렌더 간격과 무관한 시간 곡선으로 계산한다.
+        internal float Crush { get; private set; }
+        internal float CrushBias => impactAxis.X * impactAxis.X - impactAxis.Z * impactAxis.Z;
+        internal Vector3 Inertia => -impactAxis * Crush;
+        internal float DiveReach { get; private set; }
+        internal float PushUp => Recovery * (1f - Recovery) * 4f;
+        private float compressionTime, diveTime;
+
         public Vector3 TumbleAxis { get; private set; }
         public float TumbleAngle { get; private set; }
         public float Tuck { get; private set; }
@@ -79,7 +87,7 @@ namespace WhoPutThatThere
             sampled = true;
             wasWaiting = waiting;
             bool previousContact = Grounded;
-            bool wasHanging = Hanging, wasStunned = Stunned;
+            bool wasHanging = Hanging, wasStunned = Stunned, wasDiving = Diving;
             Grounded = pose.Grounded || waiting;
             // 같은 상태를 다시 수신하면 한 번만 재생한다. 회복 중 다른 망치가
             // 기절 시간을 연장하고 속도까지 바꾼 경우에는 새 충격으로 본다.
@@ -107,6 +115,18 @@ namespace WhoPutThatThere
 
             dt = Math.Clamp(dt, 0, .1f);
             if (Stunned) StrikeAge = Math.Min(1, StrikeAge + dt);
+            DiveReach = Pulse(ref diveTime, .255f, !wasDiving && Diving, Diving, dt);
+            if (Hit) compressionTime = 0;
+            if (Diving || Hanging || pose.TrapTicks > 0) compressionTime = .3f;
+            Crush = 0;
+            if (StrikeForce > 0 && compressionTime < .3f)
+            {
+                compressionTime = Math.Min(.3f, compressionTime + dt);
+                // 첫 눌림, 반대쪽으로 한 번 늘어남, 진정. 기절이 먼저 끝나도 남은 반동은 마무리한다.
+                float phase = compressionTime / .3f;
+                float envelope = (1 - phase) * (1 - phase);
+                Crush = StrikeForce * Math.Min(1f, envelope * 1.54f * (float)Math.Sin(phase * 2.5 * Math.PI));
+            }
             // 충격으로 남은 몸통 각도만 임계 감쇠시킨다. 일어나면서 방향을 바꾸더라도
             // 이동용 새 자세는 즉시 적용되고 이전 기울기만 약 0.1초에 걸쳐 절반 이하로 준다.
             if (Stunned)
@@ -204,6 +224,52 @@ namespace WhoPutThatThere
             }
             Roll(dt, tumbleSpeed, interrupt || (takeoff && !Stunned), previousContact);
             return reset;
+        }
+
+        // 회전 스프링의 감쇠 진동 해를 직접 평가한다. 먼 주자의 갱신 간격이 길어도
+        // 시간 간격 때문에 위상이 바뀌지 않는다. 관절 한계에서는 충격 일부만 되돌린다.
+        internal struct Hinge
+        {
+            private float angle, speed;
+
+            public void Hit(float impulse) => speed += impulse;
+
+            public float Step(float dt, float stiffness, float limit)
+            {
+                if (angle == 0 && speed == 0) return 0;
+                float h = Math.Clamp(dt, 0, .1f);
+                if (h == 0) return angle;
+                const float drag = 4;
+                stiffness = Math.Max(drag * drag, stiffness);
+                float frequency = (float)Math.Sqrt(stiffness - drag * drag);
+                float decay = (float)Math.Exp(-drag * h);
+                float c = (float)Math.Cos(frequency * h);
+                float s = frequency > 0 ? (float)Math.Sin(frequency * h) / frequency : h;
+                float previous = angle;
+                angle = decay * (previous * c + (speed + drag * previous) * s);
+                speed = decay * (speed * c - (stiffness * previous + drag * speed) * s);
+                if (Math.Abs(angle) > limit)
+                {
+                    angle = Math.Clamp(angle, -limit, limit);
+                    if (angle * speed > 0) speed *= -.28f;
+                }
+                if (Math.Abs(angle) < .04f && Math.Abs(speed) < .4f) angle = speed = 0;
+                return angle;
+            }
+        }
+
+        // 다리를 지지 방향으로 압축할 때 두 관절이 구부러질 각도다. 두 마디의 실제 길이를 쓰고
+        // 무릎이 마디 반대쪽으로 꺾이거나 과도하게 접히지 않도록 최대 굽힘을 78도로 제한한다.
+        internal static (float Thigh, float Knee) Fold(float upper, float lower, float pressure)
+        {
+            if (pressure < .001f || upper < .0001f || lower < .0001f) return default;
+            pressure = Math.Min(1, pressure);
+            float reach = (upper + lower) * (1 - .22f * pressure * pressure);
+            float cosine = (reach * reach - upper * upper - lower * lower) / (2 * upper * lower);
+            float knee = (float)Math.Acos(Math.Clamp(cosine, .208f, 1f));
+            float thigh = (float)Math.Atan2(lower * Math.Sin(knee), upper + lower * Math.Cos(knee));
+            const float degrees = 180 / (float)Math.PI;
+            return (thigh * degrees, knee * degrees);
         }
 
         // 발 쪽으로 전달된 수평 충격의 토크를 한 바퀴 연출로 제한한다.

@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     {
         private readonly Mesh city, basin, landmark, courier;
         private readonly DistrictSea sea;
+        private readonly ScenicWorks works;
         private readonly CourseTheme theme;
         private readonly MeshFilter front;
         private CourseProfile profile;
@@ -16,7 +17,7 @@ namespace WhoPutThatThere
         internal Mesh Parade => parade;
         private LandmarkMotion floatMotion;
         private ParadeBerth airspace;
-        internal Vector3 ClearSight(Vector3 p) => airspace.ClearSight(p);
+        internal Vector3 ClearSight(Vector3 p) => works.ClearSight(airspace.ClearSight(p));
         private LandmarkMotion motion;
         private readonly bool liquid;
         private readonly Transform[] blocks = new Transform[4], clouds = new Transform[2],
@@ -44,6 +45,7 @@ namespace WhoPutThatThere
             floatModel.name = "SkyParade";
             liquid = theme == CourseTheme.Bubble || theme == CourseTheme.Scrap;
             sea = DistrictSea.Create(root, theme, part);
+            works = new ScenicWorks(root, theme, part);
             Quality(VisualBudget.Economy);
             VisualBudget.Changed += Quality;
         }
@@ -51,6 +53,7 @@ namespace WhoPutThatThere
         private void Quality(bool economy)
         {
             sea?.Quality(economy);
+            works.Quality(economy);
             if (blocks[3]) blocks[3].gameObject.SetActive(!economy);
             foreach (var cloud in clouds)
                 if (cloud) cloud.gameObject.SetActive(!economy || sea == null);
@@ -80,6 +83,7 @@ namespace WhoPutThatThere
             var berth = new LandmarkBerth(theme, style, min, max, start, signature.bounds);
             airspace = new ParadeBerth(min, max, start, berth.Left, parade.bounds, theme, profile);
             sea?.Arrange(min, max);
+            works.Arrange(min, max, start, style, berth.Left);
             var center = (min + max) * .5f;
             var size = max - min;
             for (int i = 0; i < 4; ++i)
@@ -115,7 +119,7 @@ namespace WhoPutThatThere
                     var p = i == 2 ? new Vector3(berth.Left ? max.x + 16 : min.x - 16, max.y + 5, max.z + 56) :
                         berth.Left ? new Vector3(max.x + 39, center.y + 4, Mathf.Lerp(min.z, max.z, .53f)) :
                         new Vector3(min.x - 41, center.y + 4, Mathf.Lerp(min.z, max.z, .33f));
-                    monuments[i].localPosition = airspace.ClearSight(p);
+                    monuments[i].localPosition = ClearSight(p);
                     monuments[i].localRotation = Quaternion.Euler(0, i == 2 ? 193 : berth.Left ? -64 : 116, 0);
                     monuments[i].localScale = Vector3.one * (i == 0 ? 1.08f : 1.24f);
                 }
@@ -133,6 +137,7 @@ namespace WhoPutThatThere
             motion?.Pose(signal, VisualBudget.Economy);
             floatMotion?.Pose(signal, VisualBudget.Economy);
             airspace.Present(airships[1], signal);
+            works.Tick(signal);
             if (VisualBudget.Economy) return;
             if (signal.Networked) time = signal.Seconds;
             for (int i = 0; i < airships.Length; i += 2)
@@ -150,6 +155,7 @@ namespace WhoPutThatThere
         {
             VisualBudget.Changed -= Quality;
             sea?.Dispose();
+            works.Dispose();
             Object.Destroy(city);
             Object.Destroy(basin);
             Object.Destroy(landmark);

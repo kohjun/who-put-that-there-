@@ -199,6 +199,15 @@ namespace WhoPutThatThere.Tests
             yield return Until("응원 발판", () => blue.SnapshotTick == endTick + 10 && rose.SnapshotTick == endTick + 10);
             Assert.AreEqual(host.CheerTick, blue.CheerTick);
             Assert.AreEqual(host.CheerTick, rose.CheerTick);
+            Assert.AreEqual(LandmarkPower.Depart, host.Power);
+            int peak = host.CheerTick + CheerClock.Duration / 2;
+            float position = new KineticMotion(KineticKind.Train, 0, peak, host.MachineClock).Travel;
+            Assert.That(Mathf.Abs(position - new KineticMotion(KineticKind.Train, 0, peak).Travel), Is.GreaterThan(1));
+            foreach (var peer in new[] { blue, rose })
+            {
+                Assert.AreEqual(host.Power, peer.Power);
+                Assert.AreEqual(position, new KineticMotion(KineticKind.Train, 0, peak, peer.MachineClock).Travel);
+            }
             rose.Leave();
             yield return Until("중도 퇴장", () => host.Count == 2 && blue.Count == 2);
             Assert.That(host.State, Is.EqualTo(RoomState.Racing));
@@ -319,8 +328,13 @@ namespace WhoPutThatThere.Tests
                         Assert.That(guest.Players[slot].FinishPlace, Is.EqualTo(host.Players[slot].FinishPlace).And.Positive);
                     }
                     var t = guest.Timing;
+                    Assert.Greater(t.Corrections, 0);
+                    Assert.LessOrEqual(t.MedianCorrectionCm, t.P95CorrectionCm);
+                    Assert.LessOrEqual(t.P95CorrectionCm, t.MaxCorrectionCm);
+                    string Bin(int cm) => cm >= RoomTiming.CorrectionOverflowCm ? cm + "+" : cm.ToString();
                     Debug.Log($"WPTT Relay 주행 | {round}라운드 | 완주 {r.First:F2}초 {r.Last:F2}초 | 복귀 {r.Respawns}회 | " +
-                        $"확인 {t.Samples}건 평균 {t.AverageMs}ms | 최대 수신 간격 {t.MaxGapMs}ms | 최대 보정 {t.MaxCorrectionCm}cm | 즉시 표시 {t.MaxVisualStepCm}cm");
+                        $"확인 {t.Samples}건 평균 {t.AverageMs}ms | 최대 수신 간격 {t.MaxGapMs}ms | 최대 보정 {t.MaxCorrectionCm}cm | 즉시 표시 {t.MaxVisualStepCm}cm | " +
+                        $"보정 {t.Corrections}건 P50 {Bin(t.MedianCorrectionCm)}cm P95 {Bin(t.P95CorrectionCm)}cm 중복 조정 {t.AdjustedSnapshots}회");
                     continue;
                 }
                 guest.Place(DeviceKind.JumpPad, 0, 10 + 10 * round, 0, 0, 0);

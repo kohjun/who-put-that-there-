@@ -149,6 +149,7 @@ namespace WhoPutThatThere
             field = skyField;
             IsLab = false;
             Layout = null;
+            Power = LandmarkPower.Wings;
             ClearBuild();
             specs = localSpecs;
             Options = MatchOptions.Default;
