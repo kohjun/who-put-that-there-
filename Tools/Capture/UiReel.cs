@@ -1109,6 +1109,7 @@ namespace WhoPutThatThere.Tests
             var runners = host.Room.Players;
             var start = Array.ConvertAll(runners, p => p.Pose.Position.Z);
             var jumped = new bool[runners.Length];
+            var launched = new bool[runners.Length];
             var prev = new Pose(lens.transform.position, lens.transform.rotation);
             float delta = Time.captureDeltaTime, fov = lens.fieldOfView;
             try
@@ -1120,12 +1121,17 @@ namespace WhoPutThatThere.Tests
                     {
                         guest.Poll(host.CaptureInterval);
                         int slot = guest.LocalSlot;
-                        // 출발 줄 사이의 1.55m에 맞춰 각 줄의 이륙을 5틱씩 늦춘다.
-                        // 첫 틈(7~8.5m)을 통과한 뒤 첫 발판 중앙에서 감속한다.
-                        bool jump = tick == 16 + 5 * (slot / 4) + slot % 4;
-                        bool run = runners[slot].Pose.Position.Z < 10.8f;
-                        guest.Submit(new MoveInput(tick, 0, run ? 1 : 0,
-                            !run ? MoveButtons.None : jump ? MoveButtons.Sprint | MoveButtons.Jump : MoveButtons.Sprint));
+                        // 뒷줄 주자도 같은 위치에서 뛰도록 실제 도달 거리를 본다. 오른쪽 줄이
+                        // 날개를 켜면 무입력에도 관성으로 넘어가므로 틈 직전부터 걷고 중앙을 조준한다.
+                        float z = runners[slot].Pose.Position.Z;
+                        var buttons = z < 6.5f ? MoveButtons.Sprint : MoveButtons.None;
+                        if (!launched[slot] && z >= 3.8f + .12f * (slot % 4))
+                        {
+                            buttons |= MoveButtons.Jump;
+                            launched[slot] = true;
+                        }
+                        float axis = Mathf.Clamp01((11.5f - z) * .6f);
+                        guest.Submit(new MoveInput(tick, 0, axis, buttons));
                     }
                     yield return null;
                     foreach (var guest in guests)
