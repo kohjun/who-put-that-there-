@@ -1,5 +1,25 @@
 # Who Put That There? 화면 검토
 
+## 0.43.0 도료와 갈림길
+
+[8쪽 비교 PDF](Tools/Art/Direction/WPTT043Design.pdf)와 [전후 사진과 영상 생성법](Tools/Capture/README.md#043-도료와-갈림길-비교)을 함께 확인한다. Unity 에디터에서 1280×720으로 촬영했다. 색 보정이나 그림 합성은 하지 않았다. 조명과 공중 모형은 촬영 시점에 따라 달라질 수 있다.
+
+| 장면 | 0.42 | 0.43 |
+|---|---|---|
+| 바이저와 태엽 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Act_007.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Act_007.png) |
+| 점프 전 자세 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Act_031.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Act_031.png) |
+| 출발선의 네 명 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Start_006.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Start_006.png) |
+| Sky Factory | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/05_Race.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/05_Race.png) |
+| 비눗방울 만 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/22_Drive.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/22_Drive.png) |
+| 태엽 대회전 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/29_Drive.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/29_Drive.png) |
+| 결승선 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Finish_026.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Finish_026.png) |
+
+- 머리 위쪽에는 흰 반사광이 생기고 바이저 중앙의 민트색 눈은 더 뚜렷하다. 화면 가장자리에 있는 원거리 로봇과 태엽의 금색도 유지된다.
+- Sky Factory에서는 출발선에 선 네 명의 머리 너머로 좌우 점프대가 보인다. [한밤의 작업장](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/43_Course.png)의 왼쪽 고가도로와 [태엽 대회전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/49_Course.png)의 왼쪽 우회로는 기본 경로와 떨어져 있다.
+- [응원 점프](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Bell_022.png)에서 원의 색이 바뀌고 색종이가 날린다. 한글 화면 하단에서 강화 안내와 조작키가 두 줄로 나뉘어 겹치지 않는 것을 확인했다. 측정 집계 범위는 [검증 기록](KNOWN_ISSUES.md)을 따른다.
+
+새 장면은 [꾸미기](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/74_Outfit.png), [복어의 응원](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Bell_016.png), [산호길](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Reef_033.png), [태엽길](https://github.com/kohjun/who-put-that-there-/blob/gallery/52911354628/film/Dial_033.png)에서 각각 볼 수 있다.
+
 ## 0.42.0 친구와 결승선
 
 [8쪽 비교 PDF](Tools/Art/Direction/WPTT042Design.pdf)에는 출발부터 결승까지 바뀐 장면과 코스별 모형 13종을 실었다. Unity PlayMode에서 0.41과 0.42에 같은 촬영 순서를 적용했다. 표에서 각 버전의 1280×720 PNG 원본을 열 수 있다.

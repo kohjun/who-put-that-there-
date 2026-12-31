@@ -1,5 +1,21 @@
 # Who Put That There? 플레이 촬영
 
+## 0.43 도료와 갈림길 비교
+
+[0.42 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52900205398)과 [0.43 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52911354628)에서 `film`을 포함한 전체 원본을 각각 `TestResults/before`와 `TestResults/after`에 둔다. 신규 장면에는 이전 사진이 없으므로 이번 버전만 표시한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 043 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/CheckOutlines.py --release 043 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Routes.py --release 043 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `Compare`와 `Courses`는 0.42, 0.43 순으로 좌우에 둔다. 변경 전후 88쌍과 의상, 발판, 우회로 사진 14장은 HTML과 ZIP에서 확인한다.
+- `Highlights`는 출발선, 응원 발판, 두 갈림길, 결승과 세 가지 의상을 모은 27.4초 영상이다. 코스마다 따로 촬영한 장면을 이어 붙였다.
+- `Bypass`는 비눗방울 만의 산호길과 태엽 대회전의 우회로다. 주자를 곡선 입구 직전에 둔 뒤 `TrackDriver`가 현재 위치를 읽고 게임의 이동 입력을 보낸다. 끝에 도달했으며 추락 횟수가 같아야 통과한다.
+- `Cheer`에서는 복어 발판 약 5.7m 앞에서 시작해 달리고 점프한다. 호스트의 발동 기록과 실제 발 높이를 검사한다. 두 주행 영상은 30Hz 이동 중 매 두 번째 프레임을 기록하고 초당 15장씩 재생한다.
+- `Wardrobe`에서는 같은 주행 로봇에 세트를 바꿔 입히고 조종사와 기관사는 승리, 복어는 실패 동작을 직접 호출한다. 자동 촬영 카메라와 로컬 연습 참가자를 사용한다. 실제 Relay 검사는 별도 실행한다. 촬영 영상은 모두 무음이다.
+
 ## 0.42 출발과 완주 비교
 
 [0.41 기준 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52896092489)을 `TestResults/before`에, [0.42 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52900205398)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`이 있어야 한다. 0.41 최초 촬영에는 `Act`, `Start`, `Finish`가 없다. [게임 빌드 없이 테스트만 실행하기](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)를 따른다.

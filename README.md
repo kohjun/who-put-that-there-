@@ -10,7 +10,7 @@
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
 
-[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
+[0.43 로봇 도료와 갈림길 PDF](Tools/Art/Direction/WPTT043Design.pdf)　[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
 
 [초기 태엽 로봇 동작 영상](Tools/Art/Direction/WindupReview.mp4) · [효과 비교 영상](Tools/Art/Direction/DeviceSignals.mp4) · [게임용 로봇과 장치 25종](ART_DIRECTION.md#게임용-모델과-효과) · [꾸미기와 장치 실험실 사용법](SETUP.md#태엽-로봇과-장치-효과-확인)
 
@@ -23,6 +23,8 @@
 ## 현재 개발 버전
 
 **0.41.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+
+[0.43 화면 비교](DESIGN_REVIEW.md#0430-도료와-갈림길)에서 로봇의 재질, 출발 광장의 응원 발판과 새 경로를 볼 수 있습니다. 출발대 오른쪽의 노란 원을 밟으면 주변 주자도 5초간 더 빠르게 달리고 높이 뜁니다. [Unity에서 확인하기](SETUP.md#043-응원과-갈림길-확인하기)　[기술 자료와 라이선스](ASSET_RESEARCH.md#0430-도료와-주행-경로)
 
 [0.42 화면 비교](DESIGN_REVIEW.md#0420-친구와-결승선)에서 로봇의 손짓과 환호, 출발선과 완주 장면을 볼 수 있습니다. 13개 코스마다 움직이는 공중 모형이 다릅니다. [Unity에서 확인하기](SETUP.md#042-표정과-카메라-확인하기)　[기술 자료와 라이선스](ASSET_RESEARCH.md#0420-하늘의-장난감과-결승-장면)
 

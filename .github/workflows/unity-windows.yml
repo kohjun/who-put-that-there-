@@ -204,7 +204,8 @@ jobs:
           audit=TestResults/UiCapture/audit.txt
           test -s "$audit" || { echo "::error::UI 측정 기록이 없습니다."; exit 1; }
           # 개별 알림 수 제한이 있어 전체 화면의 측정값과 예외를 묶어 기록한다.
-          awk '/^[0-9][0-9]_[a-zA-Z]+ [a-zA-Z0-9. -]+$/ {
+          # 점프가 확인된 첫 응원 프레임은 순번형 화면과 달리 Bell_016 또는 Bell_016En 형식이다.
+          awk '/^([0-9][0-9]_[a-zA-Z]+|Bell_[0-9][0-9][0-9](En)?) [a-zA-Z0-9. -]+$/ {
             if ($3 == "labels") { n++; total += $4; labels = labels " " $1 "=" $4 }
             else { w++; if (w <= 40) detail = detail " / " $0 }
           } END {

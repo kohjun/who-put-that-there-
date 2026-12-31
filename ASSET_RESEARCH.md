@@ -1,5 +1,34 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.43.0 도료와 주행 경로
+
+### 태엽 로봇의 외장과 접지
+
+- Google Filament의 [도막 반사 계산](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_shading_model_standard.fs#L11-L28)과 [시선에 따른 프레넬 항](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/shaders/src/surface_brdf.fs#L145-L159)을 읽었다. [Apache 2.0](https://github.com/google/filament/blob/4ba9a34739acd325f3fad13cbd5fde3ca8b33eac/LICENSE). 관찰 각도가 비스듬해지면 도료 색의 비중을 덜고 반사광의 비중을 높인다. 별도의 반사 카메라 없이 코스 환경광의 위아래 방향과 반사 벡터로 하늘과 지면의 색을 근사한다. 다른 주자나 건물이 실제로 거울에 비치지는 않는다.
+- three.js의 [도막 거칠기와 반사 계산](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/renderers/shaders/ShaderChunk/lights_physical_pars_fragment.glsl.js#L194-L216)과 [MIT 조건](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE)을 확인했다. 고무, 우윳빛 장갑, 금색 태엽, 불투명한 유리와 LED의 광택을 기존 16색 팔레트에서 읽는다. 바이저의 반사 무늬는 윗부분에만 두고 주자의 눈은 비워 둔다. 두 공개 구현의 개념을 바탕으로 직접 작성했으며 외부 코드나 모델을 포함하지 않았다.
+- `WindupFinish.shader`는 주광, 위와 아래에서 돌아오는 빛, 전시대의 보조 조명과 측후면 빛을 조합한다. 높은 광량은 채널별로 부드럽게 압축한다. 그림자와 깊이는 기존 URP Lit 패스를 공유한다. `WindupInk`는 주행, 꾸미기, 관전과 원격 로봇 양쪽 LOD에서 팔레트와 작업복용 공유 도료 두 개를 쓴다. 각 주자의 색상 블록과 원본 재질은 수정하지 않는다. 직접 교체한 재질과 절약 모드에서는 기존 도료를 유지한다.
+- `RunnerShade`는 가까운 주자와 관전 중인 주자의 두 밑창 위치와 지지면 사이 거리를 기존 그림자 메시의 UV에 담는다. `WindupShade.shader`가 발마다 접촉부를 어둡게 하고 들어 올린 발에서는 풀어 준다. 곡면과 가장자리 처리, 장치 경고선보다 먼저 그리는 순서와 최대 16명에 동적 메시 하나를 유지한다. 발마다 별도 광선이나 물리 상태를 추가하지 않는다. 절약 모드에서는 기존 접지 타원만 사용한다.
+
+### 높이와 곡률을 따라가는 단면
+
+[three.js의 모서리 단면](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/geometries/ExtrudeGeometry.js#L409-L419)과 [측면 연결](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/geometries/ExtrudeGeometry.js#L632-L678), [MIT 라이선스](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE)를 확인했다. 단면을 좁혀 가며 옆면을 잇는 원리를 적용해 곡선 도로, 원형 섬, 나선 경사로의 윗면 좌표를 그대로 두고 하부를 입체화했다. 원본 코드, 모델, 런타임 의존성을 가져오지 않았다.
+
+### 마스코트와 주행 동기화
+
+- Unity Boss Room의 [FloorSwitch](https://github.com/Unity-Technologies/com.unity.multiplayer.samples.coop/blob/1299ba4fc97d83b634e7d32a86c438ba668d7f9c/Assets/Scripts/Gameplay/GameplayObjects/FloorSwitch.cs#L21-L65)와 [Unity Companion License](https://github.com/Unity-Technologies/com.unity.multiplayer.samples.coop/blob/1299ba4fc97d83b634e7d32a86c438ba668d7f9c/LICENSE.md)를 확인했다. 서버에서 접촉을 판정하고 표시를 분리하는 방식을 참고했다. 이 프로젝트에서는 주자별 접지와 새로 진입한 슬롯만 호스트가 판정한다.
+- SuperTuxKart의 [시간 제한 가속](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/karts/max_speed.cpp#L136-L173)과 [GPL 3.0 이상](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/COPYING)을 읽었다. 강화의 지속 시간과 다시 발동할 수 있는 시점을 나누고 두 종류의 강화가 같은 속도 계수를 쓰도록 구현했다.
+
+### 의상 세트와 승리·실패 동작
+
+- three.js [LatheGeometry의 단면 회전과 법선](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/geometries/LatheGeometry.js#L81-L171)과 [MIT 라이선스](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE)를 확인했다. 0.42에서 원경 모형에 썼던 회전체 도구로 복어와 기관사 모자를 만들고 고글과 구명환에는 원형 단면을 감았다. 모자와 작업복 여섯 메시를 처음 선택할 때만 만들고 이후 미리보기, 로컬과 원격 주자에게 공유한다. 16색 팔레트와 기존 장식 슬롯을 사용한다.
+- Tween.js v25.0.0 [Back과 Bounce](https://github.com/tweenjs/tween.js/blob/eb07dd2012862269e652129230a71baa4d3608ae/src/Easing.ts#L184-L223)와 [MIT 라이선스](https://github.com/tweenjs/tween.js/blob/eb07dd2012862269e652129230a71baa4d3608ae/LICENSE)를 확인했다. 목표 자세를 살짝 넘었다가 복귀하는 효과를 참고해 짧은 감쇠 진동과 시간 구간별 보간을 결합했다. 우승자는 착지하며 눈을 감았다가 한 손을 높이 뻗고, 미완주자는 장갑으로 눈가를 닦고 한 주먹을 든다. 움직임은 경과 시간만으로 정한다. 외부 모델, 모션 파일과 라이브러리를 가져오지 않았다.
+
+### 저사양 화면과 네트워크
+
+- Mirror의 [거리 기반 관심 영역](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Components/InterestManagement/Distance/DistanceInterestManagement.cs#L91-L154), [네트워크 시각](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Core/NetworkTime.cs), [MIT 라이선스](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/LICENSE)를 확인했다. 거리와 이전 위치를 활용한 후보 재사용 기법을 화면의 장치 순회에 적용했다. 통신에서 장치를 생략하지 않는다. 응원 시점은 주행의 기준 틱에 맞춰 복원한다.
+
+모두 소스의 설계 원리를 조사한 후 프로젝트에 맞춰 직접 작성했다. 새 외부 패키지나 타 게임의 코드 및 모델을 포함하지 않았다.
+
 ## 0.42.0 하늘의 장난감과 결승 장면
 
 다섯 작업에서 조사한 원문과 커밋을 아래에 고정했다. 외부 게임의 코드나 에셋 파일을 배포본에 추가하지 않았다. 모델은 직접 만든 메시이며 카메라, 보간, 연출 역시 이 프로젝트의 실행 순서에 맞춰 작성했다.
