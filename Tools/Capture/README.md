@@ -1,5 +1,18 @@
 # Who Put That There? 플레이 촬영
 
+## 0.45 접지와 공방 거리 비교
+
+[0.44 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52934037761)은 `TestResults/before`, [0.45 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53002478837)은 `TestResults/after`에 둔다. 촬영 원본의 `film` 폴더를 유지한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 045 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/CheckOutlines.py --release 045 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Routes.py --release 045 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `Overview`와 `Compare`에서 범퍼 장면은 0.5배속이다. `Brace`는 같은 물리 틱의 측면 근접 촬영으로 초당 30장이다. `Boot`는 `Run1` 초반 60장과 같은 틱의 경사로 주행이다. `Pack`은 로컬 TCP 참가자 15명이 방장 앞에서 달리며 첫 틈을 넘는 모습이다. `Boot`와 `Pack`은 초당 15장이다.
+- 도감은 게임에서 사용하는 모델과 조명을 유지하고 다른 지형을 화면에서 제외한다. 정상 주행에서는 모든 지형을 표시한다. HTML과 ZIP에는 원본 사진 123쌍과 0.45에서 처음 촬영한 9장이 들어간다. 영상은 프레임을 이어 붙인 무음 기록이며 실제 GPU 성능과 별개다.
+
 ## 0.44 능력과 작업장 비교
 
 [0.43 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52911354628)을 `TestResults/before`에, [0.44 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52934037761)을 `TestResults/after`에 둔다. 양쪽 모두 `film` 폴더를 포함한다. 저장소 루트에서 다음과 같이 실행한다.

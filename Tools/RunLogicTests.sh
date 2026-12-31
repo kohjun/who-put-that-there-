@@ -23,8 +23,11 @@ if [[ "${1:-}" == --measure-workshop ]]; then
 elif [[ "${1:-}" == --measure-devices ]]; then
     args+=(-optimize+)
     tests=(Tools/DeviceMeasure.cs)
+elif [[ "${1:-}" == --measure-inputs ]]; then
+    args+=(-optimize+)
+    tests=(Tools/InputMeasure.cs)
 elif [[ $# -gt 0 ]]; then
-    echo '사용법  bash Tools/RunLogicTests.sh [--measure-workshop | --measure-devices]' >&2
+    echo '사용법  bash Tools/RunLogicTests.sh [--measure-workshop | --measure-devices | --measure-inputs]' >&2
     exit 2
 fi
 "$data/NetCoreRuntime/dotnet" "$data/DotNetSdkRoslyn/csc.dll" "${args[@]}" "-out:$work/LogicTests.exe" \

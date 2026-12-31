@@ -1,5 +1,15 @@
 # Who Put That There? 화면 검토
 
+## 0.45.0 접지와 공방 거리
+
+[8쪽 비교 PDF](Tools/Art/Direction/WPTT045Design.pdf)와 [원본 영상 및 사진 조립 방법](Tools/Capture/README.md#045-접지와-공방-거리-비교)
+
+- [이전 환승역](https://github.com/kohjun/who-put-that-there-/blob/gallery/52934037761/film/Works11_000.png)과 [새 환승역](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Works11_000.png)을 비교한다. 양쪽을 아치교로 잇고 중앙 기계 아래에 떠 있는 섬을 붙였다. 도감은 외곽 전체가 보이도록 카메라 거리를 바꾸므로 모형의 절대 크기를 비교할 수 없다.
+- 범퍼 피격은 [회전](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Brace_008.png), [착지](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Brace_013.png), [복귀](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Brace_020.png)로 살폈다. [태엽 시계탑의 측면](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Boot_027.png)에서 경사와 발목을 확인했다. 지면이 손의 도달 범위를 벗어나면 억지로 팔을 늘리지 않는다.
+- [단체 출발](https://github.com/kohjun/who-put-that-there-/blob/gallery/53002478837/film/Pack_012.png)에서는 일부 이름표와 다른 주자가 겹쳐 보인다. 본인과 근접 상호작용 대상의 이름표를 우선 표시하는 방식을 다음 실사용 검사에서 검토한다.
+- 원본 255장으로 만든 비교 페이지의 132개 장면과 비교 슬라이더, 이전·이후 이미지 내려받기를 Chromium에서 검사했다. 가로 320, 390, 768, 891, 1,024, 1,440px에서 페이지 가로 넘침과 버튼 글자 잘림이 없었다. 게임 창 해상도와 별도 검사다.
+- 로비와 설정, 장치 상점에서 긴 윤곽선 수가 이전과 같았다. 그 밖의 비교 대상에는 새 윤곽선이 검출되지 않았다. 한영 84개 화면의 자동 측정은 문구 2,025개와 경고 0건이다.
+
 ## 0.44.0 능력과 작업장
 
 [8쪽 비교 PDF](Tools/Art/Direction/WPTT044Design.pdf)와 [원본 영상 및 사진 조립 방법](Tools/Capture/README.md#044-능력과-작업장-비교)을 함께 본다. Unity 6000.0.75f1 에디터에서 실제 지형과 캐릭터를 1280×720으로 촬영했다. 게임의 시험 주행과 로컬 세션에서 제어한 입력을 썼다. 카메라 위치와 시각을 정한 장면이며 친구의 인터넷 플레이 녹화와 구분한다.
