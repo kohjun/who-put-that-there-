@@ -146,7 +146,7 @@ namespace WhoPutThatThere.Tests
         }
 
         // 소프트웨어 렌더러에서 3D 시상식과 90장 시점 검사를 포함한 전체 원본을 기록한다.
-        [UnityTest, Timeout(900000)]
+        [UnityTest, Timeout(1200000)]
         public IEnumerator CaptureGameViews()
         {
             oldLanguage = UiLanguage.English;
@@ -483,6 +483,7 @@ namespace WhoPutThatThere.Tests
                         t.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset));
                         lens.fieldOfView = 47;
                         Save(i == 0 ? "14_Wave" : "15_Cheer");
+                        if (i == 0) yield return RecordAct(actor, aim, offset);
                     }
                 }
                 finally
@@ -678,6 +679,82 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 같은 주행 모델과 카메라에서 손짓, 환호, 고개 숙이기와 승리를 비교한다.
+        private IEnumerator RecordAct(RunnerVisual actor, Vector3 aim, Vector3 offset)
+        {
+            float delta = Time.captureDeltaTime;
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
+                var poses = new[] { RobotGesture.Wave, RobotGesture.Cheer, RobotGesture.Bow, RobotGesture.Victory };
+                int frame = 0;
+                foreach (var action in poses)
+                {
+                    actor.Perform(action);
+                    int length = action == RobotGesture.Victory ? 54 : 24;
+                    for (int i = 0; i < length; ++i)
+                    {
+                        yield return null;
+                        lens.transform.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset));
+                        lens.fieldOfView = 49;
+                        Photo($"Act_{frame++:D3}");
+                    }
+                }
+            }
+            finally
+            {
+                actor.Perform(RobotGesture.Idle);
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+            }
+        }
+
+        private void Photo(string name)
+        {
+            Draw();
+            var old = RenderTexture.active;
+            try
+            {
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
+                File.WriteAllBytes($"{Folder}/{name}.png", image.EncodeToPNG());
+            }
+            finally { RenderTexture.active = old; }
+        }
+
+        private IEnumerator FilmRace(bool start)
+        {
+            var input = trial.Runner.GetComponent<LocalPlayerInput>();
+            bool enabled = input.enabled;
+            float delta = Time.captureDeltaTime;
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
+                if (!start)
+                {
+                    // 앞 구간만 단축한다. 결승 광장 진입 후에는 입력과 실제 호스트 판정을 쓴다.
+                    input.enabled = false;
+                    trial.Runner.Respawn(new Vector3(0, .06f, 104.8f), Quaternion.identity);
+                    lens.GetComponent<RaceCamera>().Snap();
+                }
+                for (int i = 0; i < (start ? 45 : 54); i++)
+                {
+                    if (!start) input.RecordMovement(new PlayerCommand(Vector3.forward, true, false, false));
+                    foreach (var guest in guests) guest.Poll(host.CaptureInterval);
+                    yield return null;
+                    Photo((start ? "Start_" : "Finish_") + i.ToString("D3"));
+                }
+                if (!start) Assert.AreEqual(1, host.Room.Players[0].FinishPlace);
+            }
+            finally
+            {
+                input.ClearCommands();
+                input.enabled = enabled;
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+            }
+        }
+
         private IEnumerator PlayRound(bool full)
         {
             // 실제 방에 로컬 TCP 참가자를 연결한다. 개인 계정이나 초대 코드는 읽지 않는다.
@@ -725,13 +802,15 @@ namespace WhoPutThatThere.Tests
             foreach (var guest in guests) guest.SkipBuild();
             room.SkipBuild();
             yield return Until(() => guests.TrueForAll(g => g.State is RoomState.Countdown or RoomState.Racing));
-            Advance(RoomSession.CountdownDuration);
+            if (full) Advance(RoomSession.CountdownDuration);
+            else yield return FilmRace(true);
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Racing));
             for (int i = 0; i < 12; ++i) yield return Until(() => true);
             if (!full) Both("05_Race");
             else Save("13_RaceFull", false);
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
-            for (int i = 0; i < count; ++i)
+            if (!full) yield return FilmRace(false);
+            for (int i = full ? 0 : 1; i < count; ++i)
             {
                 host.Runner(i).GetComponentInParent<PlayerMotor>().Respawn(trial.Course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
                 yield return Until(() => room.Players[i].Done);
