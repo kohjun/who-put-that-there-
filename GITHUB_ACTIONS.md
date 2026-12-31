@@ -1,5 +1,14 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.45 접지와 단체 주행 촬영
+
+**Actions → Unity Windows → Run workflow**에서 `build_windows`와 `capture`를 끈다. 두 검사를 별도로 실행한다.
+
+1. `test_relay`만 켜고 연결된 프로젝트 ID를 쓴다. 최대 보정이 관측된 시점의 호스트 틱 차이, 입력 확인 증가량, 대기열과 높이 차를 `WPTT Relay 주행`에서 확인한다. 가장 긴 수신 간격을 기록한 시점과 다를 수 있다.
+2. `capture_ui`만 켜고 프로젝트 ID는 비워 둔다. 작업장 13곳의 외곽을 포함한 도감과 `Brace` 60장, `Boot` 60장, `Pack` 24장을 검사한다. 원래 주행과 근접 촬영은 같은 틱에 이뤄진다. 16인 정지 화면 측정을 끝낸 뒤 별도로 15개 로컬 TCP 참가자가 달리기와 점프 명령을 보낸다. 호스트에서 참가자별 입력 확인과 전진을 검사한다.
+
+`python3 Tools/Capture/Compare035.py --release 045 이전폴더 이번폴더 출력폴더`로 비교 페이지와 사진 묶음을 만들 수 있다. 두 폴더 모두 촬영 PNG와 `film` 하위 폴더가 있어야 한다. 새 근접 장면에는 이전 화면을 대신 넣지 않는다. `python3 Tools/Capture/Routes.py 이번폴더 출력폴더 --release 045 --previous 이전폴더`로 영상도 생성한다.
+
 ## 0.44 능력과 16인 화면 측정
 
 **Actions → Unity Windows → Run workflow**에서 `build_windows`와 `capture`를 끈다. 실제 접속은 `test_relay`만 켜고 연결된 프로젝트 ID를 사용한다. 촬영은 별도 실행에서 `capture_ui`만 켠다. 같은 라이선스를 써서 한 번에 한 실행만 Unity에 진입한다.

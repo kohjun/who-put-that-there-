@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045')
 
 
 def shots(release="035"):
@@ -79,10 +79,16 @@ def shots(release="035"):
         yield '응원과 샛길', '공중에서 한 번 더', 'film/Bell_029', True
         yield '응원과 샛길', '두 번째 도약 후', 'film/Bell_036', True
         for i, label in enumerate(('Sky Factory', *TRACKS)):
-            yield '작업장', label, f'film/Works{i:02}_000', False
+            yield '작업장', label, f'film/Works{i:02}_000', version >= 45
         for key, label in (('Clock', '태엽 시계탑'), ('Comet', '한밤의 작업장'), ('Depart', '하늘 환승역')):
             for n, step in ((17, '발동'), (27, '도약')):
-                yield '맵별 능력', label + ' ' + step, f'film/{key}_{n:03}', False
+                yield '맵별 능력', label + ' ' + step, f'film/{key}_{n:03}', version >= 45
+    if version >= 45:
+        for key, label, frames in (('Brace', '범퍼 반동', (4, 8, 13, 20)),
+                                   ('Boot', '나선 주행', (10, 27, 48)),
+                                   ('Pack', '단체 출발', (5, 12))):
+            for n in frames:
+                yield '근접 주행', f'{label}  {n + 1}프레임', f'film/{key}_{n:03}', False
 
 
 def encoded(file):
@@ -113,7 +119,9 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '044':
+    if release == '045':
+        template = template.replace('22_Drive-1', 'Works11_000-1')
+    elif release == '044':
         template = template.replace('22_Drive-1', 'Bell_029-1')
     elif release == '043':
         template = template.replace('22_Drive-1', 'Act_007-1')

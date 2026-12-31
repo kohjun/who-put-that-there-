@@ -1,5 +1,17 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.45.0 접지와 공방 위치 보정
+
+- GitHub [ozz-animation의 foot_ik](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/foot_ik/sample_foot_ik.cc#L113-L139), [partial_blend](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/partial_blend/sample_partial_blend.cc#L95-L105), [MIT 원문](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md)을 직접 확인했다. 발별 하향 검사와 골반 보정 순서, 관절별 가중치를 참고해 태엽 로봇의 짧은 2절 다리와 Unity 표시에 맞게 새로 작성했다. 외부 코드·모델·라이브러리 편입은 없다.
+
+[three.js의 단면 압출과 앞뒷면 처리](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/src/geometries/ExtrudeGeometry.js#L454-L621) 및 [MIT 라이선스](https://github.com/mrdoob/three.js/blob/a4b7d83da139eb98d1db64a93deef319751abfc4/LICENSE)를 확인했다. 단면을 층별로 연결하고 위아래 덮개와 옆면을 분리하는 원리를 참고해 `SkylineTerrains`에서 섬의 비대칭 해안선을 높이에 따라 좁히고, 아치교 앞뒷면과 곡면의 법선을 분리했다. 자체 생성한 3D 메시만 사용하며 외부 코드나 모델을 배포하지 않는다.
+
+GitHub에서 [MirrorNetworking/Mirror](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Core/SnapshotInterpolation/SnapshotInterpolation.cs#L125-L254) MIT의 원격 표시 시각 한도·추격 속도 제어와 [ValveSoftware/GameNetworkingSockets](https://github.com/ValveSoftware/GameNetworkingSockets/blob/27706bd740db333167f4c6b7f7bf7723479f8aaa/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_snp.cpp#L4335-L4394) BSD-3-Clause의 순간 전송량 상한 원리를 검토했다. 각각 프레임의 미표시 시간과 같은 직진 명령 추가 소비 개수를 제한하는 데 적용했다. 소스 복사, 패키지 도입, 전송 계층 변경은 없다.
+
+[Boss Room의 경기 결과 처리](https://github.com/Unity-Technologies/com.unity.multiplayer.samples.coop/blob/1299ba4fc97d83b634e7d32a86c438ba668d7f9c/Assets/Scripts/Gameplay/GameState/ServerPostGameState.cs#L41-L49)는 [Unity Companion License](https://github.com/Unity-Technologies/com.unity.multiplayer.samples.coop/blob/1299ba4fc97d83b634e7d32a86c438ba668d7f9c/LICENSE.md)로 공개한 Unity 예제다. 호스트의 확정 결과와 UI를 분리하는 방식을 참고했다. 응원 수는 호스트가 재사용 대기를 검사한 뒤에만 올리고 `ReportHud`는 완성된 집계만 읽는다.
+
+[PresentMon의 표 출력](https://github.com/GameTechDev/PresentMon/blob/aa8aef7d0b206c59b1ca9c5af7d276bf76da7c54/PresentMon/CsvOutput.cpp#L255-L284)과 [Godot의 성능 항목 관리](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/main/performance.cpp)는 각각 [MIT](https://github.com/GameTechDev/PresentMon/blob/aa8aef7d0b206c59b1ca9c5af7d276bf76da7c54/LICENSE.txt), [MIT](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/LICENSE.txt)다. 항목 이름에 단위를 고정하고 측정하지 않은 값은 NA로 두는 방식을 적용했다. F9는 Unity 프레임 간격을 사용한다. GPU 표시 시각을 직접 측정하지 않는다. TCP 지연 주입은 기존 [Toxiproxy](https://github.com/Shopify/toxiproxy/tree/v2.13.0)를 사용했다. 신규 패키지를 설치하거나 외부 코드를 배포하지 않는다.
+
 ## 0.44.0 응원 능력과 작업장
 
 이번 변경은 공개 저장소에서 기법을 검토한 뒤 프로젝트 코드와 자체 모델로 구현했다. 새 외부 바이너리, 패키지, 메시와 텍스처는 추가하지 않았다.
