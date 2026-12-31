@@ -56,10 +56,11 @@ class VerifyTests(unittest.TestCase):
         corrected = lag + " | 보정 200건 P50 0cm P95 200+cm 중복 조정 15회"
         jpg = "WPTT JPG 0709 | draw 135 read 4 save 5 ms"
         ride = "WPTT Relay 열차 | 3명 28m | 확인 61/70건 | 평균 56/68ms"
+        grid = "WPTT Grid | SW 16 Full | 720p 20 P50 80.10ms P95 110.15ms"
         render = "WPTT Render | SW 2 Eco | 720p 20 P50 83.04ms P95 114.90ms"
-        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}\n{corrected} secret\n{ride}\n{render} ignored\n{jpg}"
+        ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}\n{corrected} secret\n{ride}\n{render} ignored\n{grid}\n{jpg}"
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
-        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race, lag, corrected, ride, render, jpg])
+        self.assertEqual(list(verify.play_samples(self.xml)), [sample, race, lag, corrected, ride, render, grid, jpg])
         case.set("result", "Failed")
         ET.ElementTree(root).write(self.xml, encoding="utf-8")
         self.assertEqual(list(verify.play_samples(self.xml)), [])

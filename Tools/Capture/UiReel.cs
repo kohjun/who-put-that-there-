@@ -515,7 +515,10 @@ namespace WhoPutThatThere.Tests
                 if (i >= 1 && i <= 3) yield return RecordRun(i);
                 if (i >= 9) yield return RecordMachines(i - 9);
                 if (i == 2 || i == 9) yield return RecordBypass(i == 2);
-                if (i == 2) yield return RecordCheer();
+                if (i == 1) yield return RecordCheer("Clock", LandmarkPower.Pause);
+                if (i == 2) yield return RecordCheer("Bell", LandmarkPower.Bubble);
+                if (i == 3) yield return RecordCheer("Comet", LandmarkPower.Comet);
+                if (i == 10) yield return RecordCheer("Depart", LandmarkPower.Depart);
                 yield return PhotographParade(i + 1);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
@@ -527,14 +530,29 @@ namespace WhoPutThatThere.Tests
         // 주행 중인 맵에서 실제 공중 모형을 찾는다. 오브젝트를 옮기지 않고 카메라만 근접시킨다.
         private IEnumerator PhotographParade(int index)
         {
-            var parade = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(), f => f.name == "SkyParade");
-            Assert.IsTrue(parade, $"퍼레이드 {index}");
+            yield return PhotographModel(index, false);
+            yield return PhotographModel(index, true);
+        }
+
+        private IEnumerator PhotographModel(int index, bool workshop)
+        {
+            string key = workshop ? "Works" : "Parade";
+            var parade = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(),
+                f => f.name == (workshop ? "WorkshopStand" : "SkyParade"));
+            Assert.IsTrue(parade, $"{key} {index}");
             var model = parade.transform;
             var rotation = model.rotation * Quaternion.Euler(10, 196, 0);
             var inverse = Quaternion.Inverse(rotation);
             var vertices = parade.sharedMesh.vertices;
             var bounds = new Bounds(inverse * model.TransformPoint(vertices[0]), Vector3.zero);
             foreach (var point in vertices) bounds.Encapsulate(inverse * model.TransformPoint(point));
+            if (workshop)
+            {
+                foreach (var part in model.GetComponentsInChildren<MeshFilter>())
+                    foreach (var v in part.sharedMesh.vertices)
+                        bounds.Encapsulate(inverse * part.transform.TransformPoint(v));
+                bounds.Expand(bounds.size * .12f);
+            }
             Vector3 aim = rotation * bounds.center;
             float reach = Mathf.Max(bounds.extents.y, bounds.extents.x * 9 / 16) * 3.85f + bounds.extents.z * .6f;
             var eye = aim - rotation * Vector3.forward * reach;
@@ -542,7 +560,7 @@ namespace WhoPutThatThere.Tests
             var previous = lens.targetTexture;
             var active = RenderTexture.active;
             float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
-            int count = index is 2 or 3 or 10 or 12 ? 24 : 1;
+            int count = (workshop ? index is 1 or 3 or 7 or 11 : index is 2 or 3 or 10 or 12) ? 24 : 1;
             try
             {
                 host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
@@ -555,7 +573,7 @@ namespace WhoPutThatThere.Tests
                     lens.Render();
                     RenderTexture.active = target;
                     image.ReadPixels(new Rect(0, 0, target.width, target.height), 0, 0, false);
-                    File.WriteAllBytes($"{Folder}/Parade{index:D2}_{frame:D3}.png", image.EncodeToPNG());
+                    File.WriteAllBytes($"{Folder}/{key}{index:D2}_{frame:D3}.png", image.EncodeToPNG());
                     RenderTexture.active = active;
                     lens.targetTexture = previous;
                 }
@@ -800,8 +818,9 @@ namespace WhoPutThatThere.Tests
         }
 
         // 주자가 응원 발판에 닿기 전부터 달린다. 발동 시각은 실제 실험실 판정만 읽는다.
-        private IEnumerator RecordCheer()
+        private IEnumerator RecordCheer(string key, LandmarkPower power)
         {
+            Assert.AreEqual(power, host.Room.Power);
             var motor = trial.Runner;
             var input = motor.GetComponent<LocalPlayerInput>();
             var camera = lens.GetComponent<RaceCamera>();
@@ -813,18 +832,21 @@ namespace WhoPutThatThere.Tests
                 input.enabled = camera.enabled = false;
                 host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
                 motor.Respawn(pad + new Vector3(0, .07f, -5.7f), Quaternion.identity);
-                bool sawJump = false;
+                bool sawJump = false, sawDouble = false, sawDive = false;
                 for (int n = 0; n < 96; n++)
                 {
-                    input.RecordMovement(new PlayerCommand(n < 31 ? Vector3.forward : Vector3.zero, false, n == 34, false));
+                    input.RecordMovement(new PlayerCommand(n < 31 ? Vector3.forward : Vector3.zero, false,
+                        n == 34 || n == 48 && power == LandmarkPower.Bubble, n == 45 && power == LandmarkPower.Comet));
                     yield return null;
+                    sawDouble |= n >= 48 && motor.CapturePose().AirJumpUsed && motor.Velocity.y > 1;
+                    sawDive |= motor.IsDiving;
                     if (n % 2 == 0) continue;
-                    var focus = Vector3.Lerp(motor.transform.position, pad + Vector3.right * 1.5f, .43f)
+                    var focus = Vector3.Lerp(motor.transform.position, pad + Vector3.right * 1.5f, n <= 44 ? .43f : Mathf.Lerp(.43f, .22f, (n - 44) / 18f))
                         + Vector3.up * 1.18f;
                     var eye = focus + Quaternion.Euler(0, -157 + n * .98f, 0) * new Vector3(0, 2.4f, 6.5f);
                     lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
                     lens.fieldOfView = 48;
-                    string name = $"Bell_{n / 2:D3}";
+                    string name = $"{key}_{n / 2:D3}";
                     if (!sawJump && motor.transform.position.y > pad.y + 1 && host.Room.CheerTick > 0 && host.Cheering)
                     {
                         Both(name);
@@ -832,7 +854,9 @@ namespace WhoPutThatThere.Tests
                     }
                     else Photo(name);
                 }
-                Assert.IsTrue(sawJump, "응원 발판을 밟은 뒤 직접 점프");
+                Assert.IsTrue(sawJump, key + " 응원 발판을 밟은 뒤 직접 점프");
+                if (power == LandmarkPower.Bubble) Assert.IsTrue(sawDouble, "착지 전 두 번째 도약");
+                if (power == LandmarkPower.Comet) Assert.IsTrue(sawDive, "혜성 다이빙");
             }
             finally
             {
@@ -973,6 +997,61 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 한 씬에 연결한 호스트와 15개 TCP 세션. 카메라 제출부터 픽셀 회수까지를 재며
+        // PNG 저장과 HUD 그리기를 제외한다. 실기 FPS와 혼동하지 않도록 렌더러 종류를 남긴다.
+        private IEnumerator ProfileGrid()
+        {
+            Assert.AreEqual(16, host.Room.Count);
+            var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
+            var old = lens.targetTexture;
+            var times = new double[20];
+            float delta = Time.captureDeltaTime;
+            var name = SystemInfo.graphicsDeviceName.ToLowerInvariant();
+            bool software = name.Contains("llvmpipe") || name.Contains("swiftshader") || name.Contains("software");
+            using var budget = new VisualBudget();
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                foreach (bool eco in new[] { false, true })
+                {
+                    budget.Apply(eco);
+                    Assert.AreEqual(eco, VisualBudget.Economy);
+                    for (int k = -5; k < times.Length; ++k)
+                    {
+                        foreach (var guest in guests) guest.Poll(host.CaptureInterval);
+                        yield return null;
+                        var active = RenderTexture.active;
+                        lens.targetTexture = target;
+                        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                        try
+                        {
+                            lens.Render();
+                            RenderTexture.active = target;
+                            pixel.ReadPixels(new Rect(640, 360, 1, 1), 0, 0, false);
+                        }
+                        finally
+                        {
+                            RenderTexture.active = active;
+                            lens.targetTexture = old;
+                        }
+                        if (k >= 0) times[k] = (System.Diagnostics.Stopwatch.GetTimestamp() - start) *
+                            1000.0 / System.Diagnostics.Stopwatch.Frequency;
+                    }
+                    Assert.AreEqual(16, host.Room.Count);
+                    Array.Sort(times);
+                    string mode = eco ? "Eco" : "Full";
+                    string device = software ? "SW" : "GPU";
+                    Debug.Log(FormattableString.Invariant($"WPTT Grid | {device} 16 {mode} | 720p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms"));
+                }
+            }
+            finally
+            {
+                host.CaptureInterval = 0;
+                Time.captureDeltaTime = delta;
+                UnityEngine.Object.Destroy(pixel);
+            }
+        }
+
         private IEnumerator PlayRound(bool full)
         {
             // 실제 방에 로컬 TCP 참가자를 연결한다. 개인 계정이나 초대 코드는 읽지 않는다.
@@ -1029,7 +1108,11 @@ namespace WhoPutThatThere.Tests
                 Both("05_Race");
                 yield return PhotographParade(0);
             }
-            else Save("13_RaceFull", false);
+            else
+            {
+                Save("13_RaceFull", false);
+                yield return ProfileGrid();
+            }
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
             if (!full) yield return FilmRace(false);
             for (int i = full ? 0 : 1; i < count; ++i)
