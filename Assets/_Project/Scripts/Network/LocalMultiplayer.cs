@@ -350,7 +350,7 @@ namespace WhoPutThatThere
         {
             if (race == null || !view || controls.MenuOpen || Room.IsLab) return;
             if (Room.State == RoomState.Countdown) view.Shots.Grid(view, solo.Course.Spawn, Room.Remaining);
-            else if (Room.State == RoomState.Racing && Spectating < 0) view.Shots.Present(view, Time.unscaledTime);
+            else if (Room.State == RoomState.Racing && Spectating < 0) view.Shots.Present(view);
         }
 
         private void UpdateSpectator()

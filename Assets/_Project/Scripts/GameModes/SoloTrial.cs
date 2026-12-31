@@ -120,7 +120,7 @@ namespace WhoPutThatThere
 
         private void LateUpdate()
         {
-            if (view && (!pause || !pause.IsOpen)) view.Shots.Present(view, Time.time);
+            if (view && (!pause || !pause.IsOpen)) view.Shots.Present(view);
         }
 
         private void OnDisable()

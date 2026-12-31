@@ -9,7 +9,7 @@ namespace WhoPutThatThere
         private FinishTape tape;
         private RunnerVisual actor;
         private Transform root;
-        private float age;
+        private float age, clock;
         private bool handled, skipGrid;
         internal bool Playing { get; private set; }
         internal bool ShowingRun { get; private set; }
@@ -23,6 +23,7 @@ namespace WhoPutThatThere
             Playing = ShowingRun = handled = skipGrid = false;
             root = null;
             actor = null;
+            clock = 0;
         }
 
         internal void Skip()
@@ -58,9 +59,11 @@ namespace WhoPutThatThere
                 if (finished) handled = true;
                 return false;
             }
+            // 주행과 재생에 동일한 시간원을 쓴다. 캡처나 창 전환에 소요된 실시간은 기록에 더하지 않는다.
+            if (!finished && handled) Reset();
+            clock += Mathf.Max(0, delta);
             if (!finished)
             {
-                if (handled) Reset();
                 if (goal.bounds.SqrDistance(display.position) > 16 * 16)
                 {
                     tape?.Clear();
@@ -70,6 +73,7 @@ namespace WhoPutThatThere
                 if (display != root)
                 {
                     root = display;
+                    clock = 0;
                     actor = root.GetComponentInChildren<RunnerVisual>();
                     if (!actor || actor.transform == root)
                     {
@@ -97,7 +101,7 @@ namespace WhoPutThatThere
             return Playing;
         }
 
-        internal void Present(RaceCamera camera, float clock)
+        internal void Present(RaceCamera camera)
         {
             if (!camera.isActiveAndEnabled || !root || !actor || tape == null || !tape.Valid) return;
             if (!handled)

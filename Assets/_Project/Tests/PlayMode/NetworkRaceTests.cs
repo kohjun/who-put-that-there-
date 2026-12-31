@@ -299,7 +299,7 @@ namespace WhoPutThatThere.Tests
             for (int i = 0; i < frames; i++)
             {
                 shots.Track(runner.transform, goal, false, true, NetworkRace.Step);
-                shots.Present(camera, i * NetworkRace.Step);
+                shots.Present(camera);
             }
             runner.Respawn(center, Quaternion.identity);
             Assert.IsFalse(shots.Track(runner.transform, goal, true, true, NetworkRace.Step));
@@ -327,7 +327,7 @@ namespace WhoPutThatThere.Tests
                 serverWorld.Simulate(new PlayerCommand(Vector3.forward, true, false, false), false);
                 bool done = host.Players[0].Done;
                 shots.Track(runner.transform, goal, done, true, NetworkRace.Step);
-                shots.Present(view, tick * NetworkRace.Step);
+                shots.Present(view);
             }
             Assert.AreEqual(1, host.Players[0].FinishPlace);
             Assert.IsTrue(shots.Playing);
@@ -335,7 +335,7 @@ namespace WhoPutThatThere.Tests
             var display = runner.GetComponentInChildren<RunnerVisual>().transform;
             var rest = display.localPosition;
             shots.Track(runner.transform, goal, true, true, .36f);
-            shots.Present(view, (tick + 11) * NetworkRace.Step);
+            shots.Present(view);
             Assert.IsTrue(shots.ShowingRun);
             Assert.Less(shots.Feet.z, finish.z - 1);
             Assert.AreEqual(finish, runner.transform.position);

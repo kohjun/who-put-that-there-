@@ -785,11 +785,14 @@ namespace WhoPutThatThere.Tests
                     trial.Runner.Respawn(new Vector3(0, .06f, 104.8f), Quaternion.identity);
                     lens.GetComponent<RaceCamera>().Snap();
                 }
+                bool crossedAgain = false;
                 for (int i = 0; i < (start ? 45 : 54); i++)
                 {
                     if (!start) input.RecordMovement(new PlayerCommand(Vector3.forward, true, false, false));
                     foreach (var guest in guests) guest.Poll(host.CaptureInterval);
                     yield return null;
+                    if (!start && host.Replay && (host.ReplayFeet - trial.Runner.transform.position).sqrMagnitude > 1)
+                        crossedAgain = true;
                     string label = (start ? "Start_" : "Finish_") + i.ToString("D3");
                     if (i == 6 || i == 26)
                     {
@@ -800,7 +803,11 @@ namespace WhoPutThatThere.Tests
                     }
                     else Photo(label);
                 }
-                if (!start) Assert.AreEqual(1, host.Room.Players[0].FinishPlace);
+                if (!start)
+                {
+                    Assert.AreEqual(1, host.Room.Players[0].FinishPlace);
+                    Assert.IsTrue(crossedAgain, "호스트 완주 후 실제 결승선 접근 경로가 다시 보여야 합니다.");
+                }
             }
             finally
             {
