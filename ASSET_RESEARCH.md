@@ -1,5 +1,54 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.42.0 하늘의 장난감과 결승 장면
+
+다섯 작업에서 조사한 원문과 커밋을 아래에 고정했다. 외부 게임의 코드나 에셋 파일을 배포본에 추가하지 않았다. 모델은 직접 만든 메시이며 카메라, 보간, 연출 역시 이 프로젝트의 실행 순서에 맞춰 작성했다.
+
+### 지붕선과 공중 퍼레이드
+
+- three.js의 [LatheGeometry 단면의 법선](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/geometries/LatheGeometry.js#L81-L160)과 [TorusGeometry의 관 단면](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/src/geometries/TorusGeometry.js#L71-L118)을 검토했다. [MIT 라이선스](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE). 코드나 모델을 복사하지 않았다. `SkylineShapes`는 인접한 두 단면 사이의 높이차와 반경차로 색 띠 경계에서도 매끄럽게 이어지는 법선을 구한다. 고글과 천체 고리에는 원을 따라 단면을 감고 마지막 단면에서 처음 단면을 직접 참조한다. 초승달에는 필요한 각도만 쓴다.
+- 원경의 건물 사이에 체리 지붕, 천문대 돔, 버섯 산호, 층이 엇갈린 네온 타워, 관제탑, 용광로 굴뚝, 공장 급수탑을 배치했다. 비행선 한 자리에 코스마다 다른 움직이는 장난감을 넣었다. 기존 도색과 렌더러 수를 유지한다. 주행 구역과의 간격은 회전하는 모델을 감싸는 구와 비행 진폭을 함께 계산한다. 레이스 중 호스트의 틱과 주자 상태로 장난감의 위치와 자세를 정한다. 새 패킷을 보내지 않는다.
+
+| 코스 | 새 공중 모형 | 움직이는 부분 |
+|---|---|---|
+| Sky Factory | 오리 조종사 | 장갑처럼 둥근 날개 |
+| 사탕 조립소 | 세 가지 맛 아이스크림 | 꼭대기 체리 |
+| 태엽 시계탑 | 뻐꾸기 집 | 시계추와 뻐꾸기 |
+| 비눗방울 만 | 복어 | 양쪽 지느러미 |
+| 한밤의 작업장 | 고양이 비행접시 | 외곽의 회전등 |
+| 구름 특급 | 낙하산 택배 | 매달린 소포 |
+| 고철 산맥 | 굴착 로봇 | 회전 드릴 |
+| 천공 도약탑 | 초승달 모빌 | 날개와 세 개의 추 |
+| 용광로 급강하 | 용광로 가마솥 | 끓어오르는 쇳물 |
+| 사탕 교차전 | 날개 사탕 | 양끝의 포장지 |
+| 태엽 대회전 | 회전목마 | 여섯 개의 좌석 |
+| 하늘 환승역 | 열기구 객차 | 좌우로 흔들리는 객차 |
+| 와르르 빌딩숲 | 철거 박쥐 | 날개와 철거 추 |
+
+### 태엽 로봇의 표정과 후속 동작
+
+- [three.js 이차 베지어](https://github.com/mrdoob/three.js/blob/869dd06e698c318d3b5832f547feba31984451c2/src/extras/curves/QuadraticBezierCurve.js#L80-L96)와 [MIT 라이선스](https://github.com/mrdoob/three.js/blob/869dd06e698c318d3b5832f547feba31984451c2/LICENSE)를 확인했다. 눈꼬리 두 점과 가운데 제어점으로 곡선을 정한다. `ToyMouldEyes`가 접선의 수직 방향으로 양쪽을 늘리고 둥근 끝을 붙인다. 어지러운 눈은 태엽처럼 서로 반대 방향으로 감긴다. 안쪽 반경이 너무 작으면 두 삼각형이 뒤집히는 문제를 재현해 시작점을 바깥으로 옮겼다.
+- [three-vrm의 표정 우선순위](https://github.com/pixiv/three-vrm/blob/d381848d37a6342b9e4b0c1dc94a91e0d0b95648/packages/three-vrm-core/src/expressions/VRMExpressionManager.ts#L216-L267)와 [MIT 라이선스](https://github.com/pixiv/three-vrm/blob/d381848d37a6342b9e4b0c1dc94a91e0d0b95648/LICENSE)를 확인했다. 짧은 윙크와 웃음이 눈 깜박임에 가려지지 않게 하고 시선의 가로 이동, 높이, 기울기, 눈을 크게 뜨는 동작을 구분했다. 달릴 때는 회전 방향을 보고, 승리할 때는 먼저 옆을 본 뒤 장갑을 든다. 표정 8종은 각 40~184개 삼각형으로 된 공유 메시 한 장을 사용한다. 표정이 끝나면 선택한 눈으로 돌아오며 직접 교체한 눈을 보호한다.
+- [ozz-animation의 관절별 동작 가중치](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/src/animation/runtime/blending_job.cc#L377-L399)와 [MIT 라이선스](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md)를 확인했다. `RobotAct`에서 손을 흔들며 달릴 때는 실제 보폭을 남긴다. 환호할 때는 두 번 번갈아 발을 차며 뛰고, 우승하면 한 번 높이 뛴 뒤 양손을 차례로 올린다. 피격 직후에는 충격을 받은 쪽에 따라 장갑을 내밀고 일어날 때 몸통보다 손목이 늦게 펴진다. 다시 맞으면 새 충격 방향과 경과 시간으로 반응을 갱신한다. 로컬·원격 주자의 호스트 판정과 패킷 형식은 유지했다.
+
+각 저장소의 연산 원리를 확인해 이 프로젝트의 표정 메시와 관절에 맞춰 구현했다. 외부 코드와 모델, 모션 파일을 게임에 포함하지 않았다.
+
+### 장치가 깨지고 다시 움직이는 방식
+
+- [three.js의 충돌점 기준 분할](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/examples/jsm/misc/ConvexObjectBreaker.js#L101-L175)과 [MIT 라이선스](https://github.com/mrdoob/three.js/blob/7b4ee9e12a5589b0fac0c9be5f73f5c7acf4c8ef/LICENSE)를 확인했다. 가짜 바닥은 실제 가로·세로와 설치 방향을 기준으로 네 모서리까지 균열이 뻗는다. 지지면이 사라지는 틱에 중심에서 갈라진 삼각기둥 네 개가 각기 다른 속도로 기울어지며 떨어진다. 분할 위치와 각속도는 고정해 같은 발동 틱을 받은 두 화면에서 같은 파편을 복원한다.
+- [Godot의 중력과 각속도, 수명에 따른 크기 변화](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/scene/3d/cpu_particles_3d.cpp#L1081-L1158)와 [MIT 라이선스](https://github.com/godotengine/godot/blob/b729a56c899680fdc5093270d727c5c8f31479a9/LICENSE.txt)를 확인했다. 장치별로 호스트 발동 틱, 기폭 지연, 대포 발사 주기와 화면의 보간 시각에서 파편의 높이, 회전 및 크기를 바로 계산한다. 범퍼는 양쪽 과녁에서 완충 스프링이 튀어나오고, 가속판은 양옆에 진행 방향을 따라 짧은 띠를 남긴다. 점프 발판은 위로 감겼다가 내려간다.
+- 두 프로젝트의 코드를 포함하지 않고 장치 25종의 연출을 직접 구현했다. `DeviceFragments`는 시점 12m 이내에서 최대 8곳, 절약 모드는 3곳을 골라 `DeviceBreakup`의 표시 동작을 그린다. 입구와 출구를 따로 고른다. 충돌체와 리지드바디를 만들지 않고 경고선과 주자별 연쇄 반응을 먼저 그린 뒤 기존 `SignalMesh`의 2,048면 한도 안에서 남는 면만 사용한다. 기기별 시야와 품질 설정에 따라 그리는 조각 수는 다를 수 있다.
+
+### 출발 장면과 로컬 결승 리플레이
+
+- [SuperTuxKart의 주행 기록](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/src/replay/replay_recorder.cpp#L235-L283)과 [GPL 3.0 이상](https://github.com/supertuxkart/stk-code/blob/edc2278e2a02d5de7706a350239f95182783fce0/COPYING)을 확인했다. 경과 시간과 자세를 함께 기록하는 원리를 적용했다. `FinishTape`는 파일을 남기지 않고 내 로봇 하나의 자세를 최대 32개 보관한다. 마지막 두 표본 사이의 실제 시간차에 따라 보간하며 위치가 끊기면 기록을 비운다.
+- [Cinemachine의 카메라 전환 가중치](https://github.com/Unity-Technologies/com.unity.cinemachine/blob/e0d8a1aa91e091cf6b38386dcbdcd9f33820a436/com.unity.cinemachine/Runtime/Core/CinemachineBlend.cs#L40-L52)와 [Unity Companion License](https://github.com/Unity-Technologies/com.unity.cinemachine/blob/e0d8a1aa91e091cf6b38386dcbdcd9f33820a436/com.unity.cinemachine/LICENSE.md)를 검토했다. `RaceShots`는 방의 남은 시간에 따라 출발대에서 실제 주행 시점으로 카메라를 이동한다. 마우스를 움직이면 남은 전환을 생략한다. 별도의 가상 카메라나 패키지를 설치하지 않았다.
+
+### 원격 주자와 렌더링 비용
+
+- [Mirror의 스냅샷 도착 간격 보정](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Core/SnapshotInterpolation/SnapshotInterpolation.cs#L64-L86)과 [MIT 라이선스](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/LICENSE)를 확인했다. 이 게임은 순서가 보장되는 전송을 쓰므로, 두 번 이상의 정규 갱신을 한 화면에서 함께 받은 경우에만 원격 표시 시간을 최대 3틱으로 늘린다. 순간이동과 재출발은 바로 표시한다.
+- Unity 공개 참조 소스의 [절두체 평면 배열 재사용](https://github.com/Unity-Technologies/UnityCsReference/blob/0b5e4793185fd48e2c5971e0975df8005981fd96/Runtime/Export/Geometry/GeometryUtility.cs#L29-L46)과 [참조 전용 라이선스](https://github.com/Unity-Technologies/UnityCsReference/blob/0b5e4793185fd48e2c5971e0975df8005981fd96/LICENSE.md)를 확인했다. 엔진의 공개 API를 호출한다. 화면 밖에 있는 원격 주자의 그림자 광선 검사를 생략하고, 관전 대상과 충격을 받은 주자에게 우선순위를 둔다.
+
 ## 0.41.0 물리 반응과 움직이는 경로
 
 다섯 가지 작업에 적용한 원리와 원문 링크를 정리했다. 물리 엔진이나 다른 게임의 실행 코드, 캐릭터, 모델, 맵과 애니메이션 파일은 가져오지 않았다. URP 셰이더는 프로젝트가 이미 사용하는 Unity 6의 패키지를 사용한다.

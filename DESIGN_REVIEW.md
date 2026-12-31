@@ -1,5 +1,26 @@
 # Who Put That There? 화면 검토
 
+## 0.42.0 친구와 결승선
+
+[8쪽 비교 PDF](Tools/Art/Direction/WPTT042Design.pdf)에는 출발부터 결승까지 바뀐 장면과 코스별 모형 13종을 실었다. Unity PlayMode에서 0.41과 0.42에 같은 촬영 순서를 적용했다. 표에서 각 버전의 1280×720 PNG 원본을 열 수 있다.
+
+| 장면 | 0.41 | 0.42 | 확인한 차이 |
+|---|---|---|---|
+| 손 흔들기 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Act_007.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Act_007.png) | 한쪽 눈이 둥글게 접히고 손은 얼굴 옆에서 바깥으로 움직인다. |
+| 환호 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Act_031.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Act_031.png) | 양쪽 눈이 활처럼 휘고 한 발을 들면서 머리와 몸이 기운다. |
+| 승리 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Act_080.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Act_080.png) | 별 모양 눈을 크게 뜨고 두 팔을 올린다. |
+| 출발 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Start_006.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Start_006.png) | 출발대 앞에서 참가자의 얼굴이 보인다. 숫자를 위로 옮겨 주자와 분리했다. |
+| 결승 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Finish_026.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Finish_026.png) | 관전으로 바로 넘어가던 화면에서 내 로봇의 결승선 진입을 옆에서 다시 본다. |
+| 범퍼 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/film/Bounce_007.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Bounce_007.png) | 로봇이 뒤집힐 때 완충재 옆으로 스프링과 조각이 튄다. |
+| 비눗방울 만 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/22_Drive.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/22_Drive.png) | 왼쪽 공중의 비행선 자리에 복어가 나타난다. 오른쪽의 큰 문어는 남아 있다. |
+| 태엽 대회전 | [이전](https://github.com/kohjun/who-put-that-there-/blob/gallery/52896092489/29_Drive.png) | [현재](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/29_Drive.png) | 왼쪽의 큰 시계 맞은편에 작은 회전목마가 보인다. |
+
+[뻐꾸기 집](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Parade02_000.png), [복어](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Parade03_000.png), [회전목마](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Parade10_000.png), [철거 박쥐](https://github.com/kohjun/who-put-that-there-/blob/gallery/52900205398/film/Parade12_000.png)는 같은 맵에서 촬영 카메라로 가까이 다가간 모습이다. 주행 시점에서는 멀리 배치한 작은 모형으로 보인다. 시계탑과 회전목마처럼 기존 상징물이 큰 코스에서는 움직이는 부품이 실제로 눈에 들어오는지 확인이 필요하다.
+
+표정은 실험실 로봇에 게임의 동작을 재생해 고정 시점에서 확인했다. 출발과 결승은 로컬 TCP 방의 주행 카메라다. 촬영 시에만 앞 구간을 생략하고 결승 광장에서 실제 이동 입력과 호스트 판정으로 1위를 확인했다. 화면의 클릭 안내는 에디터가 입력 포커스를 받지 않은 상태에서 표시된다. [촬영 절차와 비교 도구](Tools/Capture/README.md#042-출발과-완주-비교)
+
+오프라인 비교 페이지에서 75쌍과 신규 근접 사진 13장을 모두 열고 분할선과 원본 다운로드 이름을 확인했다. 320, 390, 768, 891, 1024, 1440px 너비에서 가로 넘침이 없었다. 게임 화면의 긴 남색 윤곽선은 대기실 두 장, 장치 상점 세 장과 설정 한 장에서만 감지됐다.
+
 ## 0.41.0 범퍼와 고가 경로
 
 [6쪽 비교 PDF](Tools/Art/Direction/WPTT041Design.pdf)에서 같은 장면을 나란히 볼 수 있다. Unity PlayMode에서 두 버전에 같은 입력과 촬영 시각을 적용했다. 충돌은 고정 카메라, 질주와 점프는 실제 추적 카메라로 촬영했다.

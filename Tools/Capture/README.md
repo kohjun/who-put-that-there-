@@ -1,5 +1,20 @@
 # Who Put That There? 플레이 촬영
 
+## 0.42 출발과 완주 비교
+
+[0.41 기준 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52896092489)을 `TestResults/before`에, [0.42 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52900205398)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`이 있어야 한다. 0.41 최초 촬영에는 `Act`, `Start`, `Finish`가 없다. [게임 빌드 없이 테스트만 실행하기](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)를 따른다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 042 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/CheckOutlines.py --release 042 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Routes.py --release 042 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `WPTT042_Compare.mp4`에 손짓, 환호, 인사와 승리 자세, 카운트다운, 범퍼 충돌과 완주 직후 모습을 순서대로 배치한다. `WPTT042_Courses.mp4`는 시계탑, 비눗방울 만과 한밤의 작업장 주행 비교다. `Act`, `Start`, `Finish`는 새 버전만 보는 원본 영상이다. 비교 영상과 근접 촬영은 무음이다.
+- `UiReel.FilmRace`에서 네 자리를 로컬 TCP로 연결한다. 결승 광장 104.8m 지점에서 출발해 직진과 달리기 명령을 보낸다. 완주 순위가 1위로 확정되어야 한다. 나머지 세 명은 관전과 시상식을 확인하는 연습 참가자다. `RecordAct`에서 손짓과 환호는 실험실 캐릭터에 게임의 동작을 재생한다.
+- `Parade00`부터 `Parade12`까지는 촬영용 렌즈로 주행 중인 맵의 새 모형을 가까이서 본 장면이다. `WPTT042_Parade.mp4`에서 네 종의 움직임을 볼 수 있다. 근접 촬영에는 HUD가 없다. `20_Drive`부터 `31_Drive`까지의 평상시 주행 시점과 구분한다.
+- HTML과 PNG 모음에는 대응 장면 75쌍과 새 모형 13장이 들어간다. 모형 탭에서는 이전 사진과 겹쳐 보는 기능을 끄고 다른 탭으로 돌아가면 기존 비교 방식을 복원한다. `CheckOutlines.py`는 긴 남색 띠를 세며 문구 잘림은 별도로 Game View 측정 결과를 확인한다.
+
 ## 0.41 위치와 시간을 맞춘 비교
 
 0.40의 [추가 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/52774426047) 원본을 `TestResults/before`에, 0.41의 촬영 원본을 `TestResults/after`에 둔다. 각 폴더의 `film`도 필요하다. 0.40의 처음 촬영본에는 `Chase`와 `Machine`이 없다. [Unity 테스트와 촬영](../../GITHUB_ACTIONS.md#게임-빌드-없이-테스트만-실행하기)으로 다시 촬영할 수 있다.
