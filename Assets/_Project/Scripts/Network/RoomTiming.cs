@@ -22,6 +22,7 @@ namespace WhoPutThatThere
         public int PeakTicks { get; private set; }
         public int PeakAdvance { get; private set; }
         public int PeakPending { get; private set; }
+        public int PeakVerticalCm { get; private set; }
         public int MaxVisualStepCm { get; private set; }
         public int Corrections { get; private set; }
         public int AdjustedSnapshots { get; private set; }
@@ -39,7 +40,7 @@ namespace WhoPutThatThere
         internal void Reset()
         {
             lastSnapshot = -1;
-            PeakTicks = PeakAdvance = PeakPending = 0;
+            PeakTicks = PeakAdvance = PeakPending = PeakVerticalCm = 0;
             Corrections = AdjustedSnapshots = 0;
             Array.Clear(corrections, 0, corrections.Length);
             total = 0;
@@ -65,7 +66,7 @@ namespace WhoPutThatThere
         }
 
         internal void Correction(float metres, float visualStep, int repeated = 0,
-            int ticks = 0, int advance = 0, int pending = 0)
+            int ticks = 0, int advance = 0, int pending = 0, float vertical = 0)
         {
             int cm = Math.Max(0, (int)Math.Round(metres * 100));
             ++corrections[Math.Min(cm, CorrectionOverflowCm)];
@@ -77,6 +78,7 @@ namespace WhoPutThatThere
                 PeakTicks = ticks;
                 PeakAdvance = advance;
                 PeakPending = pending;
+                PeakVerticalCm = (int)Math.Round(100 * Math.Abs(vertical));
             }
             MaxVisualStepCm = Math.Max(MaxVisualStepCm, (int)Math.Round(visualStep * 100));
         }

@@ -104,18 +104,39 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(-4, previous);
         }
 
+        [TestCase(false)]
+        [TestCase(true)]
+        public void LargeBurstCannotAdvanceEightCommandsInTwoTicks(bool jumpAtEnd)
+        {
+            var player = new RoomPlayer();
+            for (int i = 1; i <= 12; i++)
+                Assert.True(player.Enqueue(jumpAtEnd && i == 12
+                    ? new MoveInput(i, 0, 1, MoveButtons.Sprint | MoveButtons.Jump)
+                    : Run(i)));
+            var first = player.Consume();
+            var second = player.Consume();
+            Assert.That(first.Sequence, Is.InRange(1, 2));
+            Assert.That(second.Sequence, Is.InRange(2, jumpAtEnd ? 4 : 3));
+            int jumps = 0;
+            for (int i = 0; i < 12; i++)
+                if ((player.Consume().Buttons & MoveButtons.Jump) != 0) jumps++;
+            Assert.AreEqual(12, player.Acknowledged);
+            Assert.AreEqual(jumpAtEnd ? 1 : 0, jumps);
+        }
+
         [Test]
         public void PeakKeepsTheMatchingSnapshotAndResetsForRematch()
         {
             var timing = new RoomTiming();
             timing.Correction(.2f, 0, 0, 2, 1, 8);
-            timing.Correction(1.15f, .16f, 1, 4, 7, 11);
+            timing.Correction(1.15f, .16f, 1, 4, 7, 11, -.34f);
             timing.Correction(.9f, .45f, 0, 1, 2, 4);
             Assert.AreEqual(115, timing.MaxCorrectionCm);
             Assert.AreEqual(45, timing.MaxVisualStepCm);
             Assert.AreEqual(4, timing.PeakTicks);
             Assert.AreEqual(7, timing.PeakAdvance);
             Assert.AreEqual(11, timing.PeakPending);
+            Assert.AreEqual(34, timing.PeakVerticalCm);
             timing.Reset();
             Assert.Zero(timing.PeakTicks + timing.PeakAdvance + timing.PeakPending);
         }

@@ -96,28 +96,35 @@ namespace WhoPutThatThere
 
             missed = 0;
             var input = inputs.Dequeue();
-            // 전송 지연 뒤 같은 방향의 달리기만 한꺼번에 도착하면, 확인 순번을 한 번에
-            // 여러 틱 앞당길수록 참가자의 미확인 이동 거리도 그만큼 갑자기 짧아진다.
-            // 한 구간에 여분 한 틱만 정리한다. 0.2초를 넘긴 기록, 새 방향과 단발 동작은
-            // 종전 규칙으로 바로 처리하므로 이 제한 때문에 점프가 밀리지 않는다.
-            bool uniform = inputs.Count > 2 && SameRun(previous, input);
-            if (uniform)
+            // 6틱을 넘었다고 동일한 직진 입력까지 한꺼번에 버리면 한 번의 스냅샷에서
+            // 미확인 거리가 수 m 줄어든다. 연속 구간은 두 틱에 하나씩만 더 소비한다.
+            int queued = inputs.Count + 1;
+            bool steady = true;
+            if (queued > RoomSession.SnapshotInterval + 1)
             {
-                foreach (var next in inputs)
-                    if (!SameRun(input, next)) { uniform = false; break; }
+                foreach (var queuedInput in inputs)
+                    if (!SameRun(input, queuedInput)) { steady = false; break; }
             }
-            while (inputs.Count > 2 && (input.Buttons & ~MoveButtons.Sprint) == 0)
+            int consumed = 1;
+            while (inputs.Count > RoomSession.SnapshotInterval && (input.Buttons & ~MoveButtons.Sprint) == 0)
             {
-                // 별도 틱의 점프와 다이빙 등을 합치면 모터가 한쪽만 실행하게 된다.
-                if (uniform)
+                var next = inputs.Peek();
+                if (SameRun(input, next))
                 {
-                    if (inputs.Count < RecentTicks && catchUpCooldown > 0) break;
+                    // 지속 과부하에서 서버 대기열을 무한히 늘리지 않는다. 뒤에 전환이나 점프가
+                    // 있을 때는 같은 방향만 두 건씩 처리하고 짧아지면 기존 응답 속도를 우선한다.
+                    if (inputs.Count < 2 * RecentTicks)
+                    {
+                        if (steady && catchUpCooldown > 0) break;
+                        if (!steady && queued >= RecentTicks && consumed >= 2) break;
+                    }
                     catchUpCooldown = RoomSession.SnapshotInterval;
                 }
-                var next = inputs.Peek();
+                // 단발 입력을 서로 합치지 않고 최근 방향 전환을 보존한다.
                 if (inputs.Count < RecentTicks &&
                     (next.Buttons != input.Buttons || next.X != input.X || next.Z != input.Z)) break;
                 input = inputs.Dequeue();
+                consumed++;
             }
             previous = input;
             Acknowledged = input.Sequence;

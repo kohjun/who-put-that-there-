@@ -235,7 +235,8 @@ namespace WhoPutThatThere
                             float distance = Vector3.Distance(predicted, motor.transform.position);
                             float visible = correction.Reconcile(predicted);
                             room.Timing.Correction(distance, visible, repeated, room.SnapshotTick - lastSnapshot,
-                                member.Acknowledged - lastAcknowledged, predictions.Count);
+                                member.Acknowledged - lastAcknowledged, predictions.Count,
+                                predicted.y - motor.transform.position.y);
                         }
                     }
                     lastAcknowledged = member.Acknowledged;
