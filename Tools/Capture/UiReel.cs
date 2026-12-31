@@ -323,6 +323,7 @@ namespace WhoPutThatThere.Tests
                 float furthest = player.Pose.Position.Z;
                 for (int n = 0; n < 90 && player.LastDevice == 0; n++)
                 {
+                    CloseShot($"Brace_{impactFrame:D3}", new Vector3(3.55f, 1.1f, 1.25f), .88f);
                     Save($"Bounce_{impactFrame++:D3}");
                     yield return null;
                     furthest = Mathf.Max(furthest, player.Pose.Position.Z);
@@ -340,6 +341,7 @@ namespace WhoPutThatThere.Tests
                         lens.transform.rotation = Quaternion.Slerp(lens.transform.rotation,
                             Quaternion.LookRotation(toward), .32f);
                     }
+                    CloseShot($"Brace_{impactFrame:D3}", new Vector3(3.55f, 1.1f, 1.25f), .88f);
                     Save($"Bounce_{impactFrame++:D3}");
                     yield return null;
                 }
@@ -547,11 +549,19 @@ namespace WhoPutThatThere.Tests
             var bounds = new Bounds(inverse * model.TransformPoint(vertices[0]), Vector3.zero);
             foreach (var point in vertices) bounds.Encapsulate(inverse * model.TransformPoint(point));
             var parts = workshop ? model.GetComponentsInChildren<MeshFilter>() : Array.Empty<MeshFilter>();
+            if (workshop)
+            {
+                var terrace = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(),
+                    f => f.name == "WorkshopTerrace" && (f.transform.position - model.position).sqrMagnitude < .01f);
+                Assert.IsTrue(terrace, $"공방 외곽 {index}");
+                Array.Resize(ref parts, parts.Length + 1);
+                parts[^1] = terrace;
+            }
             var layers = Array.ConvertAll(parts, part => part.gameObject.layer);
             int originalMask = lens.cullingMask;
             if (workshop)
             {
-                Assert.AreEqual(2, parts.Length);
+                Assert.AreEqual(3, parts.Length);
                 foreach (var part in parts)
                     foreach (var v in part.sharedMesh.vertices)
                         bounds.Encapsulate(inverse * part.transform.TransformPoint(v));
@@ -568,7 +578,7 @@ namespace WhoPutThatThere.Tests
             int count = (workshop ? index is 1 or 3 or 7 or 11 : index is 2 or 3 or 10 or 12) ? 24 : 1;
             try
             {
-                // 작업장 도감만 본체와 가동부를 분리 촬영한다. 정상 주행 화면에서는
+                // 작업장 도감만 본체와 가동부, 절벽을 함께 분리 촬영한다. 정상 주행 화면에서는
                 // 앞에 다리나 계단이 있어도 그대로 기록한다. 오브젝트와 조명은 이동하지 않는다.
                 if (workshop)
                 {
@@ -765,6 +775,11 @@ namespace WhoPutThatThere.Tests
                         File.WriteAllBytes($"{Folder}/Run{i}_{n/2:D3}.png", image.EncodeToPNG());
                     }
                     finally { RenderTexture.active = old; }
+                    if (i == 1 && n < 120)
+                    {
+                        var arm = motor.transform.rotation * new Vector3(3.4f, .95f, 1.15f);
+                        CloseShot($"Boot_{n/2:D3}", arm, .87f);
+                    }
                 }
                 Assert.Greater(motor.transform.position.z, i == 2 ? 14 : 16, $"코스 {i} 주행");
                 if (i != 2)
@@ -946,6 +961,26 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 같은 물리 틱에서 렌즈만 바꿔 찍는다. 게임 입력과 캡슐의 위치는 바꾸지 않는다.
+        private void CloseShot(string name, Vector3 arm, float focusHeight)
+        {
+            var lensTransform = lens.transform;
+            var old = new Pose(lensTransform.position, lensTransform.rotation);
+            float fov = lens.fieldOfView;
+            try
+            {
+                var aim = trial.Runner.transform.position + Vector3.up * focusHeight;
+                lensTransform.SetPositionAndRotation(aim + arm, Quaternion.LookRotation(-arm));
+                lens.fieldOfView = 43;
+                Photo(name);
+            }
+            finally
+            {
+                lens.fieldOfView = fov;
+                lensTransform.SetPositionAndRotation(old.position, old.rotation);
+            }
+        }
+
         private void Photo(string name)
         {
             Draw();
@@ -1068,6 +1103,42 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 정지 상태의 측정이 끝난 뒤 같은 방에서 각 게스트가 실제 TCP 입력으로 달리고 점프한다.
+        private IEnumerator RecordPack()
+        {
+            var runners = host.Room.Players;
+            var start = Array.ConvertAll(runners, p => p.Pose.Position.Z);
+            float delta = Time.captureDeltaTime;
+            try
+            {
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                for (int tick = 1; tick <= 48; tick++)
+                {
+                    foreach (var guest in guests)
+                    {
+                        guest.Poll(host.CaptureInterval);
+                        bool jump = tick == 6 + guest.LocalSlot;
+                        guest.Submit(new MoveInput(tick, 0, tick <= 30 ? 1 : 0,
+                            tick > 30 ? MoveButtons.None : jump ? MoveButtons.Sprint | MoveButtons.Jump : MoveButtons.Sprint));
+                    }
+                    yield return null;
+                    if (tick % 2 == 0) Photo($"Pack_{tick/2-1:D3}");
+                }
+                Assert.AreEqual(16, host.Room.Count);
+                foreach (var guest in guests)
+                {
+                    int i = guest.LocalSlot;
+                    Assert.Greater(runners[i].Acknowledged, 30);
+                    Assert.Greater(runners[i].Pose.Position.Z - start[i], 1f, $"출발 {i}");
+                }
+            }
+            finally
+            {
+                host.CaptureInterval = 0;
+                Time.captureDeltaTime = delta;
+            }
+        }
+
         private IEnumerator PlayRound(bool full)
         {
             // 실제 방에 로컬 TCP 참가자를 연결한다. 개인 계정이나 초대 코드는 읽지 않는다.
@@ -1128,6 +1199,7 @@ namespace WhoPutThatThere.Tests
             {
                 Save("13_RaceFull", false);
                 yield return ProfileGrid();
+                yield return RecordPack();
             }
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
             if (!full) yield return FilmRace(false);
