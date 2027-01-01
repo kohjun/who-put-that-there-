@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047')
 
 
 def shots(release="035"):
@@ -92,7 +92,11 @@ def shots(release="035"):
     if version >= 46:
         for i, hall in enumerate(('과자 가마', '변전소', '우편물 분류역')):
             for n, step in ((2, '외관'), (14, '입구'), (23, '실내')):
-                yield '두 층의 길', hall + ' ' + step, f'film/Hall{i}_{n:03}', False
+                yield '두 층의 길', hall + ' ' + step, f'film/Hall{i}_{n:03}', version >= 47
+    if version >= 47:
+        for key, name in (('75_Help', '도움말'), ('76_Entry', '첫 출발'),
+                          ('77_Half', '절반 남은 시계'), ('78_Finish', '주행 12명, 완주 4명')):
+            yield '새 화면', name, key, version >= 48
 
 
 def encoded(file):
@@ -100,8 +104,20 @@ def encoded(file):
 
 
 def highlights(release):
+    if release == '047':
+        groups = {
+            '레이스': ('film/Pack_012', '05_Race', 'film/Finish_026', 'film/Start_006'),
+            '설치와 편집': ('03_Shop', '04_Editor', '64_Panel', '22_Drive'),
+            '새 화면': ('75_Help', '76_Entry', '77_Half', '78_Finish'),
+        }
+        items = {key: (label, pair) for _, label, key, pair in shots(release)}
+        for group, keys in groups.items():
+            for key in keys:
+                label, pair = items[key]
+                yield group, label, key, pair
+        return
     if release != '046':
-        raise ValueError('주요 장면 모음은 0.46에서 지원합니다.')
+        raise ValueError('주요 장면 모음은 0.46과 0.47에서 지원합니다.')
     names = {'Pack': '단체 출발', 'Brace': '착지와 주행', 'Boot': '착지와 주행',
              'Hall0': '새 건물', 'Hall1': '새 건물', 'Hall2': '새 건물'}
     for _, name, key, paired in shots(release):
@@ -134,7 +150,9 @@ def generate(before, after, directory, release='035', compact=False):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '046':
+    if release == '047':
+        template = template.replace('22_Drive-1', 'Pack_012-2')
+    elif release == '046':
         template = template.replace('22_Drive-1', 'Pack_012-1')
     elif release == '045':
         template = template.replace('22_Drive-1', 'Works11_000-1')
@@ -165,11 +183,11 @@ def generate(before, after, directory, release='035', compact=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release', choices=VERSIONS[1:], default='035', help='비교할 새 버전')
-    parser.add_argument('--highlights', action='store_true', help='0.46의 단체 출발, 회복, 경사로와 실내만 모으기')
+    parser.add_argument('--highlights', action='store_true', help='해당 버전의 주요 변경 장면만 모으기')
     parser.add_argument('before', type=Path, help='이전 버전 PNG 폴더')
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
-    if args.highlights and args.release != '046':
-        parser.error('--highlights 옵션에는 --release 046이 필요합니다.')
+    if args.highlights and args.release not in ('046', '047'):
+        parser.error('--highlights 옵션은 --release 046 또는 047에서 지원합니다.')
     generate(args.before, args.after, args.directory, args.release, args.highlights)

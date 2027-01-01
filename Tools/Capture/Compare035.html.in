@@ -68,7 +68,12 @@ function select(g,i=0){
  screens.replaceChildren(...data[keys[g]].map(([name],k)=>new Option(name,k)));
  refresh()
 }
-keys.forEach((name,g)=>{const b=document.createElement('button');b.textContent=name;b.onclick=()=>select(g,(group===1||group===2)&&(g===1||g===2)?index:0);nav.insertBefore(b,screens)});
+const courseGroups=new Set(['출발 시점','지형 보기']);
+keys.forEach((name,g)=>{
+ const b=document.createElement('button');b.textContent=name;
+ b.onclick=()=>select(g,courseGroups.has(keys[group])&&courseGroups.has(name)?index:0);
+ nav.insertBefore(b,screens)
+});
 modes.forEach((b,i)=>b.onclick=()=>{preferred=i;refresh()});
 screens.onchange=()=>{index=Number(screens.value);refresh()};
 function openHash(){

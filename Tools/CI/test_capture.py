@@ -90,6 +90,19 @@ class CaptureTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             list(compare.highlights("045"))
 
+    def test_hud_gallery_never_pairs_new_timer_samples_with_unrelated_photos(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        old = {key for _, _, key, _ in compare.shots("046")}
+        new = {key for _, _, key, paired in compare.shots("047") if paired}
+        self.assertEqual(old, new)
+        samples = {key: paired for _, _, key, paired in compare.highlights("047")}
+        self.assertEqual(len(samples), 12)
+        self.assertTrue(samples["film/Pack_012"])
+        self.assertEqual({key for key in samples if not samples[key]},
+                         {"75_Help", "76_Entry", "77_Half", "78_Finish"})
+
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory
         spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")

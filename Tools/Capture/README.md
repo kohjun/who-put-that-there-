@@ -1,5 +1,19 @@
 # Who Put That There? 플레이 촬영
 
+## 0.47 주행 화면과 도움말
+
+이전 원본은 [0.46 갤러리](https://github.com/kohjun/who-put-that-there-/tree/gallery/53133845611), 새 원본은 `capture_ui`로 촬영한다. 원본을 각각 `TestResults/before`와 `TestResults/after`에 넣고 `film` 하위 폴더를 유지한다. 저장소 루트에서 Pillow와 NumPy가 설치된 Python으로 실행한다.
+
+```sh
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py TestResults/after --release 047 --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 047 --highlights TestResults/before TestResults/after TestResults/review
+```
+
+- `film/Pack_012`는 16슬롯의 출발 13번째 프레임이다. `77_Half`는 방장과 참가자 모두의 시계를 앞당겨 찍는다. `78_Finish`는 네 주자를 결승선으로 이동시킨 뒤 호스트가 완주를 판정한 장면이다. 시계는 600초 기준으로 거의 전부, 절반, 추격 제한 90초 이내 순서로 줄어든다. 실제 10분을 달린 기록이나 16명의 사용자 시험으로 간주하지 않는다.
+- `75_Help`와 `76_Entry`를 포함한 4장의 신규 화면은 이전 원본이 없어 단독으로 표시한다. 나머지 8개 장면은 전후를 나란히 비교할 수 있다. `CheckHud.py`는 1280×720 원본에서 게이지의 색 면적, 주자와 깃발 위치 및 숫자 영역의 변화, 예전 하단 막대를 검사한다. 숫자 자체는 게임의 슬롯 집계와 대조한다.
+- `UiReel`은 메뉴와 주행 HUD에서 한영 글자 영역을 측정한다. 랩 시험 주행은 화면에 아무 문구도 없을 수 있어 `MultiplayerHud.PaintedPractice` 호출을 함께 확인한다. 출발 안내에는 맵명과 카운트다운이 있어야 한다.
+
 ## 0.46 단체 점프와 실내 주행
 
 [0.45 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53002478837)을 `TestResults/before`, [0.46 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53133845611)을 `TestResults/after`에 준비한다. 각각의 `film` 폴더를 유지한다.

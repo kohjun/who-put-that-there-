@@ -1,5 +1,9 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.47 화면 검증
+
+**Actions → Unity Windows → Run workflow**에서 **capture_ui**만 켠다. **build_windows**, **capture**, **test_relay**는 끈다. 설치한 에디터와 Test Runner로 진행하며 플레이어는 만들지 않는다. `Game-UI-실행번호`에 도움말, 카운트다운, 절반 남은 시계, 4명 완주 장면이 포함된다. 한글과 영어의 실제 텍스트 영역은 UI 측정 결과에서 확인한다. [촬영 조건](Tools/Capture/README.md#047-주행-화면과-도움말)
+
 ## 0.46 실내와 입력 확인
 
 **Actions → Unity Windows → Run workflow**에서 `build_windows`와 `capture`를 끈 채 별도의 두 실행을 시작한다. 한 번에 하나의 Unity 작업만 라이선스를 사용하므로 두 번째 실행의 Unity 단계는 대기할 수 있다.
