@@ -70,21 +70,22 @@ namespace WhoPutThatThere
             }
             bool original = theme == CourseTheme.Sky;
             if (!building && !original && skyline == null && enamel && horizon)
-                skyline = new CourseSkyline(horizon.parent, enamel, theme);
+                skyline = new CourseSkyline(horizon.parent, enamel, theme, daylight);
             bool showHorizon = !building && skyline == null;
             if (horizon && horizon.gameObject.activeSelf != showHorizon) horizon.gameObject.SetActive(showHorizon);
             skyline?.Tick(layout, time, !building, signal);
             if (!building && theme == CourseTheme.Bubble && harbor == null && enamel && horizon)
                 harbor = new BubbleHarbor(horizon.parent, enamel);
             harbor?.Tick(layout, time, !building);
-            daylight?.Tick(building, theme);
+            // 같은 배경에서도 탑과 환승역은 시간대가 다르다. 배치할 때 판별한 결과를 재사용한다.
+            daylight?.Tick(building, theme, skyline?.Profile ?? CourseProfile.Standard);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
             bool baseCourse = original && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
             panels?.Apply(baseCourse);
             bool showFactory = showHorizon && baseCourse;
             docks?.Tick(time, showFactory);
             if (showFactory && enamel && horizon && skyPort == null)
-                skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky);
+                skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky, daylight);
             skyPort?.Tick(null, time, showFactory, signal);
             if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)

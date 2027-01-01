@@ -38,7 +38,7 @@ namespace WhoPutThatThere
             go.AddComponent<MeshFilter>().sharedMesh = mesh;
 
             // 팔면체의 세 축 비율을 바꾸어 먼지 방울과 납작한 색종이를 모두 그린다.
-            Color[] colors = { Color.white, new Color(1, .72f, .08f), new Color(.1f, .94f, .84f), new Color(1, .32f, .21f) };
+            Color[] colors = { Color.white, new Color(1, .77f, .07f), new Color(.04f, .96f, .83f), new Color(1, .20f, .46f) };
             int[] faces = { 0, 2, 4, 4, 2, 1, 1, 2, 5, 5, 2, 0, 4, 3, 0, 1, 3, 4, 5, 3, 1, 0, 3, 5 };
             mesh.subMeshCount = colors.Length;
             var materials = new Material[colors.Length];
@@ -148,9 +148,19 @@ namespace WhoPutThatThere
                 }
 
                 active = true;
-                var center = local.MultiplyPoint3x4(p.Start + p.Velocity * t + Vector3.down * (.5f * p.Gravity * t * t));
-                var size = p.Size * Mathf.Clamp01(2f - 2f * t / p.Life);
-                var spin = Quaternion.Euler(300 * t + i * 23, 215 * t, i * 61 + 180 * t);
+                var world = p.Start + p.Velocity * t + Vector3.down * (.5f * p.Gravity * t * t);
+                float age = t / p.Life;
+                // 축하 종이만 한 장씩 다른 박자로 날린다. 발밑 입자의 탄도와 수명은 유지한다.
+                float flutter = 0;
+                if (i >= Movement)
+                {
+                    flutter = Mathf.Sin((7 + i % 5) * t + i) * age;
+                    world.x += flutter * .36f;
+                    world.z += flutter * ((i & 1) == 0 ? .19f : -.19f);
+                }
+                var center = local.MultiplyPoint3x4(world);
+                var size = p.Size * (1 - Mathf.SmoothStep(0, 1, 2 * age - 1));
+                var spin = Quaternion.Euler(300 * t + i * 23 + 65 * flutter, 215 * t, i * 61 + 180 * t);
                 Axis(first, center, spin * Vector3.right, size.x);
                 Axis(first + 2, center, spin * Vector3.up, size.y);
                 Axis(first + 4, center, spin * Vector3.forward, size.z);

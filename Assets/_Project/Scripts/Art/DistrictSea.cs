@@ -36,12 +36,12 @@ namespace WhoPutThatThere
             var (deep, crest, bank) = theme switch
             {
                 CourseTheme.Bubble    => (0x4067CE, 0x52D0F5, 0xFFE0EE),
-                CourseTheme.Scrap     => (0x542040, 0xFF551B, 0xFFDE63),
-                CourseTheme.Candy     => (0xA776C9, 0xF9B4CB, 0xFFE9DC),
-                CourseTheme.Clockwork => (0x644589, 0xC47290, 0xFFCD9C),
-                CourseTheme.Midnight  => (0x171439, 0x443B88, 0x9269C1),
-                CourseTheme.Express   => (0x346AA9, 0x8CC0F6, 0xFFF9EF),
-                _                    => (0x358EC6, 0x7CCCED, 0xDAF4FF)
+                CourseTheme.Scrap     => (0x9A3267, 0xFF664A, 0xFFDE63),
+                CourseTheme.Candy     => (0x9B67DC, 0xFEA3D7, 0xFFF5E3),
+                CourseTheme.Clockwork => (0x574ABD, 0xBC81E6, 0xFFDFC0),
+                CourseTheme.Midnight  => (0x25175D, 0x5544BE, 0xC092FF),
+                CourseTheme.Express   => (0x365FD7, 0x74CCFF, 0xFFFCF2),
+                _                    => (0x2473D9, 0x60D4FF, 0xEAFBFF)
             };
             static Color Paint(int rgb) => new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
             surface.SetColor("_Deep", Paint(deep));

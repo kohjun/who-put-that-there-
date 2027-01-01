@@ -70,7 +70,7 @@ namespace WhoPutThatThere
                 var angle = forward * (72 * i);
                 var axis = At(angle.z);
                 rotor.Box(1, axis * 3, new Vector3(.72f, 5, .67f), angle);
-                rotor.Box(i % 2 == 0 ? 6 : 3, axis * 4, new Vector3(2.22f, 4.9f, .54f), angle, true);
+                rotor.Bolster(i % 2 == 0 ? 6 : 3, axis * 4, new Vector3(2.22f, 4.9f, .54f), angle);
                 rotor.Box(7, axis * 5.4f + forward * .3f, new Vector3(2.23f, .73f, .2f), angle);
             }
             Pin(rotor, 4);
@@ -108,10 +108,10 @@ namespace WhoPutThatThere
         private static Drive FinishTent(ToyMould m, ToyMould rotor)
         {
             Deck(m, 4, -5);
-            m.Box(1, down * .45f, new Vector3(12, 8.4f, 5), rounded: true);
+            m.Bolster(1, down * .45f, new Vector3(12, 8.4f, 5));
             for (int i = -4; i <= 4; i++)
             {
-                m.Box(i % 2 == 0 ? 2 : 6, new Vector3(i * 1.5f, 4.8f, 0), new Vector3(1.51f, 1.6f, 7), rounded: true);
+                m.Bolster(i % 2 == 0 ? 2 : 6, new Vector3(i * 1.5f, 4.8f, 0), new Vector3(1.51f, 1.6f, 7));
                 for (int j = 0; j < 4; j++)
                     m.Box((i + j) % 2 == 0 ? 0 : 6, new Vector3(i * 1.22f, j * 1.22f - 1.83f, 2.5f), new Vector3(1.22f, 1.22f, .27f));
             }
@@ -120,8 +120,8 @@ namespace WhoPutThatThere
                 float a = 90 * i;
                 var d = At(a);
                 rotor.Spar(0, zero, d * 5.5f, .56f);
-                rotor.Box(i % 2 == 0 ? 4 : 7, d * 3.6f + At(a - 90) * 1.1f,
-                    new Vector3(2.4f, 3.7f, .6f), forward * (a + 9), true);
+                rotor.Bolster(i % 2 == 0 ? 4 : 7, d * 3.6f + At(a - 90) * 1.1f,
+                    new Vector3(2.4f, 3.7f, .6f), forward * (a + 9));
             }
             Pin(rotor, 6);
             return Drive.Windmill;

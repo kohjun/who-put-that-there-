@@ -17,7 +17,9 @@ namespace WhoPutThatThere
         private readonly Material material;
         private readonly Texture2D palette;
         private readonly CourseTheme theme;
+        private readonly bool atmospheric;
         private CourseLayout positioned;
+        internal CourseProfile Profile { get; private set; }
         private ClockworkHeart heart;
         internal Transform Root { get; }
         internal Mesh Mascot => panorama.Parade;
@@ -26,34 +28,39 @@ namespace WhoPutThatThere
         private static Color32 Swatch(uint rgb) =>
             new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
 
-        internal CourseSkyline(Transform world, Shader shader, CourseTheme style)
+        internal CourseSkyline(Transform world, Shader shader, CourseTheme style, FactoryDaylight daylight = null)
         {
             theme = style;
             Root = Node(world, style == CourseTheme.Sky ? "SkyFoundry" : "CourseSkyline");
             var colors = style switch
             {
-                CourseTheme.Sky => new uint[] { 0x233251, 0x315F95, 0x48AFD8, 0x79F0DB, 0xFFCF43, 0x9DD8F6, 0xFFF9EA, 0xFC6430 },
-                CourseTheme.Candy => new uint[] { 0x743E66, 0xAF4569, 0xEE8198, 0xF4D3C6, 0x82CFC0, 0xDC9F6B, 0xFFEDE3, 0xE7865A },
-                CourseTheme.Clockwork => new uint[] { 0x1F2847, 0x355386, 0x99522B, 0xE49F51, 0xFFDB65, 0x5DCAC0, 0xFFF1C9, 0xEC7548 },
+                CourseTheme.Sky => new uint[] { 0x333573, 0x365ACC, 0x15B4F0, 0x29F0CC, 0xFFCD29, 0x8BE9FF, 0xFFFFF7, 0xFF5260 },
+                CourseTheme.Candy => new uint[] { 0x5D336D, 0xBC3473, 0xFF5486, 0xFFABC6, 0x28E4C4, 0xFFBD55, 0xFFF8EE, 0xFF7E3A },
+                CourseTheme.Clockwork => new uint[] { 0x302B67, 0x4454BC, 0xCF5748, 0xFF9B24, 0xFFE34E, 0x25E3D5, 0xFFF8E5, 0xFF4A65 },
                 CourseTheme.Bubble => new uint[] { 0x3A417B, 0x606FC9, 0x449AD1, 0x74E2D5, 0x94D5FE, 0xC598EB, 0xFFF7F1, 0xFF827D },
-                CourseTheme.Midnight => new uint[] { 0x15173A, 0x2F2963, 0x445290, 0x7372DA, 0x4BDCCA, 0xB6A2EE, 0xF8E8AF, 0xEE78A7 },
-                CourseTheme.Express => new uint[] { 0x213557, 0x4C7296, 0x349AE2, 0x78DEFF, 0xFFDC42, 0xBCEDFB, 0xFBFFF0, 0xEF643D },
-                _ => new uint[] { 0x332F43, 0x594D57, 0x966051, 0xCE7941, 0xFFA635, 0xFFD255, 0xFFEAA0, 0xE54129 }
+                CourseTheme.Midnight => new uint[] { 0x29205F, 0x49399F, 0x5152CB, 0x9875FF, 0x22FADF, 0xDFA5FF, 0xFFF296, 0xFF599C },
+                CourseTheme.Express => new uint[] { 0x283471, 0x4360C8, 0x088CE5, 0x2BE3FF, 0xFFDC32, 0xA9FFF0, 0xFBFFFD, 0xFF4739 },
+                _ => new uint[] { 0x342D63, 0x6753A4, 0xB54468, 0xFA5E46, 0xFFA01F, 0xFFE238, 0xFFFFBA, 0xFA274A }
             };
             palette = new Texture2D(8, 1, TextureFormat.RGBA32, false)
                 { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "DistrictPaint" };
             palette.SetPixels32(System.Array.ConvertAll(colors, Swatch));
             palette.Apply(false, true);
-            // 기본 URP 재질을 사용하는 만에만 해무를 입힌다. 사용자 셰이더와 헤드리스 환경은 원본 유지.
-            if (style == CourseTheme.Bubble && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
+            // 자동 조명 씬은 코스에 맞는 공기색, 만은 해무를 쓴다. 사용자 셰이더와 헤드리스 환경은 원본 유지.
+            if ((style == CourseTheme.Bubble || daylight != null) && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
                 shader.name == "Universal Render Pipeline/Lit")
             {
                 var veil = Resources.Load<Shader>("Factory/DistrictVeil");
-                if (veil && veil.isSupported) shader = veil;
+                if (veil && veil.isSupported)
+                {
+                    shader = veil;
+                    atmospheric = style != CourseTheme.Bubble;
+                }
             }
             material = new Material(shader) { name = "DistrictEnamel", enableInstancing = true };
             material.SetTexture("_BaseMap", palette);
             material.SetFloat("_Smoothness", .32f);
+            Weather(CourseProfile.Standard);
             if (style != CourseTheme.Sky)
             {
                 var fixedPart = new ToyMould();
@@ -71,6 +78,17 @@ namespace WhoPutThatThere
             if (style == CourseTheme.Sky)
                 panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133),
                     Vector3.zero, CourseProfile.Standard);
+        }
+
+        private void Weather(CourseProfile profile)
+        {
+            Profile = profile;
+            if (!atmospheric) return;
+            var colors = FactoryDaylight.Palette(theme, profile);
+            bool night = theme == CourseTheme.Midnight;
+            var mist = Color.Lerp(Swatch(colors.mid), Swatch(colors.horizon), night ? .21f : .53f);
+            mist.a = night ? .52f : .70f;
+            material.SetVector("_EmissionColor", mist);
         }
 
         private static Transform Node(Transform parent, string name)
@@ -107,8 +125,9 @@ namespace WhoPutThatThere
                 high = Mathf.Max(high, t.Height + t.Rise);
             }
             var start = layout.Tiles.Find(t => t.Kind == TileKind.Start);
+            Weather(CourseTerrain.ProfileFor(layout));
             var berth = panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1),
-                new Vector3(start.X, start.Height, start.Z), CourseTerrain.ProfileFor(layout));
+                new Vector3(start.X, start.Height, start.Z), Profile);
             for (int i = 0; i < Count; i++)
             {
                 int side = i % 2 == 0 ? 1 : -1;
@@ -126,7 +145,7 @@ namespace WhoPutThatThere
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
                 station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
                 float size = .72f + i * 3 % 5 * .1f;
-                station.localScale = Vector3.one * (theme == CourseTheme.Bubble ? .78f * size : size);
+                station.localScale = Vector3.one * (theme == CourseTheme.Bubble ? .78f * size : .89f * size);
                 homes[i] = station.localPosition;
             }
             positioned = layout;

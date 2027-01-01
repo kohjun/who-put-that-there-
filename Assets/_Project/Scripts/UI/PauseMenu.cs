@@ -234,7 +234,9 @@ namespace WhoPutThatThere
             if (title)
             {
                 var stage = RoomLayout.TitleStage;
-                Text(stage.x, 36, stage.width, 76, UiLanguage.T(TrialText.Title, Copy.Title), 56, Ink);
+                // 받침과 같은 타원형 명판에 공식명을 한 번만 표시한다.
+                ToyUi.Paint(new Rect(stage.x, 36, stage.width, 74), Ink, 37);
+                Text(stage.x, 34, stage.width, 76, UiLanguage.T(TrialText.Title, Copy.Title), 56, Paper);
                 Text(stage.x, 114, stage.width, 32, UiLanguage.T(TrialText.Motto, Copy.Motto), 20, Ink);
 
                 // 제목 옆의 첫째 행을 패드와 키보드에서도 먼저 선택한다.

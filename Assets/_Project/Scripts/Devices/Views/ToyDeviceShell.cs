@@ -10,13 +10,7 @@ namespace WhoPutThatThere
         private static readonly Mesh[] Details = new Mesh[DeviceSpec.Count];
         private static Mesh roundedBox, roundedDrum, padded;
         private static Material enamel, winding, resting;
-        private static readonly Color32[] Paint =
-        {
-            new Color32(23, 39, 77, 255), new Color32(255, 239, 204, 255),
-            new Color32(255, 183, 10, 255), new Color32(254, 49, 67, 255),
-            new Color32(0, 207, 189, 255), new Color32(147, 221, 249, 255),
-            new Color32(255, 77, 26, 255), new Color32(141, 100, 255, 255)
-        };
+        private static readonly Color32[] Paint = ToySurface.Inks;
 
         internal static MeshRenderer Fit(DeviceKind kind, Transform root, Transform body, float spin = 0)
         {
@@ -47,7 +41,8 @@ namespace WhoPutThatThere
                         LiftMark(kind, filter.transform);
                         // 넓은 판과 완충재만 크게 둥글린다. 방향 표시와 줄무늬는 끝을 뭉개지 않는다.
                         if (filter.name is "Plate" or "Casing" or "Sled" or "Belt" or "Socket" or "Base" or
-                            "Cuff" or "Float" or "Wall" or "Press" or "Emitter" or "Footing" or "Rim")
+                            "Cuff" or "Float" or "Wall" or "Press" or "Emitter" or "Footing" or "Rim" or
+                            "Pad" or "Mount" or "Bracket" or "Guard" or "Handle")
                         {
                             if (!padded)
                             {
@@ -61,7 +56,7 @@ namespace WhoPutThatThere
                         if (!roundedBox)
                         {
                             var mould = new ToyMould();
-                            mould.Box(0, Vector3.zero, Vector3.one, rounded: true);
+                            mould.Box(0, Vector3.zero, Vector3.one, rounded: true, radius: .118f);
                             roundedBox = mould.Finish("SoftBox");
                         }
                         filter.sharedMesh = roundedBox;
@@ -190,7 +185,7 @@ namespace WhoPutThatThere
 
         private static Material Palette(Material seed)
         {
-            var result = new Material(seed.shader) { name = "FactoryTrim", enableInstancing = true };
+            var result = new Material(ToySurface.Coating(seed.shader)) { name = "FactoryTrim", enableInstancing = true };
             result.SetTexture("_BaseMap", Swatches(3));
             result.SetColor("_BaseColor", Color.white);
             // 알베도와 같은 UV를 읽는다. 금속도는 R, 매끄러움은 A에 선형값으로 보관한다.

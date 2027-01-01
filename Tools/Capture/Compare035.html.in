@@ -58,7 +58,7 @@ function refresh(){
  slider.hidden=rule.hidden=mode!==1;slide();
  const ver=mode===0?'OLDTAG':'NEWTAG';save.href=mode===0?old.src:fresh.src;
  save.download=ver+'_'+id+'.png';save.textContent=mode===1?'NEWVER 원본 저장':'원본 저장';
- $('#caption').textContent=mode===1?'왼쪽은 OLDVER, 오른쪽은 NEWVER입니다. 경계를 드래그하세요.':'Unity PlayMode에서 촬영한 1280×720 원본입니다.';
+ $('#caption').textContent=mode===1?'왼쪽은 OLDVER, 오른쪽은 NEWVER입니다. 경계를 드래그하세요.':(['81_Drive','82_Course'].includes(id)?'Unity 카메라 원본 1920×1080':'Unity 게임 화면 원본 1280×720');
  const hash='#'+id+'-'+mode;if(hash!==location.hash){try{history.replaceState(null,'',hash)}catch{location.hash=hash}}
 }
 function slide(){ $('figure').style.setProperty('--split',(mode===1?slider.value:mode===2?0:100)+'%') }

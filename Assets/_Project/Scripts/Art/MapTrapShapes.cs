@@ -15,13 +15,8 @@ namespace WhoPutThatThere
             {
                 name = "TrapInks", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, anisoLevel = 0
             };
-            sheet.SetPixels32(new[]
-            {
-                new Color32(29, 31, 78, 255), new Color32(255, 255, 245, 255),
-                new Color32(255, 47, 82, 255), new Color32(255, 219, 48, 255),
-                new Color32(25, 232, 189, 255), new Color32(137, 63, 226, 255),
-                new Color32(98, 207, 255, 255), new Color32(255, 116, 18, 255)
-            });
+            var ink = ToySurface.Inks;
+            sheet.SetPixels32(new[] { ink[0], ink[1], ink[3], ink[2], ink[4], ink[7], ink[5], ink[6] });
             sheet.Apply(false, true);
             return sheet;
         }
@@ -29,7 +24,7 @@ namespace WhoPutThatThere
         // 외곽 반경은 1로 제작하고 각 판정 반경에 맞게 인스턴스에서 조절한다.
         internal static Mesh Border(MapTrapModel.Lamp state)
         {
-            var m = new ToyMould();
+            var m = new ToyMould { SoftEdges = true };
             bool hot = state == MapTrapModel.Lamp.Active;
             bool idle = state == MapTrapModel.Lamp.Rest;
             if (!idle)
@@ -42,19 +37,19 @@ namespace WhoPutThatThere
                 var r = Quaternion.Euler(0, i * 30, 0);
                 if (idle)
                 {
-                    m.Box(Mint, r * forward * .957f, new Vector3(.25f, .04f, .061f), r.eulerAngles);
+                    m.Cord(Mint, r * new Vector3(-.099f, 0, .957f), r * new Vector3(.099f, 0, .957f), .056f);
                 }
                 else if (hot)
                 {
                     for (int side = -1; side <= 1; side += 2)
-                        m.Spar(Pearl, r * new Vector3(.085f * side, .045f, .93f),
+                        m.Cord(Pearl, r * new Vector3(.085f * side, .045f, .93f),
                             r * new Vector3(0, .045f, .826f), .043f);
                 }
                 else if (i % 2 == 0)
                 {
                     // 경고등 여섯 곳에 느낌표가 선다.
-                    m.Box(Gold, r * new Vector3(0, .067f, .93f), new Vector3(.07f, .07f, .08f), r.eulerAngles);
-                    m.Box(Gold, r * new Vector3(0, .224f, .93f), new Vector3(.082f, .164f, .086f), r.eulerAngles);
+                    m.Oval(Gold, r * new Vector3(0, .067f, .93f), one * .044f, 8, 4);
+                    m.Cord(Gold, r * new Vector3(0, .187f, .93f), r * new Vector3(0, .28f, .93f), .09f);
                 }
             }
             return m.Finish("Trap" + state);
@@ -62,7 +57,7 @@ namespace WhoPutThatThere
 
         internal static Mesh Head(TileKind kind)
         {
-            var m = new ToyMould();
+            var m = new ToyMould { SoftEdges = true };
             switch (kind)
             {
                 case TileKind.Taffy: Candy(m); break;
@@ -105,11 +100,13 @@ namespace WhoPutThatThere
             for (int i = 0; i < 12; i++)
             {
                 var r = Quaternion.Euler(0, 0, i * 30);
-                m.Box(Ink, r * new Vector3(0, .316f, -.117f), new Vector3(.03f, .072f, .028f), r.eulerAngles);
+                m.Cord(Ink, r * new Vector3(0, .291f, -.117f), r * new Vector3(0, .34f, -.117f), .033f);
             }
             m.Box(Coral, new Vector3(0, .105f, -.143f), new Vector3(.054f, .255f, .038f));
             m.Box(Ink, new Vector3(.082f, 0, -.132f), new Vector3(.212f, .058f, .036f));
             m.Oval(Gold, back * .155f, one * .067f);
+            m.Cord(Ink, up * .44f, up * .515f, .092f);
+            m.Ring(Coral, up * .52f, .116f, 0, .074f, sides: 12);
         }
 
         private static void Bubbles(ToyMould m)
@@ -133,9 +130,9 @@ namespace WhoPutThatThere
                 int paint = i == 0 ? Grape : Gold;
                 float size = i == 0 ? .19f : .114f;
                 var o = back * (i * .07f);
-                m.Spar(paint, o + new Vector3(.18f, .43f, 0), o + left * .21f, size);
-                m.Spar(paint, o + left * .23f, o + right * .23f, size);
-                m.Spar(paint, o + right * .21f, o + new Vector3(-.18f, -.39f, 0), size);
+                m.Cord(paint, o + new Vector3(.18f, .43f, 0), o + left * .21f, size);
+                m.Cord(paint, o + left * .23f, o + right * .23f, size);
+                m.Cord(paint, o + right * .21f, o + new Vector3(-.18f, -.39f, 0), size);
             }
             for (int side = -1; side <= 1; side += 2)
                 m.Box(Mint, right * (.445f * side), one * .12f, new Vector3(45, 45, 0));
@@ -151,7 +148,7 @@ namespace WhoPutThatThere
             {
                 var r = Quaternion.Euler(0, 0, 60 * i);
                 m.Box(Pearl, r * new Vector3(0, .2f, -.125f), new Vector3(.089f, .245f, .09f), r.eulerAngles);
-                m.Box(Mint, r * new Vector3(0, .242f, .451f), new Vector3(.04f, .04f, .33f));
+                m.Cord(Mint, r * new Vector3(0, .242f, .302f), r * new Vector3(0, .242f, .597f), .045f);
             }
         }
 
@@ -166,7 +163,7 @@ namespace WhoPutThatThere
                 for (int i = 1; i <= 6; ++i)
                 {
                     var q = Quaternion.Euler(0, 0, -i * 15 * side) * right * (.318f * side) + down * .166f;
-                    m.Spar(color, p, q, .215f);
+                    m.Cord(color, p, q, .215f);
                     p = q;
                 }
                 m.Box(Gold, right * (.115f * side) + up * .36f, one * .104f, new Vector3(0, 0, 45));
@@ -181,7 +178,7 @@ namespace WhoPutThatThere
                 var r = Quaternion.Euler(0, j * 90, 0);
                 var o = r * new Vector3(0, i * .32f - .33f, .31f);
                 for (int side = -1; side <= 1; side += 2)
-                    m.Spar(i == 1 ? Pearl : Mint, o, o + r * new Vector3(side * .218f, .176f, 0), .077f);
+                    m.Cord(i == 1 ? Pearl : Mint, o, o + r * new Vector3(side * .218f, .176f, 0), .077f);
             }
         }
 
@@ -218,7 +215,7 @@ namespace WhoPutThatThere
                 Vector3 Spoke(int i) => Quaternion.Euler(0, arm * 120 + i * 19, 0) *
                     new Vector3(0, i * .045f - .23f, .09f + i * .046f);
                 for (int i = 0; i < 10; ++i)
-                    m.Spar(arm == 0 ? Gold : arm == 1 ? Mint : Grape, Spoke(i), Spoke(i + 1), .109f);
+                    m.Cord(arm == 0 ? Gold : arm == 1 ? Mint : Grape, Spoke(i), Spoke(i + 1), .109f);
                 m.Oval(Pearl, Spoke(10), one * .095f);
             }
         }
@@ -228,7 +225,7 @@ namespace WhoPutThatThere
             m.Box(Gold, zero, new Vector3(.63f, .61f, .149f), new Vector3(0, 0, 45), true);
             m.Box(Ink, back * .091f, new Vector3(.486f, .486f, .061f), new Vector3(0, 0, 45));
             m.Box(Pearl, back * .129f, new Vector3(.064f, .42f, .028f));
-            m.Spar(Pearl, new Vector3(0, -.07f, -.126f), new Vector3(.196f, .14f, -.126f), .067f);
+            m.Cord(Pearl, new Vector3(0, -.07f, -.126f), new Vector3(.196f, .14f, -.126f), .067f);
             m.Oval(Coral, up * .363f, one * .095f);
         }
 

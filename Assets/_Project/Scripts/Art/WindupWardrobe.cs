@@ -54,9 +54,9 @@ namespace WhoPutThatThere
                         float a = i * 60f;
                         var spoke = Quaternion.Euler(0, a, 0) * Vector3.forward;
                         m.Box(Gold, new Vector3(0, .59f, .07f) + .195f * spoke,
-                            new Vector3(.138f, .138f, .047f), new Vector3(0, a, 45));
-                        m.Ring(i % 2 == 0 ? Rose : Teal, new Vector3(0, .662f, .07f) + .195f * spoke,
-                            .037f, 0, .052f, new Vector3(90, a, 0), 8);
+                            new Vector3(.138f, .138f, .047f), new Vector3(0, a, 45), true);
+                        m.Bezel(i % 2 == 0 ? Rose : Teal, new Vector3(0, .662f, .07f) + .195f * spoke,
+                            .037f, 0, .052f, new Vector3(90, a, 0), 12);
                     }
                     break;
                 case 1: // 방송용 헤드셋
@@ -200,6 +200,7 @@ namespace WhoPutThatThere
             m.Box(Rubber, new Vector3(0, -.27f, .288f), new Vector3(.257f, .16f, .037f), default, true);
             for (int s = -1; s <= 1; s += 2)
             {
+                m.Bezel(Cream, new Vector3(.178f * s, -.312f, -.255f), .021f, 0, .012f, Face, 10);
                 m.Box(color, new Vector3(.175f * s, -.31f, -.211f),
                     new Vector3(.061f, .184f, .084f), new Vector3(0, 0, 20 * s), true);
             }

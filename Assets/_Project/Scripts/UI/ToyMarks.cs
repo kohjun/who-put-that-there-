@@ -25,8 +25,9 @@ namespace WhoPutThatThere
         private void Robot(float x, float y, Color cap)
         {
             Block(x + 16, y + 1, 4, 10, 2, Ink);
-            Dot(x + 18, y + 2, 4, Gold);
+            Dot(x + 18, y + 1, 4, Sea);
             Block(x, y + 7, 36, 29, 11, cap);
+            Block(x + 7, y + 10, 10, 3, 1.5f, Paper);
             Block(x + 2, y + 18, 32, 17, 7, Ink);
             Block(x + 10, y + 22, 5, 9, 2.5f, Paper);
             Block(x + 21, y + 22, 5, 9, 2.5f, Paper);
@@ -36,6 +37,7 @@ namespace WhoPutThatThere
         {
             Block(25, 1, 14, 12, 3, Apricot);
             Block(20, 0, 24, 9, 4, Coral);
+            Dot(13, 17, 6, Apricot);
             Dot(51, 17, 6, Apricot);
             Dot(32, 36, 26, Gold);
             Block(30, 20, 4, 18, 2, Ink);
@@ -49,7 +51,9 @@ namespace WhoPutThatThere
             Block(26, 7, 12, 44, 3, Sea);
             for (int i = 0; i < 3; i++)
                 Block(17, 20 + i * 9, 30, 6, 3, Gold);
+            Block(8, 6, 48, 14, 6, Apricot);
             Block(8, 3, 48, 14, 6, Coral);
+            Block(15, 6, 13, 3, 1.5f, Paper);
             Block(4, 46, 56, 14, 6, Blue);
             Block(12, 50, 10, 4, 2, Paper);
             Block(42, 50, 10, 4, 2, Paper);
@@ -77,6 +81,7 @@ namespace WhoPutThatThere
                 Dot(x, 20, 12, Apricot);
                 Dot(x, 20, 6, Paper);
             }
+            Block(14, 7, 36, 37, 15, Apricot);
             Block(14, 4, 36, 37, 15, Gold);
             Block(11, 3, 42, 8, 4, Apricot);
             Block(22, 15, 5, 12, 2, Paper);
@@ -124,6 +129,18 @@ namespace WhoPutThatThere
             for (int i = 0; i < 4; ++i) Dot(10 + 14 * i, 51, 3, Blue);
         }
 
+        // 코스 밖의 열기구를 홈에서도 같은 두 줄의 고정끈과 작은 곤돌라로 알아보게 한다.
+        private void Balloon(Color canopy)
+        {
+            Block(22, 36, 4, 18, 2, Blue);
+            Block(38, 36, 4, 18, 2, Blue);
+            Block(21, 50, 22, 11, 5, Sea);
+            Block(19, 48, 26, 6, 3, Gold);
+            Dot(32, 24, 22, canopy);
+            Block(22, 2, 20, 44, 10, Paper);
+            Block(28, 2, 8, 44, 4, canopy);
+        }
+
         // 중앙은 캐릭터, 오른쪽은 모드 선택에 비워 둔다. 시간에 따라 움직이는 것은 구름뿐이다.
         internal static void Skyline(float w, float h, Rect frame)
         {
@@ -142,8 +159,12 @@ namespace WhoPutThatThere
             }
             float side = Mathf.Min(frame.x + 54, 220);
             new ToyMarks(new Rect(-side * .1f, frame.y + 94, side, side)).CloudPuff();
-            new ToyMarks(new Rect(frame.x + 43 + drift, frame.y + 245, 82, 82)).CloudPuff();
-            new ToyMarks(new Rect(frame.xMax - 97 + drift, frame.y + 159, 79, 79)).CloudPuff();
+            // 출발 고리를 가리지 않도록 전경 장식은 미리보기 바깥에 둔다.
+            if (frame.x >= 114)
+            {
+                new ToyMarks(new Rect(frame.x - 108, frame.y + 30, 86, 86)).Balloon(Coral);
+                new ToyMarks(new Rect(w - frame.x + 20, frame.y + 128, 72, 72)).Balloon(Gold);
+            }
             new ToyMarks(new Rect(w - 97 + drift, frame.y + 200, 165, 165)).CloudPuff();
             new ToyMarks(new Rect(-23, bank - 208, side, side)).Factory();
             new ToyMarks(new Rect(9 + drift, bank - 270, 86, 86)).CloudPuff();

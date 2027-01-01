@@ -44,7 +44,11 @@ namespace WhoPutThatThere
         private void Model(Rect rect, int slot, DeviceKind kind, bool enabled, bool hover)
         {
             if (hover) hotModel = slot;
-            ToyUi.Paint(rect, enabled ? ShelfColor(kind) : Cloud, 15);
+            Color shelf = enabled ? ShelfColor(kind) : Cloud;
+            ToyUi.Paint(rect, shelf, 18);
+            if (enabled)
+                ToyUi.Paint(new Rect(rect.x + rect.width * .16f, rect.y + rect.height * .78f,
+                    rect.width * .68f, rect.height * .11f), Color.Lerp(shelf, Ink, .13f), 7);
             if (display == null || !display.Draw(rect, slot, kind)) DeviceIcons.Draw(rect, kind, enabled);
         }
 
@@ -158,9 +162,9 @@ namespace WhoPutThatThere
         // 이동, 바닥, 공격 장치를 아이콘 배경색으로도 구분한다.
         private static Color ShelfColor(DeviceKind kind) => DeviceShelf.GroupOf(kind) switch
         {
-            ShopGroup.Travel => new Color32(201, 255, 240, 255),
-            ShopGroup.Floor => new Color32(229, 224, 255, 255),
-            _ => new Color32(255, 225, 211, 255)
+            ShopGroup.Travel => new Color32(168, 249, 230, 255),
+            ShopGroup.Floor => new Color32(216, 207, 255, 255),
+            _ => new Color32(255, 211, 199, 255)
         };
 
         private bool DrawProduct(Rect rect, int slot, DeviceKind kind)

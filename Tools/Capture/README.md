@@ -1,5 +1,21 @@
 # Who Put That There? 플레이 촬영
 
+## 0.56 비눗방울 만 전후 비교
+
+두 촬영의 `gallery/` 브랜치에서 PNG와 `film/`을 내려받는다. 0.55는 `TestResults/before`, 0.56은 `TestResults/after`에 둔다. 원본 경로는 [화면 검토 기록](../../DESIGN_REVIEW.md)에서 확인한다.
+
+```sh
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py --release 056 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 056 --highlights TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Compare035.py --release 056 --gallery TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 056 --previous TestResults/before TestResults/after TestResults/review
+```
+
+- `--highlights`에 1080p 카메라 사진 2쌍과 720p 게임 화면 30쌍을 넣었다. 공식 13개 코스의 주행 시점과 세 장치 진열 화면, 맵 에디터, 결과 화면까지 대조할 수 있다. 비교 모드에서는 경계선을 끌어 두 버전을 대조한다. 출발 화면은 카메라 기본 구도가 바뀌었고 전경은 같은 카메라를 사용한다.
+- 전체 화면 비교와 윤곽선 검사는 기존 720p 147개 시점을 유지한다. `--gallery`는 현재 버전의 메뉴와 게임 화면 16장이다.
+- 비교 영상의 왼쪽은 0.55, 오른쪽은 0.56이다. 같은 자동 입력과 촬영 순서로 아래 아홉 구간을 재생한다. 게임 화면은 별도로 색 보정하지 않는다.
+
 ## 0.55 주행과 전시 비교
 
 [0.48 촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53142986044)을 `TestResults/before`에 둔다. [0.55 촬영](../../GITHUB_ACTIONS.md#055-비눗방울-만-촬영) 결과를 `TestResults/after`에 둔다. 두 폴더에 각각 번호 PNG와 `film` 하위 폴더가 필요하다. 명령은 저장소 루트에서 실행한다. Python 3, Pillow, NumPy, FFmpeg의 libx264와 drawtext를 사용한다.

@@ -31,7 +31,7 @@ namespace WhoPutThatThere
                     swatches[i] = (Color)swatches[i] * Mathf.Sqrt(Glow(i));
                 Lights.SetPixels32(swatches);
                 Lights.Apply(false, true);
-                Paint = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                Paint = new Material(StageEnamel.Select())
                     { name = "TransitEnamel", enableInstancing = true };
                 Paint.SetTexture("_BaseMap", Palette);
                 Paint.SetFloat("_Smoothness", .34f);

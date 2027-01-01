@@ -5,21 +5,20 @@ namespace WhoPutThatThere
 {
     internal sealed partial class CourseTileMesh
     {
-        // 한 겹의 얇은 모서리 받침도 실제 발판이다. 위에는 인쇄한 본체와 몰딩,
-        // 아래에는 코스마다 단면이 다른 배, 과자, 구동축을 연결한다.
-        // 부품 수가 늘어나도 기존 네 재질에 합쳐지고 새 충돌체는 생기지 않는다.
+        // 사각 충돌 범위까지 펼친 어깨와 코스별 문양을 한 장으로 잇는다.
+        // 외곽과 하부까지 정점을 공유해 재질 경계에서도 반사광이 연속된다.
         private void Island(CourseTile tile, CourseTheme theme, CourseProfile profile, byte pattern)
         {
             float w = tile.Breadth, d = tile.Length;
             float x = w * .5f, z = d * .5f;
             bool other = (pattern & CourseSeams.Alternate) != 0;
             bool round = tile.Kind is TileKind.Step or TileKind.Piston;
-            int backing = theme == CourseTheme.Express ? Rim : Ink;
-            Mould(backing, w, d, -.016f, .117f, Mathf.Min(.41f, .157f * Mathf.Min(w, d)));
-
             // 시계 방향 단면을 딱 한 번 계산한 뒤 여러 높이에서 재사용한다.
             const int count = 48;
             var loop = new Vector3[count];
+            var cuff = new Vector3[count];
+            // 넓은 광장에서도 모서리를 깎는 거리는 30cm 이내로 제한한다.
+            float corner = Mathf.Min(round ? .1f : .08f, .30f / Mathf.Max(x, z));
             for (int i = 0; i < count; ++i)
             {
                 float a = i * (2 * Mathf.PI / count);
@@ -55,46 +54,67 @@ namespace WhoPutThatThere
                     Mathf.Clamp01(1.55f - 2.4f * Mathf.Min(ax, az)) : 0;
                 float stretch = straight + (1 - straight) * edge;
                 float r = radius + (limit * .994f - radius) * stretch;
-                loop[i] = new Vector3(u * (x - .012f) * r, 0, v * (z - .012f) * r);
+                float diagonal = Mathf.Min(ax, az) * 1.41421356f;
+                float edgeRadius = limit * (1 - corner * Mathf.Pow(diagonal, 8));
+                var ray = new Vector3(u * x, 0, v * z);
+                cuff[i] = ray * edgeRadius;
+                loop[i] = ray * Mathf.Min(r, edgeRadius * .986f);
             }
 
-            // 커다란 인쇄 한 장과 좁은 색 띠는 서로 다른 법선을 쓴다. 외곽과 옆면은
-            // 물결과 기어의 볼륨을 따라가고, 하부는 각 코스의 지지 구조로 좁아진다.
-            float band = Mathf.Min(.146f, .051f + .25f / Mathf.Min(w, d));
-            float scale = 1 - band;
-            float height = 0;
-            Cap(Top, false);
-            void Cap(int color, bool bottom)
+            // 착지선은 외피에 인쇄한다. 평평한 상판과 옆면 사이를 네 단으로 둥글게 접는다.
+            // 2×16m 좁은 판도 짧은 축의 비율 때문에 긴 쪽 끝이 수 m씩 물러나지 않는다.
+            float insetX = Mathf.Clamp(.45f / x, .056f, .19f);
+            float insetZ = Mathf.Clamp(.45f / z, .056f, .19f);
+            int Ring(float scale, float level, float shape, float lip = 0)
             {
-                int first = points.Count;
-                points.Add(up * height);
-                foreach (var p in loop) points.Add(p * scale + up * height);
+                int start = points.Count;
+                var size = new Vector3(scale - lip * insetX, 1, scale - lip * insetZ);
                 for (int i = 0; i < count; ++i)
                 {
-                    int a = first + 1 + i, b = first + 1 + (i + 1) % count;
-                    faces[color].Add(first);
+                    var point = Vector3.LerpUnclamped(cuff[i], loop[i], shape);
+                    points.Add(Vector3.Scale(point, size) + up * level);
+                }
+                return start;
+            }
+
+            int ring = Ring(1, 0, 1, 1);
+            void Cap(int color, bool bottom)
+            {
+                int center = points.Count;
+                points.Add(up * points[ring].y);
+                for (int i = 0; i < count; ++i)
+                {
+                    int a = ring + i, b = ring + (i + 1) % count;
+                    faces[color].Add(center);
                     faces[color].Add(bottom ? b : a);
                     faces[color].Add(bottom ? a : b);
                 }
             }
 
-            void Band(float to, float level, int color, int stripe = -1, int interval = 3)
+            void Band(float scale, float level, int color, int stripe = -1, int interval = 3,
+                float shape = 1, float lip = 0, bool landing = false)
             {
+                int next = Ring(scale, level, shape, lip);
                 for (int i = 0; i < count; ++i)
                 {
                     int j = (i + 1) % count;
                     int ink = stripe >= 0 && (i / interval & 1) != 0 ? stripe : color;
-                    Quad(ink, loop[i] * scale + up * height, loop[i] * to + up * level,
-                        loop[j] * to + up * level, loop[j] * scale + up * height);
+                    // 다음 판으로 이어지는 방향에는 착지선을 인쇄하지 않는다.
+                    int side = ((i + count / 8) / (count / 4)) % 4;
+                    if (landing && (pattern & (1 << side)) != 0) ink = Top;
+                    var f = faces[ink];
+                    f.Add(ring + i); f.Add(next + i); f.Add(next + j);
+                    f.Add(ring + i); f.Add(next + j); f.Add(ring + j);
                 }
-                scale = to;
-                height = level;
+                ring = next;
             }
 
-            Band(1 - band * .54f, .004f, Mark);
-            Band(1 - band * .13f, .005f, Rim);
-            Band(.997f, -.004f, theme == CourseTheme.Candy ? Mark : Ink);
-            Band(1, -.155f, Rim);
+            Cap(Top, false);
+            Band(1, .005f, Mark, lip: .63f, landing: true);
+            Band(1, .003f, Rim, shape: .12f, lip: .25f);
+            Band(1, -.034f, Rim, shape: 0, lip: .1f);
+            Band(1, -.11f, Rim, shape: 0, lip: .022f);
+            Band(1, -.2f, Rim, shape: 0);
             switch (theme)
             {
                 case CourseTheme.Candy:
@@ -111,7 +131,7 @@ namespace WhoPutThatThere
                     Band(.992f, -.34f, Rim, Ink, 2);
                     Band(.8f, -.42f, Ink);
                     Band(.77f, -.53f, Mark);
-                    Band(.77f, -.69f, Ink, Rim, 2);
+                    Band(.77f, -.69f, Ink, Rim, 4);
                     Band(.903f, -.78f, Rim);
                     Band(.898f, -.92f, Rim, Ink, 2);
                     Band(.764f, -.984f, Ink);
@@ -119,14 +139,14 @@ namespace WhoPutThatThere
                 case CourseTheme.Midnight:
                     Band(.948f, -.28f, Mark);
                     Band(.893f, -.34f, Ink);
-                    Band(.891f, -.63f, Ink, Mark, 1);
+                    Band(.891f, -.63f, Ink, Mark, 3);
                     Band(.926f, -.71f, Ink);
                     Band(.923f, -.79f, Rim);
                     Band(.718f, -.978f, Ink);
                     break;
                 case CourseTheme.Express:
                     Band(.977f, -.28f, Top);
-                    Band(.963f, -.492f, Ink, Rim, 2);
+                    Band(.963f, -.492f, Ink, Rim, 4);
                     Band(.94f, -.56f, Mark);
                     Band(.922f, -.73f, Rim);
                     Band(.65f, -.92f, Ink);
@@ -141,21 +161,6 @@ namespace WhoPutThatThere
                     break;
             }
             Cap(Ink, true);
-
-            // 모서리도 딛을 수 있게 남긴 받침이다. 과자의 딸기,
-            // 축의 너트를 달아 점프할 때 모서리가 빈 공간처럼 보이지 않게 한다.
-            float pad = Mathf.Min(.58f, Mathf.Min(x, z) * .115f);
-            int sides = theme == CourseTheme.Scrap ? 6 : theme == CourseTheme.Midnight ? 8 : 12;
-            for (int a = -1; a <= 1; a += 2)
-            for (int b = -1; b <= 1; b += 2)
-            {
-                var corner = new Vector3((x - 1.24f * pad) * a, -.006f, (z - 1.24f * pad) * b);
-                Disc(Rim, corner, right, back, pad, sides, .32f);
-                Disc(Mark, corner + up * .005f, right, back, pad * .75f, sides);
-                Disc(theme == CourseTheme.Candy ? Rim : Ink, corner + up * .01f, right, back,
-                    pad * .44f, sides);
-                Disc(Ink, corner + down * .32f, right, forward, pad, sides);
-            }
         }
 
         private static float Polygon(float angle, int sides)

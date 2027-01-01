@@ -151,3 +151,17 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(len(set(compact)), len(compact))
         self.assertTrue({"42_Course", "03_Shop", "film/Brace_008", "17_Awards"} <= set(compact) <= previous)
         self.assertTrue(current.isdisjoint({"81_Drive", "82_Course", "83_Drive"}))
+
+    def test_056_pairs_hd_photographs_without_mixing_them_with_hud_frames(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        i = compare.VERSIONS.index("056")
+        self.assertEqual(compare.VERSIONS[i - 1], "055")
+        old = {key for _, _, key, pair in compare.highlights("055") if pair}
+        new = [key for _, _, key, pair in compare.highlights("056") if pair]
+        self.assertEqual(len(set(new)), len(new))
+        self.assertEqual(new[:2], ["81_Drive", "82_Course"])
+        self.assertEqual(set(new[2:]), old | {f"{index}_Drive" for index in range(26, 32)}
+                         | {"04_Editor", "07_Settings", "06_Result"})
+        self.assertTrue(set(new[:2]).isdisjoint(key for _, _, key, _ in compare.shots("056")))

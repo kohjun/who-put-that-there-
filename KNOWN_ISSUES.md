@@ -1,5 +1,12 @@
 # Who Put That There? 검증과 제한
 
+## 0.56.0 확인 범위
+
+- [첫 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/53165301895)에서 비눗방울 만 연결 발판의 착지선과 마우스 회전 검사가 실패했다. 좁은 다리의 노출 변까지 보정하고 초기 각도를 기존 18도로 돌렸다. [중간 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/53168265230)에서 Unity EditMode 638건과 PlayMode 550건이 통과했다. 화면 96개에서 문구 2,026개를 검사해 경고가 없었다. 전 코스 적용 전 기록이다.
+- 전 코스 적용본에서는 독립 로직 623건과 Python 45건을 확인했다. Unity 6 참조 어셈블리를 사용한 Roslyn 컴파일은 에디터와 Windows, 로컬 전용, Linux, macOS 조건으로 통과했다. 로컬 TCP 2·16프로세스 대전과 Toxiproxy 지연·변동 8조건도 통과했다. 별도 수치 검사에서 장치와 함정 메시 42개, 환경 메시 52개와 발판 외피 45,056개 조합의 삼각형을 검사했다. 관리 코드 회전을 사용한 수치 검사로 Unity의 물리·시야·실제 드로우콜을 판단할 수 없다.
+- [Unity 실행 기록](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 커밋별 Setup, Validate, Test Runner 결과를 확인한다. 실행기의 소프트웨어 렌더러가 2배 MSAA 요청에도 4배를 적용한 만큼 일반 PC에서 2배와 4배의 차이와 성능을 별도로 측정해야 한다.
+- 기존 씬의 카메라와 직접 편집한 도료는 보존한다. [주행 시점 확인](SETUP.md#056-주행-시점-확인)을 참고한다. 기존 맵의 특이한 배치, 서로 다른 실제 GPU, 실인원 16명, 인터넷 Relay와 Windows 배포본 확인은 남아 있다. 플레이어 빌드는 보류 중이다.
+
 ## 0.55.0 확인 범위
 
 - [Unity Actions #91](https://github.com/kohjun/who-put-that-there-/actions/runs/53160011760)에서 [게임 코드 5c1dfdd1](https://github.com/kohjun/who-put-that-there-/commit/5c1dfdd149cbded5327c3692b0981eb71132b7e6)의 Unity 6000.0.75f1 컴파일, Setup Project, Validate Project, EditMode 638건과 PlayMode 531건이 통과했다. 후속 커밋은 Blender 도구, 촬영본 편집, Python 검사, 문서와 미디어다. 게임 빌드와 실서비스 Relay 시험은 실행하지 않았다.

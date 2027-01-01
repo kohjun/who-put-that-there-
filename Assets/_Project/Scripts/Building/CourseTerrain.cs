@@ -168,6 +168,7 @@ namespace WhoPutThatThere
         private BoxCollider originalGoal, goal;
         private Piece preview;
         private Material[] allowed, blocked;
+        private Shader vinyl;
         private readonly Material[][] tint = new Material[8][];
         private LayerFilter layers = new LayerFilter(float.PositiveInfinity);
         private bool? previewValid;
@@ -370,31 +371,33 @@ namespace WhoPutThatThere
             goal.size = new Vector3(CourseLayout.GateSize, 5, 2);
             goal.center = Vector3.up * (goal.size.y * .5f);
             goal.isTrigger = true;
+            vinyl = DeckCoating.Vinyl();
 
-            var ink = Paint(35, 52, 90);
-            var white = Paint(255, 253, 243);
-            var cream = Paint(255, 243, 214);
-            var gold = Paint(255, 202, 54);
-            var mint = Paint(128, 235, 203);
-            var teal = Paint(12, 171, 167);
-            var sky = Paint(137, 217, 255);
-            var blue = Paint(49, 136, 217);
-            var orange = Paint(255, 132, 62);
-            var red = Paint(246, 85, 88);
-            colors[TileKind.Plaza] = new[] { cream, teal, ink, gold };
+            // 같은 색 번호를 에디터, 기본 코스와 변형 코스에서 공유한다.
+            var ink = Coat(0x253584);
+            var white = Coat(TintColor(CourseTheme.Sky, 7));
+            var cream = Coat(0xFFEDAE);
+            var gold = Coat(TintColor(CourseTheme.Sky, 3));
+            var mint = Coat(TintColor(CourseTheme.Sky, 1));
+            var teal = Coat(0x00ADA9);
+            var sky = Coat(TintColor(CourseTheme.Sky, 2));
+            var blue = Coat(0x2466E6);
+            var orange = Coat(TintColor(CourseTheme.Sky, 4));
+            var red = Coat(TintColor(CourseTheme.Sky, 5));
+            var violet = Coat(TintColor(CourseTheme.Sky, 6));
+            colors[TileKind.Plaza] = new[] { sky, teal, ink, white };
             colors[TileKind.Deck] = new[] { mint, teal, ink, white };
-            colors[TileKind.Bridge] = new[] { sky, blue, ink, red };
+            colors[TileKind.Bridge] = new[] { sky, blue, ink, gold };
             colors[TileKind.Step] = new[] { gold, orange, ink, white };
             colors[TileKind.RoundIsland] = colors[TileKind.Deck];
             colors[TileKind.Spiral] = colors[TileKind.Plaza];
             colors[TileKind.Curve] = colors[TileKind.Bridge];
-            colors[TileKind.Start] = new[] { white, orange, ink, teal };
+            colors[TileKind.Start] = new[] { sky, orange, ink, white };
             colors[TileKind.Finish] = new[] { mint, red, ink, white };
 
-            var violet = Paint(164, 134, 248);
             colors[TileKind.Ramp] = new[] { mint, teal, ink, white };
-            colors[TileKind.Stairs] = new[] { cream, blue, ink, gold };
-            colors[TileKind.Truss] = new[] { sky, blue, ink, orange };
+            colors[TileKind.Stairs] = new[] { sky, blue, ink, white };
+            colors[TileKind.Truss] = new[] { sky, blue, ink, gold };
             colors[TileKind.Piston] = new[] { gold, orange, ink, cream };
             colors[TileKind.Flag] = new[] { red, white, ink, gold };
             colors[TileKind.Sign] = new[] { gold, ink, ink, white };
@@ -482,7 +485,7 @@ namespace WhoPutThatThere
                 themedPaint[(theme, profile, 0)] = basePaint = CreatePalette();
             if (tile.Tint == 0) return basePaint;
             // 색상 도구로 칠하는 윗판과 배경 고유의 구조재를 분리한다.
-            var top = theme == CourseTheme.Bubble ? Coat(BuoyColor(tile.Tint)) : tint[tile.Tint][0];
+            var top = Coat(TintColor(theme, tile.Tint));
             return themedPaint[key] = new[] { top, basePaint[1], basePaint[2], basePaint[3] };
         }
 
@@ -493,22 +496,59 @@ namespace WhoPutThatThere
             5 => 0xFF436B, 6 => 0xA970FF, 7 => 0xFFEFA2, _ => 0x12BEFA
         };
 
+        // 같은 테마의 도전·기계 코스로 바꿔도 사용자가 선택한 색은 변하지 않는다.
+        // 야간은 따뜻한 색을, 화로는 민트와 하늘색을 밝게 보정해 배경에서 분리한다.
+        internal static int TintColor(CourseTheme theme, int tint) => theme switch
+        {
+            CourseTheme.Bubble => BuoyColor(tint),
+            CourseTheme.Candy => tint switch
+            {
+                1 => 0x42EBC9, 2 => 0x5DCBFF, 3 => 0xFFE15C, 4 => 0xFF9562,
+                5 => 0xFF528B, 6 => 0xBC83FF, _ => 0xFFFAE6
+            },
+            CourseTheme.Clockwork => tint switch
+            {
+                1 => 0x2DE4AE, 2 => 0x58CCFF, 3 => 0xFFD335, 4 => 0xFF9C2D,
+                5 => 0xFF6264, 6 => 0xA98BFF, _ => 0xFFF9DC
+            },
+            CourseTheme.Midnight => tint switch
+            {
+                1 => 0x26F4CD, 2 => 0x4BB7FF, 3 => 0xFFDA49, 4 => 0xFF9464,
+                5 => 0xFF6F9F, 6 => 0x9D79FF, _ => 0xE6F3FF
+            },
+            CourseTheme.Express => tint switch
+            {
+                1 => 0x37ECC5, 2 => 0x38BBFF, 3 => 0xFFCE29, 4 => 0xFF8B31,
+                5 => 0xFF5D6B, 6 => 0xA786FF, _ => 0xDCF8FF
+            },
+            CourseTheme.Scrap => tint switch
+            {
+                1 => 0x24EABB, 2 => 0x44C9FF, 3 => 0xFFDA34, 4 => 0xFF9835,
+                5 => 0xFF5667, 6 => 0xAB83FF, _ => 0xE8FAFF
+            },
+            _ => tint switch
+            {
+                1 => 0x31F0B7, 2 => 0x25C3FF, 3 => 0xFFCE24, 4 => 0xFF8333,
+                5 => 0xFF465E, 6 => 0xA470FF, _ => 0xFFFDF3
+            }
+        };
+
         private Material[] CreatePalette()
         {
             var (top, rim, frame, mark) = theme switch
             {
-                CourseTheme.Candy when profile == CourseProfile.Sprint => (0xFFECCA, 0xCB3F88, 0x5B295A, 0xFFE138),
-                CourseTheme.Candy     => (0xF9C77F, 0xDD3471, 0x682E42, 0xFFFAE5),
-                CourseTheme.Clockwork when profile == CourseProfile.Ascent => (0xFFF4CD, 0xE98865, 0x55346B, 0xFFDE62),
-                CourseTheme.Clockwork when profile == CourseProfile.Transit => (0xFFDC90, 0x118E91, 0x133953, 0xFFEA83),
-                CourseTheme.Clockwork => (0xF8D17A, 0xDD831C, 0x293757, 0xFFF5CD),
+                CourseTheme.Candy when profile == CourseProfile.Sprint => (0xFF93CB, 0x8847EA, 0x492B9D, 0xFFF374),
+                CourseTheme.Candy     => (0xFF9CC4, 0xFC357D, 0x922864, 0xFFFEF2),
+                CourseTheme.Clockwork when profile == CourseProfile.Ascent => (0x57CEFF, 0xFF6271, 0x4A389B, 0xFFF48D),
+                CourseTheme.Clockwork when profile == CourseProfile.Transit => (0x4AE3CD, 0x1179BD, 0x213D85, 0xFFF26D),
+                CourseTheme.Clockwork => (0xFFD136, 0xF57925, 0x343789, 0xFFFFF0),
                 CourseTheme.Bubble    => (BuoyColor(0), 0xFF5489, 0x4741BD, 0xFFFEF3),
-                CourseTheme.Midnight when profile == CourseProfile.Transit => (0x91BAFA, 0xFF7758, 0x283270, 0xFFE64B),
-                CourseTheme.Midnight  => (0xB8BAF2, 0xEC489E, 0x292655, 0x65FFEB),
-                CourseTheme.Express when profile == CourseProfile.Transit => (0xDAF5FF, 0xE65245, 0x234273, 0xFFC433),
-                CourseTheme.Express   => (0xA8D5F5, 0x225AB2, 0x193266, 0xFFCD28),
-                CourseTheme.Scrap when profile == CourseProfile.Descent => (0xFEBD72, 0xEA4923, 0x5A263B, 0xFFE854),
-                _                     => (0xB5CDCF, 0xDC662B, 0x383351, 0xFFD43B)
+                CourseTheme.Midnight when profile == CourseProfile.Transit => (0x5599F9, 0xFF656F, 0x232878, 0xFFEA5A),
+                CourseTheme.Midnight  => (0x9C84FD, 0xEF349A, 0x372781, 0x55F4E6),
+                CourseTheme.Express when profile == CourseProfile.Transit => (0x7BDDFB, 0xFB3F55, 0x254C9D, 0xFFDE33),
+                CourseTheme.Express   => (0x39C2FF, 0x255FE1, 0x28398C, 0xFFDF33),
+                CourseTheme.Scrap when profile == CourseProfile.Descent => (0xFFD748, 0xFB4E35, 0x5A2966, 0xFFFFBD),
+                _                     => (0x4DE6CC, 0xFF6F36, 0x45367C, 0xFFEF63)
             };
             bool night = theme == CourseTheme.Midnight;
             bool furnace = theme == CourseTheme.Scrap && profile == CourseProfile.Descent;
@@ -525,21 +565,15 @@ namespace WhoPutThatThere
 
         private Material Coat(int rgb, bool lit = false)
         {
-            var shader = theme == CourseTheme.Bubble ? DeckCoating.Vinyl() : null;
-            var material = Paint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, shader);
+            var material = new Material(vinyl ? vinyl : Shader.Find("Universal Render Pipeline/Lit"));
+            var dye = new Color32((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, 255);
+            material.SetColor("_BaseColor", dye);
+            material.SetFloat("_Smoothness", .36f);
             if (lit)
             {
-                material.EnableKeyword("_EMISSION");
+                if (!vinyl) material.EnableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", material.GetColor("_BaseColor") * .24f);
             }
-            return material;
-        }
-
-        private Material Paint(byte r, byte g, byte b, Shader shader = null)
-        {
-            var material = new Material(shader ? shader : Shader.Find("Universal Render Pipeline/Lit"));
-            material.SetColor("_BaseColor", new Color32(r, g, b, 255));
-            material.SetFloat("_Smoothness", .36f);
             paints.Add(material);
             return material;
         }

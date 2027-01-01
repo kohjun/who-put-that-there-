@@ -66,8 +66,8 @@ Shader "WhoPutThatThere/FactorySky"
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 d = normalize(input.ray);
-                half3 sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.065,.185,d.y));
-                sky = lerp(sky, _Zenith.rgb, smoothstep(.14,.98,d.y));
+                half3 sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.025,.105,d.y));
+                sky = lerp(sky, _Zenith.rgb, smoothstep(.065,.29,d.y));
                 // 경주 카메라가 주로 보는 수평선 위 18도에 분홍빛에서 라벤더로 이어지는 띠를 둔다.
                 if (_Lagoon > .5)
                 {
@@ -96,19 +96,14 @@ Shader "WhoPutThatThere/FactorySky"
                     if (_Economy < .5)
                         sky = CloudShelf(sky, turns - .009 - _Time.y * .00052, d.y, 17, .033, .48);
                 }
-                // 멀리 보이는 높은 구름은 진행 방향 표식과 겹치지 않게 수평선 위로 흐른다.
-                UNITY_BRANCH if (_Lagoon < .5 && _Economy < .5 && d.y > .04 && d.y < .73)
+                // 낙하 코스의 수평선 아래도 보이도록 서로 다른 속도로 흐르는 두 층의 구름을 낮게 둔다.
+                UNITY_BRANCH if (_Lagoon < .5 && d.y > -.14 && d.y < .22)
                 {
-                    float t = _Time.y * .035;
-                    float2 u = float2(d.x * 6 + d.z * 4, d.z * 8 - d.x * 5);
-                    float2 c = sin(u + float2(t, -t * .63));
-                    float3 fringe = sin(float3(1.91 * u.x + .4 * u.y + t, 2.5 * u.y - t, 4.1 * u.x + u.y));
-                    float crest = .18 + .075 * c.x + .12 * c.y + .048 * fringe.x + .025 * fringe.y + .013 * fringe.z;
-                    float cover = smoothstep(.06, .19, d.y) * (1 - smoothstep(crest, crest + .009, d.y));
-                    float silver = smoothstep(crest - .027, crest - .004, d.y);
-                    sky = lerp(sky, _Horizon.rgb, cover * (.24 + .19 * silver) * (1 - _Night * .63));
-                    float wisps = smoothstep(.38, .62, d.y + .08 * c.y + .031 * fringe.y) * (1 - smoothstep(.5,.68,d.y));
-                    sky = lerp(sky, _Middle.rgb, wisps * .37);
+                    float turns = atan2(d.x, d.z) * .159154943;
+                    float daylight = 1 - .78 * _Night;
+                    sky = CloudShelf(sky, turns - _Time.y * .00031, d.y, 13, -.047, daylight * .78);
+                    if (_Economy < .5)
+                        sky = CloudShelf(sky, turns + .04 + _Time.y * .00044, d.y, 9, .052, daylight * .53);
                 }
                 float s = saturate(dot(d, _SunDirection.xyz));
                 half3 glow = lerp(half3(1,.91,.64),half3(.52,.61,.91),_Night);

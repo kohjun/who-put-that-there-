@@ -30,6 +30,30 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void CapsRespectForeshorteningAndArcJointsRemainOpen()
+        {
+            fixture.transform.rotation = Quaternion.identity;
+            mesh = new SignalMesh(fixture.transform);
+            mesh.Begin(fixture.transform);
+            mesh.Stroke(Vector3.zero, new Vector3(1, 0, 3), .25f, Color.white);
+            mesh.Stroke(Vector3.zero, Vector3.forward, .25f, Color.red);
+            mesh.Arc(Vector3.zero, 2, 10, 80, .1f, Color.yellow, 5);
+            mesh.Submit();
+            var geometry = fixture.GetComponentInChildren<MeshFilter>().sharedMesh;
+            var strokes = new List<Vector3>();
+            geometry.GetUVs(0, strokes);
+            Assert.AreEqual(7 * 4, geometry.vertexCount);
+            if (VisualBudget.Economy)
+            {
+                Assert.That(strokes, Is.Empty);
+                return;
+            }
+            Assert.AreEqual(geometry.vertexCount, strokes.Count);
+            for (int i = 0; i < strokes.Count; ++i)
+                Assert.That(strokes[i].z, Is.EqualTo(i < 4 ? .25f : i < 8 ? 1f : -1f).Within(.0001f));
+        }
+
+        [Test]
         public void DistantDevicesAreSkippedUntilViewMovesButExitAndMovingHazardsStay()
         {
             using var room = new RoomSession();

@@ -1,5 +1,18 @@
 # Who Put That There? 화면 검토
 
+## 0.56.0 전체 코스와 장치
+
+[영상과 사진 조사](ASSET_RESEARCH.md#056-폴가이즈의-코스와-영상-조사)를 바탕으로 배경보다 다음 발판과 움직이는 타격부가 먼저 읽히도록 조정했다. 로봇의 태엽, 얼굴창과 배색은 이 게임의 기준으로 삼았다.
+
+| 비교할 장면 | 확인할 부분 |
+| --- | --- |
+| `81_Drive`, `82_Course` | 출발대에서 다음 섬의 윗면이 보이는지, 전경에서 지름길과 복귀로가 구분되는지 본다. |
+| `05_Race`, `20_Drive`부터 `31_Drive` | 13개 코스의 전경과 원경, 점프 거리, 착지선과 실제 끝의 차이를 확인한다. |
+| `03_Shop`, `11_Shop`, `12_Shop`, `19_Combo` | 진열대와 주행 화면에서 같은 장치를 식별하고 표식이 작동 상태를 가리지 않는지 본다. |
+| `01_Menu`, `02_Lobby`, `74_Outfit`, `17_Awards` | 출발 고리와 로봇의 겹침, 모자와 얼굴창의 광택, 트로피와 회전대를 확인한다. |
+
+[0.55 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53160011760), [0.56 첫 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53165301895), [착지선과 카메라 수정 후 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53168265230) 순으로 검토했다. 마지막 두 촬영은 전 코스 확장 전 자료다. 전 코스 적용본은 [Unity 검사](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)의 커밋과 같은 실행 번호의 `gallery/실행번호` 브랜치에서 확인한다. [비교 자료 생성 순서](Tools/Capture/README.md#056-비눗방울-만-전후-비교)를 따르면 같은 버전의 원본 사진을 비교할 수 있다.
+
 ## 0.55.0 비눗방울 만과 태엽 로봇
 
 [8쪽 비교 자료](Tools/Art/Direction/WPTT055Design.pdf)와 [32초 전후 영상](Tools/Art/Direction/WPTT055Review.mp4)을 함께 본다. [0.55 단독 영상](Tools/Art/Direction/WPTT055Run.mp4)은 1280×720 주행과 근접 동작 촬영이다. 두 영상은 자동 입력에 따라 움직이는 Unity PlayMode 원본을 편집한 무음 영상이다. 왼쪽은 [0.48 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53142986044), 오른쪽은 [0.55 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53160011760)이다. 아래 링크는 새 버전의 Unity 촬영본이다.

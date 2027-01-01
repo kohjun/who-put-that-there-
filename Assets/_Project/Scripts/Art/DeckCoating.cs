@@ -153,6 +153,17 @@ namespace WhoPutThatThere
                 color[i] = DeckPrint.Sample(theme, profile, x, y, out relief[i]);
             }
             SoftenPrint(color);
+            // 야시장과 과자 공장 등 색 잉크가 진한 무늬는 흰 바탕을 더 남긴다.
+            // 상판의 안료를 두 번 곱해 탁해지거나 홈이 검은 선으로 보이지 않게 한다.
+            if (theme is not (CourseTheme.Bubble or CourseTheme.Sky))
+            {
+                var paper = new Color32(255, 255, 255, 255);
+                for (int i = 0; i < color.Length; ++i)
+                {
+                    color[i] = Color32.Lerp(color[i], paper, .45f);
+                    relief[i] = (byte)(128 + (relief[i] - 128) / 2);
+                }
+            }
             // 안료와 분리한 높이 지도에서 경계를 넘으면 맞은편 픽셀을 읽는다. BC5·RGBA 모두에 맞춘 XYZ 법선.
             for (int y = 0; y < Size; ++y)
             for (int x = 0; x < Size; ++x)

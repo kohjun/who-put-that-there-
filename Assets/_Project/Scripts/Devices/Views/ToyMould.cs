@@ -6,6 +6,7 @@ namespace WhoPutThatThere
     // 한 기계의 표식·테두리·고정구를 한 메시로 굽는다. 색상은 8칸 팔레트의 중앙 UV로 선택한다.
     internal sealed partial class ToyMould
     {
+        internal bool SoftEdges { get; set; }
         internal bool ShadeRecesses { get; set; }
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<Vector3> normals = new List<Vector3>();
@@ -37,9 +38,13 @@ namespace WhoPutThatThere
         }
 
         // 둥근 가장자리를 기존 단위 정육면체 안에 넣어 플랫폼의 실제 외곽은 유지한다.
-        public void Box(int paint, Vector3 center, Vector3 size, Vector3 angles = default, bool rounded = false)
+        public void Box(int paint, Vector3 center, Vector3 size, Vector3 angles = default,
+            bool rounded = false, float radius = .08f)
         {
+            rounded |= SoftEdges;
             int steps = rounded ? 4 : 2;
+            radius = Mathf.Clamp(radius, .01f, .49f);
+            float half = .5f - radius;
             var rotation = Quaternion.Euler(angles);
             for (int face = 0; face < 6; face++)
             {
@@ -50,15 +55,15 @@ namespace WhoPutThatThere
                 {
                     var p = Vector3.zero;
                     p[axis] = sign * .5f;
-                    p[(axis + 1) % 3] = sign * Offset(x, steps);
-                    p[(axis + 2) % 3] = Offset(y, steps);
+                    p[(axis + 1) % 3] = sign * Offset(x, steps, half);
+                    p[(axis + 2) % 3] = Offset(y, steps, half);
                     var n = Vector3.zero;
                     n[axis] = sign;
                     if (rounded)
                     {
-                        var core = Vector3.Max(Vector3.one * -.42f, Vector3.Min(Vector3.one * .42f, p));
+                        var core = Vector3.Max(Vector3.one * -half, Vector3.Min(Vector3.one * half, p));
                         n = (p - core).normalized;
-                        p = core + n * .08f;
+                        p = core + n * radius;
                     }
                     int i = points.Count;
                     Add(center + rotation * Vector3.Scale(p, size), rotation * n, paint, .5f - p.y);
@@ -67,8 +72,8 @@ namespace WhoPutThatThere
             }
         }
 
-        private static float Offset(int i, int steps) =>
-            i == 0 ? -.5f : i == steps - 1 ? .5f : i == 1 ? -.42f : .42f;
+        private static float Offset(int i, int steps, float half) =>
+            i == 0 ? -.5f : i == steps - 1 ? .5f : i == 1 ? -half : half;
 
         public void Stripe(int paint, Vector3 from, Vector3 to, float width, float height)
         {
@@ -83,6 +88,18 @@ namespace WhoPutThatThere
         {
             var rot = Quaternion.Euler(angles);
             float h = height * .5f;
+            // 맵의 함정은 작아서 가장자리를 두 번 꺾어 빛을 받는 면을 만든다.
+            if (SoftEdges)
+            {
+                float lip = Mathf.Min(h * .52f, (radius - inner) * .32f);
+                Band(paint, center, rot, sides, inner, -h, radius - lip, -h);
+                Band(paint, center, rot, sides, radius - lip, -h, radius, -h + lip);
+                Band(paint, center, rot, sides, radius, -h + lip, radius, h - lip);
+                Band(paint, center, rot, sides, radius, h - lip, radius - lip, h);
+                Band(paint, center, rot, sides, radius - lip, h, inner, h);
+                if (inner > 0) Band(paint, center, rot, sides, inner, h, inner, -h);
+                return;
+            }
             Band(paint, center, rot, sides, inner, -h, radius, -h);
             Band(paint, center, rot, sides, radius, -h, radius, h, .35f, .35f);
             Band(paint, center, rot, sides, radius, h, inner, h);
@@ -107,14 +124,15 @@ namespace WhoPutThatThere
         {
             const int count = 16;
             float half = drum ? 1f : .5f; // 원래 Unity Cylinder와 Cube 높이
-            float corner = drum ? .5f : .14f;
-            float shoulder = drum ? .06f : .075f;
+            float corner = drum ? .5f : .202f;
+            float shoulder = drum ? .093f : .116f;
+            float roll = drum ? .29f : .32f;
             int first = points.Count;
             for (int row = 0; row < 6; row++)
             {
                 float angle = (row < 3 ? row - 2 : row - 3) * (Mathf.PI * .25f);
                 float radius = corner - shoulder * (1 - Mathf.Cos(angle));
-                float y = (row < 3 ? -1 : 1) * half * (.81f + .19f * Mathf.Abs(Mathf.Sin(angle)));
+                float y = (row < 3 ? -1 : 1) * half * (1 - roll + roll * Mathf.Abs(Mathf.Sin(angle)));
                 for (int i = 0; i < count; i++)
                 {
                     float bearing = (i / 4) * Mathf.PI * .5f;
@@ -122,7 +140,7 @@ namespace WhoPutThatThere
                     var spoke = new Vector3(Mathf.Cos(turn), 0, Mathf.Sin(turn));
                     var cornerAxis = new Vector3(i is < 4 or >= 12 ? 1 : -1, 0, i < 8 ? 1 : -1);
                     var point = cornerAxis * (.5f - corner) + spoke * radius + Vector3.up * y;
-                    var normal = spoke * Mathf.Cos(angle) + Vector3.up * (Mathf.Sin(angle) * shoulder / (.19f * half));
+                    var normal = spoke * Mathf.Cos(angle) + Vector3.up * (Mathf.Sin(angle) * shoulder / (roll * half));
                     Add(point, normal.normalized, 0);
                 }
             }
@@ -140,6 +158,44 @@ namespace WhoPutThatThere
                     b += count;
                 }
                 indices.Add(bottom + 1); indices.Add(b); indices.Add(a);
+            }
+        }
+
+        // 곡선과 화살표의 짧은 연결부는 둥근 양끝을 겹친다. 한 마디에 34개 정점만 필요하다.
+        internal void Cord(int paint, Vector3 a, Vector3 b, float width)
+        {
+            const int count = 8;
+            Vector3 axis = (b - a).normalized;
+            Vector3 x = Vector3.Cross(Mathf.Abs(axis.y) > .9f ? Vector3.forward : Vector3.up, axis).normalized;
+            Vector3 z = Vector3.Cross(x, axis);
+            int first = points.Count;
+            float radius = width * .5f;
+            for (int row = 0; row < 4; ++row)
+            {
+                var center = row < 2 ? a : b;
+                float along = row == 0 ? -.7071068f : row == 3 ? .7071068f : 0;
+                float span = along == 0 ? 1 : .7071068f;
+                for (int j = 0; j < count; ++j)
+                {
+                    float t = j * (2 * Mathf.PI / count);
+                    var n = axis * along + (x * Mathf.Cos(t) + z * Mathf.Sin(t)) * span;
+                    Add(center + n * radius, n, paint);
+                }
+            }
+            int pole = points.Count;
+            Add(a - axis * radius, -axis, paint);
+            Add(b + axis * radius, axis, paint);
+            for (int j = 0; j < count; ++j)
+            {
+                int u = first + j, v = first + (j + 1) % count;
+                indices.Add(pole); indices.Add(u); indices.Add(v);
+                for (int row = 0; row < 3; ++row)
+                {
+                    Quad(u, u + count, v + count, v);
+                    u += count;
+                    v += count;
+                }
+                indices.Add(pole + 1); indices.Add(v); indices.Add(u);
             }
         }
 

@@ -39,8 +39,12 @@ Shader "WhoPutThatThere/BubbleCage"
                 half3 n = normalize(input.normal);
                 float3 eye = normalize(GetCameraPositionWS() - input.world);
                 half edge = 1.h - saturate(dot(n, eye));
-                half3 surface = lerp(half3(.25h, .85h, 1.h), half3(1.h, .53h, .92h),
-                    smoothstep(-.24h, .62h, -n.y + .2h * sin(9.h * edge)));
+                // 가장자리의 얇은 막을 따라 청록, 라일락, 분홍 고리가 휘어진다.
+                half film = sin(16.h * edge + n.y * 4.h + n.x * 2.h);
+                half3 surface = lerp(half3(.03h, .91h, 1.h), half3(1.h, .41h, .84h),
+                    smoothstep(-.28h, .61h, -n.y + .36h * film));
+                half band = smoothstep(.32h, .55h, edge) * smoothstep(.34h, .98h, film);
+                surface = lerp(surface, half3(1.h, .97h, .60h), band * .74h);
                 half rim = smoothstep(.61h, .94h, edge);
                 half3 reflected = TransformWorldToViewDir(reflect(-eye, n));
                 half glint = smoothstep(.951h, .992h, dot(reflected, half3(-.58h, .80h, .15h)));
@@ -50,7 +54,7 @@ Shader "WhoPutThatThere/BubbleCage"
                     surface = SRGBToLinear(surface);
                 #endif
                 // 정면은 투명하게 유지해 로봇의 표정과 진행 방향을 가리지 않는다.
-                return half4(surface, saturate(.09h + edge * edge * .59h + rim * .27h + glint * .9h));
+                return half4(surface, saturate(.09h + edge * edge * .63h + band * .16h + rim * .27h + glint * .9h));
             }
             ENDHLSL
         }

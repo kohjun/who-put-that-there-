@@ -146,7 +146,7 @@ namespace WhoPutThatThere
         {
             m.Oval(1, Vector3.zero, Vector3.one * 3.23f, 16, 10);
             m.Hoop(7, Vector3.forward * 1.87f, 2.57f, .34f);
-            m.Box(0, Vector3.forward * 2.67f, new Vector3(4, 2.32f, 1.67f), default, true);
+            m.Bolster(0, Vector3.forward * 2.67f, new Vector3(4, 2.32f, 1.67f));
             for (int s = -1; s <= 1; s += 2)
             {
                 m.Box(4, new Vector3(s * .88f, .25f, 3.53f), new Vector3(1.15f, .54f, .3f), Vector3.forward * (s * 17));
@@ -154,8 +154,8 @@ namespace WhoPutThatThere
                 var p = Vector3.right * s * 2.76f;
                 int begin = m.VertexCount;
                 for (int j = 0; j < 3; j++)
-                    m.Box(j == 0 ? 7 : 3, p + new Vector3(s * (1.73f - j * .43f), 1.41f - j, 0),
-                        new Vector3(4.72f - j, 1.39f, 1.41f), Vector3.forward * (s * 27), true);
+                    m.Bolster(j == 0 ? 7 : 3, p + new Vector3(s * (1.73f - j * .43f), 1.41f - j, 0),
+                        new Vector3(4.72f - j, 1.39f, 1.41f), Vector3.forward * (s * 27));
                 rig.Add(m, begin, LandmarkJoint.Wing, p, s);
             }
             int mark = m.VertexCount;

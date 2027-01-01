@@ -37,7 +37,7 @@ namespace WhoPutThatThere
             while (!Occupied.Add(slot)) ++slot;
             berth = slot;
             stage.transform.position = new Vector3(16 * berth, 2000, 0);
-            plinth = new Showroom.Plinth();
+            plinth = new Showroom.Plinth(cover);
             pivot = new GameObject("Turntable").transform;
             pivot.SetParent(stage.transform, false);
             model = Object.Instantiate(visual, pivot, false);

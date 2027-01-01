@@ -40,7 +40,7 @@ namespace WhoPutThatThere
                 rig.Add(m, first, LandmarkJoint.Bell, bell * .63f, s);
             }
             m.Spar(0, Vector3.up * 7, Vector3.up * 11.3f, .88f);
-            m.Box(4, Vector3.up * 11.6f, new Vector3(4.2f, 1.71f, 1.7f), default, true);
+            m.Bolster(4, Vector3.up * 11.6f, new Vector3(4.2f, 1.71f, 1.7f));
         }
 
         private static void Hourglass(ToyMould m, LandmarkMotion rig)
@@ -51,15 +51,10 @@ namespace WhoPutThatThere
             for (int s = -1; s <= 1; s += 2)
             {
                 var end = Vector3.up * (s * 8);
-                m.Ring(1, end, 7.43f, 0, 2.29f);
-                m.Ring(4, end + Vector3.up * s * 1.21f, 7.75f, 0, .86f);
-                m.Ring(0, end - Vector3.up * s * 1.25f, 7.5f, 0, .86f);
-                for (int j = 0; j < 7; j++)
-                {
-                    float radius = s < 0 ? 4.8f - j * .63f : 2.75f - j * .34f;
-                    var p = Vector3.up * (s * (6.3f - j * (s > 0 ? .84f : .59f)));
-                    m.Ring(j == 0 ? 6 : 4, p, radius, 0, .9f, sides: 12);
-                }
+                int bottom = s < 0 ? 4 : 0, top = s < 0 ? 0 : 4;
+                m.Lathe(end, 20, (-1.64f, 0, bottom), (-1.64f, 6.87f, bottom), (-1.43f, 7.39f, bottom),
+                    (-.86f, 7.75f, bottom), (.86f, 7.75f, 1), (1.43f, 7.39f, top),
+                    (1.64f, 6.87f, top), (1.64f, 0, top));
                 for (int side = -1; side <= 1; side += 2)
                     m.Spar(6, Vector3.right * side * .97f, end * .835f + Vector3.right * side * 5.5f, .61f);
                 var rail = Vector3.right * s * 6.7f;
@@ -68,6 +63,11 @@ namespace WhoPutThatThere
                 m.Oval(5, rail, Vector3.one * 1.18f);
                 m.Ring(4, new Vector3(s * 1.69f, 10.67f, 0), 2, 1, 1.27f, Front);
             }
+            // 위는 좁은 목을 지나 흘러내리고, 아래는 가장자리가 퍼지는 둥근 모래더미다.
+            m.Lathe(Vector3.zero, 16, (-6.75f, 0, 6), (-6.75f, 4.8f, 6), (-6.09f, 4.72f, 6),
+                (-5.72f, 4.02f, 4), (-3.34f, 1.55f, 4), (-2.7f, .77f, 4), (-2.37f, 0, 6));
+            m.Lathe(Vector3.zero, 16, (.85f, 0, 4), (1.08f, .68f, 4), (2.43f, 1.12f, 4),
+                (4.88f, 2.43f, 4), (5.96f, 2.75f, 4), (6.75f, 2.7f, 6), (6.75f, 0, 6));
             int first = m.VertexCount;
             m.Ring(5, Vector3.zero, 1.64f, 0, 1.1f);
             rig.Add(m, first, LandmarkJoint.Sand);
@@ -77,9 +77,9 @@ namespace WhoPutThatThere
         private static void FerrisWheel(ToyMould m, LandmarkMotion rig)
         {
             Plinth(m, -14, 5);
-            m.Ring(0, Vector3.zero, 9.65f, 8.15f, 1.74f, Front, 36);
-            m.Ring(4, Vector3.forward, 9.34f, 8.69f, .76f, Front, 36);
-            m.Ring(5, Vector3.forward * .3f, 6.62f, 5.95f, 1, Front, 36);
+            m.Hoop(0, Vector3.zero, 8.9f, .75f, 36);
+            m.Hoop(4, Vector3.forward, 9.015f, .35f, 36);
+            m.Hoop(5, Vector3.forward * .3f, 6.285f, .35f, 36);
             for (int i = 0; i < 10; i++)
             {
                 float a = i * 36 + 18;
@@ -90,11 +90,11 @@ namespace WhoPutThatThere
                 rig.Add(m, first, LandmarkJoint.Spoke);
                 p += Vector3.forward * 2.7f;
                 first = m.VertexCount;
-                m.Box(0, p, new Vector3(3.75f, 3.12f, 3.6f), default, true);
-                m.Box(6, p + Vector3.up * .26f, new Vector3(3.84f, 1.5f, 3.69f), default, true);
+                m.Bolster(0, p, new Vector3(3.75f, 3.12f, 3.6f));
+                m.Bolster(6, p + Vector3.up * .26f, new Vector3(3.84f, 1.5f, 3.69f));
                 int color = i % 2 == 0 ? 7 : 5;
-                m.Box(color, p + Vector3.down * .96f, new Vector3(4, 1.51f, 4), default, true);
-                m.Box(color, p + Vector3.up * 1.43f, new Vector3(4, .76f, 3.94f), default, true);
+                m.Bolster(color, p + Vector3.down * .96f, new Vector3(4, 1.51f, 4));
+                m.Bolster(color, p + Vector3.up * 1.43f, new Vector3(4, .76f, 3.94f));
                 rig.Add(m, first, LandmarkJoint.Cabin, p, i);
             }
             for (int s = -1; s <= 1; s += 2)
@@ -110,7 +110,7 @@ namespace WhoPutThatThere
             Plinth(m, -11, 7);
             m.Oval(1, Vector3.down * 3.4f, new Vector3(6.14f, 6.7f, 5.23f), 16, 8);
             m.Oval(3, new Vector3(0, -4.7f, 2.83f), new Vector3(4.7f, 4, 3.32f));
-            m.Box(0, Vector3.up * 2, new Vector3(18, 10.64f, 8), default, true);
+            m.Bolster(0, Vector3.up * 2, new Vector3(18, 10.64f, 8));
             m.Box(6, new Vector3(0, -.74f, 5.53f), new Vector3(2.7f, 2.7f, 2), Vector3.forward * 45);
             for (int s = -1; s <= 1; s += 2)
             {
@@ -127,7 +127,7 @@ namespace WhoPutThatThere
                 for (int i = 0; i < 3; i++)
                 {
                     var p = new Vector3(s * (9 - i * 1.42f), -3.5f - i * 1.15f, 0);
-                    m.Box(1, p, new Vector3(2.63f, 8, 3), Vector3.forward * (s * 37), true);
+                    m.Bolster(1, p, new Vector3(2.63f, 8, 3), Vector3.forward * (s * 37));
                     m.Box(i == 0 ? 7 : 4, p + Vector3.forward * 1.5f,
                         new Vector3(1.13f, 6, .6f), Vector3.forward * (s * 37));
                 }
@@ -161,7 +161,7 @@ namespace WhoPutThatThere
                 for (int j = 0; j < 5; j++)
                 {
                     var beam = new Vector3((9.5f - j * 1.23f) * s, -7 - j * 1.34f, .11f * j);
-                    m.Box(j % 2 == 0 ? 3 : 4, beam, new Vector3(2.2f, 15, 4), Vector3.forward * (-s * (17 + j * 8)), true);
+                    m.Bolster(j % 2 == 0 ? 3 : 4, beam, new Vector3(2.2f, 15, 4), Vector3.forward * (-s * (17 + j * 8)));
                 }
             }
             first = m.VertexCount;

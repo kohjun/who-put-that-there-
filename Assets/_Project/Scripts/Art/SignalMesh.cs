@@ -10,6 +10,8 @@ namespace WhoPutThatThere
         public const int MaxQuads = 2048;
         private readonly List<Vector3> vertices;
         private readonly List<Color32> colors;
+        private readonly List<Vector3> strokes;
+        private bool smooth;
         private readonly List<int> indices;
         private readonly Mesh mesh;
         private readonly MeshRenderer renderer;
@@ -23,6 +25,7 @@ namespace WhoPutThatThere
         {
             vertices = new List<Vector3>(capacity * 4);
             colors = new List<Color32>(capacity * 4);
+            strokes = new List<Vector3>(capacity * 4);
             indices = new List<int>(capacity * 6);
             var go = new GameObject(name);
             go.transform.SetParent(parent, false);
@@ -42,6 +45,8 @@ namespace WhoPutThatThere
             vertices.Clear();
             indices.Clear();
             colors.Clear();
+            strokes.Clear();
+            smooth = !VisualBudget.Economy;
             local = renderer.transform.worldToLocalMatrix;
             eye = camera.position;
             look = camera.forward;
@@ -53,8 +58,10 @@ namespace WhoPutThatThere
         {
             renderer.enabled = vertices.Count > 0;
             if (!renderer.enabled) return;
-            mesh.Clear();
+            // 절약 모드로 전환되는 프레임에만 남은 곡률 채널을 제거한다.
+            mesh.Clear(smooth || !mesh.HasVertexAttribute(VertexAttribute.TexCoord0));
             mesh.SetVertices(vertices);
+            if (smooth) mesh.SetUVs(0, strokes);
             mesh.SetColors(colors);
             mesh.SetTriangles(indices, 0);
         }
@@ -73,20 +80,26 @@ namespace WhoPutThatThere
 
         // 시선과 선분에 수직인 띠. 끝의 폭을 줄이면 불꽃이나 빠른 물체의 잔상이 된다.
         public void Stroke(Vector3 a, Vector3 b, float width, Color tint, float taper = 1f)
+            => Ribbon(a, b, width, tint, taper, false);
+
+        private void Ribbon(Vector3 a, Vector3 b, float width, Color tint, float taper, bool connected)
         {
             int start = vertices.Count;
             if (start >= MaxQuads * 4) return;
             Vector3 axis = Vector3.Cross(b - a, look);
             if (axis.sqrMagnitude < 1e-10f)
             {
-                // 정면으로 달려오는 광선·포탄은 선분의 투영 길이가 0이다. 끝점을 작은 정사각형으로 남긴다.
+                // 정면으로 달려오는 광선·포탄은 선분의 투영 길이가 0이다. 끝점이 사라지지 않도록 폭만큼 남긴다.
                 if ((b - a).sqrMagnitude < 1e-10f) return;
                 a = b - up * (width * .5f);
                 b += up * (width * .5f);
-                axis = right;
+                axis = right * Mathf.Max(1e-5f, width);
             }
-            axis = axis.normalized * (width * .5f);
-            Add(a - axis, a + axis, b + axis * taper, b - axis * taper, tint);
+            // 화면에 투영한 길이로 끝의 곡률을 보정한다. 호의 이음매는 각지게 남긴다.
+            float length = axis.magnitude;
+            float cap = connected || !smooth ? -1f : Mathf.Clamp01(width / length);
+            axis *= width * .5f / length;
+            Add(a - axis, a + axis, b + axis * taper, b - axis * taper, tint, cap);
         }
 
         // 신호 셰이더는 양면 투명이다. 볼록한 파편은 카메라를 향한 면만 올려 뒷면이 비치지 않게 한다.
@@ -96,8 +109,16 @@ namespace WhoPutThatThere
                 Add(a, b, c, d, tint);
         }
 
-        private void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint)
+        private void Add(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Color tint, float cap = 0)
         {
+            if (smooth)
+            {
+                // 파편의 실제 면은 0, 이음매는 음수, 독립된 획만 양수다.
+                strokes.Add(new Vector3(-1, -1, cap));
+                strokes.Add(new Vector3(1, -1, cap));
+                strokes.Add(new Vector3(1, 1, cap));
+                strokes.Add(new Vector3(-1, 1, cap));
+            }
             int start = vertices.Count;
             vertices.Add(local.MultiplyPoint3x4(a));
             vertices.Add(local.MultiplyPoint3x4(b));
@@ -133,7 +154,7 @@ namespace WhoPutThatThere
                 Vector3 d = Radial(start + sweep * i / segments);
                 if (faceCamera) d = right * d.x + up * d.z;
                 var b = at + d * radius;
-                if (i > 0) Stroke(a, b, width, color);
+                if (i > 0) Ribbon(a, b, width, color, 1, true);
                 a = b;
             }
         }

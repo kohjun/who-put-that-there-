@@ -47,8 +47,8 @@ namespace WhoPutThatThere
                 new Color32(141, 221, 255, 255), new Color32(115, 247, 222, 255)
             });
             palette.Apply(false, true);
-            enamel = Paint(shader, palette, .37f);
-            atlas = Paint(shader, sheet, .29f);
+            enamel = Paint(StageEnamel.Select(shader), palette, .43f);
+            atlas = Paint(StageEnamel.Select(shader), sheet, .32f);
             hull = MakeHull();
             port = Node(horizon, "Harbour");
             markings = MakeTrim(launch.parent);

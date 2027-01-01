@@ -10,6 +10,7 @@ Shader "WhoPutThatThere/BuoyVinyl"
         _MetallicGlossMap ("Finish", 2D) = "white" {}
         _OcclusionMap ("Cavity", 2D) = "white" {}
         _OcclusionStrength ("Contact", Range(0,1)) = 0.82
+        [HDR] _EmissionColor ("Edge light", Color) = (0,0,0,0)
         [HideInInspector] _Metallic ("Metal", Range(0,1)) = 0
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _Cutoff ("Cutoff", Float) = 0.5
@@ -99,14 +100,16 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     shade *= shade;
                 #endif
-                half3 body = dye * shade * contact;
+                half3 body = dye * shade * contact + _EmissionColor.rgb * .65h;
                 // 평평한 길은 빛나지 않게 하고 둥글게 말린 어깨에만 길고 부드러운 반사 띠를 만든다.
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 half3 reflection = reflect(-view, n);
                 half edge = (1.0h - up * up) * saturate(.5h + n.y);
                 half softbox = 1.0h - smoothstep(.04h, .36h, abs(reflection.y - .53h));
                 half glint = pow(saturate(dot(reflection, sun.direction)), 12.0h + 60.0h * gloss);
-                half film = edge * (.16h * softbox + .32h * glint * light);
+                // 시계탑과 고철 공장의 합금 몰딩은 같은 햇빛에도 더 좁고 선명하게 반사한다.
+                half alloy = saturate(_Metallic - .04h);
+                half film = edge * (.16h * softbox + (.32h + alloy) * glint * light);
                 half3 color = lerp(body, half3(.94h,.99h,1.0h), film);
                 return half4(MixFog(color, i.fog), 1.0h);
             }

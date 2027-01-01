@@ -23,6 +23,25 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void StockDeviceTrimAndMapWarningsUseTheSameShaderWithDistinctSwatches()
+        {
+            using var kit = new MapTrapModel.Kit();
+            var view = DeviceView.Spawn(DeviceKind.JumpPad, DeviceSpec.Default(DeviceKind.JumpPad), 0, false, false);
+            try
+            {
+                var trim = view.transform.Find("Body/" + ToyDeviceShell.Part).GetComponent<Renderer>().sharedMaterial;
+                Assert.AreSame(trim.shader, kit.Paint.shader);
+                Assert.AreEqual(1, kit.Paint.GetTexture("_BaseMap").height);
+                Assert.AreEqual(2, trim.GetTexture("_BaseMap").height);
+                Assert.IsTrue(kit.Paint.IsKeywordEnabled("_EMISSION"));
+                Assert.IsFalse(kit.Paint.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
+                Assert.IsTrue(trim.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
+                Assert.IsFalse(trim.IsKeywordEnabled("_EMISSION"));
+            }
+            finally { Object.Destroy(view.gameObject); }
+        }
+
+        [Test]
         public void CustomColorOnAnOriginalMouldKeepsItsMaterial()
         {
             var source = DeviceDefinition.Load(DeviceKind.MovingPlatform).Prefab;

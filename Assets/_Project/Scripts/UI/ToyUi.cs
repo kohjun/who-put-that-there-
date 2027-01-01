@@ -6,10 +6,10 @@ namespace WhoPutThatThere
     // 화면별 설정을 전달하지 않은 창과 계기판은 단색 면만 그린다.
     internal static class ToyUi
     {
-        internal static readonly Color Blue = new Color32(74, 165, 225, 255);
-        internal static readonly Color Apricot = new Color32(243, 135, 40, 255);
-        internal static readonly Color Lilac = new Color32(187, 166, 255, 255);
-        internal static readonly Color Sea = new Color32(42, 174, 167, 255);
+        internal static readonly Color Blue = new Color32(42, 143, 235, 255);
+        internal static readonly Color Apricot = new Color32(248, 126, 36, 255);
+        internal static readonly Color Lilac = new Color32(180, 149, 255, 255);
+        internal static readonly Color Sea = new Color32(25, 175, 168, 255);
         internal static readonly Color Edge = new Color32(64, 105, 145, 255);
 
         internal static Rect Inset(Rect r, float edge, float top, float bottom) =>
@@ -59,7 +59,7 @@ namespace WhoPutThatThere
             if (color == Well) return Blue;
             if (color == Mint) return Sea;
             if (color == Coral) return new Color32(228, 80, 99, 255);
-            return new Color32(161, 201, 227, 255);
+            return new Color32(136, 194, 229, 255);
         }
     }
 
@@ -127,7 +127,7 @@ namespace WhoPutThatThere
             if (area == released) pulse += 1.25f * Kick(now - releaseTime);
             Color face = ControlFill(color, enabled, hover || focused, press);
             bool compact = area.height < 42 || row;
-            float r = compact ? 9 : area.height >= 65 ? 17 : 13;
+            float r = compact ? 10 : area.height >= 65 ? 22 : 16;
             float rim = Stroke(area.height);
             float depth = !enabled ? 1 : compact ? 2 : area.height >= 65 ? 5 : 3;
             float travel = press ? depth * .82f : -Mathf.Clamp(pulse, -.3f, 1.2f) * depth * .48f;
@@ -143,8 +143,13 @@ namespace WhoPutThatThere
                     var focus = color == Ink ? Muted : color == Gold ? ToyUi.Apricot : Mint;
                     face = Color.Lerp(face, focus, .63f);
                 }
-                // 받침을 덧칠하지 않고 한 면만 눌러 보인다.
-                if (!row && enabled) area = Face(area, 0, 1, travel);
+                // 큰 조작부만 같은 폭의 밑면을 남긴다. 둘레, 클릭 영역과 글자 위치는 바뀌지 않는다.
+                if (!row && enabled)
+                {
+                    bool raised = area.height >= 48 && color != Ink;
+                    if (raised) ToyUi.Paint(area, ToyUi.Rim(color), r);
+                    area = Face(area, 0, raised ? depth : 1, travel);
+                }
                 ToyUi.Paint(area, face, r);
                 return;
             }

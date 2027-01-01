@@ -7,11 +7,11 @@ namespace WhoPutThatThere
         // 벽시계에서 황금 뻐꾸기가 고개를 내밀고 추는 축에 매달려 좌우로 움직인다.
         private static void Cuckoo(ToyMould m, LandmarkMotion rig)
         {
-            m.Box(2, new Vector3(0, .1f, -.31f), new Vector3(6.39f, 6, 4), default, true);
-            m.Box(1, Vector3.forward * 1.79f, new Vector3(5.74f, 5.41f, .75f), default, true);
+            m.Bolster(2, new Vector3(0, .1f, -.31f), new Vector3(6.39f, 6, 4));
+            m.Bolster(1, Vector3.forward * 1.79f, new Vector3(5.74f, 5.41f, .75f));
             m.Box(2, new Vector3(0, 2.35f, -.21f), new Vector3(4.43f, 4.43f, 4), Vector3.forward * 45);
             for (int s = -1; s <= 1; s += 2)
-                m.Box(5, new Vector3(s * 2.21f, 3.91f, 0), new Vector3(6.14f, 1.31f, 5.58f), Vector3.forward * (-s * 33), true);
+                m.Bolster(5, new Vector3(s * 2.21f, 3.91f, 0), new Vector3(6.14f, 1.31f, 5.58f), Vector3.forward * (-s * 33));
             m.Ring(0, Vector3.forward * 2.21f, 2.12f, 0, .3f, Face);
             m.Hoop(4, Vector3.forward * 2.31f, 2.12f, .35f);
             int index = m.VertexCount;
@@ -39,8 +39,8 @@ namespace WhoPutThatThere
                 var p = new Vector3(i * 2, 4.17f - i * i * .61f, 0);
                 int first = m.VertexCount;
                 m.Spar(3, p, p + Vector3.down * (4 - i), .17f);
-                m.Box(i == 0 ? 7 : 5, p + Vector3.down * (4 - i), Vector3.one * (i == 0 ? 1.83f : 1.21f),
-                    Vector3.forward * 45, true);
+                m.Bolster(i == 0 ? 7 : 5, p + Vector3.down * (4 - i), Vector3.one * (i == 0 ? 1.83f : 1.21f),
+                    Vector3.forward * 45);
                 rig.Add(m, first, LandmarkJoint.Sway, p, i);
             }
             Flippers(m, rig, 4.15f, 6, 4, -1.15f);
@@ -91,11 +91,11 @@ namespace WhoPutThatThere
         {
             Canopy(m, true);
             int first = m.VertexCount;
-            m.Box(7, Vector3.down * 3.91f, new Vector3(5, 4.07f, 3.57f), default, true);
-            m.Box(0, Vector3.down * 3.39f, new Vector3(5.13f, 1.87f, 3.63f), default, true);
-            m.Box(4, Vector3.down * 1.97f, new Vector3(5.42f, .64f, 4), default, true);
+            m.Bolster(7, Vector3.down * 3.91f, new Vector3(5, 4.07f, 3.57f));
+            m.Bolster(0, Vector3.down * 3.39f, new Vector3(5.13f, 1.87f, 3.63f));
+            m.Bolster(4, Vector3.down * 1.97f, new Vector3(5.42f, .64f, 4));
             for (int i = -1; i <= 1; i++)
-                m.Box(3, new Vector3(i * 1.48f, -3.39f, 1.86f), new Vector3(1.14f, 1.38f, .23f), default, true);
+                m.Bolster(3, new Vector3(i * 1.48f, -3.39f, 1.86f), new Vector3(1.14f, 1.38f, .23f));
             m.Oval(6, new Vector3(0, -5.1f, 1.76f), Vector3.one * .44f);
             rig.Add(m, first, LandmarkJoint.Sway, Vector3.down * 1.96f);
         }
@@ -104,7 +104,7 @@ namespace WhoPutThatThere
         {
             Canopy(m, false);
             int first = m.VertexCount;
-            m.Box(4, Vector3.down * 3.58f, new Vector3(5.43f, 4.11f, 4.1f), default, true);
+            m.Bolster(4, Vector3.down * 3.58f, new Vector3(5.43f, 4.11f, 4.1f));
             m.Box(7, Vector3.down * 3.58f, new Vector3(1.1f, 4.18f, 4.14f));
             m.Box(7, Vector3.down * 2.48f, new Vector3(5.49f, .76f, 4.2f));
             Eyes(m, new Vector3(0, -3.91f, 2.1f), 1.3f, 1);
@@ -118,8 +118,8 @@ namespace WhoPutThatThere
             for (int s = -1; s <= 1; s += 2)
             {
                 m.Hoop(3, new Vector3(4.53f * s, -1.4f, 0), 1.59f, .52f);
-                m.Box(5, new Vector3(1.5f * s, -2.41f, 4.38f), new Vector3(1.9f, .71f, .51f),
-                    Vector3.forward * (s * 19), true);
+                m.Bolster(5, new Vector3(1.5f * s, -2.41f, 4.38f), new Vector3(1.9f, .71f, .51f),
+                    Vector3.forward * (s * 19));
                 m.Oval(7, new Vector3(s * 2.99f, .57f, 0), Vector3.one * 1.32f);
             }
             for (int j = 0; j < 5; j++)
@@ -134,7 +134,7 @@ namespace WhoPutThatThere
         private static void Digger(ToyMould m, LandmarkMotion rig)
         {
             m.Oval(3, Vector3.up, new Vector3(4.07f, 3.67f, 4.18f), 16, 10);
-            m.Box(0, new Vector3(0, .47f, 3.38f), new Vector3(5.98f, 2.56f, 1.98f), default, true);
+            m.Bolster(0, new Vector3(0, .47f, 3.38f), new Vector3(5.98f, 2.56f, 1.98f));
             m.Lathe(Vector3.zero, 14, (1.84f, 0, 0), (1.97f, 4.61f, 0), (2.43f, 4.64f, 4),
                 (2.68f, 3.86f, 4), (4.31f, 3.14f, 4), (5.06f, 1.76f, 4), (5.24f, 0, 4));
             m.Ring(0, new Vector3(0, 3.16f, 3.89f), 1.1f, 0, 1.21f, Face, 12);

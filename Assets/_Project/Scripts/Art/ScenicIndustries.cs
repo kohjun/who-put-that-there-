@@ -43,13 +43,13 @@ namespace WhoPutThatThere
         private static Drive Disco(ToyMould m, ToyMould rotor)
         {
             Deck(m, 7, -6);
-            m.Box(1, zero, new Vector3(11, 10, 4.3f), rounded: true);
+            m.Bolster(1, zero, new Vector3(11, 10, 4.3f));
             m.Hoop(7, zero, 6.54f, .7f, 24, 0, 180);
             m.Hoop(4, forward * .55f, 6.56f, .23f, 24, 0, 180);
             for (int s = -1; s <= 1; s += 2)
             {
                 m.Oval(3, right * 6.5f * s, new Vector3(2.2f, 3.22f, 2.7f));
-                m.Box(4, new Vector3(s * 6.52f, 0, 2.56f), new Vector3(1.3f, 3.2f, .63f), rounded: true);
+                m.Bolster(4, new Vector3(s * 6.52f, 0, 2.56f), new Vector3(1.3f, 3.2f, .63f));
                 for (int i = 0; i < 4; i++)
                     m.Box(i == 3 ? 7 : 4, new Vector3(s * 4.74f, -1.4f + i, 2.24f), new Vector3(.65f, .58f, .3f));
             }
@@ -79,11 +79,11 @@ namespace WhoPutThatThere
         private static Drive Crane(ToyMould m, ToyMould rotor)
         {
             Truss(m, 3, new Vector3(-5.3f, -15, 0), 7);
-            m.Box(1, new Vector3(-5.3f, -11, 0), new Vector3(5, 3.8f, 6), rounded: true);
-            m.Box(4, new Vector3(0, 4.5f, .4f), new Vector3(17, 1.4f, 3.2f), rounded: true);
+            m.Bolster(1, new Vector3(-5.3f, -11, 0), new Vector3(5, 3.8f, 6));
+            m.Bolster(4, new Vector3(0, 4.5f, .4f), new Vector3(17, 1.4f, 3.2f));
             m.Spar(0, new Vector3(-5, 8), new Vector3(8, 5), .49f);
-            m.Box(7, new Vector3(-5, 5), new Vector3(5, 6, 5), rounded: true);
-            m.Box(0, new Vector3(-5, 5.5f, 2.45f), new Vector3(3.5f, 2.78f, .33f), rounded: true);
+            m.Bolster(7, new Vector3(-5, 5), new Vector3(5, 6, 5));
+            m.Bolster(0, new Vector3(-5, 5.5f, 2.45f), new Vector3(3.5f, 2.78f, .33f));
             m.Box(5, new Vector3(-5.7f, 5.5f, 2.64f), new Vector3(1.22f, 2.24f, .2f));
             m.Box(3, new Vector3(0, 2, 2), new Vector3(1.47f, 5, 2.26f));
             m.Ring(1, forward * 2.48f, 1.45f, 0, 1.21f, Face);
@@ -110,7 +110,7 @@ namespace WhoPutThatThere
             for (int i = 0; i < 3; i++)
             {
                 var d = At(120 * i);
-                rotor.Box(2, d * 3.2f, new Vector3(1.36f, 5.52f, .59f), forward * (120 * i), true);
+                rotor.Bolster(2, d * 3.2f, new Vector3(1.36f, 5.52f, .59f), forward * (120 * i));
                 rotor.Oval(7, d * 5.14f, one * .69f);
                 rotor.Oval(6, d * 4.14f, one * .69f);
             }
@@ -131,11 +131,11 @@ namespace WhoPutThatThere
             }
             m.Box(0, new Vector3(0, 4.3f, 3.5f), new Vector3(15, .5f, .56f));
             rotor.Box(1, up * 2, new Vector3(.63f, 4.5f, .5f));
-            rotor.Box(7, zero, new Vector3(5.6f, 4.66f, 3), rounded: true);
-            rotor.Box(6, up * 1.97f, new Vector3(5.7f, .66f, 3.26f), rounded: true);
+            rotor.Bolster(7, zero, new Vector3(5.6f, 4.66f, 3));
+            rotor.Bolster(6, up * 1.97f, new Vector3(5.7f, .66f, 3.26f));
             for (int i = -1; i <= 1; i++)
             {
-                rotor.Box(0, new Vector3(i * 1.6f, .42f, 1.46f), new Vector3(1.34f, 1.93f, .49f), rounded: true);
+                rotor.Bolster(0, new Vector3(i * 1.6f, .42f, 1.46f), new Vector3(1.34f, 1.93f, .49f));
                 rotor.Oval(3, new Vector3(i * 1.6f - .25f, .78f, 1.71f), new Vector3(.16f, .42f, .1f), 6, 4);
             }
             rotor.Box(4, new Vector3(0, -1.15f, 1.52f), new Vector3(5.5f, .43f, .28f));
@@ -164,10 +164,10 @@ namespace WhoPutThatThere
         private static Drive Digger(ToyMould m, ToyMould rotor)
         {
             Deck(m, 4, -6);
-            m.Box(4, down * 2.4f, new Vector3(12, 6, 5), rounded: true);
-            m.Box(0, new Vector3(-3, 3, -1), new Vector3(6, 7, 5), rounded: true);
-            m.Box(3, new Vector3(-3, 3.62f, 1.63f), new Vector3(4.83f, 4.5f, .54f), rounded: true);
-            m.Box(4, new Vector3(-3, 7, -1), new Vector3(7, 1.26f, 6), rounded: true);
+            m.Bolster(4, down * 2.4f, new Vector3(12, 6, 5));
+            m.Bolster(0, new Vector3(-3, 3, -1), new Vector3(6, 7, 5));
+            m.Bolster(3, new Vector3(-3, 3.62f, 1.63f), new Vector3(4.83f, 4.5f, .54f));
+            m.Bolster(4, new Vector3(-3, 7, -1), new Vector3(7, 1.26f, 6));
             m.Pipe(1, .84f, right * 5, new Vector3(6, 6), new Vector3(6, 6), new Vector3(2, 6));
             m.Oval(7, new Vector3(2, 6), one * 1.25f);
             rotor.Hoop(1, zero, 4.81f, .73f, 28);
@@ -175,8 +175,8 @@ namespace WhoPutThatThere
             {
                 var d = At(i * 45);
                 rotor.Spar(3, zero, d * 4.8f, .87f);
-                rotor.Box(i % 2 == 0 ? 5 : 7, d * 5.41f, new Vector3(2.12f, 1.98f, 1.44f),
-                    forward * (45 * i + 18), true);
+                rotor.Bolster(i % 2 == 0 ? 5 : 7, d * 5.41f, new Vector3(2.12f, 1.98f, 1.44f),
+                    forward * (45 * i + 18));
             }
             Pin(rotor, 4);
             return Drive.Dial;

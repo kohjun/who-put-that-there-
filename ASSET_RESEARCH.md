@@ -1,5 +1,21 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.56 폴가이즈의 코스와 영상 조사
+
+공개된 영상의 장면과 코스별 화면을 비교했다. 아래 링크는 커뮤니티가 공개한 자료다. 홍보 영상의 조명은 연출 참고용이며 인게임 렌더링 설정을 추정하는 근거로 사용하지 않았다. 공식 사이트와 YouTube 원본은 이 환경에서 직접 열리지 않았다.
+
+| 확인한 자료 | 관찰한 부분 | 게임에 반영한 내용 |
+| --- | --- | --- |
+| [69초 영상](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/video2.mp4)의 문 통과, 육각 발판과 회전봉 구간 | 주자 뒤로 넓은 단색 바닥이 이어지고, 회전봉과 지지대의 색이 다르다. | 출발대의 어두운 골을 줄이고 로봇 뒤에서 보이는 광장의 윗면과 옆면을 분리했다. |
+| [코스 제작 영상](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/videoplayback.mp4)의 후반 편집 화면 | 주행물의 두꺼운 옆면과 멀리 있는 옅은 구조물이 구분된다. | 모서리에서 하부까지 한 덩어리로 연결하고 장식물에 거리별 안개를 적용했다. |
+| [관중석](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/ss1.mp4), [공중 코스](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/ss2.mp4), [수중](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/ss3.mp4), [부유 지형](https://github.com/hyuk1978/fallguys/blob/f2a3131d07d3ced48b1c3d7a665725b088c4cda2/images/fallguys/ss4.mp4)의 주요 프레임 | 둥근 이마의 넓은 반사광과 그늘 속의 푸른 반사광으로 전후 관계가 보인다. | WPT1의 머리와 장갑, 태엽의 광택 폭을 다르게 두고 옆면에 보라색 반사광을 남겼다. |
+| [Lily Leapers](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/lily-leapers.png), [Track Attack](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/track-attack.png) | 착지대 하나의 외곽선과 연속해서 밟는 길을 따로 알아볼 수 있다. | 맞닿은 쿠션의 말림을 낮추고 가장자리의 흰 띠는 노출된 곳에 남겼다. |
+| [Roll On](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/roll-on.png), [Speed Slider](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/speed-slider.png), [The Whirlygig](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/the-whirlygig.png), [Party Promenade](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/party-promenade.png) | 경로를 가로지르는 큰 색면, 충격물의 둥근 모서리, 낮은 대비의 작은 무늬가 역할을 나눈다. | 지름길의 보라색, 주행로의 민트와 파랑, 측면의 산호색을 반복했다. 표면은 비누 거품 두 개와 물결로 만들었다. |
+
+첫 촬영의 [출발대](https://github.com/kohjun/who-put-that-there-/blob/gallery/53165301895/81_Drive.png)와 [복귀로](https://github.com/kohjun/who-put-that-there-/blob/gallery/53165301895/film/Reef_033.png)를 다시 봤다. 발판이 선명해진 대신 먼 조형물이 옅어지고 바닥의 둥근 인쇄가 커 보였다. [Blastlantis](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/blastlantis.png)의 작은 상판 무늬와 수면, [Bounce Party](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/bounce-party.png)의 반사 띠, [Bubble Trouble](https://github.com/SanguPackage/fallguys/blob/84c81404d6cef23022061fa8c14209658d6c17f4/img/levels/bubble-trouble.png)의 투명한 중심과 유색 가장자리를 추가로 확인했다. 두 번째 수정에서는 인쇄 간격과 원경의 해무를 줄이고 두 등부표 위에 빛을 반사하는 비눗막을 넣었다.
+
+두 무음 영상에서 일정 간격으로 추출한 장면과 네 편의 대표 영상 프레임을 검토했다. 영상·이미지·음원·캐릭터·로고·코스 데이터를 프로젝트에 추가하지 않았다. [설계 기준](ART_DIRECTION.md#056-구명환-쿠션과-태엽-로봇)과 [실제 화면 비교](DESIGN_REVIEW.md)를 함께 본다.
+
 ## 0.49~0.55 그래픽 조사와 적용
 
 [0.48 그래픽 검토서](Tools/Art/Direction/WPTT048Review.pdf)는 변경 전 촬영과 개선 기준을 정리한 문서다. 아래 공개 자료의 구현을 확인하고 개별 원리를 기존 URP와 자체 코드에 적용했다. 외부 게임의 모델이나 셰이더 파일을 가져오지 않았다.

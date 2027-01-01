@@ -23,8 +23,8 @@ namespace WhoPutThatThere
                 if (stairs) Block(Top, 0, -.16f, 0, w, d, .04f, .052f);
                 else
                 {
-                    Mould(Ink, w, d, -.023f, .177f, .105f);
-                    Mould(Top, w - .18f, d - .18f, 0, .11f, .33f);
+                    Mould(Rim, w, d, -.03f, .2f, .41f);
+                    Mould(Top, w - .14f, d - .14f, 0, .16f, .45f);
                 }
                 Chassis(theme, profile, w, d);
                 for (int sign = -1; sign <= 1; sign += 2)
@@ -50,8 +50,7 @@ namespace WhoPutThatThere
                 for (int s = -1; s <= 1; s += 2)
                 for (int t = -1; t <= 1; t += 2)
                 {
-                    var p = up * .043f + right * (s * (w * .5f - .45f)) + forward * (t * (d * .5f - .45f));
-                    Face(Ink, p, right * .39f, back * .39f);
+                    var p = up * .015f + right * (s * (w * .5f - .81f)) + forward * (t * (d * .5f - .81f));
                     var q = p + right * (s * .22f) + forward * (t * .22f) + up * .005f;
                     Face(Mark, q - right * (s * .21f), right * .296f, back * .086f);
                     Face(Mark, q - forward * (t * .296f), right * .086f, back * .21f);
@@ -84,12 +83,19 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Plaza && w >= 6 && d >= 8)
             {
                 var at = forward * (d * .5f - 1.6f);
-                if (!cushion) Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var edge = right * (side * 1.14f) + back * .54f;
                     var tip = at + up * .049f + forward * .53f;
                     var tail = tip + back * .52f;
+                    // 밝은 상판에서도 방향을 구분할 수 있도록 꺾쇠의 하단에만 그림자를 남긴다.
+                    if (!cushion)
+                    {
+                        var upper = tail + forward * .12f + down * .005f;
+                        var lower = tail + back * .1f + down * .005f;
+                        if (side < 0) Quad(Ink, lower + edge, upper + edge, upper, lower);
+                        else Quad(Ink, lower, upper, upper + edge, lower + edge);
+                    }
                     if (side < 0) Quad(Mark, tail + edge, tip + edge, tip, tail);
                     else Quad(Mark, tail, tip, tip + edge, tail + edge);
                 }
@@ -99,7 +105,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Finish) Arch(theme, profile);
             if (tile.Kind == TileKind.Start && !cushion)
             {
-                Stripe(Ink, 0, 2.5f, 8.48f, .3f);
+                Stripe(Rim, 0, 2.5f, 8.48f, .3f);
                 for (int i = 0; i < 4; ++i)
                 for (int j = 0; j < 4; ++j)
                     Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, .93f, .11f);

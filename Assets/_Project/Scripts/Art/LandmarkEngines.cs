@@ -11,13 +11,13 @@ namespace WhoPutThatThere
             m.Oval(4, Vector3.zero, new Vector3(4.1f, 4.1f, 8.36f), 20, 10);
             m.Oval(0, new Vector3(0, 3.33f, -1), new Vector3(3, 2.7f, 4));
             m.Oval(3, new Vector3(0, 3.35f, -.5f), new Vector3(2.78f, 2.53f, 4.11f));
-            m.Box(7, new Vector3(0, 4, -7.2f), new Vector3(1.56f, 10, 4), Vector3.right * -24, true);
-            m.Box(4, new Vector3(0, 1, -7.46f), new Vector3(13, 1.35f, 4), default, true);
+            m.Bolster(7, new Vector3(0, 4, -7.2f), new Vector3(1.56f, 10, 4), Vector3.right * -24);
+            m.Bolster(4, new Vector3(0, 1, -7.46f), new Vector3(13, 1.35f, 4));
             for (int s = -1; s <= 1; s += 2)
             {
                 var wing = Vector3.up * (s * 3.63f);
-                m.Box(7, wing, new Vector3(25, 1.12f, 5.96f), default, true);
-                m.Box(6, wing + Vector3.forward * 1.15f, new Vector3(24.3f, 1.31f, 1.79f), default, true);
+                m.Bolster(7, wing, new Vector3(25, 1.12f, 5.96f));
+                m.Bolster(6, wing + Vector3.forward * 1.15f, new Vector3(24.3f, 1.31f, 1.79f));
                 for (int k = -1; k <= 1; k += 2)
                 {
                     var p = new Vector3(9 * k, 0, 1);
@@ -35,10 +35,10 @@ namespace WhoPutThatThere
             for (int i = 0; i < 3; i++)
             {
                 float a = i * 120 - 26;
-                m.Box(0, Radial(a) * 4.33f + Vector3.forward * 8.7f,
-                    new Vector3(8.15f, 2.27f, 1.48f), Vector3.forward * a, true);
-                m.Box(4, Radial(a) * 7.37f + Vector3.forward * 8.7f,
-                    new Vector3(1.07f, 2.36f, 1.52f), Vector3.forward * a, true);
+                m.Bolster(0, Radial(a) * 4.33f + Vector3.forward * 8.7f,
+                    new Vector3(8.15f, 2.27f, 1.48f), Vector3.forward * a);
+                m.Bolster(4, Radial(a) * 7.37f + Vector3.forward * 8.7f,
+                    new Vector3(1.07f, 2.36f, 1.52f), Vector3.forward * a);
             }
             m.Oval(7, Vector3.forward * 9.12f, new Vector3(1.88f, 1.88f, 2.62f));
             rig.Add(m, first, LandmarkJoint.Propeller);
@@ -48,9 +48,9 @@ namespace WhoPutThatThere
         {
             // 하늘 환승역 입구의 기관차. 뒤로 갈수록 넓어지는 연기로 방향을 표시한다.
             Plinth(m, -11, 4);
-            m.Box(1, new Vector3(0, -4, 0), new Vector3(15, 3.65f, 18), default, true);
-            m.Box(2, new Vector3(0, .48f, -4), new Vector3(14, 10.42f, 7), default, true);
-            m.Box(7, new Vector3(0, 5.96f, -4), new Vector3(16, 2.11f, 9), default, true);
+            m.Bolster(1, new Vector3(0, -4, 0), new Vector3(15, 3.65f, 18));
+            m.Bolster(2, new Vector3(0, .48f, -4), new Vector3(14, 10.42f, 7));
+            m.Bolster(7, new Vector3(0, 5.96f, -4), new Vector3(16, 2.11f, 9));
             m.Ring(0, Vector3.forward * 3, 5.15f, 0, 11, Front);
             m.Ring(7, Vector3.forward * 7.47f, 5.52f, 0, 1.67f, Front);
             m.Ring(4, Vector3.forward * 8.5f, 4.46f, 0, .82f, Front);
@@ -70,8 +70,9 @@ namespace WhoPutThatThere
             for (int i = -3; i <= 3; i++)
                 m.Box(i % 2 == 0 ? 7 : 0, new Vector3(i * 1.53f, -6, 9.67f),
                     new Vector3(1.52f, 4.62f, 1.15f), Vector3.right * -23);
-            m.Ring(0, new Vector3(0, 5.6f, 4), 1.86f, 0, 4);
-            m.Ring(7, new Vector3(0, 7.5f, 4), 2.65f, 0, 1.17f);
+            m.Lathe(Vector3.forward * 4, 16, (3.6f, 1.86f, 0), (6.4f, 1.86f, 0), (6.9f, 2.41f, 0),
+                (7.35f, 2.65f, 7), (7.9f, 2.38f, 7), (8.08f, 1.65f, 7), (7.88f, 1.38f, 7),
+                (7, 1.27f, 0), (6.8f, 0, 0));
             for (int i = 0; i < 3; i++)
             {
                 int first = m.VertexCount;
@@ -84,19 +85,14 @@ namespace WhoPutThatThere
         {
             // 자석 아래로 볼트와 고철이 냉각탑 위에 매달린다.
             Plinth(m, -12, 4);
-            for (int i = 0; i < 12; i++)
-            {
-                var a = Vector3.up * 2.3f + Radial(15 * i) * 6.23f;
-                var b = Vector3.up * 2.3f + Radial(15 * i + 15) * 6.23f;
-                m.Spar(7, a - (b - a) * .3f, b + (b - a) * .3f, 4.89f);
-            }
+            // 자석의 위쪽과 양쪽 극을 같은 굵기로 이어 반원 실루엣이 끊기지 않게 한다.
+            m.Hoop(7, Vector3.up * 2.3f, 6.23f, 2.445f, 24, 0, 180);
             for (int s = -1; s <= 1; s += 2)
             {
                 var post = Vector3.right * (s * 6.23f);
-                m.Box(7, post + Vector3.up * 1.2f, new Vector3(4.9f, 3, 4.9f));
-                m.Box(6, post + Vector3.down * .85f, new Vector3(5, 1.65f, 5));
-                m.Box(0, post + Vector3.down * 3, new Vector3(5.45f, 2.81f, 5.45f), default, true);
-                m.Box(4, post + Vector3.down * 4.53f, new Vector3(5.62f, .66f, 5.62f));
+                m.Lathe(post, 8, (-4.86f, 0, 4), (-4.86f, 2.45f, 4), (-4.54f, 2.81f, 4),
+                    (-4.19f, 2.73f, 4), (-2.12f, 2.73f, 0), (-1.61f, 2.5f, 0), (0, 2.5f, 6),
+                    (2.3f, 2.445f, 7));
                 m.Spar(0, new Vector3(s * 3.8f, 6, -5), new Vector3(s * 4.82f, -11, -5), 2.64f);
                 for (int j = 0; j < 3; j++)
                 {
@@ -130,7 +126,7 @@ namespace WhoPutThatThere
             for (int s = -1; s <= 1; s += 2)
             {
                 var eye = new Vector3(4.65f * s, -2, 8.56f);
-                m.Box(7, eye, new Vector3(7.3f, 4, 2), Vector3.forward * (s * 30), true);
+                m.Bolster(7, eye, new Vector3(7.3f, 4, 2), Vector3.forward * (s * 30));
                 m.Box(5, eye + Vector3.forward, new Vector3(5.3f, 1.83f, 1.24f), Vector3.forward * (s * 30));
                 m.Spar(0, new Vector3(s * 5, 0, 0), new Vector3(s * 11, 8, 0), 4);
                 m.Spar(4, new Vector3(s * 10, 6.83f, 0), new Vector3(s * 12.45f, 9, 0), 3.38f);

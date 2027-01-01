@@ -13,11 +13,43 @@ namespace WhoPutThatThere
             private readonly Material enamel, shadow;
             private readonly Texture2D palette;
 
-            internal Plinth()
+            // 홈의 회전대 뒤에 태엽식 발사 게이트를 세운다. 실루엣과 이름에 닿지 않게
+            // 화면 안쪽으로 기울인 채 받침과 같은 메시, 같은 8색 재질에 합친다.
+            internal static void LaunchHoop(ToyMould m)
+            {
+                var center = new Vector3(0, .74f, -.82f);
+                var facing = new Vector3(90, 0, 0);
+                m.Ring(0, center, 1.014f, .818f, .114f, facing, 64);
+                m.Bezel(1, center + Vector3.forward * .056f, 1.01f, .817f, .041f, facing, 64);
+                m.Bezel(4, center + Vector3.forward * .097f, .932f, .825f, .023f, facing, 64);
+                for (int i = 0; i < 20; i++)
+                {
+                    float angle = 18 * i;
+                    var direction = Quaternion.Euler(0, 0, angle) * Vector3.up;
+                    if (direction.y < -.73f) continue;
+                    bool hub = i % 5 == 0;
+                    var anchor = center + direction * .958f;
+                    if (hub)
+                    {
+                        m.Ring(0, anchor, .164f, 0, .216f, facing, 20);
+                        m.Bezel(5, anchor + Vector3.forward * .108f, .153f, 0, .044f, facing, 20);
+                        m.Oval(1, anchor + Vector3.forward * .14f, new Vector3(.081f,.044f,.027f), 12, 5);
+                    }
+                    else
+                    {
+                        m.Box(i % 2 == 0 ? 6 : 7, anchor + Vector3.forward * .099f,
+                            new Vector3(.122f, .074f, .028f), new Vector3(0, 0, angle), true);
+                    }
+                }
+            }
+
+            internal Plinth(bool cover = false)
             {
                 var mould = new ToyMould();
+                if (cover) LaunchHoop(mould);
                 // 흰색 회전판을 하늘색 드럼 위에 얹고 움푹 들어간 틈과 작은 금속 고정구를 둔다.
-                mould.Ring(3, Vector3.down * .095f, .625f, 0, .058f, sides: 48);
+                mould.Ring(3, Vector3.down * .104f, .63f, 0, .06f, sides: 48);
+                mould.Ring(6, Vector3.down * .10f, .666f, .615f, .03f, sides: 48);
                 mould.Ring(0, Vector3.down * .079f, .679f, 0, .059f, sides: 48);
                 mould.Ring(3, Vector3.down * .046f, .654f, 0, .024f, sides: 48);
                 mould.Ring(1, Vector3.down * .03f, .69f, 0, .025f, sides: 48);
@@ -41,9 +73,9 @@ namespace WhoPutThatThere
                     { name = "StandPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 palette.SetPixels(new Color[] { ToyUi.Blue, MultiplayerHud.Paper, new Color32(132, 171, 196, 255),
                     new Color32(34, 73, 121, 255), new Color32(144, 246, 247, 255),
-                    Color.white, Color.white, Color.white });
+                    MultiplayerHud.Gold, new Color32(255, 79, 131, 255), MultiplayerHud.Mint });
                 palette.Apply(false, true);
-                enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "StandEnamel" };
+                enamel = new Material(StageEnamel.Select()) { name = "StandEnamel" };
                 enamel.SetTexture("_BaseMap", palette);
                 enamel.SetFloat("_Smoothness", .24f);
             }
@@ -70,7 +102,7 @@ namespace WhoPutThatThere
             }
         }
 
-        internal static readonly Color Sky = new Color32(103, 206, 255, 255);
+        internal static readonly Color Sky = new Color32(79, 194, 255, 255);
         private const int PreviewLayer = 2; // Unity 기본 Ignore Raycast 레이어. 복제한 외장에만 지정한다.
 
         internal static void PrepareRobot(RunnerVisual robot)

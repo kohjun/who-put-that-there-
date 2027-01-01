@@ -22,7 +22,7 @@ namespace WhoPutThatThere
                 List<Vector2> uv = null;
                 if (kind == TileKind.RoundIsland) Island(tile);
                 else uv = Trackway(tile);
-                return Finish("Workshop" + kind, uv, theme == CourseTheme.Bubble);
+                return Finish("Workshop" + kind, uv, theme != CourseTheme.Sky);
             }
             if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
@@ -112,8 +112,8 @@ namespace WhoPutThatThere
         {
             var kind = tile.Kind;
             float w = tile.Width, d = tile.Depth;
-            Mould(Top, w - .076f, d - .076f, 0, .54f, .255f);
-            Mould(Rim, w, d, -.526f, .254f, .24f);
+            Mould(Top, w - .076f, d - .076f, 0, .54f, .54f);
+            Mould(Rim, w, d, -.526f, .254f, .5f);
             Block(Ink, 0, -.78f, 0, w - .4f, d - .4f, .205f, .22f);
             SkyFrame(w, d, profile);
             DistrictTrim(tile, CourseTheme.Sky, profile);

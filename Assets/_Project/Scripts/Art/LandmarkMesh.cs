@@ -42,8 +42,8 @@ namespace WhoPutThatThere
                 {
                     var p = new Vector3((root + 3 - i) * side, y + 3 - i * 2, -1);
                     var turn = Vector3.forward * (side * 21);
-                    m.Box(0, p, new Vector3(9 - i * 1.7f, 2.65f, 2), turn, true);
-                    m.Box(i == 0 ? 6 : 4, p + Vector3.forward, new Vector3(8.3f - i * 1.7f, 1.83f, .55f), turn, true);
+                    m.Bolster(0, p, new Vector3(9 - i * 1.7f, 2.65f, 2), turn);
+                    m.Bolster(i == 0 ? 6 : 4, p + Vector3.forward, new Vector3(8.3f - i * 1.7f, 1.83f, .55f), turn);
                 }
                 rig.Add(m, first, LandmarkJoint.Wing, new Vector3(root * side, y, -1), side);
             }
@@ -52,28 +52,28 @@ namespace WhoPutThatThere
         private static void Plinth(ToyMould m, float y, int accent)
         {
             var p = Vector3.up * y;
-            m.Ring(0, p - Vector3.up * 9, 4.4f, 0, 19, sides: 12);
-            m.Ring(accent, p - Vector3.up * 4, 4.6f, 0, 1, sides: 12);
-            m.Ring(1, p, 7.6f, 0, 2.9f, sides: 16);
-            m.Ring(0, p + Vector3.up, 8.1f, 0, 1.1f, sides: 16);
-            m.Ring(accent, p + Vector3.up * 1.67f, 8.13f, 0, .63f, sides: 16);
+            // 쌓아 둔 원기둥의 안쪽 면을 걷어 내고 한 단면으로 회전시켜 윗테를 둥글게 잇는다.
+            m.Lathe(p, 16, (-18.5f, 0, 0), (-18.5f, 4.4f, 0), (-4.67f, 4.4f, 0),
+                (-4.3f, 4.6f, accent), (-3.7f, 4.6f, accent), (-3.3f, 4.4f, 0), (-2.3f, 4.4f, 0),
+                (-1.67f, 6.7f, 1), (-1.38f, 7.55f, 1), (-.48f, 8.05f, 1), (.41f, 8.1f, 0),
+                (1, 8.13f, 0), (1.78f, 7.55f, accent), (1.985f, 6.8f, accent), (1.985f, 0, accent));
         }
 
         private static void Foreman(ToyMould m, LandmarkMotion rig)
         {
             // 공장장이 커다란 안전모를 쓰고 두 굴뚝 사이에서 출하를 지켜본다.
             Plinth(m, -8, 4);
-            m.Box(1, Vector3.down * 1.9f, new Vector3(16, 10.3f, 9), default, true);
-            m.Box(6, Vector3.down * 1.3f, new Vector3(16.2f, 9.2f, 9.3f), default, true);
-            m.Box(0, new Vector3(0, -1.3f, 4.1f), new Vector3(14.8f, 8.1f, 2.4f), default, true);
+            m.Bolster(1, Vector3.down * 1.9f, new Vector3(16, 10.3f, 9));
+            m.Bolster(6, Vector3.down * 1.3f, new Vector3(16.2f, 9.2f, 9.3f));
+            m.Bolster(0, new Vector3(0, -1.3f, 4.1f), new Vector3(14.8f, 8.1f, 2.4f));
             m.Oval(7, Vector3.up * 2, new Vector3(8.7f, 5.2f, 6.4f), 20, 10);
             m.Oval(4, Vector3.up * 2.3f, new Vector3(1.15f, 5.2f, 6.5f), 14, 10);
-            m.Box(7, new Vector3(0, 2.3f, 1.3f), new Vector3(18, 1.3f, 12), default, true);
+            m.Bolster(7, new Vector3(0, 2.3f, 1.3f), new Vector3(18, 1.3f, 12));
             m.Oval(3, new Vector3(0, -2.35f, 5.4f), Vector3.one * .58f);
             for (int s = -1; s <= 1; s += 2)
             {
                 m.Oval(3, new Vector3(s * 3, -.8f, 5.4f), new Vector3(.77f, 1.47f, .49f));
-                m.Box(7, new Vector3(s * 4.8f, -2.8f, 5.4f), new Vector3(2, .68f, .42f), default, true);
+                m.Bolster(7, new Vector3(s * 4.8f, -2.8f, 5.4f), new Vector3(2, .68f, .42f));
                 int first = m.VertexCount;
                 m.Ring(4, new Vector3(s * 2, 9, 0), 2.42f, 1.3f, 1.65f, Front);
                 rig.Add(m, first, LandmarkJoint.Winder);
@@ -95,10 +95,10 @@ namespace WhoPutThatThere
             {
                 float r = tier == 0 ? 10 : 6.5f;
                 var p = Vector3.up * (tier * 6 - 4);
-                m.Ring(5, p, r, 0, 6, sides: 24);
-                m.Ring(1, p, r + .13f, 0, 1.6f, sides: 24);
-                m.Ring(3, p + Vector3.up * .86f, r + .2f, 0, .72f, sides: 24);
-                m.Ring(6, p + Vector3.up * 2.65f, r + .45f, 0, 1.37f, sides: 24);
+                m.Lathe(p, 24, (-3, 0, 5), (-3, r - .7f, 5), (-2.5f, r, 5), (-.9f, r, 5),
+                    (-.5f, r + .13f, 1), (.56f, r + .13f, 1), (.86f, r + .2f, 3),
+                    (1.19f, r, 3), (1.92f, r, 5), (2.63f, r + .45f, 6), (3.23f, r, 6),
+                    (3.335f, r - .7f, 6), (3.335f, 0, 6));
                 for (int i = 0; i < 16; i++)
                 {
                     float a = i * Mathf.PI / 8;

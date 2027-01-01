@@ -23,7 +23,7 @@ namespace WhoPutThatThere
             {
                 for (int i = 0; i < Border.Length; ++i) Border[i] = MapTrapShapes.Border((Lamp)i);
                 swatches = MapTrapShapes.Palette();
-                Paint = new Material(Shader.Find("Universal Render Pipeline/Lit"))
+                Paint = new Material(ToySurface.Coating(Shader.Find("Universal Render Pipeline/Lit")))
                     { name = "TrapEnamel", enableInstancing = true };
                 Paint.SetTexture("_BaseMap", swatches);
                 Paint.SetFloat("_Smoothness", .36f);
@@ -171,6 +171,10 @@ namespace WhoPutThatThere
                     p.y += (1f - Mathf.Cos(turn.x * Mathf.Deg2Rad)) * .73f;
                     break;
             }
+            // 경고에 눌리고 작동 시 튀어 오른다. 판정 위치와 바닥 위험 표식은 움직이지 않는다.
+            float stretch = firing ? pulse * .093f : light == Lamp.Warning ? -.105f * Mathf.Abs(pulse) : 0;
+            float breadth = 1f / Mathf.Sqrt(1f + stretch);
+            joint.localScale = new Vector3(breadth, 1f + stretch, breadth);
             joint.SetLocalPositionAndRotation(p, Quaternion.Euler(turn));
         }
     }

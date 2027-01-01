@@ -29,6 +29,9 @@ namespace WhoPutThatThere
             Color ink = urgent ? Paper : chase ? Gold : Mint;
             Panel(x - 6 * unit, y - 42 * unit, 12 * unit, 12 * unit, face, 2 * unit);
             Panel(x - 12 * unit, y - 45 * unit, 24 * unit, 8 * unit, Gold, 4 * unit);
+            // 양쪽 누름쇠는 게이지 바깥에 둔다.
+            for (int side = -1; side <= 1; side += 2)
+                Panel(x + (side * 25 - 7) * unit, y - 32 * unit, 14 * unit, 14 * unit, Gold, 7 * unit);
             Panel(x - 35 * unit, y - 35 * unit, 70 * unit, 70 * unit, face, 35 * unit);
             // 시곗바늘과 호는 색각에 관계없이 잔여 비율을 보여 준다.
             Panel(x - 28 * unit, y - 28 * unit, 56 * unit, 56 * unit, urgent ? Ink : Muted, 28 * unit);

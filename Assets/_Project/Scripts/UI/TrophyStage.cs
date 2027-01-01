@@ -83,11 +83,11 @@ namespace WhoPutThatThere
                 { name = "MedalPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
             palette.SetPixels32(new Color32[]
             {
-                new(17, 41, 78, 255), new(255, 179, 18, 255), new(255, 228, 95, 255), new(255, 119, 54, 255),
-                new(226, 250, 255, 255), new(41, 206, 187, 255), new(39, 122, 198, 255), new(255, 85, 98, 255)
+                new(17, 41, 78, 255), new(255, 188, 18, 255), new(255, 235, 112, 255), new(255, 113, 35, 255),
+                new(226, 250, 255, 255), new(23, 226, 194, 255), new(39, 116, 224, 255), new(255, 64, 119, 255)
             });
             palette.Apply(false, true);
-            enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "TrophyEnamel" };
+            enamel = new Material(StageEnamel.Select()) { name = "TrophyEnamel" };
             enamel.SetTexture("_BaseMap", palette);
             enamel.SetFloat("_Smoothness", .36f);
             gilt = new Material(enamel) { name = "TrophyGold" };

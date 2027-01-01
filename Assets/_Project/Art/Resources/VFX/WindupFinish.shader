@@ -170,6 +170,13 @@ Shader "WhoPutThatThere/WindupFinish"
                 color += specularTint * direct * glint * saturate(nl * 5.0h) *
                     (.12h + .62h * coat) * (1.0h - .87h * rubber);
                 #if defined(_METALLICSPECGLOSSMAP)
+                    // 모자와 유니폼에는 몸체보다 작은 반사판을 쓴다. 눈과 금속, 바이저는 각자 반사를 유지한다.
+                    half fabric = saturate(1.0h - glass - brass - rubber - step(.5h, max(led.r, max(led.g, led.b))));
+                    half2 swatch = viewN.xy - .33h * TransformWorldToViewDir(v).xy - half2(-.34h,.58h);
+                    swatch.y += .6h * swatch.x * swatch.x - .28h * swatch.x;
+                    swatch *= half2(2.9h,6.2h);
+                    half varnish = 1.0h - smoothstep(.09h,1.3h,dot(swatch,swatch));
+                    color += half3(1,.96h,.91h) * fabric * varnish * (.05h + .105h * coat) * smoothstep(.12h,.55h,nv);
                     color += ribbon * (.012h + .055h * coat + .28h * brass) * (1.0h - glass - rubber) *
                         lerp(specularTint, half3(1,.9h,.6h), brass) * smoothstep(.08h,.38h,n.y);
                 #else

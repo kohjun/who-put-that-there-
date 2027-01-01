@@ -8,6 +8,8 @@
 
 ## 아트 디렉션
 
+**0.56**에서 공식 13개 코스, 장치 25종, 전용 함정 12종과 태엽 로봇의 시각 표현을 함께 변경했습니다. [Unity에서 확인하기](SETUP.md#056-주행-시점-확인)　[비교 화면 만들기](Tools/Capture/README.md#056-비눗방울-만-전후-비교)　[검증 범위](KNOWN_ISSUES.md)
+
 [0.55 실제 주행 전후 영상](Tools/Art/Direction/WPTT055Review.mp4)　[변경 후 주행](Tools/Art/Direction/WPTT055Run.mp4)　[8쪽 화면 비교](Tools/Art/Direction/WPTT055Design.pdf)　[비눗방울 만 1080p](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/81_Drive.png)　[Blender 편집 원본](Tools/Art/Direction/BubbleHarbor.blend)　[Unity 시험 결과](KNOWN_ISSUES.md#0550-확인-범위)
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
@@ -26,7 +28,7 @@
 
 ## 현재 개발 버전
 
-**0.55.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+**0.56.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
 
 **0.49~0.55**에서 비눗방울 만의 구조 잠수정, 등부표와 펌프를 제작했습니다. 태엽 로봇과 장치 25종의 외장, 코스 조명과 상판, 홈과 시상식 연출을 개선했습니다. [비눗방울 만 실행 방법](SETUP.md#055-비눗방울-만-열기)과 [소스 보관 범위](SETUP.md#github에서-복원되는-범위)를 확인하세요.
 

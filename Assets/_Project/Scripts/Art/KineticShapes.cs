@@ -9,8 +9,8 @@ namespace WhoPutThatThere
             Brass = 7, Gold = 8, Orange = 9, Red = 10, Ruby = 11, Beam = 12, White = 13, Violet = 14, Lilac = 15;
         internal static readonly uint[] Colors =
         {
-            0x182343, 0x415575, 0x1F68C6, 0x7DE3FF, 0x46E5CE, 0x087F8F, 0xFFF3D1, 0xAC5531,
-            0xFFBD29, 0xFD7D27, 0xF13840, 0xAB203F, 0xFFF888, 0xF9FFFF, 0x514B97, 0xAFA0FF
+            0x21265E, 0x5065A2, 0x2277FA, 0x72ECFF, 0x1BF4C9, 0x037F9F, 0xFFF9DE, 0xBD4D3C,
+            0xFFD029, 0xFF7620, 0xFF305A, 0xC71663, 0xFFF873, 0xF9FFFF, 0x644AC1, 0xBC9BFF
         };
         // 광원 오브젝트를 늘리지 않고 전조등·유리창·표식에만 은은한 빛을 남긴다.
         internal static float Glow(int paint) => paint == Beam ? .87f :

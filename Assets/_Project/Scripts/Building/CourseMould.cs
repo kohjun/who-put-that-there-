@@ -119,7 +119,12 @@ namespace WhoPutThatThere
             // 같은 표식이 반복되지 않도록 독립 섬의 두 번째 금형은 인쇄 원점도 옮긴다.
             float span = Mathf.Clamp(narrowest, 5, tile.IsGate ? 12 : 10);
             // 출발대에서도 한 개의 원이 주자보다 커지지 않게 한다.
-            if (theme == CourseTheme.Bubble) span = Mathf.Min(span, 5.4f);
+            span = Mathf.Min(span, theme switch
+            {
+                CourseTheme.Bubble => 5.4f, CourseTheme.Midnight => 5.6f,
+                CourseTheme.Candy => 6.6f, CourseTheme.Express => 7f, CourseTheme.Scrap => 6.4f,
+                _ => span
+            });
             printX = printZ = scale / (span * (other ? 1.22f : 1));
             if (other)
             {

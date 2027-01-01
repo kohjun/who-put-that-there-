@@ -7,6 +7,10 @@ Shader "WhoPutThatThere/ToySurface"
         _Metallic ("Metal", Range(0,1)) = 0
         _ClearCoatMask ("Enamel", Range(0,1)) = 0.6
         [HideInInspector] _BaseMap ("Base", 2D) = "white" {}
+        [HideInInspector] _SpecColor ("Factory pigment", Color) = (0,0,0,0)
+        [HideInInspector] _MetallicGlossMap ("Finishes", 2D) = "white" {}
+        [HideInInspector] _EmissionMap ("Lamp", 2D) = "white" {}
+        [HideInInspector] _EmissionColor ("Lamp tint", Color) = (0,0,0,0)
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1
     }
@@ -21,6 +25,8 @@ Shader "WhoPutThatThere/ToySurface"
             #pragma target 3.5
             #pragma vertex ToyVertex
             #pragma fragment ToyFragment
+            // 장식과 경고등은 런타임에 생성하므로 재질 키워드가 없는 빌드에서도 변형을 보존한다.
+            #pragma multi_compile_local_fragment _ _METALLICSPECGLOSSMAP _EMISSION
             #pragma multi_compile_instancing
             #pragma multi_compile_fog
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
@@ -34,6 +40,7 @@ Shader "WhoPutThatThere/ToySurface"
             {
                 float3 positionOS : POSITION;
                 float3 normalOS : NORMAL;
+                float2 uv : TEXCOORD0;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -44,6 +51,7 @@ Shader "WhoPutThatThere/ToySurface"
                 half3 normal : TEXCOORD1;
                 half4 fillAndFog : TEXCOORD2;
                 half occlusion : TEXCOORD3;
+                float2 uv : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -52,6 +60,7 @@ Shader "WhoPutThatThere/ToySurface"
                 ToyVaryings o;
                 UNITY_SETUP_INSTANCE_ID(v);
                 UNITY_TRANSFER_INSTANCE_ID(v, o);
+                o.uv = v.uv;
                 o.world = TransformObjectToWorld(v.positionOS);
                 o.positionCS = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normalOS);
@@ -82,35 +91,50 @@ Shader "WhoPutThatThere/ToySurface"
                     float4 shadow = TransformWorldToShadowCoord(i.world);
                 #endif
                 Light key = GetMainLight(shadow);
-                half3 light = key.color * key.shadowAttenuation * key.distanceAttenuation;
-                half3 paint = _BaseColor.rgb;
-                half rough = 1.0h - _Smoothness;
+                half3 light = min(1.25h, key.color * key.distanceAttenuation) * key.shadowAttenuation;
+                half3 paint = lerp(_BaseColor.rgb, _SpecColor.rgb, _SpecColor.a);
+                half gloss = _Smoothness;
+                half metal = _Metallic;
+                #if defined(_METALLICSPECGLOSSMAP) || defined(_EMISSION)
+                    paint *= SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
+                #endif
+                #if defined(_METALLICSPECGLOSSMAP)
+                    half4 finish = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
+                    gloss *= finish.a;
+                    metal = finish.r;
+                #endif
+
+                // 옆면에 하늘색 반사광을 남기고 발판에 닿는 하부만 자주색으로 눌러 준다.
                 half nl = dot(n, key.direction);
                 half nv = saturate(dot(n, v));
-                // 완충재는 명암 경계를 넓히고, 단단한 외장은 작은 하이라이트를 남긴다.
-                half wrap = .35h * rough * rough;
-                half diffuse = saturate((nl + wrap) / (1.0h + wrap));
-                half3 ambient = SampleSH(n) * i.occlusion;
-                half3 direct = (diffuse * light + i.fillAndFog.rgb) * lerp(.56h, 1.0h, i.occlusion);
-                half3 body = paint * (ambient + direct);
-                half3 h = SafeNormalize(v + key.direction);
-                half shine = pow(saturate(dot(n, h)), lerp(9.0h, 135.0h, _Smoothness * _Smoothness));
-                half3 glint = light * shine * saturate(3.0h * nl) * (.065h + _Smoothness * .85h);
+                half up = n.y * .5h + .5h;
+                half rough = 1.h - gloss;
+                half diffuse = smoothstep(-.37h - rough * .15h, .86h, nl);
+                half3 fill = lerp(half3(.37h,.27h,.58h), half3(.58h,.65h,.80h), up);
+                fill += saturate(SampleSH(n)) * .15h + i.fillAndFog.rgb * .33h;
+                half3 body = paint * (fill + diffuse * light * .53h) * i.occlusion;
 
-                // 금속 축에는 회전할 때 따라 움직이는 하늘과 바닥의 반사를 넣는다.
-                // 별도 카메라나 환경 텍스처 없이 같은 광원과 반사 벡터에서 얻는다.
+                // 회전하는 고무와 금속에 서로 다른 폭의 반사띠를 만든다.
                 half3 r = reflect(-v, n);
-                half sky = smoothstep(-.16h, .22h, r.y);
-                half strip = 1.0h - smoothstep(.03h, .13h + rough * .26h, abs(r.y - .39h));
-                half3 studio = lerp(half3(.24h,.22h,.32h), half3(.73h,.88h,1.0h), sky);
-                studio = (studio + strip * .54h) * (.42h + .65h * ambient);
-                half3 metal = paint * (studio * i.occlusion + direct * .72h);
-                half3 base = lerp(body, metal, _Metallic) + glint * lerp(1.0h, paint, _Metallic);
-                // 얇은 투명 도막은 정면의 색을 유지하고 비스듬한 면에서만 반사를 늘린다.
-                half edge = 1.0h - nv;
-                half fresnel = .04h + .96h * edge * edge * edge * edge * edge;
-                half film = _ClearCoatMask * (fresnel * .46h + strip * .12h);
-                half3 color = lerp(base, studio, film);
+                half sky = smoothstep(-.24h,.19h,r.y);
+                half strip = 1.h - smoothstep(.037h, .13h + rough * .23h, abs(r.y - .42h));
+                half3 studio = lerp(half3(.35h,.26h,.56h), half3(.79h,.94h,1.h), sky);
+                studio += strip * .49h;
+                body = lerp(body, paint * (studio + light * diffuse * .42h) * i.occlusion, metal);
+                half edge = 1.h - nv;
+                half rim = edge * edge * (.08h + .23h * _ClearCoatMask) * up;
+                half film = rim + strip * (.02h + gloss * .081h) * sky;
+                half3 color = lerp(body, studio, film * i.occlusion);
+
+                // 큰 반사 위에 작은 반짝임을 더해 충돌 면의 볼륨을 읽게 한다.
+                half nh = saturate(dot(n, SafeNormalize(v + key.direction)));
+                half glint = smoothstep(.943h + .034h * gloss, .996h, nh);
+                half spot = pow(nh, 12.h + 55.h * gloss) * (.075h + .093h * gloss);
+                color += (spot + glint * (.087h + .27h * gloss)) * light * saturate(nl * 3.h)
+                    * lerp(1.h, paint, metal * .63h);
+                #if defined(_EMISSION)
+                    color += paint * _EmissionColor.rgb * .43h;
+                #endif
                 return half4(MixFog(color, i.fillAndFog.a), 1.0h);
             }
             ENDHLSL

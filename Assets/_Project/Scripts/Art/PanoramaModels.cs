@@ -11,7 +11,6 @@ namespace WhoPutThatThere
         {
             var m = new ToyMould();
             bool night = theme == CourseTheme.Midnight;
-            bool soft = theme == CourseTheme.Candy || theme == CourseTheme.Bubble;
             // 일정한 간격의 빌딩 숲 사이에 하늘이 보이는 틈을 둔다.
             for (int i = 0; i < 18; ++i)
             {
@@ -26,17 +25,30 @@ namespace WhoPutThatThere
                 bool feature = i is 0 or 2 or 5 or 7 or 11 or 13 or 16;
                 if (feature)
                     Rooftop(m, theme, p, r, i);
-                else if (soft)
+                else if (theme == CourseTheme.Candy)
+                {
+                    // 원경에는 돔의 매끈한 곡면과 크림 띠가 보이는 아이스바 형태를 남긴다.
+                    m.Lathe(p, 8, (-66, r, paint), (-4.7f, r, paint), (-3.3f, r + .15f, 6),
+                        (-1, r, paint), (0, r + .6f, light), (2, r + .35f, light),
+                        (3 + i % 3, .5f * r, light), (3.4f + i % 3, 0, light));
+                }
+                else if (theme == CourseTheme.Bubble)
                 {
                     m.Ring(paint, p - Vector3.up * 33, r, 0, 66, default, 8);
                     m.Oval(light, p, new Vector3(r + .6f, 3 + i % 3, r + .6f), 8, 4);
                     m.Ring(6, p - Vector3.up * 4, r + .15f, 0, 1.4f, default, 8);
                 }
+                else if (!night)
+                {
+                    // 밑면과 창틀을 생략해 야경이 아닌 곳은 같은 예산으로 둥근 안테나 탑을 만든다.
+                    m.Lathe(p, 8, (-66, r, paint), (-8, r, paint), (-6.8f, r, light),
+                        (-1.9f, r, paint), (0, r * .86f, light), (2.6f, r * .56f, 1), (3, 0, 1));
+                }
                 else
                 {
                     m.Box(paint, p - Vector3.up * 33, new Vector3(2*r, 66, 7));
                     m.Box(1, p + Vector3.up * 1.5f, new Vector3(r, 3, 5));
-                    for (int row = 0; row < (night ? 7 : 3); row += 2)
+                    for (int row = 0; row < 7; row += 2)
                         m.Box(row % 3 == 0 ? light : 3, p + new Vector3(0, -2 - row * 2.7f, 3.51f),
                             new Vector3(1.5f * r, .86f, .18f));
                 }
@@ -80,6 +92,14 @@ namespace WhoPutThatThere
                         (-3, r + 2, 3), (-2, r + 2, 6), (1, r + 1.2f, 5), (3, 0, 5));
                     m.Oval(4, p + Vector3.up * 8, Vector3.one * 2.58f);
                     m.Oval(6, p + new Vector3(-1, 9, 1.62f), Vector3.one, 8, 4);
+                    break;
+                case CourseTheme.Midnight when id % 2 == 0:
+                    // 각진 전광판 사이의 원형 공연장. 네온 띠는 무대의 실루엣에만 남긴다.
+                    float w = r * 1.3f;
+                    m.Lathe(p, 8, (-65, r, 0), (-14, r, 0), (-13, w, 1), (-12, w, 7),
+                        (-8, w, 1), (-7, w, 4), (-3, w, 1), (-2, w, 7), (1.5f, w, 1),
+                        (3, w, 4), (4.75f, r, 1), (5.48f, 0, 1));
+                    m.Hoop(7, p + Vector3.up * 8, 2.39f, .65f, 10);
                     break;
                 case CourseTheme.Midnight:
                     // 번갈아 밀린 층과 사각 네온 간판이 밤의 작업장을 감싼다.
@@ -223,8 +243,8 @@ namespace WhoPutThatThere
                     return m.Finish("CloudWhale");
                 case CourseTheme.Midnight:
                     // 불이 들어온 고양이 네온 간판.
-                    m.Box(0, Vector3.zero, new Vector3(18, 13, 6), default, true);
-                    m.Box(1, Vector3.forward * 2, new Vector3(16, 11, 3), default, true);
+                    m.Bolster(0, Vector3.zero, new Vector3(18, 13, 6));
+                    m.Bolster(1, Vector3.forward * 2, new Vector3(16, 11, 3));
                     for (int s = -1; s <= 1; s += 2)
                     {
                         var ear = new Vector3(s * 6, 6, 0);
@@ -257,7 +277,7 @@ namespace WhoPutThatThere
                     m.Ring(0, new Vector3(0, 0, 4.9f), 2.75f, 0, 1.2f, Face);
                     m.Ring(3, new Vector3(0, 0, 5.45f), 2, 0, .6f, Face);
                     for (int s = -1; s <= 1; s += 2)
-                        m.Box(7, new Vector3(s * 4.7f, -7, 0), new Vector3(3.5f, 9, 3), Vector3.forward * (25 * s), true);
+                        m.Bolster(7, new Vector3(s * 4.7f, -7, 0), new Vector3(3.5f, 9, 3), Vector3.forward * (25 * s));
                     break;
             }
             m.Ring(0, Vector3.down * 27, 4.7f, 0, 34, default, 10);

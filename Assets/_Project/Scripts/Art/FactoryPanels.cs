@@ -10,6 +10,7 @@ namespace WhoPutThatThere
         private readonly List<(MeshFilter filter, Mesh original, Mesh panel)> shapes = new();
         private readonly List<(MeshRenderer renderer, Material original, Material paint)> surfaces = new();
         private readonly Dictionary<Vector3, Mesh> moulds = new();
+        private readonly Dictionary<Material, Material> trim = new();
         private readonly DeckCoating paint = new DeckCoating();
         private bool applied;
 
@@ -28,7 +29,7 @@ namespace WhoPutThatThere
             }
         }
 
-        // 생성기에서 만든 원래 색과 광택인 경우에만 상판 사본을 칠한다.
+        // 생성기에서 만든 원래 색과 광택인 경우에만 상판과 하부 사본을 칠한다.
         // 이름이 같아도 직접 수정한 재질과 에디터에서 고른 타일 색을 보존한다.
         internal static bool TryDye(Material source, out Color dye)
         {
@@ -42,6 +43,10 @@ namespace WhoPutThatThere
                 "Toy_80EBCB" => "#31F0B7",
                 "Toy_89D9FF" => "#53BEFC",
                 "Toy_FFCA36" => "#FFCE24",
+                "Toy_23345A" => "#253584",
+                "Toy_FF843E" => "#FF8333",
+                "Toy_3188D9" => "#2466E6",
+                "Toy_0CABA7" => "#00ADA9",
                 _ => null
             };
             return replacement != null && ColorUtility.ToHtmlStringRGB(source.GetColor("_BaseColor")) == source.name.Substring(4)
@@ -63,6 +68,18 @@ namespace WhoPutThatThere
                 moulds[size] = panel = new CourseTileMesh().FactoryPanel(size);
             shapes.Add((filter, filter.sharedMesh, panel));
             if (print) surfaces.Add((renderer, source, paint.Stamp(CourseTheme.Sky, source)));
+            else if (TryDye(source, out var dye))
+            {
+                if (!trim.TryGetValue(source, out var copy))
+                {
+                    copy = new Material(source);
+                    var vinyl = DeckCoating.Vinyl();
+                    if (vinyl) copy.shader = vinyl;
+                    copy.SetColor("_BaseColor", dye);
+                    trim.Add(source, copy);
+                }
+                surfaces.Add((renderer, source, copy));
+            }
         }
 
         internal void Apply(bool enable)
@@ -82,6 +99,7 @@ namespace WhoPutThatThere
         {
             Apply(false);
             paint.Dispose();
+            foreach (var copy in trim.Values) Object.Destroy(copy);
             foreach (var mesh in moulds.Values) Object.Destroy(mesh);
         }
     }

@@ -96,6 +96,9 @@ namespace WhoPutThatThere
                     : new Vector3(center.x + s * (size.x * .5f + distance), 0, center.z);
                 p.y = min.y + size.y * ((i * 3 % 4) * .25f) - (end ? 19 : 15);
                 if (theme == CourseTheme.Bubble) p.y -= 5;
+                // 상승 코스에서 옆 건물이 위층을 향한 시야를 채우지 않도록 도시는 아래쪽에 모은다.
+                else if (style == CourseProfile.Ascent) p.y -= size.y * .24f;
+                else if (end) p.y -= 4;
                 blocks[i].localPosition = p;
                 blocks[i].localRotation = Quaternion.Euler(0, end ? s == 1 ? 180 : 0 : -90 * s, 0);
                 blocks[i].localScale = new Vector3(((end ? size.x : size.z) + 154) / 180, .82f + .18f * i + size.y / 175, 1);

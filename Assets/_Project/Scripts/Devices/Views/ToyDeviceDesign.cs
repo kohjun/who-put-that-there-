@@ -20,7 +20,7 @@ namespace WhoPutThatThere
                     {
                         m.Box(Ink, new Vector3(side * .73f, .019f, 0), new Vector3(.061f, .009f, .98f));
                         for (int i = -1; i <= 1; i++)
-                            m.Box(Milk, new Vector3(side * .73f, .025f, i * .33f), new Vector3(.104f, .012f, .157f));
+                            m.Box(Milk, new Vector3(side * .73f, .025f, i * .33f), new Vector3(.104f, .019f, .157f), rounded: true, radius: .19f);
                         m.Box(Sky, new Vector3(0, -.14f, side * .87f), new Vector3(1.05f, .21f, .11f), rounded: true);
                         m.Box(Ink, new Vector3(0, -.14f, side * .92f), new Vector3(.78f, .1f, .04f));
                         // 왕복 썰매의 옆면. 방향 화살표는 기존 Travel 축에서만 뒤집힌다.
@@ -165,8 +165,8 @@ namespace WhoPutThatThere
                     m.Ring(Ink, Vector3.back * .41f, .469f, .257f, .21f, Front);
                     m.Ring(Red, Vector3.back * .349f, .558f, .348f, .119f, Front);
                     m.Bezel(Milk, Vector3.forward * .411f, .337f, 0, .093f, Front, 20);
-                    m.Box(Red, new Vector3(0, .053f, .51f), new Vector3(.126f, .209f, .028f));
-                    m.Box(Red, new Vector3(0, -.119f, .51f), new Vector3(.126f, .093f, .028f));
+                    m.Box(Red, new Vector3(0, .053f, .51f), new Vector3(.126f, .209f, .028f), rounded: true, radius: .28f);
+                    m.Box(Red, new Vector3(0, -.119f, .51f), new Vector3(.126f, .093f, .028f), rounded: true, radius: .32f);
                     break;
 
                 case DeviceKind.Crusher:
@@ -189,7 +189,7 @@ namespace WhoPutThatThere
                 case DeviceKind.ElectricFloor:
                     for (int s = -1; s <= 1; s += 2)
                     {
-                        m.Box(Red, new Vector3(0, 0, s * .797f), new Vector3(1.634f, .08f, .136f));
+                        m.Box(Red, new Vector3(0, 0, s * .797f), new Vector3(1.634f, .08f, .136f), rounded: true, radius: .12f);
                         for (int i = -2; i <= 2; i++)
                             m.Bezel(Milk, new Vector3(.34f * i, .038f, s * .797f), .078f, .037f, .036f, sides: 6);
                     }
@@ -203,7 +203,7 @@ namespace WhoPutThatThere
                         m.Bezel(Mint, new Vector3(s * .732f, .079f, -.791f), .108f, .066f, .087f, FacingEnd(-1), 12);
                         for (int i = -1; i <= 1; i++)
                             m.Box(i == 1 ? Gold : Sky, new Vector3(s * .732f, .11f, i * .478f),
-                                new Vector3(.175f, .055f, .258f), new Vector3(0, s * -16, 0));
+                                new Vector3(.175f, .055f, .258f), new Vector3(0, s * -16, 0), true, .21f);
                     }
                     break;
 
@@ -213,7 +213,7 @@ namespace WhoPutThatThere
                     {
                         var twist = Quaternion.Euler(15, i * 120, 0);
                         m.Box(Milk, Vector3.up * .14f + twist * new Vector3(0, .075f, .28f),
-                            new Vector3(.078f, .04f, .327f), new Vector3(15, i * 120, 0));
+                            new Vector3(.078f, .04f, .327f), new Vector3(15, i * 120, 0), true, .18f);
                     }
                     m.Bezel(Orange, Vector3.up * .451f, .135f, .083f, .069f);
                     m.Bezel(Gold, Vector3.up * .034f, .58f, .513f, .025f, sides: 24);
@@ -266,7 +266,7 @@ namespace WhoPutThatThere
                     m.Bezel(Red, new Vector3(0, .55f, .081f), .283f, .162f, .071f, Front, 24);
                     m.Box(Red, new Vector3(0, .947f, -.4f), new Vector3(.639f, .12f, .153f), rounded: true);
                     for (int i = -2; i <= 2; i++)
-                        m.Box(Ink, new Vector3(0, .769f, -.382f + i * .117f), new Vector3(.906f, .389f, .062f));
+                        m.Box(Ink, new Vector3(0, .769f, -.382f + i * .117f), new Vector3(.906f, .389f, .062f), rounded: true, radius: .12f);
                     break;
 
                 case DeviceKind.Saw:
@@ -275,7 +275,7 @@ namespace WhoPutThatThere
                     m.Ring(Ink, Vector3.up * .417f, .092f, 0, .029f, sides: 6);
                     for (int i = 0; i < 8; i++)
                         m.Box(i % 2 == 0 ? Milk : Red, Quaternion.Euler(0, i * 45, 0) * new Vector3(0, .299f, .542f),
-                            new Vector3(.193f, .031f, .33f), new Vector3(0, i * 45 + 32, 0));
+                            new Vector3(.193f, .031f, .33f), new Vector3(0, i * 45 + 32, 0), true, .13f);
                     break;
 
                 case DeviceKind.StickyFloor:
@@ -332,7 +332,7 @@ namespace WhoPutThatThere
                 var direction = new Vector3(0, i * (360f / count), 0);
                 mould.Box(i % 2 == 0 ? first : second,
                     Quaternion.Euler(direction) * new Vector3(0, height, radius),
-                    new Vector3(width, .03f, depth), direction);
+                    new Vector3(width, .042f, depth), direction, true, .21f);
             }
         }
     }

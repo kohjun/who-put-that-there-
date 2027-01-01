@@ -39,11 +39,11 @@ namespace WhoPutThatThere
                 Disc(Mark, p + up * .015f, right, back, .96f, 24);
                 Disc(Ink, p + up * .022f, right, back, .85f, 24);
                 Badge(theme, profile, p + up * .022f, right, back, .79f);
-                // 세 줄씩 겹친 화살표를 한 쌍으로 묶어 발밑과 출구 중앙을 비운다.
+                // 화살표의 하단만 어둡게 눌러 발밑과 출구 중앙을 비운다.
                 var stripe = right * (sign * 3.5f) + forward * 4.65f;
                 var u = right * 1.5f + back * (sign * .58f);
-                Face(Ink, stripe + up * .014f, u, back * .34f);
-                Face(Mark, stripe + up * .023f, u * .94f, back * .23f);
+                Face(Ink, stripe + up * .014f + back * .105f, u, back * .29f);
+                Face(Mark, stripe + up * .023f, u, back * .31f);
             }
         }
 

@@ -67,10 +67,13 @@ namespace WhoPutThatThere.Tests
                     Assert.That(ring.transform.localScale.z, Is.EqualTo(MapTrapRules.Radius(kind)));
                     var position = head.localPosition;
                     var rotation = head.localRotation;
+                    var scale = head.localScale;
+                    Assert.That(scale.x * scale.y * scale.z, Is.EqualTo(1f).Within(.0001f));
                     model.Present(0, 1);
                     model.Present(240, .28f);
                     Assert.That(head.localPosition, Is.EqualTo(position));
                     Assert.That(head.localRotation, Is.EqualTo(rotation));
+                    Assert.That(head.localScale, Is.EqualTo(scale));
                 }
                 Assert.That(obj.GetComponentsInChildren<Collider>(), Is.Empty);
                 Assert.That(obj.transform.childCount, Is.EqualTo(2));

@@ -4,6 +4,7 @@ Shader "WhoPutThatThere/DistrictVeil"
     {
         [MainTexture] _BaseMap ("Paint", 2D) = "white" {}
         [HideInInspector] _BaseColor ("Tint", Color) = (1,1,1,1)
+        [HideInInspector] _EmissionColor ("Air light", Vector) = (0,0,0,0)
         _Smoothness ("Smoothness", Range(0,1)) = .32
         [HideInInspector] _Cull ("Cull", Float) = 2
         [HideInInspector] _ZWrite ("ZWrite", Float) = 1
@@ -66,6 +67,16 @@ Shader "WhoPutThatThere/DistrictVeil"
                 half shine = saturate(dot(n, SafeNormalize(view + sun.direction)));
                 half gloss = smoothstep(.91h,.995h,shine) * _Smoothness;
                 half3 sheen = half3(1,.89h,.83h) * (.13h * edge * edge + .48h * gloss) * wrap;
+                // Lit의 공통 버퍼를 유지하고, 발광을 쓰지 않는 원경에만 대기색과 농도를 지정한다.
+                if (_EmissionColor.a > 0)
+                {
+                    mist = _EmissionColor.a * (.52h * smoothstep(18., 94., range) + .48h * smoothstep(70., 170., range));
+                    haze = _EmissionColor.rgb * lerp(half3(.81h,.90h,1), half3(1,1,1), smoothstep(-.12h,.17h,view.y));
+                    shade = lerp(half3(.69h,.66h,.9h), half3(1,.99h,.96h), wrap);
+                    // 둥근 금형에는 넓게 번지는 하늘 반사와 작은 광원 반사를 분리한다.
+                    sheen = half3(.82h,.93h,1) * edge * edge * (.055h + .09h * wrap);
+                    sheen += half3(1,.96h,.88h) * gloss * (.48h + .39h * smoothstep(.974h,.998h,shine));
+                }
                 o.paint = shade * (1 - mist);
                 o.reflection = lerp(sheen, haze, mist);
                 return o;

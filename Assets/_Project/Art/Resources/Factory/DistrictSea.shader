@@ -119,7 +119,10 @@ Shader "WhoPutThatThere/DistrictSea"
                     half heat = 1 - smoothstep(-.045h - aa, .044h + aa, seam);
                     half3 rock = lerp(_Deep.rgb * .58h, _Deep.rgb, smoothstep(.25h, .64h, swell.b));
                     half3 magma = lerp(_Crest.rgb, _Bank.rgb, heat * (.49h + .49h * density));
-                    color = lerp(magma, rock, crust);
+                    // 강철 제철소를 내려다볼 때 저 멀리 있는 틈의 명암을 낮춰 착지면을 분리한다.
+                    float3 delta = input.world - GetCameraPositionWS();
+                    half haze = smoothstep(900., 16900., dot(delta, delta));
+                    color = lerp(lerp(magma, rock, crust), _Crest.rgb, haze * .47h);
                 }
                 return half4(MixFog(saturate(color), input.fog), 1);
             }

@@ -31,7 +31,7 @@ namespace WhoPutThatThere
                 Pump = ReadMesh(file, "Pump");
                 Impeller = ReadMesh(file, "Impeller");
                 if (file.BaseStream.Position != file.BaseStream.Length) throw new InvalidDataException("부품 수 불일치");
-                Paint = new Material(shader) { name = "HarborEnamel", enableInstancing = true };
+                Paint = new Material(StageEnamel.Select(shader)) { name = "HarborEnamel", enableInstancing = true };
                 Paint.SetTexture("_BaseMap", palette);
                 Paint.SetFloat("_Smoothness", .46f);
                 return true;

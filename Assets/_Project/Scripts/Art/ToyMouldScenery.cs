@@ -7,6 +7,10 @@ namespace WhoPutThatThere
     {
         internal int VertexCount => points.Count;
 
+        // 랜드마크·완구의 공기 주입식 외피. 기본 금형의 정점 수와 외곽 치수는 그대로 쓴다.
+        internal void Bolster(int paint, Vector3 center, Vector3 size, Vector3 angles = default) =>
+            Box(paint, center, size, angles, true, .19f);
+
         internal void Oval(int paint, Vector3 center, Vector3 radius, int sides = 10, int rows = 6)
         {
             int south = points.Count;
