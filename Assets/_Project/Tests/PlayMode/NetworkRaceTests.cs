@@ -543,6 +543,38 @@ namespace WhoPutThatThere.Tests
             Assert.That(visual.transform.GetSiblingIndex(), Is.EqualTo(sibling));
         }
 
+        [TestCase(.49f)]
+        [TestCase(-.49f)]
+        public void HeightChangeInFlightBlendsButRespectsTheCeilingAndFloor(float height)
+        {
+            var motor = clientWorld.Runner(1);
+            var at = motor.transform.position + Vector3.up * 20;
+            var pose = new RunnerPose { Position = PlayerMotor.ToNumerics(at) };
+            motor.RestorePose(pose);
+            using var display = new RunnerCorrection(motor);
+            var correction = new Vector3(.54f, height, 0);
+            Assert.Less(display.Reconcile(at + correction), .001f);
+            Assert.Less(Mathf.Abs(display.LastVerticalStep), .001f);
+            Assert.AreEqual(at, motor.transform.position);
+            display.Advance(.05f);
+            Assert.That(display.Root.position.y - at.y, Is.EqualTo(height / Mathf.Exp(1)).Within(.001f));
+            display.Snap();
+            pose.Grounded = true;
+            motor.RestorePose(pose);
+            Assert.That(display.Reconcile(at + correction), Is.EqualTo(.34f).Within(.001f));
+            display.Snap();
+            pose.Grounded = false;
+            motor.RestorePose(pose);
+            var slab = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            slab.transform.SetParent(stage.transform, true);
+            slab.transform.position = motor.Center + Vector3.up * Mathf.Sign(height) * 1.1f;
+            slab.transform.localScale = new Vector3(4, .1f, 4);
+            Physics.SyncTransforms();
+            Assert.That(display.Reconcile(at + correction), Is.EqualTo(correction.magnitude).Within(.001f));
+            Assert.AreEqual(at, display.Root.position);
+            Assert.AreEqual(at, motor.transform.position);
+        }
+
         [Test]
         public void CriticalResponseIsIndependentOfFrameRateAndNeverOvershootsOnReversal()
         {

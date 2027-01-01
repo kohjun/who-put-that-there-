@@ -24,6 +24,9 @@ namespace WhoPutThatThere
         public int PeakPending { get; private set; }
         public int PeakVerticalCm { get; private set; }
         public int MaxVisualStepCm { get; private set; }
+        // 화면에서 가장 크게 이동한 순간은 캡슐 오차가 가장 큰 순간과 다를 수 있다.
+        public int VisualPeakHeightCm { get; private set; }
+        public int VisualPeakDistanceCm { get; private set; }
         public int Corrections { get; private set; }
         public int AdjustedSnapshots { get; private set; }
         public int MedianCorrectionCm => Percentile(50);
@@ -40,6 +43,7 @@ namespace WhoPutThatThere
         internal void Reset()
         {
             lastSnapshot = -1;
+            VisualPeakHeightCm = VisualPeakDistanceCm = 0;
             PeakTicks = PeakAdvance = PeakPending = PeakVerticalCm = 0;
             Corrections = AdjustedSnapshots = 0;
             Array.Clear(corrections, 0, corrections.Length);
@@ -66,7 +70,7 @@ namespace WhoPutThatThere
         }
 
         internal void Correction(float metres, float visualStep, int repeated = 0,
-            int ticks = 0, int advance = 0, int pending = 0, float vertical = 0)
+            int ticks = 0, int advance = 0, int pending = 0, float vertical = 0, float visualVertical = 0)
         {
             int cm = Math.Max(0, (int)Math.Round(metres * 100));
             ++corrections[Math.Min(cm, CorrectionOverflowCm)];
@@ -80,7 +84,13 @@ namespace WhoPutThatThere
                 PeakPending = pending;
                 PeakVerticalCm = (int)Math.Round(100 * Math.Abs(vertical));
             }
-            MaxVisualStepCm = Math.Max(MaxVisualStepCm, (int)Math.Round(visualStep * 100));
+            int visible = (int)Math.Round(visualStep * 100);
+            if (visible > MaxVisualStepCm)
+            {
+                MaxVisualStepCm = visible;
+                VisualPeakHeightCm = (int)Math.Round(100 * Math.Abs(visualVertical));
+                VisualPeakDistanceCm = cm;
+            }
         }
     }
 }

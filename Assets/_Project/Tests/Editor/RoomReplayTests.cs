@@ -204,7 +204,10 @@ namespace WhoPutThatThere.Tests
             var timing = new RoomTiming();
             timing.Correction(.2f, 0, 0, 2, 1, 8);
             timing.Correction(1.15f, .16f, 1, 4, 7, 11, -.34f);
-            timing.Correction(.9f, .45f, 0, 1, 2, 4);
+            timing.Correction(.9f, .45f, 0, 1, 2, 4, .46f, -.31f);
+            timing.Correction(.94f, .11f, 0, 2, 3, 7);
+            Assert.AreEqual(31, timing.VisualPeakHeightCm);
+            Assert.AreEqual(90, timing.VisualPeakDistanceCm);
             Assert.AreEqual(115, timing.MaxCorrectionCm);
             Assert.AreEqual(45, timing.MaxVisualStepCm);
             Assert.AreEqual(4, timing.PeakTicks);
@@ -213,6 +216,7 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(34, timing.PeakVerticalCm);
             timing.Reset();
             Assert.Zero(timing.PeakTicks + timing.PeakAdvance + timing.PeakPending);
+            Assert.Zero(timing.VisualPeakHeightCm + timing.VisualPeakDistanceCm);
         }
 
         [TestCase(MoveButtons.Jump)]

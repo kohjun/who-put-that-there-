@@ -7,6 +7,10 @@ namespace WhoPutThatThere
     internal sealed class RunnerCorrection : System.IDisposable
     {
         private readonly PlayerMotor motor;
+        private readonly CharacterController capsule;
+        private const float NearSurface = .15f;
+        private const float FreeFlight = .5f;
+        internal float LastVerticalStep { get; private set; }
         private readonly RunnerVisual model;
         private readonly Transform parent;
         private readonly int sibling;
@@ -19,6 +23,7 @@ namespace WhoPutThatThere
         internal RunnerCorrection(PlayerMotor runner)
         {
             motor = runner;
+            capsule = runner.GetComponent<CharacterController>();
             model = runner.GetComponentInChildren<RunnerVisual>(true);
             parent = model.transform.parent;
             sibling = model.transform.GetSiblingIndex();
@@ -39,14 +44,18 @@ namespace WhoPutThatThere
         {
             var before = previous + offset;
             var next = before - motor.transform.position;
-            // 큰 수직 보정을 끌면 착지와 턱 잡기가 늦게 보이므로 높이 차이는 더 작게 제한한다.
-            next.y = Mathf.Clamp(next.y, -.15f, .15f);
+            // 비행 중 한 스냅샷의 높이 차이를 곧바로 화면에 옮기지 않는다.
+            // 착지·매달리기와 피격은 기존의 더 작은 범위를 유지한다.
+            float height = !motor.IsGrounded && motor.CanControl ? FreeFlight : NearSurface;
+            next.y = Mathf.Clamp(next.y, -height, height);
             next = Vector3.ClampMagnitude(next, model.CorrectionLimit);
             // 새 오차로 향하는 속도 성분만 이어받는다. 방향이 반대면 정지에서 시작한다.
             decayRate *= Mathf.Max(0, Vector3.Dot(offset, next)) / Mathf.Max(.000001f, next.sqrMagnitude);
             offset = next;
             Apply();
-            return Vector3.Distance(before, motor.transform.position + offset);
+            Vector3 movement = motor.transform.position + offset - before;
+            LastVerticalStep = movement.y;
+            return movement.magnitude;
         }
 
         internal void Advance(float delta)
@@ -66,14 +75,31 @@ namespace WhoPutThatThere
         private void Apply()
         {
             // 실제 위치와 모델 사이의 벽·난간을 뚫지 않는다. 이동 중 막히면 같은 프레임에 복귀한다.
+            bool airborne = Mathf.Abs(offset.y) > NearSurface;
+            if (airborne && (motor.IsGrounded || !motor.CanControl))
+            {
+                offset.y = Mathf.Clamp(offset.y, -NearSurface, NearSurface);
+                airborne = false;
+            }
             float length = offset.magnitude;
-            if (length < .005f || Physics.SphereCast(motor.Center, .28f, offset / length, out _,
-                    length, motor.GroundMask, QueryTriggerInteraction.Ignore))
+            if (length < .005f || Blocked(length, airborne))
             {
                 Snap();
                 return;
             }
             Root.position = parent.position + offset;
+        }
+
+        private bool Blocked(float length, bool airborne)
+        {
+            if (!airborne)
+                return Physics.SphereCast(motor.Center, .28f, offset / length, out _,
+                    length, motor.GroundMask, QueryTriggerInteraction.Ignore);
+            // 허용 범위를 늘린 경우에만 머리·발 끝도 검사한다. 실내 천장과 발판을 통과하지 않는다.
+            Vector3 end = Vector3.up * Mathf.Max(0, capsule.height * .5f - capsule.radius);
+            Vector3 center = motor.Center;
+            return Physics.CapsuleCast(center - end, center + end, capsule.radius * .95f,
+                offset / length, length, motor.GroundMask, QueryTriggerInteraction.Ignore);
         }
 
         public void Dispose()

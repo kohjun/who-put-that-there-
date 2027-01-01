@@ -801,7 +801,7 @@ namespace WhoPutThatThere.Tests
         }
 
         // 같은 주행 모델과 카메라에서 손짓, 환호, 고개 숙이기와 승리를 비교한다.
-        // 입구 앞 10m에서 출발한다. 한밤의 작업장은 출구 계단을 점프로 넘는다.
+        // 건물 중심에서 10m 앞에 있는 입구 쪽 바닥에서 출발한다. 한밤의 작업장은 출구 계단을 점프로 넘는다.
         private IEnumerator RecordHall(int index)
         {
             var motor = trial.Runner;
