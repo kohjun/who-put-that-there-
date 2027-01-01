@@ -1,4 +1,6 @@
-"""Blender 4.3: blender -b -t 4 --factory-startup --python-exit-code 1 -P Tools/Art/ExportHarbor.py [-- kit.png]
+"""Blender 4.3에서 비눗방울 만 원본을 내보낸다. 기본 동작은 .blend 읽기 전용이다.
+blender -b -t 4 --factory-startup --python-exit-code 1 -P Tools/Art/ExportHarbor.py
+-- 뒤에 --regenerate를 명시해야 원본을 다시 생성한다. --preview 파일명으로 정물도 렌더한다.
 
 비눗방울 만 전용 구조 키트. 원본은 수정 가능한 부품, 게임용은 부품군마다
 하나의 메시로 굽는다. x, y, z = 오른쪽, 코스 전방, 위쪽 (선수는 -Y).
@@ -6,6 +8,7 @@
 from math import pi, cos, sin, sqrt, radians
 from pathlib import Path
 from struct import pack
+import argparse
 import sys
 import bpy
 from mathutils import Vector, Euler
@@ -13,7 +16,20 @@ from mathutils.bvhtree import BVHTree
 
 art = Path(__file__).resolve().parent
 binary = art.parents[1] / "Assets/_Project/Art/Resources/Factory/BubbleHarbor.bytes"
-bpy.ops.wm.read_factory_settings(use_empty=True)
+model = art / "Direction/BubbleHarbor.blend"
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("--regenerate", action="store_true", help="생성 코드의 원형으로 .blend 파일 덮어쓰기")
+parser.add_argument("--output", type=Path, default=binary, help="게임용 .bytes 경로")
+parser.add_argument("--preview", type=Path, help="정물 이미지 저장 경로")
+args = parser.parse_args(sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])
+if not bpy.app.background:
+    raise RuntimeError("편집 중인 파일을 보호하려면 Blender -b로 실행하세요.")
+if args.output.suffix != ".bytes" or (args.preview and args.preview.suffix != ".png"):
+    raise ValueError("모델은 .bytes, 미리보기는 .png 경로를 지정하세요.")
+if args.regenerate:
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+else:
+    bpy.ops.wm.open_mainfile(filepath=str(model), load_ui=False, use_scripts=False)
 bpy.context.preferences.filepaths.save_version = 0
 scene = bpy.context.scene
 palette = {
@@ -24,9 +40,14 @@ palette = {
 }
 paints = {}
 for name, colour in palette.items():
+    # 사용하지 않는 도료는 Blender에서 파일에 남기지 않는다. BAY1은 빈 슬롯도 보존한다.
+    if not args.regenerate and name in bpy.data.materials:
+        paints[name] = bpy.data.materials[name]
+        continue
     m = bpy.data.materials.new(name)
     rgb = [c / 3294.6 if c < 11 else ((c / 255 + .055) / 1.055) ** 2.4
            for c in bytes.fromhex(colour)]
+    m.use_fake_user = True
     m.diffuse_color = (*rgb, 1)
     m.roughness = .23 if name in ("Lens", "Ink", "Surf") else .34
     paints[name] = m
@@ -124,82 +145,86 @@ def pipe(name, c, points, r):
 
 
 # 구조 잠수정. 하부 도색은 별도 겹친 구체 대신 하나의 선체 위도로 나눈다.
-group("Skipper", (0, .7, .6))
-hull = orb("Pear hull", "Taxi", (0, 0, 0), (1.46, 2.02, 1.34), n=40)
-for v in hull.data.vertices:
-    v.co.x *= 1 - .21 * v.co.y
-    v.co.z *= 1 - .16 * v.co.y
-hull.data.update()
-for c in ("Belly", "Honey"):
-    hull.data.materials.append(paints[c])
-for f in hull.data.polygons:
-    f.material_index = 1 if f.center.z < -.28 else 2 if f.center.z < -.16 else 0
-for s in (-1, 1):
-    orb("Enamel eye", "Ink", (s * .66, -1.842, .17), (.177, .119, .243), (5, 0, s * 24), 20)
-    orb("Catchlight", "Frost", (s * .66 - .042, -1.95, .252), (.053, .046, .058), n=12)
-    orb("Cheek", "Blush", (s * .94, -1.69, -.105), (.19, .058, .105), (0, 0, s * 37))
-    orb("Flipper", "Mango", (s * 1.54, .34, -.58), (.66, .47, .176), (0, s * 18, s * 20), 20)
-    orb("Tail", "Mango", (s * .51, 2.36, .47), (.83, .354, .205), (0, -s * 17, s * 16), 20)
-    # 2차 색띠, 고무 개스킷, 유리, 반사점의 동심원 구조.
-    for c, x, r, h in (("Honey", 1.383, .547, .21), ("Frost", 1.461, .47, .2), ("Ink", 1.557, .382, .125)):
-        can("Porthole", c, (s * x, -.318, .226), r, h, (0, 90, 0))
-    orb("Porthole glass", "Sea", (s * 1.612, -.318, .226), (.11, .295, .295), n=20)
-    orb("Reflected sky", "Wake", (s * 1.705, -.39, .355), (.029, .068, .107), (33, 0, 0), 12)
-    for i in range(3):
-        orb("Gill", "Copper", (s * (1.285 - i * .096), .547 + .186 * i, .04),
-            (.087, .064, .226 - i * .033), (-13, 0, s * 26), 12)
-pipe("Smile", "Ink", [(-.24, -1.994, -.058), (0, -2.014, -.158), (.24, -1.994, -.058)], .032)
-orb("Tail stem", "Honey", (0, 1.918, .21), (.43, .52, .33))
-# 갑판 기계실, 쌍색 띠와 회전식 잠망경
-can("Hatch", "Honey", (0, .104, 1.263), .846, .193)
-can("Pilot house", "Belly", (0, .104, 1.48), .766, .42)
-can("Pilot glass", "Lens", (0, .104, 1.576), .782, .27)
-for i in range(7):
-    a = i * 2 * pi / 7
-    can("Stanchion", "Frost", (.766 * sin(a), .104 + .766 * cos(a), 1.56), .05, .3, n=10)
-can("Cap brim", "Mango", (0, .104, 1.743), .89, .147)
-orb("Cap", "Mango", (0, .104, 1.792), (.784, .784, .227), n=24)
-pipe("Periscope", "Pool", [(0, .104, 1.954), (0, .104, 2.304), (0, -.077, 2.49), (0, -.32, 2.49)], .13)
-can("Housing", "Frost", (0, -.414, 2.49), .244, .28, (90, 0, 0))
-can("Lens rim", "Ink", (0, -.545, 2.49), .21, .121, (90, 0, 0))
-orb("Lens", "Surf", (0, -.6, 2.49), (.177, .09, .177))
-orb("Lens glint", "Frost", (-.055, -.68, 2.558), (.041, .027, .041), n=12)
-ring("Float collar", "Pool", (0, -.07, -1.041), 1.079, .219, stripe="Mint").scale.y = 1.329
-orb("Ballast", "Sea", (0, -.07, -1.126), (1.034, 1.38, .35), n=24)
+if not args.regenerate:
+    # 파일 안의 오브젝트 정렬이나 선택 순서에 영향을 받지 않는 BAY1 슬롯이다.
+    parts = {key: scene.objects[key] for key in ("Skipper", "Bell", "Pump", "Impeller")}
+else:
+    group("Skipper", (0, .7, .6))
+    hull = orb("Pear hull", "Taxi", (0, 0, 0), (1.46, 2.02, 1.34), n=40)
+    for v in hull.data.vertices:
+        v.co.x *= 1 - .21 * v.co.y
+        v.co.z *= 1 - .16 * v.co.y
+    hull.data.update()
+    for c in ("Belly", "Honey"):
+        hull.data.materials.append(paints[c])
+    for f in hull.data.polygons:
+        f.material_index = 1 if f.center.z < -.28 else 2 if f.center.z < -.16 else 0
+    for s in (-1, 1):
+        orb("Enamel eye", "Ink", (s * .66, -1.842, .17), (.177, .119, .243), (5, 0, s * 24), 20)
+        orb("Catchlight", "Frost", (s * .66 - .042, -1.95, .252), (.053, .046, .058), n=12)
+        orb("Cheek", "Blush", (s * .94, -1.69, -.105), (.19, .058, .105), (0, 0, s * 37))
+        orb("Flipper", "Mango", (s * 1.54, .34, -.58), (.66, .47, .176), (0, s * 18, s * 20), 20)
+        orb("Tail", "Mango", (s * .51, 2.36, .47), (.83, .354, .205), (0, -s * 17, s * 16), 20)
+        # 2차 색띠, 고무 개스킷, 유리, 반사점의 동심원 구조.
+        for c, x, r, h in (("Honey", 1.383, .547, .21), ("Frost", 1.461, .47, .2), ("Ink", 1.557, .382, .125)):
+            can("Porthole", c, (s * x, -.318, .226), r, h, (0, 90, 0))
+        orb("Porthole glass", "Sea", (s * 1.612, -.318, .226), (.11, .295, .295), n=20)
+        orb("Reflected sky", "Wake", (s * 1.705, -.39, .355), (.029, .068, .107), (33, 0, 0), 12)
+        for i in range(3):
+            orb("Gill", "Copper", (s * (1.285 - i * .096), .547 + .186 * i, .04),
+                (.087, .064, .226 - i * .033), (-13, 0, s * 26), 12)
+    pipe("Smile", "Ink", [(-.24, -1.994, -.058), (0, -2.014, -.158), (.24, -1.994, -.058)], .032)
+    orb("Tail stem", "Honey", (0, 1.918, .21), (.43, .52, .33))
+    # 갑판 기계실, 쌍색 띠와 회전식 잠망경
+    can("Hatch", "Honey", (0, .104, 1.263), .846, .193)
+    can("Pilot house", "Belly", (0, .104, 1.48), .766, .42)
+    can("Pilot glass", "Lens", (0, .104, 1.576), .782, .27)
+    for i in range(7):
+        a = i * 2 * pi / 7
+        can("Stanchion", "Frost", (.766 * sin(a), .104 + .766 * cos(a), 1.56), .05, .3, n=10)
+    can("Cap brim", "Mango", (0, .104, 1.743), .89, .147)
+    orb("Cap", "Mango", (0, .104, 1.792), (.784, .784, .227), n=24)
+    pipe("Periscope", "Pool", [(0, .104, 1.954), (0, .104, 2.304), (0, -.077, 2.49), (0, -.32, 2.49)], .13)
+    can("Housing", "Frost", (0, -.414, 2.49), .244, .28, (90, 0, 0))
+    can("Lens rim", "Ink", (0, -.545, 2.49), .21, .121, (90, 0, 0))
+    orb("Lens", "Surf", (0, -.6, 2.49), (.177, .09, .177))
+    orb("Lens glint", "Frost", (-.055, -.68, 2.558), (.041, .027, .041), n=12)
+    ring("Float collar", "Pool", (0, -.07, -1.041), 1.079, .219, stripe="Mint").scale.y = 1.329
+    orb("Ballast", "Sea", (0, -.07, -1.126), (1.034, 1.38, .35), n=24)
 
-# 등부표. 산호 가지가 부표의 물결 방향과 이어진다.
-group("Bell", (-3.65, -.73, -.73))
-orb("Keel", "Sea", (0, 0, -.12), (.91, .91, .62), n=20)
-ring("Life preserver", "Mango", (0, 0, 0), .811, .24, stripe="Frost")
-can("Foot", "Ink", (0, 0, .143), .678, .211)
-can("Body", "Frost", (0, 0, .653), .455, .918)
-can("Stripe", "Mango", (0, 0, .687), .469, .344)
-can("Turret", "Ink", (0, 0, 1.191), .571, .191)
-can("Lantern", "Shell", (0, 0, 1.519), .382, .515)
-for i in range(4):
-    a = (i + .5) * pi / 2
-    can("Guard", "Honey", (.39 * sin(a), .39 * cos(a), 1.527), .046, .546, n=10)
-orb("Bonnet", "Mango", (0, 0, 1.82), (.537, .537, .204), n=20)
-ring("Shackle", "Ink", (0, 0, 2.059), .154, .065, (90, 0, 0), n=16)
-for i, (x, y, a) in enumerate(((-.81, .4, -29), (.92, .29, 21), (1.01, .22, 58))):
-    orb("Sea lettuce", ("Pool", "Mint", "Pool")[i], (x, y, .522), (.141, .103, .528), (0, a, 0), 12)
+    # 등부표. 산호 가지가 부표의 물결 방향과 이어진다.
+    group("Bell", (-3.65, -.73, -.73))
+    orb("Keel", "Sea", (0, 0, -.12), (.91, .91, .62), n=20)
+    ring("Life preserver", "Mango", (0, 0, 0), .811, .24, stripe="Frost")
+    can("Foot", "Ink", (0, 0, .143), .678, .211)
+    can("Body", "Frost", (0, 0, .653), .455, .918)
+    can("Stripe", "Mango", (0, 0, .687), .469, .344)
+    can("Turret", "Ink", (0, 0, 1.191), .571, .191)
+    can("Lantern", "Shell", (0, 0, 1.519), .382, .515)
+    for i in range(4):
+        a = (i + .5) * pi / 2
+        can("Guard", "Honey", (.39 * sin(a), .39 * cos(a), 1.527), .046, .546, n=10)
+    orb("Bonnet", "Mango", (0, 0, 1.82), (.537, .537, .204), n=20)
+    ring("Shackle", "Ink", (0, 0, 2.059), .154, .065, (90, 0, 0), n=16)
+    for i, (x, y, a) in enumerate(((-.81, .4, -29), (.92, .29, 21), (1.01, .22, 58))):
+        orb("Sea lettuce", ("Pool", "Mint", "Pool")[i], (x, y, .522), (.141, .103, .528), (0, a, 0), 12)
 
-# 섬 하부의 공기 펌프. 축 -Y 기준, 프레임과 날개로 분리한다.
-group("Pump", (4.39, 0, .19))
-can("Blower", "Pool", (0, .287, 0), 1.11, .81, (90, 0, 0), 32)
-can("Fan well", "Ink", (0, -.084, 0), .953, .222, (90, 0, 0), 32)
-ring("Rubber", "Mango", (0, -.214, 0), .99, .158, (90, 0, 0), "Frost")
-ring("Metal", "Sea", (0, -.018, 0), 1.053, .085, (90, 0, 0))
-for s in (-1, 1):
-    pipe("Feed", "Taxi", [(s * .93, .34, 0), (s * 1.442, .34, .105), (s * 1.558, .34, .98)], .129)
-    can("Seal", "Sea", (s * 1.558, .34, .91), .207, .227, n=16)
+    # 섬 하부의 공기 펌프. 축 -Y 기준, 프레임과 날개로 분리한다.
+    group("Pump", (4.39, 0, .19))
+    can("Blower", "Pool", (0, .287, 0), 1.11, .81, (90, 0, 0), 32)
+    can("Fan well", "Ink", (0, -.084, 0), .953, .222, (90, 0, 0), 32)
+    ring("Rubber", "Mango", (0, -.214, 0), .99, .158, (90, 0, 0), "Frost")
+    ring("Metal", "Sea", (0, -.018, 0), 1.053, .085, (90, 0, 0))
+    for s in (-1, 1):
+        pipe("Feed", "Taxi", [(s * .93, .34, 0), (s * 1.442, .34, .105), (s * 1.558, .34, .98)], .129)
+        can("Seal", "Sea", (s * 1.558, .34, .91), .207, .227, n=16)
 
-group("Impeller", (4.39, 0, .19))
-for i in range(5):
-    a = i * 2 * pi / 5
-    orb("Fan blade", "Mint", (.458 * sin(a), -.271, .458 * cos(a)), (.173, .063, .339),
-        (0, a * 180 / pi + 23, 0), 12)
-orb("Rotor hub", "Taxi", (0, -.34, 0), (.28, .165, .28))
+    group("Impeller", (4.39, 0, .19))
+    for i in range(5):
+        a = i * 2 * pi / 5
+        orb("Fan blade", "Mint", (.458 * sin(a), -.271, .458 * cos(a)), (.173, .063, .339),
+            (0, a * 180 / pi + 23, 0), 12)
+    orb("Rotor hub", "Taxi", (0, -.34, 0), (.28, .165, .28))
 
 bpy.context.view_layer.update()
 
@@ -210,11 +235,14 @@ def bake(root):
     graph = bpy.context.evaluated_depsgraph_get()
     vertices, faces, table = [], [], {}
     for child in sorted(root.children, key=lambda item: item.name):
+        if child.children or child.type not in {"MESH", "CURVE"}:
+            raise ValueError(f"{child.name}을 부품 그룹 바로 아래의 메시 또는 곡선으로 배치하세요.")
         obj = child.evaluated_get(graph)
         mesh = obj.to_mesh()
         mesh.calc_loop_triangles()
         transform = obj.matrix_local.copy()
         normal_matrix = transform.to_3x3().inverted().transposed()
+        reflected = transform.to_3x3().determinant() < 0
         for tri in mesh.loop_triangles:
             colour = list(paints).index(mesh.materials[tri.material_index].name)
             ids = []
@@ -226,8 +254,12 @@ def bake(root):
                     table[key] = len(vertices)
                     vertices.append((p, n, colour))
                 ids.append(table[key])
+            if reflected:
+                ids.reverse()
             faces.append(ids)
         obj.to_mesh_clear()
+    if not faces or not vertices or any(not p.length < 4.0 for p, _, _ in vertices):
+        raise ValueError(f"{root.name}에 메시가 없거나 허용 반경 4m를 벗어났습니다.")
     tree = BVHTree.FromPolygons([v[0] for v in vertices], faces, all_triangles=True)
     directions = []
     for i in range(20):
@@ -249,48 +281,60 @@ def bake(root):
     return buf
 
 
+def srgb(v):
+    channel = 12.92 * v if v <= .0031308 else 1.055 * v ** (1 / 2.4) - .055
+    return max(0, min(255, round(255 * channel)))
+
+
 payload = bytearray(b'BAY1')
-for colour in palette.values():
-    payload += bytes.fromhex(colour)
+for material in paints.values():
+    payload += bytes(srgb(v) for v in material.diffuse_color[:3])
 for part in parts.values():
     payload += bake(part)
-binary.write_bytes(payload)
+# 이전 메시가 중간에 잘린 상태로 Unity에 임포트되지 않도록 같은 폴더에서 교체한다.
+temporary = args.output.with_name("." + args.output.name + ".tmp")
+try:
+    temporary.write_bytes(payload)
+    temporary.replace(args.output)
+finally:
+    temporary.unlink(missing_ok=True)
 
 
 def aim(obj, pt):
     obj.rotation_euler = (Vector(pt) - obj.location).to_track_quat('-Z', 'Y').to_euler()
 
 
-bpy.ops.object.camera_add(location=(5.95, -15.8, 6.64))
-scene.camera = bpy.context.object
-scene.camera.data.type = 'ORTHO'
-scene.camera.data.ortho_scale = 13.68
-aim(scene.camera, (.26, 0, .6))
-for loc, tint, energy, width in [
-    ((-4, -4, 7), (1, .9, .76), 1080, 4),
-    ((7, -5, 1), (.7, .91, 1), 620, 5),
-    ((-2, 5, 6), (.71, .96, 1), 1290, 3.5)
-]:
-    bpy.ops.object.light_add(type='AREA', location=loc)
-    lamp = bpy.context.object
-    lamp.data.color, lamp.data.energy, lamp.data.size = tint, energy, width
-    aim(lamp, (0, 0, 0))
-scene.world = bpy.data.worlds.new("Tidal pool")
-scene.world.color = (.059, .278, .311)
-scene.render.engine = 'CYCLES'
-scene.cycles.samples = 80
-scene.cycles.use_denoising = False
-scene.render.resolution_x, scene.render.resolution_y = 1440, 792
-scene.render.resolution_percentage = 100
-scene.view_settings.view_transform = 'AgX'
-scene.view_settings.look = 'AgX - Medium High Contrast'
-for area in bpy.context.screen.areas:
-    if area.type == 'VIEW_3D':
-        area.spaces.active.region_3d.view_perspective = 'CAMERA'
-        area.spaces.active.shading.color_type = 'MATERIAL'
-        area.spaces.active.overlay.show_overlays = False
-bpy.ops.object.select_all(action='DESELECT')
-bpy.ops.wm.save_as_mainfile(filepath=str(art / 'Direction/BubbleHarbor.blend'), compress=True)
-if '--' in sys.argv:
-    scene.render.filepath = str(Path(sys.argv[sys.argv.index('--') + 1]).resolve())
+if args.regenerate:
+    bpy.ops.object.camera_add(location=(5.95, -15.8, 6.64))
+    scene.camera = bpy.context.object
+    scene.camera.data.type = 'ORTHO'
+    scene.camera.data.ortho_scale = 13.68
+    aim(scene.camera, (.26, 0, .6))
+    for loc, tint, energy, width in [
+        ((-4, -4, 7), (1, .9, .76), 1080, 4),
+        ((7, -5, 1), (.7, .91, 1), 620, 5),
+        ((-2, 5, 6), (.71, .96, 1), 1290, 3.5)
+    ]:
+        bpy.ops.object.light_add(type='AREA', location=loc)
+        lamp = bpy.context.object
+        lamp.data.color, lamp.data.energy, lamp.data.size = tint, energy, width
+        aim(lamp, (0, 0, 0))
+    scene.world = bpy.data.worlds.new("Tidal pool")
+    scene.world.color = (.059, .278, .311)
+    scene.render.engine = 'CYCLES'
+    scene.cycles.samples = 80
+    scene.cycles.use_denoising = False
+    scene.render.resolution_x, scene.render.resolution_y = 1440, 792
+    scene.render.resolution_percentage = 100
+    scene.view_settings.view_transform = 'AgX'
+    scene.view_settings.look = 'AgX - Medium High Contrast'
+    for area in bpy.context.screen.areas:
+        if area.type == 'VIEW_3D':
+            area.spaces.active.region_3d.view_perspective = 'CAMERA'
+            area.spaces.active.shading.color_type = 'MATERIAL'
+            area.spaces.active.overlay.show_overlays = False
+    bpy.ops.object.select_all(action='DESELECT')
+    bpy.ops.wm.save_as_mainfile(filepath=str(model), compress=True)
+if args.preview:
+    scene.render.filepath = str(args.preview.resolve())
     bpy.ops.render.render(write_still=True)

@@ -131,6 +131,12 @@
 - 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
 
+## 0.55 비눗방울 만과 렌더링
+
+- `ExportHarbor.py`의 기본 입력은 저장소의 `BubbleHarbor.blend`다. 직접 수정한 원본을 지우지 않게 주의한다. 스크립트로 원본을 교체하는 `--regenerate`는 별도 사본에서만 시험한다. 경로와 시험은 [내보내기](SETUP.md#비눗방울-만-원본-내보내기)를 참고한다.
+- BAY1 슬롯 순서, 회전축, 도료 열과 삼각형 방향을 유지한다. 장식이 경로에 들어오지 않도록 하고 에디터, 성능 우선, 코스 변경, 방 시각 재생을 함께 확인한다. 시각 효과가 네트워크의 상태나 판정을 바꾸면 안 된다.
+- 그래픽을 비교할 때 일반 Game View와 1080p 별도 촬영, Blender의 정물 렌더를 구분한다. [0.55 검토 도구](Tools/Capture/README.md#055-주행과-전시-비교)에서 이전 버전과 동일한 프레임만 대조한다.
+
 ## 화면 작업
 
 - 게임 화면과 새 촬영물에는 [프리텐다드 Bold](DESIGN_REVIEW.md#글꼴과-배포)를 쓴다. 폰트 변경 시 `.meta`의 참조, `SetupTests`, 캡처 도구, Steam 및 Windows 배포 고지를 함께 점검한다.

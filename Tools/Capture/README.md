@@ -1,5 +1,22 @@
 # Who Put That There? 플레이 촬영
 
+## 0.55 주행과 전시 비교
+
+[0.48 촬영본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53142986044)을 `TestResults/before`에 둔다. [0.55 촬영](../../GITHUB_ACTIONS.md#055-비눗방울-만-촬영) 결과를 `TestResults/after`에 둔다. 두 폴더에 각각 번호 PNG와 `film` 하위 폴더가 필요하다. 명령은 저장소 루트에서 실행한다. Python 3, Pillow, NumPy, FFmpeg의 libx264와 drawtext를 사용한다.
+
+```sh
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py --release 055 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 055 --highlights TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Compare035.py --release 055 --gallery TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 055 --previous TestResults/before TestResults/after TestResults/review
+```
+
+- `--highlights`는 같은 위치의 21쌍, 옵션을 빼면 147쌍을 보여 준다. `--gallery`에는 최신 버전의 메뉴와 주행 화면 16장만 들어간다. 오프라인 HTML과 원본 PNG ZIP으로 저장한다.
+- `WPTT055_Compare.mp4`는 왼쪽 0.48, 오른쪽 0.55다. `WPTT055_Run.mp4`는 새 화면 한 쪽만 담는다. 산호길 4초, 복어 발판 3.2초, 단체 출발 1.6초, 범퍼 2초, 회복 2초, 나선 주행 4초, 한밤의 작업장 3.2초, 결승 3.6초, 표정과 승리 동작 8.4초를 이어 붙인다.
+- 실제 Unity PlayMode의 자동 입력과 근접 촬영을 섞은 32초 기록이다. 범퍼와 회복은 초당 30장, 그 외 구간은 초당 15장을 같은 속도로 재생한다. 무음이며 게임 실행 속도 측정이나 인터넷 실전 녹화로 해석하지 않는다.
+- 별도 1080p 사진은 구 버전에 짝이 없으므로 720p 전후 비교에 섞지 않는다.
+
 ## 0.48 홈과 메뉴 모음
 
 [UI 촬영](../../GITHUB_ACTIONS.md#048-홈과-순위표-촬영)에서 만든 한글 PNG를 `TestResults/after`에 모은다. 홈부터 시작해 방 만들기와 참가, 대기실, 로봇 꾸미기, 설정, 도움말, 종료 확인, 장치 상점, 맵 편집, 출발, 주행, Tab 순위표, 시상식과 결과를 포함한다. 대기실과 결과는 각각 4명과 16명 화면이 있다.

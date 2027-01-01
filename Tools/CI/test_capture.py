@@ -138,3 +138,16 @@ class CaptureTests(unittest.TestCase):
             self.assertEqual(routes.sequence(root, 'Act_', 3, 15)[-1], film / 'Act_%03d.png')
             with self.assertRaises(ValueError):
                 routes.sequence(root, 'Act_', 2, 15)
+
+    def test_055_comparisons_use_only_frames_already_in_048(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        previous = {key for _, _, key, _ in compare.shots("048")}
+        current = {key for _, _, key, paired in compare.shots("055") if paired}
+        self.assertEqual(previous, current)
+        compact = [key for _, _, key, paired in compare.highlights("055") if paired]
+        self.assertEqual(compact[0], "22_Drive")
+        self.assertEqual(len(set(compact)), len(compact))
+        self.assertTrue({"42_Course", "03_Shop", "film/Brace_008", "17_Awards"} <= set(compact) <= previous)
+        self.assertTrue(current.isdisjoint({"81_Drive", "82_Course", "83_Drive"}))

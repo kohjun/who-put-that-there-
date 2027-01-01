@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '048')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '048', '055')
 
 
 def shots(release="035"):
@@ -122,12 +122,20 @@ def encoded(file):
 
 
 def highlights(release):
-    if release == '047':
+    if release == '055':
+        groups = {
+            '비눗방울 만': ('22_Drive', '42_Course', 'film/Reef_009', 'film/Reef_033', 'film/Bell_016'),
+            '장치와 반동': ('03_Shop', '11_Shop', '12_Shop', '19_Combo', 'film/Brace_008'),
+            '태엽 로봇': ('01_Menu', '02_Lobby', '74_Outfit', 'film/Pack_012', '17_Awards'),
+            '다른 코스': ('05_Race', '20_Drive', '21_Drive', '23_Drive', '24_Drive', '25_Drive'),
+        }
+    elif release == '047':
         groups = {
             '레이스': ('film/Pack_012', '05_Race', 'film/Finish_026', 'film/Start_006'),
             '설치와 편집': ('03_Shop', '04_Editor', '64_Panel', '22_Drive'),
             '새 화면': ('75_Help', '76_Entry', '77_Half', '78_Finish'),
         }
+    if release in ('047', '055'):
         items = {key: (label, pair) for _, label, key, pair in shots(release)}
         for group, keys in groups.items():
             for key in keys:
@@ -135,7 +143,7 @@ def highlights(release):
                 yield group, label, key, pair
         return
     if release != '046':
-        raise ValueError('주요 장면 모음은 0.46과 0.47에서 지원합니다.')
+        raise ValueError('주요 장면 모음은 0.46, 0.47, 0.55에서 지원합니다.')
     names = {'Pack': '단체 출발', 'Brace': '착지와 주행', 'Boot': '착지와 주행',
              'Hall0': '새 건물', 'Hall1': '새 건물', 'Hall2': '새 건물'}
     for _, name, key, paired in shots(release):
@@ -170,7 +178,9 @@ def generate(before, after, directory, release='035', compact=False, gallery=Fal
     template = Path(__file__).with_name(layout).read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if int(release) >= 48:
+    if release == '055':
+        template = template.replace('22_Drive-1', '22_Drive-2')
+    elif int(release) >= 48:
         template = template.replace('22_Drive-1', '01_Menu-2')
     elif release == '047':
         template = template.replace('22_Drive-1', 'Pack_012-2')
@@ -213,8 +223,8 @@ if __name__ == '__main__':
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
-    if args.highlights and args.release not in ('046', '047'):
-        parser.error('--highlights 옵션은 --release 046 또는 047에서 지원합니다.')
+    if args.highlights and args.release not in ('046', '047', '055'):
+        parser.error('--highlights 옵션은 --release 046, 047, 055에서 지원합니다.')
     if args.gallery and (int(args.release) < 47 or args.before is not None):
         parser.error('--gallery에는 047 이상 버전과 촬영 원본, 출력 폴더만 지정하세요.')
     if not args.gallery and args.before is None:

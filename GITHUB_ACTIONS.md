@@ -1,5 +1,19 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.55 비눗방울 만 촬영
+
+**Actions → Unity Windows → Run workflow**에서 `capture_ui`만 켜고 `build_windows`, `capture`, `test_relay`를 끈다. **Unity 테스트 및 Windows x64**는 테스트와 빌드가 공유하는 작업 이름이다. EXE가 필요한 경우에만 별도로 빌드를 허용한다.
+
+[기존 720p 촬영](#048-홈과-순위표-촬영)에 다음 카메라 원본을 추가했다. 세 장은 UI를 합성하지 않는다. `Photo` 알림에서 요청한 MSAA 상한과 렌더 타깃의 실제 설정, 색 공간과 렌더 스케일을 확인한다. 장치와 URP가 지원하는 샘플 수에 따라 결과가 같을 수 있다.
+
+| 파일 | 위치 | 해상도 | MSAA 요청 상한 |
+| --- | --- | --- | --- |
+| `81_Drive.png` | 출발 주행 카메라 | 1920×1080 | 4 |
+| `82_Course.png` | 항구 전경 카메라 | 1920×1080 | 4 |
+| `83_Drive.png` | 81과 같은 프레임 | 1920×1080 | 2 |
+
+[비교 영상과 HTML 만들기](Tools/Capture/README.md#055-주행과-전시-비교)
+
 ## 0.48 홈과 순위표 촬영
 
 **Actions → Unity Windows → Run workflow**에서 `capture_ui`만 켠다. `build_windows`, `capture`, `test_relay`는 끈다. `79_Room`은 방 만들기와 참가 화면, `80_Board`는 대전 중 Tab으로 여는 전체 순위표다. 두 화면의 한글과 영어 표시를 검사하고 한글 원본을 보관한다. [화면 모음 만들기](Tools/Capture/README.md#048-홈과-메뉴-모음)

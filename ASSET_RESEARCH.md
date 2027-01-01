@@ -1,5 +1,19 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.49~0.55 그래픽 조사와 적용
+
+[0.48 그래픽 검토서](Tools/Art/Direction/WPTT048Review.pdf)는 변경 전 촬영과 개선 기준을 정리한 문서다. 아래 공개 자료의 구현을 확인하고 개별 원리를 기존 URP와 자체 코드에 적용했다. 외부 게임의 모델이나 셰이더 파일을 가져오지 않았다.
+
+| 자료 | 적용한 부분 |
+| --- | --- |
+| [Unity Graphics의 URP 카메라](https://github.com/Unity-Technologies/Graphics/blob/52dcb5726277b769559de8bf0155f7b021bea913/Packages/com.unity.render-pipelines.universal/Runtime/UniversalRenderPipeline.cs#L1314-L1317), [조명](https://github.com/Unity-Technologies/Graphics/blob/52dcb5726277b769559de8bf0155f7b021bea913/Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl) | 프로젝트의 URP 17에서 카메라가 별도 렌더 타깃의 샘플 수를 사용하는 조건을 대조했다. 전시용 MSAA 선택과 장치 외장의 추가광 계산에 적용했다. |
+| [Unity Boat Attack](https://github.com/Unity-Technologies/BoatAttack/blob/6acf5f773a440030489cb5e2b3c009fb5fe1e8ce/Packages/com.verasl.water-system/Shaders/WaterCommon.hlsl#L243-L275) | 물색과 반사, 거품을 분리했다. 기존 흐름 텍스처와 단일 수면을 써서 깊은 바다와 얕은 모래톱을 구분한다. |
+| [Unity Toon Shader](https://github.com/Unity-Technologies/com.unity.toonshader/blob/5c39e457710e9932117bd43d610d78e139363169/README.md#L16-L30) | 두 단계 그늘과 기본색을 따로 제어하는 방식을 태엽 로봇의 재질에 맞췄다. |
+| [Landfall Content Warning Shaders](https://github.com/landfallgames/ContentWarningShaders/blob/21f8b49a4baa2620dc027a64fb964acd141f1584/NiceShader.shader#L9-L25) | 인쇄 강도, 조립부 음영과 빛 반응을 분리했다. PEAK의 내부 구현으로 간주하지 않는다. |
+| Blender [Bevel](https://docs.blender.org/manual/en/4.3/modeling/modifiers/generate/bevel.html), [Weighted Normal](https://docs.blender.org/manual/en/4.3/modeling/modifiers/normals/weighted_normal.html) | 항구 부품의 큰 면을 보존하고 모서리만 둥글렸다. BVH로 근접한 부품의 빛 가림을 미리 계산했다. |
+
+[잠수정, 등부표, 공기펌프와 회전 날개](Tools/Art/Direction/BubbleHarbor.blend)는 이번 프로젝트를 위해 직접 제작했다. [정물 이미지](Tools/Art/Direction/BubbleHarbor.png)는 Blender의 검토용 렌더다. 기존 KayKit 원경과 프리텐다드의 출처 및 권리는 아래 고지를 유지한다. 유료 에셋과 외부 HDRI를 새로 추가하지 않았다.
+
 ## 0.46.0 기상과 실내 및 단체 주행
 
 아래 원리를 프로젝트 코드에 적용했다. 외부 소스와 모델을 편입하거나 의존성을 추가하지 않았다.

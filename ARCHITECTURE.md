@@ -1,5 +1,14 @@
 # Who Put That There? 구조
 
+## 0.49~0.55 렌더링과 동기화
+
+- `FactoryDaylight`가 기존 씬의 태양과 반구 환경광을 보관하고 테마에 맞춰 밝기와 색을 조절한다. `DistrictSea`는 같은 흐름 텍스처의 서로 다른 주기로 수심, 표면, 거품과 반사를 구분한다. 반사 전용 카메라는 없다.
+- `DeckPrint → DeckCoating`은 테마와 코스 유형별 판화, 법선, 금속도·차폐·광택을 담은 마스크 세 장을 공유한다. `VisualBudget.Changed`가 절약 상태에서 법선·광택·차폐 키워드와 이방성 샘플을 해제한다. 소프트웨어 장치에서는 이방성 필터를 0으로 유지한다. `CourseTileMesh.Island`의 패킹과 체결구는 원래 네 서브메시에 포함된다.
+- `BubbleHarbor.blend → ExportHarbor.py → BAY1 → HarborKit → BubbleHarbor` 순서로 네 메시와 공용 팔레트를 읽는다. `SkyFactoryMotion`이 지도 전환·폐기를 맡는다. `CourseTerrain`은 이 장식을 기본 공장과 함께 숨기지 않는다. 원본 광장과 빈 공간이 사라지면 해당 장식을 숨긴다.
+- 방에서 받은 `LandmarkSignal.Seconds`로 부유와 회전 위상을 직접 계산한다. 수면의 미세 무늬는 클라이언트의 셰이더 시계로 움직인다. 장식에 충돌체나 별도 RPC는 없다. 플레이어 이동, 스냅, 호스트 판정, 패킷 버전, 맵 저장 데이터는 유지한다.
+- `WindupTrim`은 기본 로봇의 근거리 메시만 보강하고 기존 뼈와 재질을 쓴다. `ToyMould`의 장치 전용 팔레트는 위아래 두 행으로 단차를 표현한다. `DeviceBreakup`과 `DeviceFragments`는 실제 장치 방향과 접촉 정보를 사용한다.
+- 전시·상점 카메라는 `DisplaySamples.Create`에서 URP 설정과 렌더 타깃이 지원하는 다중 샘플 수를 선택한다. `StandShadow`는 전시 카메라의 발 높이에 맞춰 그림자를 그린다. 720p 비교용 Game View를 유지하고 1080p 카메라 촬영만 별도 타깃에서 해소한 뒤 읽는다.
+
 ## 0.48 주행 순위
 
 - `MultiplayerHud`에서 캐릭터 좌표를 이름표 위치로 변환하던 경로를 제거했다. 대전, 연습, 관전에서 공통으로 적용한다. `TrapActionHud`는 별도로 대상을 찾고 상호작용 카드에 표시한다.

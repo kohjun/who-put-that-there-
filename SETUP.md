@@ -1,5 +1,41 @@
 # Who Put That There? 실행 안내
 
+## 0.55 비눗방울 만 열기
+
+1. **Unity Hub → Projects → Add → Add project from disk**에서 `Assets`, `Packages`, `ProjectSettings`가 있는 저장소 루트를 고른다. Unity **6000.0.75f1**에서 패키지 임포트가 끝날 때까지 기다린다.
+2. Unity의 **Tools → Who Put That There? → Setup Project**를 실행한다. 같은 메뉴에서 **Validate Project**, **Open Test Scene**을 순서대로 실행하고 상단 **Play**를 누른다.
+3. **맵 만들기 → 새 맵 → 시작할 맵 선택 → 비눗방울 만**을 고른 뒤 **F5**로 주행한다. **WASD**로 이동하고 마우스를 움직여 부표와 잠수정을 찾는다. **Space**로 첫 번째 섬에 올라 옆에서 공기펌프와 패킹을 본다. 편집 중에는 장식이 가려진다.
+4. **Esc → 설정**에서 성능 우선 모드를 바꿔 비교한다. 정상 모드에서는 가까운 로봇의 손목과 밑창, 펌프와 주행로의 반사 차이를 확인할 수 있다. 장치 시험은 **F2 → 장치 실험실**에서 진행한다.
+
+### GitHub에서 복원되는 범위
+
+| 위치 | 보관 내용 |
+| --- | --- |
+| `main` | Unity 코드와 테스트, 패키지 명세, 입력 설정과 에디터 버전, 사용자 제작 모델과 메시, 셰이더, 음원, 폰트, 에셋별 `.meta`, Blender 원본 및 도구, 문서 |
+| `gallery/<실행 번호>` | 촬영 작업이 공개한 해당 실행의 Unity PNG와 영상 프레임. `main` ZIP에는 포함되지 않는다. |
+| GitHub Actions 설정 | 저장소 변수, 라이선스 및 비밀값은 별도로 관리한다. 소스를 받아도 복사되지 않는다. 작업별 아티팩트에는 보관 기한이 있다. |
+| 기기별 저장 | `Application.persistentDataPath/Courses/Course*.wptt`의 사용자 맵과 `PlayerPrefs`의 조작·외장·언어 설정. 다른 PC로 옮길 때는 맵 파일을 백업한다. |
+
+자동 촬영용 브랜치까지 전부 받을 필요는 없다. 소스만 필요하면 [main ZIP](https://github.com/kohjun/who-put-that-there-/archive/refs/heads/main.zip)을 받거나 아래처럼 최신 `main`만 복제한다.
+
+```sh
+git clone --single-branch --branch main --depth 1 https://github.com/kohjun/who-put-that-there-.git
+```
+
+새로 받은 시점의 씬·프리팹·머티리얼 폴더는 비어 있을 수 있다. 이 프로젝트는 **Setup Project**가 씬, 프리팹, 재질, 렌더 설정을 만든다. 별도로 수작업한 파일이 있다면 해당 파일과 `.meta`를 함께 커밋해야 남는다. `Library`, `Temp`, 빌드, 로그와 로컬 도구 설치본을 Git에서 복원할 수 없다. Unity Gaming Services의 프로젝트 설정과 Relay 서비스는 Unity Cloud에서 관리한다.
+
+### 비눗방울 만 원본 내보내기
+
+플레이에는 Blender가 필요 없다. 수정할 때만 **Blender 4.3.2**로 [편집 원본](Tools/Art/Direction/BubbleHarbor.blend)을 열고 **File → Save** 후 저장소 루트에서 다음 명령을 실행한다.
+
+```sh
+blender -b -t 4 --factory-startup --python-exit-code 1 -P Tools/Art/ExportHarbor.py
+python3 -B -m unittest discover -s Tools/CI -p 'test_bubble_harbor.py'
+```
+
+- 스크립트는 `Skipper`, `Bell`, `Pump`, `Impeller`의 직속 메시·곡선과 기존 16가지 재질의 뷰포트 색을 읽고 [게임 데이터](Assets/_Project/Art/Resources/Factory/BubbleHarbor.bytes)를 교체한다. 그룹 이름과 중심, 축은 유지한다.
+- 명령 맨 뒤에 `-- --output 다른파일.bytes --preview 정물.png`를 붙이면 다른 경로에서 미리 확인할 수 있다. **`--regenerate`는 .blend 자체를 생성 코드의 초기 모델로 덮어쓴다.** 수정 중인 원본에 쓰지 않는다.
+
 ## 0.48 홈과 순위 확인하기
 
 1. **Unity Hub → Projects**에서 저장소 루트를 Unity **6000.0.75f1**로 연다. **Tools → Who Put That There?**에서 **Setup Project**, **Validate Project**, **Open Test Scene**을 순서대로 실행하고 **Play**를 누른다.
