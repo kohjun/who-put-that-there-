@@ -4,11 +4,11 @@ using Copy = WhoPutThatThere.PauseText;
 
 namespace WhoPutThatThere
 {
-    // 입력을 읽기 전에 Esc를 처리한다. 설치 단계에서는 입력 컴포넌트가 꺼져 있어 Esc를 가로채지 않는다.
+    // 입력을 읽기 전에 Esc를 처리한다. 설치 중에는 주행 입력 대신 편집 도구의 상태를 확인한다.
     [DisallowMultipleComponent, DefaultExecutionOrder(-80)]
     public sealed class PauseMenu : MonoBehaviour
     {
-        private enum Page { Closed, Home, Settings, Quit, LeaveForSolo, LeaveForMenu }
+        private enum Page { Closed, Home, Settings, Help, Quit, LeaveForSolo, LeaveForMenu }
 
         private const float Width = RoomLayout.Width;
         private const float Left = (Width - 584) / 2, Right = Left + 300;
@@ -31,8 +31,14 @@ namespace WhoPutThatThere
         private bool title, frozeTime;
         private float savedTimeScale, greeting;
         private (float master, float music, float effects) savedMix;
-        private string reaction, sensitivity, volume, music, effects, resolution, pauseStatus;
-        private int pauseSeconds;
+        private string reaction, sensitivity, volume, music, effects, resolution;
+        private BuildController builder;
+        private ControlHelp.Topic helpTopic;
+        private int closedFrame = -1;
+        internal bool BlocksBuildInput => IsOpen || closedFrame == Time.frameCount;
+        private bool InLab => multiplayer && multiplayer.Room.IsLab;
+        private bool HasLabTool => builder && builder.Lab != null &&
+            (builder.Lab.Tool >= 0 || builder.Lab.Erasing || builder.Lab.Selecting);
         private readonly VisualBudget budget = new VisualBudget();
         private FrameMeter meter;
         private LocalMultiplayer meterRoom;
@@ -62,8 +68,8 @@ namespace WhoPutThatThere
                 if (!meterRoom && solo) meterRoom = solo.GetComponent<LocalMultiplayer>();
                 meter.Update(Time.unscaledDeltaTime, meterRoom && meterRoom.isActiveAndEnabled ? meterRoom.Room : null);
             }
-            if (!input || !input.isActiveAndEnabled || !Application.isFocused) return;
-            if (IsOpen && frozeTime && Input.GetKeyDown(KeyCode.F2))
+            if (!input || !Application.isFocused) return;
+            if (page == Page.Home && outfit == null && frozeTime && Input.GetKeyDown(KeyCode.F2))
             {
                 // SoloTrial이 같은 프레임의 F2를 받아 멀티플레이 메뉴를 연다.
                 Close();
@@ -75,8 +81,7 @@ namespace WhoPutThatThere
                 return;
             }
             if (!Input.GetKeyDown(KeyCode.Escape) && !ControllerInput.Menu && !(IsOpen && ControllerInput.Back)) return;
-            if (input.ExternalSimulation && TryGetComponent<LocalMultiplayer>(out var game) && game.Room.IsLab)
-                return;
+            if (!IsOpen && !CanOpenMenu()) return;
             if (outfit != null) CloseOutfit();
             else if (!IsOpen) OpenMenu(false);
             else if (page != Page.Home)
@@ -88,6 +93,15 @@ namespace WhoPutThatThere
             else Close();
         }
 
+        private bool CanOpenMenu()
+        {
+            if (input.isActiveAndEnabled) return true;
+            // 파일 대화상자와 드래그가 먼저 Esc를 받는다. 로비와 결과 화면도 각자 뒤로 가기를 처리한다.
+            return input.ExternalSimulation && TryGetComponent<BuildController>(out var tools) &&
+                tools.isActiveAndEnabled && tools.Room?.State == RoomState.Building &&
+                tools.Lab?.DialogOpen != true && tools.Lab?.SelectionHeld != true;
+        }
+
         internal void ShowTitle() => OpenMenu(true);
 
         private void OpenMenu(bool initial)
@@ -96,9 +110,8 @@ namespace WhoPutThatThere
             focusCycle ^= 32;
             title = initial;
             page = Page.Home;
-            pauseSeconds = -1;
-            pauseStatus = initial ? null : "Sky Factory     " + TrialText.FormatTime(solo.Clock.Seconds);
             multiplayer = input.ExternalSimulation ? solo.GetComponent<LocalMultiplayer>() : null;
+            builder = multiplayer && multiplayer.Room.State == RoomState.Building ? GetComponent<BuildController>() : null;
             input.SetMenuOpen(true);
             if (hud) hud.MenuOpen = true;
             frozeTime = !input.ExternalSimulation && solo.isActiveAndEnabled;
@@ -120,6 +133,8 @@ namespace WhoPutThatThere
             if (!IsOpen) return;
             RestoreMix();
             page = Page.Closed;
+            closedFrame = Time.frameCount;
+            builder = null;
             if (frozeTime) Time.timeScale = savedTimeScale;
             frozeTime = false;
             if (input) input.SetMenuOpen(false);
@@ -151,7 +166,7 @@ namespace WhoPutThatThere
             }
             else if (turntable != null) ReleasePreview();
             // 호스트가 경기를 끝내거나 연결이 끊긴 경우 결과 화면과 로비에 입력을 돌려준다.
-            if (IsOpen && (!input || !input.isActiveAndEnabled)) Close();
+            if (IsOpen && (!input || !CanOpenMenu())) Close();
         }
 
         private void OnDisable() => Close();
@@ -165,8 +180,8 @@ namespace WhoPutThatThere
             if (scale <= 0) return;
             label ??= new GUIStyle { font = font, alignment = TextAnchor.MiddleCenter, richText = false, clipping = TextClipping.Clip };
             float w = Screen.width / scale, h = Screen.height / scale;
-            float height = page == Page.Settings ? 702 : page != Page.Home ? 300 :
-                title ? RoomLayout.TitleHeight : multiplayer ? 492 : 588;
+            float height = page == Page.Settings ? 702 : page == Page.Help ? RoomLayout.Height : page != Page.Home ? 300 :
+                title ? RoomLayout.TitleHeight : InLab ? (builder && !HasLabTool ? 282 : 366) : multiplayer ? 470 : 530;
             if (outfit != null) height = OutfitMenu.Height;
             var matrix = GUI.matrix;
             int depth = GUI.depth;
@@ -197,6 +212,7 @@ namespace WhoPutThatThere
                 if (!cover) ToyUi.Window(0, 0, Width, height, buttonArt);
                 if (page == Page.Home) DrawHome();
                 else if (page == Page.Settings) DrawSettings();
+                else if (page == Page.Help) DrawHelp();
                 else DrawConfirm();
             }
             finally
@@ -209,6 +225,11 @@ namespace WhoPutThatThere
 
         private void DrawHome()
         {
+            if (InLab)
+            {
+                DrawLabMenu();
+                return;
+            }
             bool resume = false, practice, rooms, lab, editor;
             if (title)
             {
@@ -224,27 +245,16 @@ namespace WhoPutThatThere
             }
             else
             {
-                if (multiplayer)
-                {
-                    var room = multiplayer.Room;
-                    int remaining = Mathf.Max(0, Mathf.CeilToInt((float)room.Remaining));
-                    if (remaining != pauseSeconds)
-                    {
-                        pauseSeconds = remaining;
-                        pauseStatus = room.IsMatch ? MatchText.Round(room.Round, room.Options.Rounds) +
-                            "       " + MatchText.Remaining(remaining) : MatchText.Practice;
-                    }
-                }
-                Text(0, 30, Width, 53, multiplayer ? Copy.Menu : Copy.Paused, 32, Ink);
-                Text(0, 84, Width, 31, pauseStatus, 20, Ink);
-                if (multiplayer) Text(0, 117, Width, 31, Copy.Online, 18, Muted);
-                resume = Button(Left, 165, 584, Copy.Resume, Gold);
-                practice = Button(Left, 249, 284, !multiplayer ? Copy.Retry : Copy.Solo, Well);
-                rooms = Button(Right, 249, 284, multiplayer ? Copy.Leave : Copy.Multi, Well);
-                lab = !multiplayer && Button(Left, 333, 284, WorkshopText.Lab, Well);
-                editor = !multiplayer && Button(Right, 333, 284, WorkshopText.Editor, Well);
+                Text(0, 22, Width, 53, multiplayer ? Copy.Menu : Copy.Paused, 32, Ink);
+                if (multiplayer) Text(0, 74, Width, 31, Copy.Online, 18, Muted);
+                float y = multiplayer ? 123 : 93;
+                resume = Button(Left, y, 584, Copy.Resume, Gold);
+                practice = Button(Left, y + 84, 284, !multiplayer ? Copy.Retry : Copy.Solo, Well);
+                rooms = Button(Right, y + 84, 284, multiplayer ? Copy.Leave : Copy.Multi, Well);
+                lab = !multiplayer && Button(Left, y + 168, 284, WorkshopText.Lab, Well);
+                editor = !multiplayer && Button(Right, y + 168, 284, WorkshopText.Editor, Well);
             }
-            float bottom = title ? 468 : multiplayer ? 333 : 417;
+            float bottom = title ? 468 : multiplayer ? 291 : 345;
             float start = title ? RoomLayout.TitleMode(0).x : Left, width = title ? 234 : 284;
             float total = width * 2 + 16;
             float item = multiplayer ? width : (total - 32) / 3;
@@ -252,11 +262,17 @@ namespace WhoPutThatThere
             bool customize = !multiplayer && Button(start, bottom, item, OutfitMenu.Title, tools);
             bool settings = Button(start + total - item * 2 - 16, bottom, item, Copy.Settings, tools);
             bool quit = Button(start + total - item, bottom, item, Copy.Quit, tools);
-            bool toTitle = !title && !multiplayer && Button(Left, 505, 168, Copy.TitleScreen, Well, true, 50);
-            Text(start + (!title && !multiplayer ? 174 : 0), bottom + (title ? 77 : 93), total - (!title && !multiplayer ? 174 : 0), 42,
-                title ? Copy.Hint : Copy.Return, 16, title ? Ink : Muted);
+            bool toTitle = !title && !multiplayer && Button(Left, bottom + 84, 284, Copy.TitleScreen, Well);
+            bool cancel = builder && !builder.Choosing && Button(Left, bottom + 84, 284, Copy.CancelPlacement, Well);
+            bool practiceHost = multiplayer && !builder && multiplayer.Room.IsHost && !multiplayer.Room.IsMatch;
+            bool lobby = practiceHost && Button(Left, bottom + 84, 284, MatchText.Lobby, Well);
+            bool wide = multiplayer && !practiceHost && (!builder || builder.Choosing);
+            bool help = !title && Button(wide ? Left : Right, bottom + 84, wide ? 584 : 284, Copy.Help, Well);
 
-            if (toTitle) title = true;
+            if (help) OpenHelp();
+            else if (lobby) { Close(); multiplayer.ReturnToLobby(); }
+            else if (cancel) { builder.Cancel(); Close(); }
+            else if (toTitle) title = true;
             else if (resume) Close();
             else if (lab || editor)
             {
@@ -277,6 +293,71 @@ namespace WhoPutThatThere
             else if (customize) OpenOutfit();
             else if (settings) OpenSettings();
             else if (quit) AskToQuit();
+        }
+
+        // 실험실에서 일반 방 나가기나 종료를 노출하면 저장 확인 없이 작업을 잃을 수 있다.
+        private void DrawLabMenu()
+        {
+            Text(0, 22, Width, 53, Copy.Menu, 32, Ink);
+            bool resume = Button(Left, 93, 584, Copy.Resume, Gold);
+            bool help = Button(Left, 177, 284, Copy.Help, Well);
+            bool settings = Button(Right, 177, 284, Copy.Settings, Well);
+            bool edit = !builder && Button(Left, 261, 584, Copy.Edit, Paper);
+            bool cancel = HasLabTool && Button(Left, 261, 584, Copy.CancelPlacement, Paper);
+            if (resume) Close();
+            else if (help) OpenHelp();
+            else if (settings) OpenSettings();
+            else if (edit) { Close(); multiplayer.ToggleLabPlay(); }
+            else if (cancel) { builder.Lab.CancelTool(); Close(); }
+        }
+
+        internal void OpenHelp()
+        {
+            if (!IsOpen && CanOpenMenu()) OpenMenu(false);
+            if (page != Page.Home || title || outfit != null) return;
+            helpTopic = builder ? (InLab ? ControlHelp.Topic.Workshop : ControlHelp.Topic.Build) :
+                multiplayer && multiplayer.Spectating >= 0 ? ControlHelp.Topic.Party : ControlHelp.Topic.Race;
+            page = Page.Help;
+        }
+
+        private void DrawHelp()
+        {
+            const float x = 36, width = Width - 2 * x;
+            Text(x, 18, 420, 52, Copy.Help, 32, Ink, true);
+            bool back = Button(Width - x - 164, 20, 164, Copy.Back, Paper, true, 48);
+            var topics = ControlHelp.Guides;
+            float slot = (width + 12) / topics.Length;
+            for (int i = 0; i < topics.Length; i++)
+                if (Button(x + i * slot, 84, slot - 12, topics[i].Title,
+                    (int)helpTopic == i ? Gold : Well, true, 48))
+                    helpTopic = (ControlHelp.Topic)i;
+
+            var topic = topics[(int)helpTopic];
+            float key = topic.Gamepad ? 468 : 600;
+            Text(56, 144, key - 72, 32, UiLanguage.T("동작", "Action"), 18, Muted, true);
+            Text(key, 144, 288, 32, UiLanguage.T("키보드와 마우스", "Keyboard and mouse"), 18, Muted, true);
+            if (topic.Gamepad) Text(784, 144, 216, 32, UiLanguage.T("게임패드", "Gamepad"), 18, Muted, true);
+            for (int i = 0; i < topic.Rows.Length; ++i)
+            {
+                var row = topic.Rows[i];
+                float y = 181 + 37 * i;
+                if (i % 2 == 0) Panel(x, y, width, 37, Well, 9);
+                Text(56, y, key - 72, 37, row.Action, 20, Ink, true);
+                Text(key, y, (topic.Gamepad ? 768 : 1000) - key, 37, row.Key, 20, Ink, true);
+                if (row.Pad.Length > 0) Text(784, y, 216, 37, row.Pad, 20, Ink, true);
+            }
+
+            if (Event.current.type == EventType.Repaint)
+            {
+                Panel(x, 600, width, 58, Ink, 16);
+                RaceIcons.Timer(new Rect(58, 610, 38, 38), .65f);
+                RaceIcons.Runner(new Rect(452, 610, 38, 38));
+                RaceIcons.Flag(new Rect(740, 610, 38, 38));
+                Text(111, 600, 330, 58, UiLanguage.T("줄어드는 게이지는 남은 시간", "Gauge shows time remaining"), 18, Paper, true);
+                Text(507, 600, 218, 58, UiLanguage.T("레이스 중인 인원", "Still racing"), 18, Paper, true);
+                Text(795, 600, 207, 58, UiLanguage.T("완주 인원", "Finished"), 18, Paper, true);
+            }
+            if (back) page = Page.Home;
         }
 
         internal void AskToQuit()

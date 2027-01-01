@@ -19,8 +19,8 @@ namespace WhoPutThatThere
         private static readonly string[] EnglishSuits = { "Plain", "Stripes", "Bolt", "Rescue", "Beat", "Check" };
         private static readonly string[] Sets = { "직접 조합", "조종사", "복어", "기관사" };
         private static readonly string[] EnglishSets = { "Custom", "Pilot", "Pufferfish", "Conductor" };
-        private static readonly string[] Actions = { "F6  인사", "F7  환호", "F8  꾸벅" };
-        private static readonly string[] EnglishActions = { "F6  Wave", "F7  Cheer", "F8  Bow" };
+        private static readonly string[] Actions = { "인사", "환호", "꾸벅" };
+        private static readonly string[] EnglishActions = { "Wave", "Cheer", "Bow" };
 
         private readonly SoloTrial practice;
         private readonly GUIStyle label;

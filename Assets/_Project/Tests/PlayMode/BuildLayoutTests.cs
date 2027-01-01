@@ -15,7 +15,7 @@ namespace WhoPutThatThere.Tests
         {
             float scale = System.Math.Min(width / 1280f, height / 720f);
             var layout = new BuildHud.ShopLayout(width / scale, height / scale);
-            var rows = new List<Rect> { layout.Done, layout.Previous, layout.Next, layout.Filter };
+            var rows = new List<Rect> { layout.Timer, layout.Done, layout.Previous, layout.Next, layout.Filter };
             for (int i = 0; i < BuildText.Groups.Length; ++i) rows.Add(layout.Category(i));
             for (int slot = 0; slot < BuildController.ShopSize; ++slot)
             {
@@ -65,11 +65,15 @@ namespace WhoPutThatThere.Tests
                 var map = CourseLayout.Empty();
                 map.Name = new string('W', CourseLayout.MaxNameLength);
                 string dirty = english ? "Unsaved edits" : "저장 안 됨";
-                Assert.That(WorkshopText.MapSummary(map, true), Does.Contain(dirty));
+                Assert.That(WorkshopText.MapSummary(map, true), Does.Contain(dirty).And.Not.Contain(map.Name));
                 Assert.That(WorkshopText.MapSummary(map, false), Does.Not.Contain(dirty));
                 Assert.That(map.Name.Length, Is.EqualTo(CourseLayout.MaxNameLength));
                 Assert.That(WorkshopText.GroupCount(4, 1), Does.Contain(english ? "Devices 1" : "장치 1"));
                 Assert.That(BuildText.Affordable(true), Is.Not.EqualTo(BuildText.Affordable(false)));
+                foreach (string text in new[] { BuildText.OpenShop, BuildText.Previous, BuildText.Next,
+                    BuildText.Tip, BuildText.ShopTip, WorkshopText.Complete, WorkshopText.DragHelp,
+                    WorkshopText.DragGroundHelp, WorkshopText.TerrainHelp, WorkshopText.Pick, WorkshopText.Remove })
+                    Assert.That(text, Does.Not.Match(@"Tab|F5|Esc|Ctrl|클릭|Click|1[~–]\d|\[|\]"));
             }
             finally { UiLanguage.English = previous; }
         }

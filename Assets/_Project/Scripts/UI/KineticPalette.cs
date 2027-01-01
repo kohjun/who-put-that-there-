@@ -17,10 +17,8 @@ namespace WhoPutThatThere
                 $"가동 지형 {count}개 (최대 {CourseLayout.MaxKineticTiles}개)", 15, Honey);
             if (lab.Tool < 0)
             {
-                Text(30, 302, 188, 31, UiLanguage.T("1~3으로 조각 선택", "Choose a tile with 1–3"), 15, Ink);
-                Text(30, 344, 188, 30, UiLanguage.T("움직일 공간도 비워요", "Leave its path clear"), 14, Teal);
-                Text(30, 377, 188, 30, UiLanguage.T("장치는 고정 지형 위에", "Devices on fixed tiles"), 14, Ink);
-                Text(30, 420, 188, 30, UiLanguage.T("F5   주행으로 확인", "F5   Test the course"), 15, Honey);
+                Text(30, 334, 188, 30, UiLanguage.T("움직일 공간도 비워요", "Leave its path clear"), 14, Teal);
+                Text(30, 367, 188, 30, UiLanguage.T("장치는 고정 지형 위에", "Devices on fixed tiles"), 14, Ink);
                 return;
             }
             var piece = lab.TileAt(lab.Tool);
@@ -28,15 +26,8 @@ namespace WhoPutThatThere
             int tick = (int)(Time.unscaledTimeAsDouble * RoomSession.TickRate % int.MaxValue);
             var kind = new CourseTile { Kind = piece }.MotionKind;
             MotionIcon(kind, new Vector2(124, 337), 39, turn, tick);
-            string detail = kind switch
-            {
-                KineticKind.Rotor => turn >= 2 ? UiLanguage.T("반시계 방향", "Counterclockwise") : UiLanguage.T("시계 방향", "Clockwise"),
-                KineticKind.Train => turn % 2 == 0 ? UiLanguage.T("세로 왕복", "Along Z") : UiLanguage.T("가로 왕복", "Along X"),
-                _ => UiLanguage.English ? $"Timing   {turn + 1} of 4" : $"시작 타이밍 {turn + 1}번"
-            };
-            Text(30, 381, 188, 25, detail, 15, Teal);
-            Text(30, 408, 188, 23, WorkshopText.MotionAction(piece), 14, Ink);
-            Text(30, 432, 188, 22, UiLanguage.T("F5   실제 주행", "F5   Test the course"), 13, Honey);
+            Text(30, 390, 188, 25, WorkshopText.MotionAction(piece), 14, Ink);
+            Text(30, 420, 188, 23, WorkshopText.MotionDetail(kind, turn), 15, Teal);
         }
 
         private static void MotionIcon(KineticKind kind, Vector2 center, float size, int turn, int tick)

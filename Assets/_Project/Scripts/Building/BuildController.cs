@@ -57,6 +57,8 @@ namespace WhoPutThatThere
             !Room.BuildPending && Room.BuildRemaining > 0;
 
         private BuildHud hud;
+        private PauseMenu menu;
+        private bool MenuOwnsInput => menu && menu.BlocksBuildInput;
         private DeviceView ghost, entranceGhost;
         private int selection = -1;
         private int focusFrame = -1;
@@ -73,6 +75,7 @@ namespace WhoPutThatThere
             hud?.ReleaseDisplay();
             Room = room;
             Lens = lens;
+            menu = GetComponent<PauseMenu>();
             hud = new BuildHud(this, font);
             oldPosition = lens.transform.position;
             oldRotation = lens.transform.rotation;
@@ -103,6 +106,13 @@ namespace WhoPutThatThere
         {
             if (!Active) return;
             HasTarget = false;
+            // 메뉴 닫기에 쓴 클릭이나 Esc로 배치가 확정·취소되지 않도록 한 프레임 더 막는다.
+            if (MenuOwnsInput)
+            {
+                Lab?.HideCursor();
+                if (ghost) ghost.gameObject.SetActive(false);
+                return;
+            }
             if (Local.Built && !Choosing) ClearPreview();
             if (Lab != null && Lab.HandleShortcuts()) return;
             if (!Application.isFocused)
@@ -346,7 +356,7 @@ namespace WhoPutThatThere
 
         private void OnGUI()
         {
-            if (Active) hud.Draw();
+            if (Active && !MenuOwnsInput) hud.Draw();
         }
 
         private static void Remove(DeviceView view)

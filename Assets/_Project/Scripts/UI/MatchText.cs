@@ -2,8 +2,8 @@ namespace WhoPutThatThere
 {
     internal static class MatchText
     {
-        internal static string Replay => UiLanguage.T("결승 다시 보기     Space   건너뛰기", "Finish replay     Space   Skip");
-        internal static string WatchNow => UiLanguage.T("Space   바로 관전", "Space   Watch now");
+        internal static string Replay => UiLanguage.T("결승 다시 보기", "Finish replay");
+        internal static string WatchNow => UiLanguage.T("결승선 통과", "Across the line");
         internal static string Scores => UiLanguage.T("순위 보기", "Show scores");
         internal static string Awards => UiLanguage.T("시상식", "Awards");
         internal static string Menu => UiLanguage.T("멀티플레이", "Multiplayer");
@@ -54,19 +54,19 @@ namespace WhoPutThatThere
         internal static string EliminationHint => UiLanguage.T("추락하면 라운드가 끝날 때까지 관전합니다.", "One fall ends your run. Watch your friends race.");
         internal static string Cheer(LandmarkPower power) => power switch
         {
-            LandmarkPower.Wings => UiLanguage.T("오리 날개    Shift로 활공", "Duck wings    Hold Shift to glide"),
-            LandmarkPower.Spring => UiLanguage.T("젤리 탄력    달리며 높이 점프", "Jelly spring    Sprint and jump higher"),
-            LandmarkPower.Pause => UiLanguage.T("시계 정지    점프 꼭대기에서 천천히", "Time stop    Float at the top of a jump"),
-            LandmarkPower.Bubble => UiLanguage.T("복어 방울    공중에서 Space 한 번 더", "Puffer bubble    Press Space again in air"),
-            LandmarkPower.Comet => UiLanguage.T("혜성 돌진    Ctrl로 멀리 다이빙", "Comet    Ctrl for a longer dive"),
-            LandmarkPower.Chute => UiLanguage.T("택배 낙하산    천천히 착지", "Parcel chute    Fall slowly"),
-            LandmarkPower.Magnet => UiLanguage.T("자석 장갑    공중에서 빠르게 방향 전환", "Magnet    Turn faster in the air"),
-            LandmarkPower.Moon => UiLanguage.T("달빛 도약    낮아진 중력", "Moon hop    Low gravity"),
-            LandmarkPower.Plunge => UiLanguage.T("용광로 급강하    Ctrl로 내려찍기", "Furnace    Ctrl to plunge"),
-            LandmarkPower.Rush => UiLanguage.T("사탕 질주    Shift로 더 빠르게", "Sugar rush    Hold Shift to sprint faster"),
-            LandmarkPower.Brake => UiLanguage.T("회전목마    회전교 감속 후 복귀", "Carousel    Rotors slow then catch up"),
-            LandmarkPower.Depart => UiLanguage.T("긴급 출발    열차 가속 후 복귀", "Express    Trains accelerate then ease off"),
-            LandmarkPower.Brace => UiLanguage.T("비상 지지대    건물 붕괴 지연", "Braces    Buildings collapse later"),
+            LandmarkPower.Wings => UiLanguage.T("오리 날개 활공", "Gliding"),
+            LandmarkPower.Spring => UiLanguage.T("젤리 점프", "Spring jump"),
+            LandmarkPower.Pause => UiLanguage.T("공중 정지", "Hang time"),
+            LandmarkPower.Bubble => UiLanguage.T("방울 더블 점프", "Double jump"),
+            LandmarkPower.Comet => UiLanguage.T("혜성 다이빙", "Comet dive"),
+            LandmarkPower.Chute => UiLanguage.T("낙하산", "Parachute"),
+            LandmarkPower.Magnet => UiLanguage.T("공중 방향 전환", "Air steering"),
+            LandmarkPower.Moon => UiLanguage.T("저중력 도약", "Moon hop"),
+            LandmarkPower.Plunge => UiLanguage.T("용광로 급강하", "Plunge"),
+            LandmarkPower.Rush => UiLanguage.T("사탕 질주", "Sugar rush"),
+            LandmarkPower.Brake => UiLanguage.T("회전교 감속", "Rotor slowdown"),
+            LandmarkPower.Depart => UiLanguage.T("열차 가속", "Train boost"),
+            LandmarkPower.Brace => UiLanguage.T("붕괴 지연", "Collapse delay"),
             _ => UiLanguage.T("마스코트 응원", "Mascot boost")
         };
         internal static string Boost => UiLanguage.English ? BoostEn : BoostKo;
@@ -76,9 +76,6 @@ namespace WhoPutThatThere
         internal static string OptionsHint => UiLanguage.T("변경 후에는 참가자가 다시 준비해야 합니다.", "Players must ready up again after changes.");
         internal static string Cancel => UiLanguage.T("취소", "Cancel");
         internal static string Apply => UiLanguage.T("적용", "Apply");
-        internal static string RaceClock => UiLanguage.T("남은 시간", "Time left");
-        internal static string RetryAtStart => UiLanguage.T("떨어지면 출발점에서 다시 시작해요. 시간 안에 완주하세요!", "Fall and retry from the start.");
-        internal static string RetryAtCheckpoint => UiLanguage.T("체크포인트를 밟아 두면 떨어져도 거기서 다시 시작해요.", "Touch a checkpoint to save your respawn spot.");
         internal static string DropOut => UiLanguage.T("추락 시 탈락", "Eliminated on fall");
         internal static string StartPoint => UiLanguage.T("출발점 복귀", "Start line");
         internal static string SavedPoint => UiLanguage.T("체크포인트 복귀", "Checkpoint");
@@ -91,9 +88,7 @@ namespace WhoPutThatThere
         internal static string Checkpoint => UiLanguage.T("체크포인트 저장", "Checkpoint saved");
         internal static string ReturnStart => UiLanguage.T("출발점에서 재도전", "Back to start");
         internal static string ReturnPoint => UiLanguage.T("체크포인트에서 재도전", "Back to checkpoint");
-        internal static string LastChase => UiLanguage.T("마지막 추격", "Catch up!");
-        internal static string Protection(int seconds) =>
-            UiLanguage.English ? $"Protected {seconds}s" : $"복귀 보호 {seconds}초";
+        internal static string Protection => UiLanguage.T("복귀 보호", "Protected");
         internal static string Pursuit(MatchOptions options, CourseLayout course)
         {
             if (!options.ShortFinish) return UiLanguage.T("첫 완주 후 시간 유지", "Keep time after first finish");
@@ -140,15 +135,9 @@ namespace WhoPutThatThere
         internal static string Self => UiLanguage.T("자기 장치", "Own trap");
         internal static string Departed => UiLanguage.T("퇴장한 참가자", "Left room");
         internal static string Spectating => UiLanguage.T("관전 중", "Watching");
-        internal static string ChangeTarget => UiLanguage.T("좌우 방향키   관전 대상 변경", "Left or right to switch runners");
-        internal static string LastRunner => UiLanguage.T("마지막 주자", "Last runner");
         internal static string Settling => UiLanguage.T("라운드 결과를 기다리고 있어요.", "Waiting for round results.");
-        internal static string PracticeOver => UiLanguage.T("전원 완주! 방장이 대기실로 돌아갈 수 있어요.", "All finished! Waiting for host.");
-        internal static string PracticeOverHost => UiLanguage.T("전원 완주! F3으로 대기실에 돌아가세요.", "All finished! Press F3 for the lobby.");
-        internal static string Keys => UiLanguage.T("Tab   순위표      Esc   메뉴      F2   방 나가기", "Tab   Standings      Esc   Menu      F2   Leave");
-        internal static string HostKeys => UiLanguage.T("Tab   순위표      Esc   메뉴      F2   방 나가기      F3   대기실 복귀", "Tab   Standings      Esc   Menu      F2   Leave      F3   Lobby");
+        internal static string PracticeOver => UiLanguage.T("전원 완주", "Everyone finished");
         internal static string Tab => UiLanguage.T("누적 순위", "Standings");
-        internal static string Close => UiLanguage.T("Tab을 놓으면 순위표가 닫힙니다.", "Release Tab to close.");
         internal static string Final => UiLanguage.T("최종 순위", "Final standings");
         internal static string Live => UiLanguage.T("예상 순위", "Live rank");
         internal static string Rank => UiLanguage.T("순위", "Rank");
@@ -207,10 +196,8 @@ namespace WhoPutThatThere
         internal static string FinalIn(int seconds) =>
             UiLanguage.English ? $"Final standings in {seconds}s" : $"{seconds}초 후 최종 순위를 발표합니다.";
         internal static string Remaining(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
-        internal static string Progress(int active, int finished) =>
-            UiLanguage.English ? $"Racing  {active}    Finished  {finished}" : $"레이스 중  {active}명    완주  {finished}명";
-        internal static string Score(int score, int hits) =>
-            UiLanguage.English ? $"Total  {score}    Hits  +{hits}" : $"누적  {score}점    타격  +{hits}";
+        internal static string SprintBoost => UiLanguage.T("속도와 점프 강화", "Speed and jump");
+        internal static string Score(int score) => UiLanguage.English ? $"{score} pts" : $"{score}점";
         internal static string RankLabel(int position) =>
             UiLanguage.English ? $"#{position}" : $"{position}위";
         internal static string PersonalRank(int position, int score) =>

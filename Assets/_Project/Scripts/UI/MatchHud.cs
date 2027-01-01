@@ -45,8 +45,8 @@ namespace WhoPutThatThere
         internal bool InspectingReport => report != null;
         internal void CloseReport() => report = null;
         private readonly RecoveryStatus recovery = new RecoveryStatus();
-        private int protectionSeconds, chaseSeconds, retries = -1;
-        private string protection, retryCount, countdownHint;
+        private int chaseSeconds, retries = -1;
+        private string retryCount;
         private int? retryHeight;
         private float rewardUntil, stageStart;
         private int lastHits;
@@ -55,7 +55,7 @@ namespace WhoPutThatThere
         private readonly RoomPlayer[] leaders = new RoomPlayer[3];
         private int raceId = -1, round = -1, seconds = -1;
         private RoomState state;
-        private string clock, next, progress, points, title, roundText, personal;
+        private string clock, next, points, title, roundText, personal;
 
         internal MatchHud(MultiplayerHud ui, LocalMultiplayer game)
         {
@@ -69,7 +69,7 @@ namespace WhoPutThatThere
         {
             english = UiLanguage.English;
             for (int i = 0; i < ranks.Length; ++i) ranks[i] = Copy.RankLabel(i + 1);
-            protectionSeconds = retries = -1;
+            retries = -1;
         }
 
         // 매 프레임 바뀌지 않는 문자열과 순위 배열은 상태 변경 때만 갱신한다.
@@ -91,8 +91,6 @@ namespace WhoPutThatThere
                 lastHits = languageChanged ? room.Players[room.LocalSlot].HitPoints : 0;
                 rewardUntil = 0;
                 chaseSeconds = room.Options.FinishLimit(room.Layout);
-                countdownHint = room.EliminationRace ? Copy.EliminationHint :
-                    RecoveryStatus.HasCheckpoint(room.Layout) ? Copy.RetryAtCheckpoint : Copy.RetryAtStart;
             }
             var runner = room.Players[room.LocalSlot];
             if (runner.HitPoints > lastHits)
@@ -105,7 +103,7 @@ namespace WhoPutThatThere
             if (changed || seconds != remaining)
             {
                 seconds = remaining;
-                clock = room.State == RoomState.Countdown ? Mathf.Max(1, seconds).ToString() : Copy.Remaining(seconds);
+                if (room.State == RoomState.Countdown) clock = Mathf.Max(1, seconds).ToString();
                 if (room.State == RoomState.RoundResult)
                     next = room.Round == room.Options.Rounds ? Copy.FinalIn(seconds) : Copy.Next(seconds);
             }
@@ -113,7 +111,6 @@ namespace WhoPutThatThere
             raceId = room.RaceId;
             round = room.Round;
             state = room.State;
-            int active = 0;
             for (int i = 0; i < rows.Length; ++i)
             {
                 var player = room.Players[i];
@@ -124,7 +121,6 @@ namespace WhoPutThatThere
                     rows[i] = null;
                     continue;
                 }
-                if (!player.Done) active++;
                 if (!reset && previous != null && previous.Player == player && previous.Score == player.Score && previous.Hits == player.HitPoints &&
                     previous.Points == player.RoundScore && previous.Finish == player.FinishPlace &&
                     previous.Device == player.EliminatedBy && previous.Eliminated == player.Eliminated &&
@@ -156,8 +152,7 @@ namespace WhoPutThatThere
             }
             if (!changed) return;
             order = room.Standings;
-            progress = Copy.Progress(active, room.FinishCount);
-            points = Copy.Score(runner.Score, runner.HitPoints);
+            points = Copy.Score(runner.Score);
             roundText = Copy.Round(round, room.Options.Rounds);
             title = state == RoomState.FinalResult ? Copy.Final :
                 state == RoomState.RoundResult ? Copy.Result(round) : Copy.Tab;
@@ -212,68 +207,44 @@ namespace WhoPutThatThere
             var local = rows[room.LocalSlot];
             bool live = state == RoomState.Racing && !local.Player.Done;
             int place = live ? RaceOrder.Position(room, room.LocalSlot) : local.Finish;
-            ToyUi.Gauge(24, 22, 324, live ? 111 : 76, Paper, 21);
-            bool ranked = place > 0 && place <= ranks.Length;
-            if (ranked)
-            {
-                Panel(32, 29, 82, 62, place == 1 ? Gold : Mint, 15);
-                ui.Text(32, 26, 82, 41, ranks[place - 1], 32, Ink);
-                ui.Text(32, 67, 82, 24, live ? Copy.Live : Copy.Finished, 16, Ink);
-            }
-            float playerX = ranked ? 126 : 42;
-            RunnerDot(playerX, 39, 16, local.Player.Color);
-            ui.Text(playerX + 24, 29, 309 - playerX, 34, local.Player.Name, 20, Ink, true);
-            ui.Text(playerX, 63, 333 - playerX, 28, points, 16, Teal, true);
-            if (live)
-            {
-                Panel(32, 97, 308, 29, Cloud, 13);
-                DrawRecovery(w, h, local.Player);
-            }
-            ToyUi.Gauge(w - 288, 22, 264, 76, Paper, 21);
-            ui.Text(w - 288, 25, 264, 32, roundText, 20, Ink);
-            ui.Text(w - 288, 56, 264, 25, progress, 16, Muted);
-            int rounds = room.Options.Rounds;
-            float step = 212f / rounds;
-            for (int i = 0; i < rounds; ++i)
-                Panel(w - 260 + step * i, 84, step - 4, 5, i == round - 1 ? Gold : i < round ? Teal : Well, 3);
-
             if (state == RoomState.Countdown)
             {
-                float mid = w * .5f, y = 94;
-                float pulse = 60 + 5 * Mathf.Repeat((float)room.Remaining, 1);
-                ToyUi.Gauge(mid - pulse, y - pulse, pulse * 2, pulse * 2, Gold, pulse);
-                ui.Text(mid - 58, y - 52, 116, 78, clock, 64, Ink);
-                ui.Text(mid - 58, y + 22, 116, 26, Copy.Ready, 18, Ink);
-                ToyUi.Gauge(mid - 288, h - 122, 576, 40, Cloud, 17);
-                ui.Text(mid - 288, h - 122, 576, 40, countdownHint, 18, Ink);
+                float mid = w * .5f;
+                // 코스명은 첫 출발 때 한 번만. 다회 경기의 다음 출발에는 라운드만 알려 준다.
+                ui.Entry(w, round == 1 ? room.Layout?.Name ?? WorkshopText.Sky : roundText);
+                float pulse = 48 + 4 * Mathf.Repeat((float)room.Remaining, 1);
+                ToyUi.Gauge(mid - pulse, 141 - pulse, 2 * pulse, 2 * pulse, Gold, pulse);
+                ui.Text(mid - 58, 96, 116, 90, clock, 64, Ink);
+                return;
             }
-            else
+
+            bool ranked = place > 0 && place <= ranks.Length;
+            ToyUi.Gauge(24, 22, 212, 60, Ink, 30);
+            if (ranked)
             {
-                DrawClock(w * .5f);
-                DrawLog(w);
-                if (room.Count > 1 && h >= 600) DrawLeaders();
-                if (Time.unscaledTime < rewardUntil)
-                {
-                    float rise = 1 - Mathf.Clamp01((rewardUntil - Time.unscaledTime) * 2);
-                    float y = 392 - rise * 12;
-                    float bounce = 4 * Mathf.Sin(Mathf.Min(1, (rewardUntil - Time.unscaledTime) * 3) * Mathf.PI);
-                    ToyUi.Gauge(24, y, 182 + bounce * 2, 40, Gold, 16);
-                    ui.Text(24, y, 182 + bounce * 2, 40, reward, 18 + Mathf.RoundToInt(bounce), Ink);
-                }
-                if (live && (room.BoostActive || game.ShowCheer))
-                {
-                    ToyUi.Gauge(w / 2 - 230, 154, 460, 36, MyRow, 15);
-                    ui.Text(w / 2 - 230, 154, 460, 36, game.ShowCheer ? Copy.Cheer(room.Power) : Copy.Boost, 18, Teal);
-                }
-                if (local.Player.Done) DrawSpectator(w, h, local.State);
-                if (game.NeedsFocus && !local.Player.Done)
-                {
-                    ToyUi.Gauge(w / 2 - 142, 106, 284, 36, Gold, 18);
-                    ui.Text(w / 2 - 142, 106, 284, 36, MultiplayerText.Resume, 16, Ink);
-                }
+                Panel(29, 27, 86, 50, place == 1 ? Gold : Mint, 25);
+                ui.Text(29, 27, 86, 50, ranks[place - 1], 28, Ink);
             }
-            Panel(w / 2 - 306, h - 72, 612, 48, Ink, 20);
-            ui.Text(w / 2 - 306, h - 72, 612, 48, room.IsHost ? Copy.HostKeys : Copy.Keys, 16, Paper);
+            else ui.Text(29, 27, 86, 50, local.State, 18, Coral);
+            ui.Text(117, 22, 112, 60, points, 22, Paper);
+            DrawClock(new Rect(w / 2 - 39, 14, 78, 78));
+            ui.DrawPopulation(room, w);
+            DrawLog(w);
+            if (live)
+            {
+                DrawRecovery(w, h, local.Player);
+                ui.DrawStatus(room, w);
+            }
+            else DrawSpectator(w, h, local.State);
+
+            if (room.Count > 1 && h >= 600) DrawLeaders();
+            if (Time.unscaledTime < rewardUntil)
+            {
+                float rise = 1 - Mathf.Clamp01((rewardUntil - Time.unscaledTime) * 2);
+                float y = 370 - rise * 12;
+                ToyUi.Gauge(24, y, 182, 40, Gold, 16);
+                ui.Text(24, y, 182, 40, reward, 20, Ink);
+            }
         }
 
         // 완주자는 호스트가 확정한 순위로, 주행 중인 사람은 코스 진행 축 기준으로 표시한다.
@@ -291,7 +262,7 @@ namespace WhoPutThatThere
             {
                 var leader = leaders[i];
                 if (leader == null) continue;
-                float y = 248 + 38 * visible++;
+                float y = 94 + 38 * visible++;
                 bool self = room.Players[room.LocalSlot] == leader;
                 ToyUi.Gauge(24, y, 240, 34, self ? Mint : Paper, 17);
                 ui.Text(28, y, 44, 34, ranks[i], 18, Ink);
@@ -300,32 +271,14 @@ namespace WhoPutThatThere
             }
         }
 
-        private void DrawClock(float mid)
+        private void DrawClock(Rect area)
         {
-            // 첫 완주 뒤에는 방장이 적용한 추격 제한을 기준으로 눈금을 바꾼다.
             bool chase = chaseSeconds > 0 && room.FinishCount > 0;
-            int limit = chase ? chaseSeconds : room.Options.RaceSeconds;
-            float fraction = Mathf.Clamp01((float)room.Remaining / limit);
-            var tones = ClockColors(seconds, chase);
-            ToyUi.Gauge(mid - 142, 22, 284, 76, tones.face, 25);
-            ToyMarks.Timer(new Rect(mid - 122, 38, 32, 32));
-            ui.Text(mid - 84, 29, 94, 48, chase ? Copy.LastChase : Copy.RaceClock, 16, tones.accent);
-            ui.Text(mid + 10, 26, 107, 51, clock, 34, Paper, right: true);
-            Panel(mid - 116, 79, 232, 6, Muted, 3);
-            if (fraction > 0) Panel(mid - 116, 79, 232 * fraction, 6, tones.accent, 3);
+            RaceIcons.Timer(area, RaceIcons.Fraction(room.Remaining, room.Options.RaceSeconds), seconds <= 10, chase);
         }
 
-        // 추격전과 마지막 열 초를 구분한다. 깜빡임과 레이아웃 변화 없이 숫자를 유지한다.
-        internal static (Color face, Color accent) ClockColors(int remaining, bool chase) =>
-            remaining <= 10 ? (Danger, Paper) : (Ink, chase ? Gold : Mint);
-
-        internal void DrawRecovery(float w, float h, RoomPlayer runner)
+        private void UpdateRecovery(RoomPlayer runner)
         {
-            if (room.EliminationRace)
-            {
-                ui.Text(40, 97, 292, 29, Copy.DropOut, 16, Danger);
-                return;
-            }
             int duration = room.IsMatch ? room.Options.RecoverySeconds * RoomSession.TickRate : RoomSession.RecoveryTicks;
             recovery.Refresh(runner, room.RaceId, room.SnapshotTick, duration, room.Layout);
             if (runner.Respawns != retries || retryHeight != recovery.Height)
@@ -334,23 +287,14 @@ namespace WhoPutThatThere
                 retryHeight = recovery.Height;
                 retryCount = Copy.RespawnCount(retries, retryHeight);
             }
-            string checkpoint = recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint;
-            if (room.IsLab)
-                ui.TrialPair(new TrialLayout(w, h).Recovery, retryCount, checkpoint, Cloud);
-            else
-            {
-                if (!room.IsMatch) ToyUi.Gauge(24, 106, 324, 49, Paper, 17);
-                int top = room.IsMatch ? 97 : 106;
-                int height = room.IsMatch ? 29 : 44;
-                ui.Text(44, top, 122, height, checkpoint, 16, Teal, true);
-                ui.Text(170, top, 158, height, retryCount, 16, Ink, right: true);
-            }
+        }
 
-            if (recovery.SecondsLeft != protectionSeconds)
-            {
-                protectionSeconds = recovery.SecondsLeft;
-                protection = protectionSeconds > 0 ? Copy.Protection(protectionSeconds) : null;
-            }
+        internal void DrawRecovery(float w, float h, RoomPlayer runner)
+        {
+            if (room.EliminationRace) return;
+            UpdateRecovery(runner);
+            // 첫 시도에는 복귀 통계를 띄우지 않는다. 저장·복귀 때에만 안내하고 전체 기록은 순위표로 보낸다.
+            string protection = recovery.SecondsLeft > 0 ? Copy.Protection : null;
             string notice = recovery.Message switch
             {
                 RecoveryStatus.Notice.Saved => Copy.Checkpoint,
@@ -361,7 +305,7 @@ namespace WhoPutThatThere
             if (notice == null && protection == null) return;
             bool both = notice != null && protection != null;
             float span = both ? 452 : 250;
-            float x = (w - span) * .5f, y = h - (room.IsLab ? 161 : 137);
+            float x = (w - span) * .5f, y = h - 76;
             ToyUi.Gauge(x, y, span, 48, Paper, 17);
             if (notice != null) ui.Text(x, y, both ? 232 : span, 48, notice, 18, Teal);
             if (protection == null) return;
@@ -391,7 +335,7 @@ namespace WhoPutThatThere
         internal void DrawSpectator(float w, float h, string outcome)
         {
             var target = (uint)game.Spectating < room.Players.Length ? room.Players[game.Spectating] : null;
-            float y = h - 157;
+            float y = h - 96;
             if (game.FinishCamera)
             {
                 ToyUi.Gauge(w / 2 - 242, y + 19, 484, 55, Paper, 21);
@@ -401,20 +345,16 @@ namespace WhoPutThatThere
             }
             if (target == null)
             {
-                string hint = room.IsMatch ? Copy.Settling : room.IsHost ? Copy.PracticeOverHost : Copy.PracticeOver;
+                string hint = room.IsMatch ? Copy.Settling : Copy.PracticeOver;
                 ToyUi.Gauge(w / 2 - 277, y + 19, 554, 55, Paper, 21);
                 ui.Text(w / 2 - 277, y + 19, 554, 55, hint, 18, Teal);
                 return;
             }
-            int active = 0;
-            foreach (var player in room.Players)
-                if (player != null && !player.Done) active++;
-            ToyUi.Gauge(w / 2 - 277, y, 554, 74, Cloud, 21);
-            ui.Text(w / 2 - 269, y, 158, 74, outcome, 20, room.Players[room.LocalSlot].Eliminated ? Danger : Teal);
-            ui.Text(w / 2 - 109, y + 6, 87, 35, Copy.Spectating, 18, Honey);
-            RunnerDot(w / 2 - 15, y + 14, 18, target.Color);
-            ui.Text(w / 2 + 10, y + 6, 249, 35, target.Name, 20, Ink, true);
-            ui.Text(w / 2 - 108, y + 41, 362, 27, active > 1 ? Copy.ChangeTarget : Copy.LastRunner, 16, Muted);
+            ToyUi.Gauge(w / 2 - 232, y + 14, 464, 54, Cloud, 21);
+            ui.Text(w / 2 - 224, y + 14, 136, 54, outcome, 20, room.Players[room.LocalSlot].Eliminated ? Danger : Teal);
+            ui.Text(w / 2 - 86, y + 14, 94, 54, Copy.Spectating, 18, Honey);
+            RunnerDot(w / 2 + 14, y + 32, 18, target.Color);
+            ui.Text(w / 2 + 42, y + 14, 175, 54, target.Name, 20, Ink, true);
         }
 
         internal void DrawResults(float w, float h)
@@ -499,12 +439,20 @@ namespace WhoPutThatThere
             else
             {
                 ui.Text(x + 32, footer, 814, 52, room.IsHost ? Copy.NotSettled : Connection(), 18, Muted, true);
-                ui.Text(x + 850, footer, 170, 52, clock, 24, Ink, right: true);
+                if (state == RoomState.Racing) DrawClock(new Rect(x + 968, footer, 52, 52));
+                else ui.Text(x + 850, footer, 170, 52, clock, 24, Ink, right: true);
             }
             if (tied) ui.Text(x + 32, footer + 54, 610, 28, Copy.Ties, 16, Muted, true);
             if (!final)
             {
-                ui.Text(x, footer + 82, RoomLayout.Width, 55, settled ? next : Copy.Close, 20, Teal);
+                if (settled) ui.Text(x, footer + 82, RoomLayout.Width, 55, next, 20, Teal);
+                else if (state == RoomState.Racing && !room.EliminationRace)
+                {
+                    var me = room.Players[room.LocalSlot];
+                    UpdateRecovery(me);
+                    ui.Text(x + 100, footer + 82, 428, 55, recovery.AtCheckpoint ? Copy.SavedPoint : Copy.StartPoint, 18, Teal);
+                    ui.Text(x + 528, footer + 82, 428, 55, retryCount, 18, Ink);
+                }
                 return;
             }
 

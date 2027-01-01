@@ -11,21 +11,30 @@ namespace WhoPutThatThere.Tests
         [TestCase(1280, 720)]
         [TestCase(1280, 960)]
         [TestCase(1680, 720)]
-        public void TrialLeavesSkylineAndRecoveryNoticeClear(int w, int h)
+        public void EntryAndCountsLeaveTheRoadClear(int w, int h)
         {
-            var strip = new MultiplayerHud.TrialLayout(w, h);
-            var notice = new Rect(w / 2 - 226, h - 161, 452, 48);
-            Assert.GreaterOrEqual(strip.Title.xMin, 24);
-            Assert.LessOrEqual(strip.Recovery.xMax, w - 24);
-            Assert.Greater(strip.Controls.xMin, strip.Title.xMax);
-            Assert.Greater(strip.Recovery.xMin, strip.Controls.xMax);
-            Assert.AreEqual(strip.Controls.xMin, strip.Complete.xMin);
-            Assert.AreEqual(strip.Recovery.xMax, strip.Complete.xMax);
-            foreach (var area in new[] { strip.Title, strip.Controls, strip.Recovery, strip.Complete })
-            {
-                Assert.Greater(area.yMin, notice.yMax);
-                Assert.LessOrEqual(area.yMax, h - 24);
-            }
+            var counts = PopulationArea(w);
+            var entry = EntryArea(w);
+            Assert.LessOrEqual(counts.xMax, w - 24);
+            Assert.Greater(counts.xMin, entry.xMax);
+            Assert.Greater(entry.xMin, 236);
+            Assert.Less(Mathf.Max(entry.yMax, counts.yMax), h * .15f);
+        }
+
+        [Test]
+        public void LiveCountsIgnoreEliminationsAndDisconnectedFinishers()
+        {
+            var players = new RoomPlayer[RoomSession.Capacity];
+            for (int i = 0; i < players.Length; ++i) players[i] = new RoomPlayer();
+            Assert.AreEqual((16, 0), Population(players));
+            players[15].FinishPlace = 1;
+            players[2].FinishPlace = 2;
+            players[4].Eliminated = true;
+            Assert.AreEqual((13, 2), Population(players));
+            players[15] = null;
+            Assert.AreEqual((13, 1), Population(players));
+            players[2] = null;
+            Assert.AreEqual((13, 0), Population(players));
         }
 
         [Test]
@@ -125,18 +134,24 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
-        public void ChaseAndLastSecondsKeepDigitsAndLabelsLegible()
+        public void TimerDrainsThroughChaseAndEndsEmpty()
         {
-            foreach (int left in new[] { 90, 11, 10, 0 })
-            foreach (bool chase in new[] { false, true })
+            int full = RaceIcons.Step(1);
+            Assert.AreEqual(full, RaceIcons.Step(RaceIcons.Fraction(600.6, 600)));
+            Assert.AreEqual(full / 2, RaceIcons.Step(RaceIcons.Fraction(300, 600)));
+            Assert.AreEqual(0, RaceIcons.Step(RaceIcons.Fraction(-1, 600)));
+            Assert.AreEqual(0, RaceIcons.Step(RaceIcons.Fraction(5, 0)));
+            int previous = full;
+            foreach (double left in new[] { 599, 300, 299, 45, 30, 10, 1, .01, 0 })
             {
-                var (face, accent) = MatchHud.ClockColors(left, chase);
-                Assert.AreEqual(left <= 10 ? Danger : Ink, face);
-                Assert.AreEqual(left <= 10 ? Paper : chase ? Gold : Mint, accent);
-                // 두 표면은 버튼이 아니므로 실제 계기판 색으로 대비를 측정한다.
-                foreach (var label in new[] { Paper, accent })
-                    Assert.GreaterOrEqual(Luminance(label) / Luminance(face), 4.5);
+                int current = RaceIcons.Step(RaceIcons.Fraction(left, 600));
+                Assert.That(current, Is.InRange(left > 0 ? 1 : 0, previous));
+                previous = current;
             }
+            Assert.AreEqual(0, previous);
+            foreach (var shade in new[] { Paper, Gold, Mint })
+                Assert.GreaterOrEqual(Luminance(shade) / Luminance(Ink), 4.5);
+            Assert.GreaterOrEqual(Luminance(Paper) / Luminance(Danger), 4.5);
         }
 
         [Test]

@@ -82,7 +82,7 @@ namespace WhoPutThatThere
             P95 = sorted[(Count * 95 - 1) / 100];
             float total = 0;
             for (int i = 0; i < Count; i++) total += sorted[i];
-            line = $"F9   {Count * 1000f / total:F0} FPS    P50 {P50:F1}    P95 {P95:F1} ms    3D {VisualBudget.Scale * 100:F0}%";
+            line = $"{Count * 1000f / total:F0} FPS    P50 {P50:F1}    P95 {P95:F1} ms    3D {VisualBudget.Scale * 100:F0}%";
         }
 
         internal void Draw(Font font)
@@ -97,10 +97,7 @@ namespace WhoPutThatThere
             var area = new Rect((Screen.width - width) / 2, Screen.height - 34, width, 30);
             MultiplayerHud.Panel(area.x, area.y, area.width, area.height, MultiplayerHud.Ink, 10);
             label.fontSize = Mathf.Clamp(Mathf.FloorToInt(16 * width / 620f), 10, 16);
-            float action = Mathf.Min(120, width * .22f);
-            UiLabel.Draw(new Rect(area.x, area.y, width - action, 30), line, label);
-            UiLabel.Draw(new Rect(area.xMax - action, area.y, action, 30),
-                Time.unscaledTime < copiedUntil ? UiLanguage.T("복사됨", "Copied") : UiLanguage.T("F10 복사", "F10 Copy"), label);
+            UiLabel.Draw(area, Time.unscaledTime < copiedUntil ? UiLanguage.T("측정값 복사됨", "Measurements copied") : line, label);
         }
     }
 }

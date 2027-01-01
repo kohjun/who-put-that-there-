@@ -6,9 +6,7 @@ namespace WhoPutThatThere
     // 대상 미리보기는 로컬 안내에만 쓴다. 실제 판정 결과는 호스트가 보내 준 대상의 기록만 사용한다.
     internal sealed class TrapActionHud
     {
-        internal const float Left = 24, Top = 442, Width = 324, Height = 113;
-        private CourseLayout map;
-        private bool hasTraps;
+        internal const float Left = 24, Top = 422, Width = 324, Height = 113;
 
         internal int Target(LocalMultiplayer game)
         {
@@ -41,15 +39,10 @@ namespace WhoPutThatThere
             return best;
         }
 
-        internal void Draw(MultiplayerHud ui, LocalMultiplayer game, float height, int target)
+        internal void Draw(MultiplayerHud ui, LocalMultiplayer game, int target)
         {
             var room = game.Room;
             if (room.IsLab || room.Count < 2) return;
-            if (map != room.Layout)
-            {
-                map = room.Layout;
-                hasTraps = map != null && map.Tiles.Exists(t => t.IsTrap);
-            }
             int me = game.Spectating >= 0 ? game.Spectating : room.LocalSlot;
             if ((uint)me >= room.Players.Length || room.Players[me] == null || room.Players[me].Done) return;
 
@@ -60,7 +53,7 @@ namespace WhoPutThatThere
                 var player = room.Players[target];
                 if (player.Pose.TrapTicks == 0)
                 {
-                    BodyRow(ui, room, target, UiLanguage.T("F 또는 B 밀치기", "F or B  Push"));
+                    BodyRow(ui, room, target, UiLanguage.T("밀치기", "Push"));
                     return;
                 }
                 var kind = player.Pose.Trap;
@@ -69,8 +62,8 @@ namespace WhoPutThatThere
                 MatchHud.RunnerDot(40, top + 13, 16, player.Color);
                 ui.Text(66, top + 5, 146, 30, ui.RosterName(target, player.Name), 18, Ink, true);
                 ui.Text(218, top + 5, 114, 30, MapTrapText.Name(kind), 16, Muted, right: true);
-                Action(ui, top + 36, Teal, UiLanguage.T("E 또는 Y", "E or Y"), MapTrapText.Rescue(kind));
-                if (!pushed) Action(ui, top + 66, Danger, UiLanguage.T("F 또는 B", "F or B"), MapTrapText.Shove(kind));
+                Action(ui, top + 36, Teal, UiLanguage.T("구조", "Help"), MapTrapText.Rescue(kind));
+                if (!pushed) Action(ui, top + 66, Danger, UiLanguage.T("방해", "Shove"), MapTrapText.Shove(kind));
                 else ui.Text(40, top + 66, 292, 29,
                     UiLanguage.T("이미 밀린 방울은 구조만 가능", "Already pushed. Help only."), 16, Muted, true);
                 // 호스트 스냅샷의 남은 시간을 보여 주며, 입력 가능 여부를 임의로 늘리지 않는다.
@@ -108,12 +101,7 @@ namespace WhoPutThatThere
                 ui.Text(40, top + 9, 136, 30, UiLanguage.T("다시 준비 중", "Recharging"), 16, Muted, true);
                 Panel(185, top + 22, 147, 4, Well, 2);
                 Panel(185, top + 22, 147 * (1 - ticks / (float)TrapInteraction.ShoveCooldown), 4, Teal, 2);
-                return;
             }
-            if (!hasTraps) return;
-            Panel(24, height - 72, 287, 48, Ink, 18);
-            ui.Text(32, height - 72, 132, 48, UiLanguage.T("E 또는 Y  구조", "E or Y  Help"), 16, Mint);
-            ui.Text(165, height - 72, 137, 48, UiLanguage.T("F 또는 B  방해", "F or B  Shove"), 16, Coral);
         }
 
         private static void BodyRow(MultiplayerHud ui, RoomSession room, int slot, string hint)

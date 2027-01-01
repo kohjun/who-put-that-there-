@@ -28,13 +28,13 @@ namespace WhoPutThatThere
             Text(26, 132, 196, 30, title, 18, Ink);
             if (!shaping) Text(26, 162, 196, 30, groupCount, 16, Muted);
             int first = shaping ? 165 : 203, step = shaping ? 36 : 45, height = shaping ? 32 : 39;
-            bool move = Chip(26, first, 94, height, UiLanguage.T("이동  M", "Move  M"), moving && !lab.Copying ? Mint : Well, active);
-            bool copy = Chip(128, first, 94, height, UiLanguage.T("복사  C", "Copy  C"), lab.Copying && lab.Copies == 1 ? Mint : Well, active && lab.CopyLimit >= 1);
-            bool rotate = Chip(26, first + step, 94, height, UiLanguage.T("회전  R", "Rotate  R"), Well, active);
-            bool repeat = Chip(128, first + step, 94, height, UiLanguage.T("반복  N", "Repeat  N"), lab.Copies > 1 ? Mint : Well, active && lab.CopyLimit >= 2);
+            bool move = Chip(26, first, 94, height, UiLanguage.T("이동", "Move"), moving && !lab.Copying ? Mint : Well, active);
+            bool copy = Chip(128, first, 94, height, UiLanguage.T("복사", "Copy"), lab.Copying && lab.Copies == 1 ? Mint : Well, active && lab.CopyLimit >= 1);
+            bool rotate = Chip(26, first + step, 94, height, UiLanguage.T("회전", "Rotate"), Well, active);
+            bool repeat = Chip(128, first + step, 94, height, UiLanguage.T("반복", "Repeat"), lab.Copies > 1 ? Mint : Well, active && lab.CopyLimit >= 2);
             bool lower = Chip(26, first + 2 * step, 94, height, UiLanguage.T("높이 -1", "Lower 1 m"), Well, active && group.TileCount > 0);
             bool raise = Chip(128, first + 2 * step, 94, height, UiLanguage.T("높이 +1", "Raise 1 m"), Well, active && group.TileCount > 0);
-            bool delete = Chip(26, first + 3 * step, 94, height, UiLanguage.T("삭제  Del", "Delete  Del"), Coral, active && !moving);
+            bool delete = Chip(26, first + 3 * step, 94, height, UiLanguage.T("삭제", "Delete"), Coral, active && !moving);
             bool cancel = Chip(128, first + 3 * step, 94, height, moving ? UiLanguage.T("변경 취소", "Cancel") : UiLanguage.T("선택 해제", "Deselect"), Well, active);
             if (lab.Copying)
             {

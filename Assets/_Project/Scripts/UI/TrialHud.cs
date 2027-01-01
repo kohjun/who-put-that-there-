@@ -17,6 +17,7 @@ namespace WhoPutThatThere
         private int lastPercent = -1;
         private string percent, bestTime = UiLanguage.T(TrialText.NoRecord, "No time");
         private float returnedUntil;
+        private float courseUntil;
         private GUIStyle label;
         private int lastTime = -1;
         private int lastFalls = -1;
@@ -30,6 +31,14 @@ namespace WhoPutThatThere
         {
             trial = session;
             font = korean;
+        }
+
+        private void OnEnable()
+        {
+            // 타이틀에서 머문 시간은 제외한다. 추락·재도전·메뉴 닫기는 맵 진입이 아니다.
+            courseUntil = -1;
+            returnedUntil = 0;
+            lastFalls = -1;
         }
 
         private void OnGUI()
@@ -48,29 +57,21 @@ namespace WhoPutThatThere
             GUI.matrix = Matrix4x4.Scale(new Vector3(scale, scale, 1));
             try
             {
-                float progress = trial.Progress;
-                bool finished = clock.State == TrialClock.Stage.Finished;
-                if (finished)
+                if (clock.State == TrialClock.Stage.Finished)
                 {
                     DrawResult(h);
-                    if (trial.Replay) Banner(w * .5f, h - 90, 370, MatchText.Replay);
+                    if (trial.Replay) Banner(w, MatchText.Replay);
                     return;
                 }
-                DrawHeader(w, TrialText.ProgressPercent(progress, false));
-                float mid = w / 2;
-                if (!trial.Captured) Banner(mid, 116, 490, Application.isFocused
-                    ? UiLanguage.T(TrialText.Resume, "Move the mouse to resume") : MultiplayerText.Resume, true);
-                else if (trial.Cheering) Banner(mid, h - 136, 510, MatchText.Cheer(LandmarkPower.Wings));
-                else if (trial.Runner.IsHanging) Banner(mid, h - 136, 465, UiLanguage.T(TrialText.Hanging, "Hanging    Space   Climb    Ctrl   Drop"));
-                else if (clock.State == TrialClock.Stage.Ready) Banner(mid, h - 136, 400, UiLanguage.T(TrialText.Ready, "Leave the plaza to start the clock!"));
-                else if (Time.time < returnedUntil) Banner(mid, h - 136, 454, UiLanguage.T(TrialText.Back, "Back at the start    Still timing"));
-                else if (progress > .17f && progress < .31f) Banner(mid, h - 136, 590, UiLanguage.T(TrialText.Hint, "Left   Detour     Middle   Shortcut     Right   Bridge"));
-                if (clock.State == TrialClock.Stage.Ready || Input.GetKey(KeyCode.Tab))
-                    DrawKeys(mid, h - 74);
+                DrawHeader(w, TrialText.ProgressPercent(trial.Progress, false));
+                if (!trial.Captured) Banner(w, MultiplayerText.Resume, true);
                 else
                 {
-                    ToyUi.Gauge(w - 187, h - 60, 163, 36, Ink, 18);
-                    Text(w - 187, h - 60, 163, 36, UiLanguage.T("Tab   조작법", "Tab   Controls"), 16, Paper);
+                    if (courseUntil < 0) courseUntil = Time.time + 2f;
+                    if (Time.time < returnedUntil) Banner(w, UiLanguage.T(TrialText.Back, "Back at the start"));
+                    else if (trial.Runner.IsHanging) Banner(w, UiLanguage.T(TrialText.Hanging, "Hanging"));
+                    else if (trial.Cheering) Banner(w, MatchText.Cheer(LandmarkPower.Wings));
+                    else if (Time.time < courseUntil) Banner(w, TrialText.Course);
                 }
             }
             finally { GUI.matrix = previous; }
@@ -125,18 +126,19 @@ namespace WhoPutThatThere
                 lastPercent = progress;
                 percent = progress + "%";
             }
-            // 코스 정보는 화면 양 끝으로 보낸다. 카메라 위쪽에 있는 다음 발판을 가리지 않는다.
-            ToyUi.Gauge(24, 22, 322, 76, Paper, 21);
-            Text(40, 26, 208, 42, UiLanguage.T(TrialText.Course, "Sky Factory practice"), 20, Ink);
-            Text(250, 26, 74, 42, percent, 24, Teal, true);
-            Panel(48, 74, 276, 7, Well, 4);
-            float filled = 276 * progress * .01f;
-            if (filled > 0) Panel(48, 74, filled, 7, Teal, 4);
-            for (int i = 1; i < 4; ++i) Panel(46 + 69 * i, 71, 4, 13, Paper, 2);
-            Panel(40 + filled, 69, 17, 17, Gold, 9);
+            var (route, _, record) = HeaderLayout(w);
+            ToyUi.Gauge(route.x, route.y, route.width, route.height, Paper, 21);
+            ToyMarks.Trophy(new Rect(route.x + 16, 38, 44, 44));
+            float start = route.x + 76, length = route.width - 100;
+            Text(start, 26, length, 42, percent, 24, Teal);
+            Panel(start, 72, length, 8, Well, 4);
+            float filled = length * progress * .01f;
+            if (filled > 0) Panel(start, 72, filled, 8, Teal, 4);
+            Panel(start + filled - 7, 69, 14, 14, Gold, 7);
 
-            float x = w - 356;
-            ToyUi.Gauge(x, 22, 332, 76, Ink, 22);
+            // 혼자 연습은 제한 시간이 없다. 경과 기록과 최고 기록만 비교한다.
+            float x = record.x;
+            ToyUi.Gauge(x, record.y, record.width, record.height, Ink, 21);
             ToyMarks.Timer(new Rect(x + 16, 36, 32, 32));
             Text(x + 50, 23, 126, 44, time, time.Length <= 7 ? 32 : 24, Paper, true);
             Text(x + 50, 65, 126, 24, falls, 16, Cloud, true);
@@ -144,34 +146,30 @@ namespace WhoPutThatThere
             Text(x + 192, 56, 120, 32, bestTime, 20, Mint, true);
         }
 
-        private void DrawKeys(float center, float y)
-        {
-            Panel(center - 500, y, 1000, 50, Ink, 18);
-            Text(center - 484, y, 968, 50, UiLanguage.T(TrialText.Controls,
-                "WASD   Move      Mouse   Look      Space   Jump      Shift   Run      Ctrl   Dive      T   Restart      Esc   Menu      F2   Rooms"), 16, Paper);
-        }
+        internal static (Rect route, Rect notice, Rect record) HeaderLayout(float width) =>
+            (new Rect(24, 22, 236, 76), new Rect(width * .5f - 148, 38, 296, 44),
+                new Rect(width - 356, 22, 332, 76));
 
         private void DrawResult(float h)
         {
             // 중앙의 로봇이 승리 동작을 하는 동안 왼쪽에서 기록만 보여 준다.
             if (finishAt < 0) finishAt = Time.unscaledTime;
             float t = Mathf.Clamp01((Time.unscaledTime - finishAt) / .3f);
-            float y = h * .44f - 144 + 18 * (1 - t) * (1 - t);
-            ToyUi.Gauge(24, y, 400, 288, Cloud, 22);
+            float y = h * .44f - 90 + 18 * (1 - t) * (1 - t);
+            ToyUi.Gauge(24, y, 400, 180, Cloud, 22);
             ToyMarks.Trophy(new Rect(50, y + 15, 42, 42));
             Text(96, y + 18, 256, 36, improved ? UiLanguage.T("이번 연습 신기록!", "New session best!") :
                 UiLanguage.T(TrialText.Finish, "Finish!"), 24, improved ? Honey : Teal);
             Text(44, y + 56, 360, 68, time, 48, Ink);
             Text(44, y + 126, 232, 34, best, 18, Muted);
             Text(276, y + 126, 128, 34, falls, 18, Muted);
-            Banner(224, y + 178, 220, UiLanguage.T(TrialText.Retry, "T   Try again"), true);
-            Text(44, y + 234, 360, 32, UiLanguage.T("Esc   메뉴      F2   멀티플레이", "Esc   Menu      F2   Rooms"), 16, Muted);
         }
 
-        private void Banner(float x, float y, float width, string message, bool action = false)
+        private void Banner(float width, string message, bool action = false)
         {
-            ToyUi.Gauge(x - width / 2, y, width, 44, action ? Gold : Paper, 12);
-            Text(x - width / 2, y, width, 44, message, 18, Ink);
+            var r = HeaderLayout(width).notice;
+            ToyUi.Gauge(r.x, r.y, r.width, r.height, action ? Gold : Paper, 18);
+            Text(r.x, r.y, r.width, r.height, message, 18, Ink);
         }
 
         private void Text(float x, float y, float w, float h, string message, int size, Color color, bool right = false)

@@ -43,19 +43,14 @@ namespace WhoPutThatThere
 
         internal static string Neutral => UiLanguage.T("맵 장치", "Map device");
         internal static string Testing => UiLanguage.T("테스트 주행", "Test run");
-        internal static string TestKeys => UiLanguage.T("F5 또는 Esc   편집하기       T   다시 출발       Space   점프", "F5 or Esc   Edit       T   Restart       Space   Jump");
-        internal static string Complete => UiLanguage.T("완주!  F5로 돌아가 새 맵에서 맵 코드 복사", "Finished!  Press F5, then choose Copy map code under New.");
-        internal static string EraseTip => UiLanguage.T("지울 조각이나 장치를 클릭하세요. 출발과 결승은 옮길 수 있어요.", "Click a device to remove it.");
+        internal static string Complete => UiLanguage.T("완주 성공", "Finished");
+        internal static string EraseTip => UiLanguage.T("출발과 결승은 삭제할 수 없습니다.", "Start and finish cannot be removed.");
         internal static string GroupHelp => UiLanguage.T("편집할 조각이나 장치를 선택하세요.", "Select pieces or devices to edit.");
-        internal static string DragHelp => UiLanguage.T("조각과 장치의 중심을 감싸세요.    버튼을 놓으면 확정    Esc 취소", "Release to select objects. Esc cancels.");
-        internal static string DragGroundHelp => UiLanguage.T("지형과 구조물의 중심을 감싸세요.    버튼을 놓으면 확정    Esc 취소", "Release to select terrain. Esc cancels.");
+        internal static string DragHelp => UiLanguage.T("조각과 장치 선택 중", "Selecting pieces and devices");
+        internal static string DragGroundHelp => UiLanguage.T("지형과 구조물 선택 중", "Selecting terrain and structures");
         internal static string Protected => UiLanguage.T("출발과 결승은 지형 탭에서 자유롭게 옮길 수 있어요.", "Move both plazas under Terrain.");
-        internal static string Pick => UiLanguage.T("    클릭 또는 드래그로 선택", "    Click or drag to select");
-        internal static string SelectKeys => UiLanguage.T("드래그 선택    Shift 추가    Alt 바닥만    M 이동    C 복사    N 반복    R 회전    Del 삭제    Esc 취소", "Drag   Select    Shift   Add    Alt   Floors    M   Move    C   Copy    N   Repeat    R   Rotate    Del   Delete    Esc   Cancel");
-        internal static string PositionHelp => UiLanguage.T("미리보기가 초록색이면 클릭하여 확정하세요.", "Click when the preview turns green.");
-        internal static string TransformKeys => UiLanguage.T("좌클릭   확정     우클릭 또는 Esc   취소     R   회전     PgUp PgDn   높이     WASD   이동     휠   확대", "Click to confirm   Esc to cancel   R to rotate   PgUp PgDn for height   WASD to move");
-        internal static string CopyKeys => UiLanguage.T("마우스 첫 복사 위치    − + 개수    PgUp PgDn 높이    R 회전    좌클릭 모두 놓기    Esc 취소", "Move first copy    − + count    PgUp PgDn height    R rotate    Click to confirm    Esc cancel");
-        internal static string DeviceCopyKeys => UiLanguage.T("첫 복사 위치의 상판을 가리키세요.    − + 개수    R 회전    좌클릭 모두 놓기    Esc 취소", "Choose the first deck    − + count    R rotate    Click to confirm    Esc cancel");
+        internal static string Pick => UiLanguage.T("    선택 대상", "    Selection target");
+        internal static string PositionHelp => UiLanguage.T("초록색 영역에 배치할 수 있습니다.", "Green marks a valid position.");
         internal static string Transform(bool copy, int dx, int dz, int turn, int dy, int copies) => UiLanguage.English ?
             (copies > 1 ? $"{copies} copies    X {dx * .5f}m   Z {dz * .5f}m   Height {dy}m each    Turn {turn * 90}°" :
             $"{(copy ? "Copy" : "Move")}   X {dx * .5f} m   Z {dz * .5f} m   Turn {turn * 90}°   Height {dy} m") :
@@ -64,15 +59,10 @@ namespace WhoPutThatThere
             $"{(copy ? "복사" : "이동")}    X {dx * .5f} m    Z {dz * .5f} m    회전 {turn * 90}°    높이 변화 {dy} m";
         internal static string Connected => UiLanguage.T("연결    ", "Connected    ");
         internal static string MoveGate => UiLanguage.T("원하는 위치에 광장을 배치하세요.", "Choose a new plaza location.");
-        internal static string Remove => UiLanguage.T("    클릭하여 삭제", "    Click to delete");
-        internal static string Place => UiLanguage.T("좌클릭   놓기     우클릭   취소     R   회전     X   지우개     Ctrl+Z   실행 취소", "    Click to place");
-        internal static string Camera => UiLanguage.T("F 비행   WASD 이동   Space 상승   Z 하강   휠 드래그 시점", "WASD   Move      Wheel   Zoom      F   Flight");
+        internal static string Remove => UiLanguage.T("    삭제 대상", "    Erase target");
         internal static string KineticHelp => UiLanguage.T(
             "움직이는 범위를 비우고 장치와 복귀점은 고정 지형에 놓으세요.",
             "Leave the full path clear. Use fixed ground for devices and checkpoints.");
-        internal static string MotionKeys => UiLanguage.T(
-            "1~3  조각 선택     좌클릭  배치     R  방향 또는 타이밍     우클릭  취소     F5  주행",
-            "1–3   Pick     Click   Place     R   Direction or timing     Right click   Cancel     F5   Test");
         internal static string InvalidCode => UiLanguage.T(
             "WPTT4-, WPTT5-, WPTT6-, WPTT7-, WPTT8- 또는 WPTT9-로 시작하는 전체 맵 코드를 복사하세요.",
             "Copy the entire WPTT4-, WPTT5-, WPTT6-, WPTT7-, WPTT8- or WPTT9- map code.");
@@ -91,7 +81,7 @@ namespace WhoPutThatThere
         internal static string TrapHelp => UiLanguage.T(
             "평평한 상판에 놓으세요. 주황은 예고, 빨강은 발동, 민트색은 휴식입니다.",
             "Place on a flat deck. Orange warns, red triggers and mint is safe.");
-        internal static string TerrainHelp => UiLanguage.T("Tab 키로 원형 섬, 곡선 도로, 나선 경사로 보기", "Press Tab for round islands, curved roads and spiral ramps.");
+        internal static string TerrainHelp => UiLanguage.T("곡선 도로와 섬은 다음 페이지에 있습니다.", "Curved roads and islands are on the next page.");
         internal static string ShapeHelp => UiLanguage.T("곡면 조각을 고르세요. 평평한 상판에만 장치를 놓을 수 있습니다.",
             "Choose a shape. Devices need a flat deck.");
         internal static string ShapeDetail(CourseTile tile) => tile.Rise > 0
@@ -110,11 +100,6 @@ namespace WhoPutThatThere
         internal static string IslandForm(CourseTile tile) => tile.Bend > 0 ? UiLanguage.T("둥근 사각형", "Rounded rectangle") :
             tile.Bend < 0 ? UiLanguage.T("마름모형", "Diamond") :
             tile.Breadth == tile.Length ? UiLanguage.T("원형", "Circle") : UiLanguage.T("타원형", "Ellipse");
-        internal static string ShapeKeys(CourseTile tile) =>
-            UiLanguage.T("방향키 크기    K/L ", "Arrow keys resize    K/L ") + BendName(tile.Kind) +
-            (tile.Kind == TileKind.RoundIsland ? "" : UiLanguage.T("    U/I 상승", "    U/I rise")) +
-            UiLanguage.T("    PgUp/PgDn 높이    R 회전    Backspace 초기화    ", "    PgUp/PgDn height    R rotate    Backspace reset    ") +
-            ShapeRule(tile);
         internal static string StructureHelp => UiLanguage.T("경사로와 계단은 화살표 쪽으로 2m 상승합니다. 벽과 난간은 평평한 상판에 놓으세요.", "Ramps and stairs rise 2 m. Put walls on flat decks.");
         internal static string DecorHelp => UiLanguage.T("체크포인트는 평평한 상판에만 놓으세요. 나머지 장식은 공중에도 놓을 수 있어요.", "Checkpoints need a flat deck. Decorations may float.");
         internal static string DeviceHelp => UiLanguage.T("설치할 장치를 선택하세요.", "Choose a device to place.");
@@ -148,18 +133,28 @@ namespace WhoPutThatThere
 
         internal static string MotionAction(TileKind kind) => kind switch
         {
-            TileKind.Tower => UiLanguage.T("R   붕괴 시점 변경", "R   Shift collapse timing"),
-            TileKind.Train => UiLanguage.T("R   선로 방향 변경", "R   Turn the track"),
-            _ => UiLanguage.T("R   다리 방향 변경", "R   Turn the bridge")
+            TileKind.Tower => UiLanguage.T("붕괴 시점", "Collapse timing"),
+            TileKind.Train => UiLanguage.T("선로 방향", "Track direction"),
+            _ => UiLanguage.T("다리 방향", "Bridge direction")
         };
 
-        internal static string Position(CourseTile tile) => tile.IsKinetic ?
-            $"{TileLabel(tile)}    X {tile.X}    Z {tile.Z}    {UiLanguage.T("높이", "Height")} {tile.Height} m    {MotionAction(tile.Kind)}" :
-            UiLanguage.English ?
-            (tile.IsIncline ? $"{TileLabel(tile)}    X {tile.X}    Z {tile.Z}    Height {tile.Height} to {tile.Height + tile.Rise} m    R to rotate" :
-            $"{TileLabel(tile)}    X {tile.X}    Z {tile.Z}    Height {tile.Height} m    Click to confirm") :
-            tile.IsIncline ? $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height}~{tile.Height + tile.Rise} m    R로 회전" :
-            $"{tile.Label}    X {tile.X}    Z {tile.Z}    높이 {tile.Height} m    좌클릭으로 확정";
+        internal static string MotionDetail(KineticKind kind, int turn) => kind switch
+        {
+            KineticKind.Rotor => turn >= 2 ? UiLanguage.T("반시계 방향", "Counterclockwise") : UiLanguage.T("시계 방향", "Clockwise"),
+            KineticKind.Train => turn % 2 == 0 ? UiLanguage.T("세로 왕복", "Along Z") : UiLanguage.T("가로 왕복", "Along X"),
+            _ => UiLanguage.English ? $"{turn + 1} of 4" : $"{turn + 1}번"
+        };
+
+        internal static string Position(CourseTile tile)
+        {
+            string position = $"{TileLabel(tile)}    X {tile.X}    Z {tile.Z}    {UiLanguage.T("높이", "Height")} {tile.Height}";
+            if (tile.IsIncline) position += UiLanguage.T("~", " to ") + (tile.Height + tile.Rise);
+            if (tile.IsKinetic)
+                return $"{position} m    {MotionAction(tile.Kind)}    {MotionDetail(tile.MotionKind, tile.Rotation)}";
+            if (tile.IsShaped) return $"{position} m    {ShapeRule(tile)}";
+            return position + " m";
+        }
+
         internal static string[] DeviceHints => UiLanguage.English ? DeviceHintsEn : DeviceHintsKo;
         private static readonly string[] DeviceHintsEn =
         {
@@ -211,7 +206,7 @@ namespace WhoPutThatThere
             "Long bridge",
             "Fixed",
             "Route mark",
-            "R to turn",
+            "Direction sign",
             "Windmill",
             "Decoration",
             "2.8 m",
@@ -220,7 +215,7 @@ namespace WhoPutThatThere
             "32 × 32 m    spin",
             "8 × 46 m    shuttle",
             "10 × 10 m    drop",
-            "Stick and pull", "Freeze in place", "Tap jump to pop", "Zigzag", "Headwind", "Pull to center",
+            "Stick and pull", "Freeze in place", "Bubble trap", "Zigzag", "Headwind", "Pull to center",
             "Airborne only", "Erupt upward", "Triple bounce", "Orbit", "Side transfer", "Heavy impact",
             "8 × 8 m", "12 × 16 m", "16 × 16 m    +6 m"
         };
@@ -228,13 +223,12 @@ namespace WhoPutThatThere
         {
             "10 × 10 m", "6 × 8 m", "2 × 10 m", "4 × 4 m", "출발 광장 옮기기", "결승 광장 옮기기",
             "4 × 8 m    2m 상승", "4 × 6 m    2m 상승", "4 × 12 m    긴 다리", "2 × 2 m    고정",
-            "경로 표시", "R로 방향 전환", "회전 날개", "하늘 장식",
+            "경로 표시", "길 안내", "회전 날개", "하늘 장식",
             "높이 2.8 m", "높이 1.1 m", "4 × 2 m    복귀점",
             "32 × 32 m    회전", "8 × 46 m    왕복", "10 × 10 m    붕괴",
-            "붙었다가 튕기기", "잠시 정지", "점프 연타로 탈출", "좌우 흔들기", "강한 맞바람", "중앙으로 흡입",
+            "붙었다가 튕기기", "잠시 정지", "비눗방울 감금", "좌우 흔들기", "강한 맞바람", "중앙으로 흡입",
             "공중에서 급강하", "위로 분출", "세 번 튀기기", "회전시키기", "옆길로 밀기", "강하게 날리기",
             "8 × 8 m", "12 × 16 m", "16 × 16 m    +6 m"
         };
-        internal static readonly string[] Keys = { "1", "2", "3", "4", "5", "6" };
     }
 }

@@ -11,8 +11,8 @@ namespace WhoPutThatThere
         private readonly Font font;
         private GUIStyle label;
         private bool english;
-        private int lastTime = -1, lastCount = -1, lastDone = -1, lastRound = -1;
-        private string timer, progress, denial, lastMessage;
+        private int lastCount = -1, lastDone = -1, lastRound = -1;
+        private string progress, denial, lastMessage;
         private float scale, w, h, denialUntil;
 
         internal BuildHud(BuildController controller, Font korean)
@@ -27,9 +27,8 @@ namespace WhoPutThatThere
         internal bool OverControls(Vector3 mouse) => build.Lab != null ?
             DialogOpen || mouse.x < 242 * Scale || mouse.y > Screen.height - 139 * Scale ||
             (mapOpen && build.Room.Layout.IsCustom && mouse.x > Screen.width - 245 * Scale &&
-             mouse.y > Screen.height - 385 * Scale) ||
-            mouse.y < 113 * Scale :
-            mouse.y < 80 * Scale ||
+             mouse.y > Screen.height - (build.Lab.Tab == WorkshopControls.Palette.Kinetic ? 385 : 358) * Scale) ||
+            (mouse.y < 66 * Scale && WorkshopStatusVisible(build.Lab)) :
             mouse.y > Screen.height - (build.Room.Layout?.IsCustom == true ? 139 : 96) * Scale ||
             (build.Room.CreditBuild && mouse.x > Screen.width - 330 * Scale && mouse.y > Screen.height - 145 * Scale) ||
             (mouse.x < 330 * Scale && mouse.y > Screen.height - 165 * Scale);
@@ -47,7 +46,7 @@ namespace WhoPutThatThere
             if (english != UiLanguage.English)
             {
                 english = UiLanguage.English;
-                lastTime = lastCount = credits = pageNumber = lastTiles = -1;
+                lastCount = credits = pageNumber = lastTiles = -1;
                 System.Array.Clear(priceTags, 0, priceTags.Length);
             }
             scale = Scale;
@@ -96,12 +95,6 @@ namespace WhoPutThatThere
         private bool DrawHeader(bool editing)
         {
             var room = build.Room;
-            int seconds = Mathf.Max(0, Mathf.CeilToInt((float)room.BuildRemaining));
-            if (lastTime != seconds)
-            {
-                lastTime = seconds;
-                timer = BuildText.Timer(seconds);
-            }
             if (lastCount != room.Count || lastDone != room.BuiltCount || lastRound != room.Round)
             {
                 lastCount = room.Count;
@@ -109,12 +102,10 @@ namespace WhoPutThatThere
                 lastRound = room.Round;
                 progress = BuildText.Progress(lastDone, lastCount, lastRound);
             }
-            if (editing && room.CreditBuild && build.Choosing) return DrawShopHeader(seconds);
+            if (editing && room.CreditBuild && build.Choosing) return DrawShopHeader();
             ToyUi.Gauge(24, 20, 302, 69, Paper, 19);
-            Text(24, 23, 302, 34, progress, 20, Ink);
-            Text(24, 55, 302, 27, room.IsHost ? BuildText.Host : BuildText.Guest, 16, Muted);
-            ToyUi.Gauge(w - 321, 20, 108, 64, seconds <= 5 ? Coral : Paper, 19);
-            Text(w - 321, 20, 108, 64, timer, 24, Ink);
+            Text(24, 20, 302, 69, progress, 20, Ink);
+            DrawBuildTimer(new Rect(w - 280, 20, 64, 64));
             if (!editing) return false;
             if (room.CreditBuild && Chip(w - 321, 97, 297, 43, BuildText.OpenShop, Well) && Application.isFocused)
                 build.ClearPreview();
@@ -122,6 +113,15 @@ namespace WhoPutThatThere
             buttonArt.Button(skip, room.CreditBuild ? Gold : Well);
             Text(skip.x, skip.y, skip.width, skip.height, room.CreditBuild ? BuildText.Done : BuildText.Skip, 18, Ink);
             return GUI.Button(skip, GUIContent.none, GUIStyle.none);
+        }
+
+        private void DrawBuildTimer(Rect area)
+        {
+            // 네트워크가 보낸 남은 시간과 해당 세션에 설정된 제한 시간을 같은 기준으로 사용한다.
+            var room = build.Room;
+            double remaining = room.BuildRemaining;
+            int duration = room.IsMatch ? room.Options.BuildSeconds : RoomSession.BuildDuration;
+            RaceIcons.Timer(area, RaceIcons.Fraction(remaining, duration), remaining <= 5f);
         }
 
         private int DrawCards()
@@ -142,7 +142,6 @@ namespace WhoPutThatThere
                 bool gap = DeviceShelf.NeedsGap(kind);
                 buttonArt.Button(rect, Paper);
                 Model(new Rect(x + 96, y + 12, 128, 128), i, kind, true, rect.Contains(Event.current.mousePosition));
-                Text(x + 12, y + 12, 36, 36, BuildText.Keys[i], 18, Muted);
                 Text(x, y + 142, 320, 34, BuildText.Names[(int)kind], 24, Ink);
                 Text(x + 12, y + 182, 296, 50, BuildText.Descriptions[(int)kind], 16, Ink);
                 Text(x + 78, y + 242, 164, 36, gap ? BuildText.Gap : BuildText.Deck, 16, Muted);
@@ -173,9 +172,6 @@ namespace WhoPutThatThere
             bool rejected = Time.unscaledTime < denialUntil;
             Text(w / 2 - 223, 55, 508, 27, rejected ? denial : status, 16,
                 rejected || build.HasTarget && !build.Valid ? Danger : Muted);
-            float left = (w - RoomLayout.Width) * .5f;
-            ToyUi.Gauge(left, h - 69, RoomLayout.Width, 49, Paper, 22);
-            Text(left + 12, h - 69, RoomLayout.Width - 24, 49, build.Room.CreditBuild ? BuildText.ShopControls : BuildText.Controls, 16, Ink);
         }
 
         private void Outline(Vector3 center, Vector3 right, Vector3 forward, Color color)

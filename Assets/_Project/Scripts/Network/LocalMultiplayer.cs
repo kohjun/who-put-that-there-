@@ -118,7 +118,7 @@ namespace WhoPutThatThere
         // 같은 프레임에 다시 들어온 입력으로 방금 시작한 주행을 종료할 수 없다.
         public bool ToggleLabPlay()
         {
-            if (!Room.IsLab) return false;
+            if (!Room.IsLab || controls.MenuOpen) return false;
             if (Room.State == RoomState.Building)
             {
                 if (!building || building.Lab == null || building.Lab.DialogOpen || buildingRace != Room.RaceId)
@@ -244,7 +244,7 @@ namespace WhoPutThatThere
                     if (Input.GetKeyDown(KeyCode.F5)) ToggleLabPlay();
                     else if (Room.State == RoomState.Racing)
                     {
-                        if (Input.GetKeyDown(KeyCode.Escape) || Input.GetKeyDown(KeyCode.F2)) ToggleLabPlay();
+                        if (Input.GetKeyDown(KeyCode.F2)) ToggleLabPlay();
                         else if (Input.GetKeyDown(KeyCode.T))
                         {
                             workshop.RecordClear();
@@ -387,6 +387,8 @@ namespace WhoPutThatThere
         {
             if (building && building.enabled)
             {
+                // 설치 시간이 끝나면 도움말을 닫고 다음 모드에 마우스와 키 입력을 넘긴다.
+                ClosePause();
                 building.enabled = false;
                 if (view) view.enabled = true;
             }

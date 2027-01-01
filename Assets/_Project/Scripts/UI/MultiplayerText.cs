@@ -31,17 +31,12 @@ namespace WhoPutThatThere
         public static string Start => UiLanguage.T("게임 시작", "Start game");
         public static string NeedPlayers => UiLanguage.T("2명부터 시작할 수 있습니다.", "At least two players are needed.");
         public static string NeedReady => UiLanguage.T("참가자 준비 대기 중", "Waiting for everyone to get ready.");
-        public static string ReadyAction => UiLanguage.T("E 키나 준비 버튼을 누르세요.", "Press E or choose Ready.");
         public static string AllReady => UiLanguage.T("모두 준비됐어요. 모드를 고르세요.", "All ready! Choose a mode.");
         public static string StartSoon => UiLanguage.T("방장이 시작할 때까지 기다리세요.", "Waiting for the host to start.");
         public static string HostHint => UiLanguage.T("방장은 자동으로 준비돼요.", "Hosts are ready automatically.");
         public static string GuestHint => UiLanguage.T("색이 겹치면 다른 색이 배정돼요.", "Duplicate colours are reassigned.");
         public static string HostClosing => UiLanguage.T("방장이 나가면 방이 닫힙니다.", "Leaving as host closes the room.");
         public static string Race => UiLanguage.T("연습 레이스", "Practice race");
-        public static string Controls => UiLanguage.T("T   출발점       Esc   메뉴       F2   방 나가기", "T   Reset      Esc   Menu      F2   Leave");
-        public static string HostControls => UiLanguage.T("T   출발점       Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "T   Reset      Esc   Menu      F2   Leave      F3   Lobby");
-        public static string FinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기", "Esc   Menu      F2   Leave");
-        public static string HostFinishedControls => UiLanguage.T("Esc   메뉴       F2   방 나가기       F3   대기실 복귀", "Esc   Menu      F2   Leave      F3   Lobby");
         public static string Resume => UnityEngine.Application.isFocused
             ? UiLanguage.T("마우스를 움직여 주행 재개", "Move the mouse to resume")
             : UiLanguage.T("게임 화면을 클릭하세요", "Click the game window");
@@ -55,8 +50,6 @@ namespace WhoPutThatThere
             UiLanguage.English ? $"Ready  {ready} of {count}" : $"준비 {ready}명";
         public static string Occupancy(int count) =>
             UiLanguage.English ? $"Players  {count} of {RoomSession.Capacity}" : $"정원 {RoomSession.Capacity}명 중 {count}명";
-        public static string RunnerInfo(int falls, int count) =>
-            UiLanguage.English ? $"Players  {count}    Falls  {falls}" : $"참가  {count}명    추락  {falls}회";
         public static string Finish(int place) =>
             UiLanguage.English ? $"Finished in place {place}" : $"{place}위 완주";
     }

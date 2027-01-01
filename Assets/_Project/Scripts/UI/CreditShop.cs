@@ -20,6 +20,7 @@ namespace WhoPutThatThere
             internal Rect Card(int slot) => new Rect(X + 36 + slot % 3 * 332, Y + 148 + slot / 3 * 148, 320, 136);
             internal Rect Previous => new Rect(X + 36, Y + 603, 128, 48);
             internal Rect Next => new Rect(X + 290, Y + 603, 128, 48);
+            internal Rect Timer => new Rect(X + 730, Y + 21, 52, 52);
             internal Rect Done => new Rect(X + 844, Y + 21, 176, 52);
         }
 
@@ -97,15 +98,14 @@ namespace WhoPutThatThere
                     i >= credits ? Well : i < credits - previewPrice ? Mint : Gold, 5, buttonArt);
         }
 
-        private bool DrawShopHeader(int seconds)
+        private bool DrawShopHeader()
         {
             var layout = new ShopLayout(w, h);
             float x = layout.X, y = layout.Y;
             Text(x + 36, y + 10, 250, 42, BuildText.Shop, 32, Ink, TextAnchor.MiddleLeft);
             Text(x + 36, y + 52, 250, 26, progress, 16, Muted, TextAnchor.MiddleLeft);
             DrawWallet(x + 315, y + 20);
-            ToyMarks.Timer(new Rect(x + 689, y + 27, 39, 39));
-            Text(x + 730, y + 21, 94, 52, timer, 24, seconds <= 5 ? Danger : Ink, TextAnchor.MiddleRight);
+            DrawBuildTimer(layout.Timer);
             var done = layout.Done;
             return Chip(done.x, done.y, done.width, done.height, BuildText.Done, Gold, true, 20);
         }
@@ -150,10 +150,8 @@ namespace WhoPutThatThere
             }
             Text(layout.X + 164, layout.Y + 603, 126, 48, pageCaption, 16, Muted);
             bool warning = Time.unscaledTime < denialUntil;
-            Text(layout.X + 440, layout.Y + 598, 580, 28, warning ? denial : BuildText.ShopTip,
-                16, warning ? Danger : Ink, TextAnchor.MiddleRight);
-            Text(layout.X + 440, layout.Y + 628, 580, 26, build.Room.IsHost ? BuildText.Host : BuildText.Guest,
-                16, Muted, TextAnchor.MiddleRight);
+            Text(layout.X + 440, layout.Y + 603, 580, 48, warning ? denial : BuildText.ShopTip,
+                16, warning ? Danger : Muted, TextAnchor.MiddleRight);
             return choice;
         }
 
@@ -174,9 +172,7 @@ namespace WhoPutThatThere
             float x = rect.x, y = rect.y;
             buttonArt.Button(rect, Paper, enabled);
             Model(new Rect(x + 10, y + 12, 108, 108), slot, kind, enabled, hover);
-            Text(x + 128, y + 9, 150, 32, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
-            ToyUi.Paint(new Rect(x + 282, y + 11, 27, 27), hover && enabled ? Gold : Cloud, 7);
-            Text(x + 282, y + 11, 27, 27, BuildText.ShopKeys[slot], 16, Ink);
+            Text(x + 128, y + 9, 180, 32, BuildText.Names[(int)kind], 20, enabled ? Ink : Muted, TextAnchor.MiddleLeft);
             Text(x + 128, y + 42, 180, 44, BuildText.CardHints[(int)kind], 16,
                 enabled ? Ink : Muted, TextAnchor.MiddleLeft);
             priceTags[(int)kind] ??= english ? $"{price} coins" : $"{price}코인";

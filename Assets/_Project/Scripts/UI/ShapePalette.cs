@@ -16,18 +16,12 @@ namespace WhoPutThatThere
                     DrawGroundAxis(lab, 26, 382, true, tile);
                     DrawGroundAxis(lab, 126, 382, false, tile);
                 }
-                else Text(26, 380, 196, 38, lab.Tool < 0 ?
-                    UiLanguage.T("방향키로 크기 조절", "Arrow keys resize") :
-                    UiLanguage.T("광장 위치 변경", "Move the plaza"), 16, Muted);
+                else if (lab.Tool >= 0)
+                    Text(26, 380, 196, 38, UiLanguage.T("광장 위치 변경", "Move the plaza"), 16, Muted);
                 return;
             }
 
             if (lab.GetShape(out var shape)) DrawShapePanel(lab, shape, 259);
-            else
-            {
-                Text(30, 291, 188, 31, UiLanguage.T("1~3으로 조각 선택", "Choose a tile with 1–3"), 16, Ink);
-                Text(30, 329, 188, 31, UiLanguage.T("R로 길 방향 변경", "R to rotate"), 15, Muted);
-            }
         }
 
         // 배치 전의 붓과 놓은 조각은 같은 조작부와 범위 제한을 사용한다.

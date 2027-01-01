@@ -103,17 +103,15 @@ namespace WhoPutThatThere
 
         private void DrawMiniMap(CourseLayout course)
         {
-            Box(w - 236, 138, 220, 240, Ink, 16);
+            bool motion = build.Lab.Tab == WorkshopControls.Palette.Kinetic;
+            Box(w - 236, 138, 220, motion ? 240 : 213, Ink, 16);
             var rect = new Rect(w - 226, 148, 200, 166);
             Vector3 where = CourseMiniMap.Draw(rect, course, build.Ceiling, build.SingleLayer, build.ViewCenter);
             var level = build.Lab.CurrentLevel;
             Text(w - 236, 318, 220, 27, UiLanguage.English ?
                 $"{build.LayerHeight} m   Tiles {level.Tiles}   Devices {level.Devices}" :
                 $"{build.LayerHeight} m   조각 {level.Tiles}   장치 {level.Devices}", 15, Mint);
-            string tip = build.Lab.Tab == WorkshopControls.Palette.Kinetic
-                ? UiLanguage.T("분홍색은 이동 경로", "Pink shows the path")
-                : UiLanguage.T("지도 클릭으로 시점 이동", "Click the map to pan");
-            Text(w - 236, 345, 220, 27, tip, 14, Paper);
+            if (motion) Text(w - 236, 345, 220, 27, UiLanguage.T("분홍색은 이동 경로", "Pink shows the path"), 14, Paper);
             if (Event.current.type == EventType.MouseDown && Event.current.button == 0 && rect.Contains(Event.current.mousePosition))
             {
                 where.y = build.LayerHeight;

@@ -60,6 +60,24 @@ namespace WhoPutThatThere.Tests
             Assert.IsFalse(TrialHud.IsImprovement(14.38, 14.44));
             Assert.IsTrue(TrialHud.IsImprovement(14.38, 14.29));
         }
+
+        [TestCase(1070)] // 연습 HUD 배율을 최대로 키웠을 때의 최소 가상 너비
+        [TestCase(1280)]
+        [TestCase(1680)]
+        public void SoloProgressAndRecordsLeaveOneClearSlotForCourseAndRecovery(int width)
+        {
+            var (route, notice, record) = TrialHud.HeaderLayout(width);
+            Assert.That(route.xMin, Is.EqualTo(24));
+            Assert.That(record.xMax, Is.EqualTo(width - 24));
+            Assert.That(notice.center.x, Is.EqualTo(width * .5f));
+            Assert.That(notice.xMin - route.xMax, Is.AtLeast(16));
+            Assert.That(record.xMin - notice.xMax, Is.AtLeast(16));
+            foreach (var area in new[] { route, notice, record })
+            {
+                Assert.That(area.yMin, Is.AtLeast(20));
+                Assert.That(area.yMax, Is.AtMost(100));
+            }
+        }
     }
 }
 #endif

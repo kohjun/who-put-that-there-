@@ -181,7 +181,10 @@ namespace WhoPutThatThere.EditorTools
             Require(EditorBuildSettings.scenes.Count(s => s.enabled && s.path == ProjectSetup.ScenePath) == 1,
                 "빌드 씬 목록에서 SkyFactory를 확인하세요.");
             var font = ProjectSetup.Required<Font>(ProjectSetup.FontPath);
-            foreach (char c in TrialText.Title + TrialText.Finish + TrialText.Controls + TrialText.Hint)
+            const string trialLabels = TrialText.Title + TrialText.Course + TrialText.Motto + TrialText.Finish +
+                TrialText.Back + TrialText.Hanging + TrialText.Falls + TrialText.PersonalBest + TrialText.NoRecord +
+                TrialText.Best + "0123456789%:." + "도움말 이동 시점 점프 달리기 다이빙 재시작 메뉴 멀티플레이";
+            foreach (char c in trialLabels)
                 Require(char.IsWhiteSpace(c) || font.HasCharacter(c), "폰트에 글자가 없습니다. " + c);
 #if !ENABLE_LEGACY_INPUT_MANAGER
             throw new InvalidOperationException("Player Settings의 Active Input Handling을 Input Manager (Old) 또는 Both로 바꾸고 재시작하세요.");

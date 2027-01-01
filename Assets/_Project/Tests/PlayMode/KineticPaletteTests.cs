@@ -35,16 +35,18 @@ namespace WhoPutThatThere.Tests
                         Assert.That(WorkshopText.Position(tile), Does.Contain(label));
                         Assert.That(WorkshopText.ShapeDetail(tile), Is.Not.Empty);
                         Assert.That(WorkshopText.ShapeRule(tile), Is.Not.Empty);
-                        Assert.That(WorkshopText.ShapeKeys(tile), Does.Contain("K/L").And.Contain("PgUp/PgDn"));
-                        Assert.AreEqual(kind != TileKind.RoundIsland, WorkshopText.ShapeKeys(tile).Contains("U/I"));
+                        Assert.That(WorkshopText.BendLabel(tile), Does.Contain(tile.Bend.ToString()));
                         if (kind == TileKind.Spiral)
                         {
                             Assert.That(WorkshopText.ShapeDetail(tile), Does.Contain("6 m"));
                             Assert.That(WorkshopText.ShapeRule(tile), Does.Contain(english ? "No devices" : "설치 불가"));
                         }
                     }
+                    string status = WorkshopText.Position(tile);
+                    Assert.That(status, Does.Contain(label).And.Contain("X ").And.Contain("Z "));
+                    Assert.That(status, Does.Not.Match(@"\bR\b|R로|클릭|Click|PgUp|K/L|U/I"));
                     if (!tile.IsKinetic) continue;
-                    Assert.That(WorkshopText.Position(tile), Does.Contain(label).And.Contain("R"));
+                    Assert.That(status, Does.Contain(WorkshopText.MotionAction(kind)));
                     Assert.That(WorkshopText.TileHints[(int)kind], Does.Contain($"{tile.Breadth} × {tile.Length}"));
                 }
                 Assert.That(WorkshopText.MotionAction(TileKind.Tower), Does.Contain(english ? "timing" : "시점"));
@@ -101,8 +103,14 @@ namespace WhoPutThatThere.Tests
         public IEnumerator TerrainPagesKeepAllShortcutsAndAllowDefaultShapePlacement()
         {
             yield return OpenStudio();
-            var lab = session.GetComponent<BuildController>().Lab;
+            var controller = session.GetComponent<BuildController>();
+            var lab = controller.Lab;
             lab.SetTab(WorkshopControls.Palette.Ground);
+            // 평소에는 하단 끝까지 배치 영역이다. 선택 중에는 상태 줄만 입력을 가린다.
+            var hud = new BuildHud(controller, null);
+            float scale = Mathf.Min(Screen.width / 1280f, Screen.height / 720f);
+            var bottom = new Vector3(Screen.width * .5f, 40 * scale, 0);
+            Assert.IsFalse(hud.OverControls(bottom));
             Assert.AreEqual(2, lab.PageCount);
             Assert.AreEqual(9, lab.ToolCount);
             Assert.AreEqual(0, lab.FirstTool);
@@ -114,6 +122,8 @@ namespace WhoPutThatThere.Tests
             {
                 Assert.AreEqual(6, lab.FirstTool);
                 lab.Choose(lab.FirstTool + i);
+                Assert.IsTrue(hud.OverControls(bottom));
+                Assert.IsFalse(hud.OverControls(bottom + Vector3.up * (50 * scale)));
                 Assert.AreEqual(kinds[i], lab.TileAt(lab.Tool));
                 Assert.IsTrue(lab.GetShape(out _));
                 lab.RotateBrush();

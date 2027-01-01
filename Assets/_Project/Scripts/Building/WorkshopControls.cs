@@ -291,6 +291,13 @@ namespace WhoPutThatThere
         internal bool DialogOpen => hud.DialogOpen;
         internal void Test() => game.ToggleLabPlay();
 
+        internal void CancelTool()
+        {
+            if (Transforming) StopTransform();
+            else if (build.PickingExit) build.Cancel();
+            else Deselect();
+        }
+
         internal bool HandleShortcuts()
         {
             if (!Application.isFocused) return false;
@@ -317,9 +324,7 @@ namespace WhoPutThatThere
             }
             if (Input.GetMouseButtonDown(1) || escape)
             {
-                if (Transforming) StopTransform();
-                else if (build.PickingExit) build.Cancel();
-                else Deselect();
+                CancelTool();
                 return true;
             }
             if (Room.Layout.IsCustom && (Input.GetKeyDown(KeyCode.LeftBracket) || Input.GetKeyDown(KeyCode.RightBracket)))

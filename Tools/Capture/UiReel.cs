@@ -92,12 +92,17 @@ namespace WhoPutThatThere.Tests
             // 카메라가 다음 렌더에서 사용할 실제 프리뷰 모델과 글꼴 아틀라스를 준비한다.
             Draw();
             lines.Clear();
+            bool painted = false;
+            MultiplayerHud.PaintedPractice = () => painted = true;
             UiLabel.Measure = Measure;
             var old = RenderTexture.active;
             try
             {
                 Draw();
-                if (lines.Count < 3) missingPanels++;
+                // 실험실 시험 주행은 빈 화면, 출발은 맵명과 숫자 한 개가 정상이다.
+                bool testRun = host && host.Room.IsLab && host.Room.State == RoomState.Racing;
+                int minLabels = host && host.Room.State == RoomState.Countdown ? 2 : 3;
+                if (testRun ? !painted : lines.Count < minLabels) missingPanels++;
                 if (publish)
                 {
                     RenderTexture.active = target;
@@ -108,6 +113,7 @@ namespace WhoPutThatThere.Tests
             }
             finally
             {
+                MultiplayerHud.PaintedPractice = null;
                 UiLabel.Measure = null;
                 RenderTexture.active = old;
             }
@@ -198,6 +204,10 @@ namespace WhoPutThatThere.Tests
             menu.ShowTitle();
             menu.AskToQuit();
             Both("10_Confirm");
+            menu.Close();
+            menu.OpenHelp();
+            yield return null;
+            Both("75_Help");
             menu.Close();
             yield return RecordMouseLook();
             trial.OpenMultiplayer();
@@ -1276,7 +1286,12 @@ namespace WhoPutThatThere.Tests
             foreach (var guest in guests) guest.SkipBuild();
             room.SkipBuild();
             yield return Until(() => guests.TrueForAll(g => g.State is RoomState.Countdown or RoomState.Racing));
-            if (full) Advance(RoomSession.CountdownDuration);
+            if (full)
+            {
+                Assert.AreEqual(RoomState.Countdown, room.State);
+                Both("76_Entry");
+                Advance(RoomSession.CountdownDuration);
+            }
             else yield return FilmRace(true);
             yield return Until(() => guests.TrueForAll(g => g.State == RoomState.Racing));
             for (int i = 0; i < 12; ++i) yield return Until(() => true);
@@ -1290,6 +1305,15 @@ namespace WhoPutThatThere.Tests
                 Save("13_RaceFull", false);
                 yield return ProfileGrid();
                 yield return RecordPack();
+                // 16개 TCP 세션의 실제 방 시계를 함께 진행한다. 초과 시간으로 끊기지 않게 매번 통신을 처리한다.
+                while (room.Remaining > options.RaceSeconds * .5)
+                {
+                    Advance(Math.Min(2, room.Remaining - options.RaceSeconds * .5));
+                    yield return Until(() => true);
+                }
+                Assert.AreEqual(RoomSession.Capacity, room.Count);
+                Assert.AreEqual(RoomState.Racing, room.State);
+                Both("77_Half");
             }
             // 결승 판정과 점수는 호스트가 처리한다. 장면을 만들기 위해 출발과 결승 직전의 이동만 단축한다.
             if (!full) yield return FilmRace(false);
@@ -1297,6 +1321,11 @@ namespace WhoPutThatThere.Tests
             {
                 host.Runner(i).GetComponentInParent<PlayerMotor>().Respawn(trial.Course.Goal.transform.position + Vector3.up * .1f, Quaternion.identity);
                 yield return Until(() => room.Players[i].Done);
+                if (full && i == 3)
+                {
+                    Assert.AreEqual((12, 4), MultiplayerHud.Population(room.Players));
+                    Both("78_Finish");
+                }
             }
             yield return Until(() => room.State is RoomState.RoundResult or RoomState.FinalResult);
             // 마지막 라운드는 실제 정산 시계를 끝까지 돌려 시상식과 결과창을 따로 기록한다.

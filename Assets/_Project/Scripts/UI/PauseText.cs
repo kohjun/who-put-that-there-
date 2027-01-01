@@ -13,8 +13,10 @@ namespace WhoPutThatThere
         internal static string EditorHint => UiLanguage.T("코스 제작과 코드 공유", "Build and share a course");
         internal static string Paused => UiLanguage.T("일시정지", "Paused");
         internal static string Menu => UiLanguage.T("게임 메뉴", "Game menu");
-        internal static string Hint => UiLanguage.T("F2   멀티플레이         Esc   종료 확인", "F2   Multiplayer       Esc   Quit");
-        internal static string Return => UiLanguage.T("Esc   계속하기", "Esc   Resume");
+        internal static string Help => UiLanguage.T("도움말", "Help");
+        internal static string Back => UiLanguage.T("돌아가기", "Back");
+        internal static string Edit => UiLanguage.T("편집으로 돌아가기", "Return to editing");
+        internal static string CancelPlacement => UiLanguage.T("배치 취소", "Cancel placement");
         internal static string Resume => UiLanguage.T("계속하기", "Resume");
         internal static string Solo => UiLanguage.T("혼자 연습", "Solo practice");
         internal static string Retry => UiLanguage.T("다시 시작", "Restart trial");

@@ -130,8 +130,8 @@ namespace WhoPutThatThere
         private readonly string[] seats = new string[RoomSession.Capacity];
         private readonly string[] measuredNames = new string[RoomSession.Capacity];
         private readonly string[] rosterNames = new string[RoomSession.Capacity];
-        private int lastPort = -1, lastLobbyCount = -1, lastReady = -1, lastRaceCount = -1, lastFalls = -1, lastPlace = -1;
-        private string roomInfo, runnerInfo, result, readiness, occupancy;
+        private int lastPort = -1, lastLobbyCount = -1, lastReady = -1, lastPlace = -1;
+        private string roomInfo, result, readiness, occupancy;
 
         internal string Seat(int slot) => seats[slot];
 
@@ -172,7 +172,7 @@ namespace WhoPutThatThere
             if (english != UiLanguage.English)
             {
                 english = UiLanguage.English;
-                lastPort = lastRaceCount = lastPlace = -1;
+                lastPort = lastPlace = -1;
                 matchSummary = null;
             }
             var room = game.Room;
@@ -219,7 +219,7 @@ namespace WhoPutThatThere
                         if (room.State == RoomState.Racing && !board)
                         {
                             DrawDeviceContact(room);
-                            trapAction.Draw(this, game, h, target);
+                            trapAction.Draw(this, game, target);
                         }
                     }
                     finally { drawingHud = previousHud; }
@@ -528,7 +528,7 @@ namespace WhoPutThatThere
                 if (Button(398, 228, 102, 36, UiLanguage.T("다음 무대", "Next"), Well, first + 4 < room.Count)) first += 4;
             }
             Stage.Draw(room, RoomLayout.Lineup(paged), null, first);
-            string stageHint = UiLanguage.T("F6 인사    F7 환호    F8 꾸벅", "F6 Wave    F7 Cheer    F8 Bow");
+            string stageHint = null;
             int filled = 0, nextPage = first;
             bool compact = CompactLineup(room);
             float stand = 472f / Mathf.Clamp(room.Count - first, 1, 4);
@@ -691,14 +691,14 @@ namespace WhoPutThatThere
             if (trap != default)
             {
                 var shade = caught ? Mint : MapTrapRules.Active(trap, tick) ? Coral : Gold;
-                Panel(24, 166, 324, 72, Ink, 18);
-                Text(40, 168, 294, 31, MapTrapText.Name(trap), 20, shade, true);
-                Text(40, 196, 294, 32, caught ? MapTrapText.Hint(trap) : MapTrapText.Avoid(trap), 15, Paper, true);
+                Panel(24, 220, 324, 72, Ink, 18);
+                Text(40, 222, 294, 31, MapTrapText.Name(trap), 20, shade, true);
+                Text(40, 250, 294, 32, caught ? MapTrapText.Hint(trap) : MapTrapText.Avoid(trap), 15, Paper, true);
                 if (caught)
                 {
                     float left = Mathf.Clamp01((float)pose.TrapTicks / MapTrapRules.Duration(trap));
-                    Panel(40, 226, 292, 5, Well, 2);
-                    Panel(40, 226, left * 292, 5, shade, 2);
+                    Panel(40, 280, 292, 5, Well, 2);
+                    Panel(40, 280, left * 292, 5, shade, 2);
                 }
                 return;
             }
@@ -709,91 +709,117 @@ namespace WhoPutThatThere
             bool self = device.Owner == slot;
             string name = device.Owner < 0 ? WorkshopText.Neutral : self ? MatchText.Self : owner?.Name ?? MatchText.Departed;
             var color = owner != null ? RunnerColors.Get(owner.Color) : Muted;
-            Panel(24, 166, 324, 72, Ink, 18);
-            DeviceIcons.Draw(new Rect(36, 175, 54, 54), device.Kind);
-            Text(102, 170, 232, 34, BuildText.Names[(int)device.Kind], 20, self ? Gold : Mint, true);
-            Panel(102, 211, 14, 14, color, 7);
-            Text(124, 204, 210, 28, name, 16, Paper, true);
+            Panel(24, 220, 324, 72, Ink, 18);
+            DeviceIcons.Draw(new Rect(36, 229, 54, 54), device.Kind);
+            Text(102, 224, 232, 34, BuildText.Names[(int)device.Kind], 20, self ? Gold : Mint, true);
+            Panel(102, 265, 14, 14, color, 7);
+            Text(124, 258, 210, 28, name, 16, Paper, true);
         }
 
-        // 시험 주행에서는 다음 발판과 랜드마크가 HUD 뒤에 숨지 않도록 하단 한 줄만 쓴다.
-        internal readonly struct TrialLayout
+#if UNITY_EDITOR
+        // 글자가 하나도 없는 시험 주행에서도 실제 IMGUI 그리기 경로를 통과했는지 검사한다.
+        internal static System.Action PaintedPractice;
+#endif
+        private int practiceId = -1;
+        private RoomPlayer practiceRunner;
+        private float entryUntil;
+        private static readonly string[] Numbers = MakeNumbers();
+
+        private static string[] MakeNumbers()
         {
-            internal readonly Rect Title, Controls, Recovery, Complete;
-            internal TrialLayout(float w, float h)
+            var values = new string[RoomSession.Capacity + 1];
+            for (int i = 0; i < values.Length; ++i) values[i] = i.ToString(CultureInfo.InvariantCulture);
+            return values;
+        }
+
+        // FinishCount는 퇴장한 완주자의 순위도 보존한다. 인원은 현재 방에 있는 사람만 센다.
+        internal static (int running, int finished) Population(RoomPlayer[] players)
+        {
+            int running = 0, finished = 0;
+            foreach (var p in players)
             {
-                float left = (w - 1232) * .5f, y = h - 100;
-                Title = new Rect(left, y, 340, 76);
-                Controls = new Rect(Title.xMax + 12, y, 544, 76);
-                Recovery = new Rect(Controls.xMax + 12, y, 324, 76);
-                Complete = Rect.MinMaxRect(Controls.x, y, Recovery.xMax, Recovery.yMax);
+                if (p == null) continue;
+                if (p.FinishPlace > 0) finished++;
+                else if (!p.Done) running++;
             }
+            return (running, finished);
         }
 
-        internal void TrialPair(Rect r, string first, string second, Color surface)
+        internal static Rect PopulationArea(float width) => new Rect(width - 236, 22, 212, 60);
+        internal static Rect EntryArea(float width) => new Rect(width * .5f - 240, 22, 480, 52);
+
+        internal void DrawPopulation(RoomSession room, float w)
         {
-            ToyUi.Gauge(r.x, r.y, r.width, r.height, surface, 20);
-            Text(r.x + 12, r.y + 5, r.width - 24, 32, first, 20, Ink);
-            Text(r.x + 12, r.y + 37, r.width - 24, 30, second, 16, surface == Gold ? Ink : Teal);
+            var area = PopulationArea(w);
+            var (running, finished) = Population(room.Players);
+            Panel(area.x, area.y, area.width, area.height, Ink, 30);
+            RaceIcons.Runner(new Rect(area.x + 13, area.y + 9, 42, 42));
+            Text(area.x + 55, area.y, 44, area.height, Numbers[running], 28, Paper);
+            RaceIcons.Flag(new Rect(area.x + 111, area.y + 10, 40, 40));
+            Text(area.x + 152, area.y, 44, area.height, Numbers[finished], 28, Paper);
+        }
+
+        internal void Entry(float w, string title)
+        {
+            var area = EntryArea(w);
+            Panel(area.x, area.y, area.width, area.height, Ink, area.height * .5f);
+            Text(area.x + 16, area.y, area.width - 32, area.height, title, 24, Paper);
+        }
+
+        internal void DrawStatus(RoomSession room, float w)
+        {
+            // 시야 중앙은 항상 비워 두고, 응원과 막판 강화가 동시에 작동하면 응원을 우선한다.
+            if (game.NeedsFocus)
+            {
+                Panel(w * .5f - 142, 102, 284, 36, Gold, 18);
+                Text(w * .5f - 142, 102, 284, 36, Copy.Resume, 16, Ink);
+                return;
+            }
+            string effect = game.ShowCheer ? MatchText.Cheer(room.Power) :
+                room.IsMatch && room.BoostActive ? MatchText.SprintBoost : null;
+            if (effect == null) return;
+            float x = room.IsMatch ? 248 : 24;
+            Panel(x, 33, 172, 38, Mint, 19);
+            Text(x + 8, 33, 156, 38, effect, 18, Teal);
         }
 
         private void DrawPractice(RoomSession room, float w, float h)
         {
             var me = room.LocalSlot >= 0 ? room.Players[room.LocalSlot] : null;
             if (me == null) return;
-            if (room.IsLab)
+#if UNITY_EDITOR
+            PaintedPractice?.Invoke();
+#endif
+            if (practiceId != room.RaceId || practiceRunner != me)
             {
-                var strip = new TrialLayout(w, h);
-                TrialPair(strip.Title, room.Layout.Name, WorkshopText.Testing, Cloud);
-                if (me.Done) TrialPair(strip.Complete, WorkshopText.Complete, WorkshopText.TestKeys, Gold);
+                practiceId = room.RaceId;
+                practiceRunner = me;
+                entryUntil = Time.unscaledTime + 2f;
+            }
+            if (!room.IsLab) DrawPopulation(room, w);
+            if (me.Done)
+            {
+                if (room.IsLab) Entry(w, WorkshopText.Complete);
                 else
                 {
-                    var r = strip.Controls;
-                    if (game.NeedsFocus) TrialPair(r, Copy.Resume, WorkshopText.TestKeys, Gold);
-                    else if (game.ShowCheer) TrialPair(r, MatchText.Cheer(room.Power), WorkshopText.TestKeys, Paper);
-                    else
+                    if (lastPlace != me.FinishPlace)
                     {
-                        ToyUi.Gauge(r.x, r.y, r.width, r.height, Paper, 20);
-                        Text(r.x + 12, r.y, r.width - 24, r.height, WorkshopText.TestKeys, 18, Ink);
+                        lastPlace = me.FinishPlace;
+                        result = Copy.Finish(lastPlace);
                     }
-                    match.DrawRecovery(w, h, me);
+                    DrawPracticeOutcome(w, h, result);
                 }
                 return;
             }
-            if (!me.Done) match.DrawRecovery(w, h, me);
-            if (lastFalls != me.Falls || lastRaceCount != room.Count)
-            {
-                lastFalls = me.Falls;
-                lastRaceCount = room.Count;
-                runnerInfo = Copy.RunnerInfo(lastFalls, lastRaceCount);
-            }
-            if (lastPlace != me.FinishPlace)
-            {
-                lastPlace = me.FinishPlace;
-                result = Copy.Finish(lastPlace);
-            }
-            ToyUi.Gauge(24, 24, 340, 72, Cloud, 20);
-            Panel(42, 45, 30, 30, RunnerColors.Get(me.Color), 15);
-            Text(86, 29, 263, 34, me.Name, 20, Ink, true);
-            Text(86, 62, 263, 26, MatchText.Practice, 16, Teal, true);
-            ToyUi.Gauge(w - 266, 24, 242, 56, Cloud, 19);
-            Text(w - 266, 24, 242, 56, runnerInfo, 18, Honey);
-            if (lastPlace > 0)
-            {
-                ToyUi.Gauge(w / 2 - 140, 24, 280, 58, Gold, 24);
-                Text(w / 2 - 140, 24, 280, 58, result, 24, Ink);
-                match.DrawSpectator(w, h, result);
-            }
-            if (!me.Done && (game.NeedsFocus || game.ShowCheer))
-            {
-                bool resume = game.NeedsFocus;
-                ToyUi.Gauge(w / 2 - 240, 107, 480, 42, resume ? Gold : Paper, 21);
-                Text(w / 2 - 240, 107, 480, 42, resume ? Copy.Resume : MatchText.Cheer(room.Power), 18, Ink);
-            }
-            ToyUi.Gauge(w / 2 - 306, h - 72, 612, 48, Cloud, 20);
-            string controls = me.Done ? room.IsHost ? Copy.HostFinishedControls : Copy.FinishedControls :
-                room.IsHost ? Copy.HostControls : Copy.Controls;
-            Text(w / 2 - 306, h - 72, 612, 48, controls, 18, Ink);
+            if (Time.unscaledTime < entryUntil) Entry(w, room.Layout?.Name ?? WorkshopText.Sky);
+            match.DrawRecovery(w, h, me);
+            DrawStatus(room, w);
+        }
+
+        private void DrawPracticeOutcome(float w, float h, string outcome)
+        {
+            if (game.Spectating < 0 && !game.FinishCamera) Entry(w, outcome);
+            match.DrawSpectator(w, h, outcome);
         }
 
         private void DrawNames(RoomSession room, float w, float h, float scale, int target)
@@ -817,7 +843,7 @@ namespace WhoPutThatThere
                 float radius = .55f * focal / (camera.orthographic ? 1 : head.z);
                 if (head.x < -radius || head.x > w + radius) continue;
                 bool labelAllowed = i != room.LocalSlot && i != game.Spectating &&
-                    head.x >= 0 && head.x < w && head.y - radius < h - (game.Spectating >= 0 ? 163 : 78);
+                    head.x >= 0 && head.x < w && head.y - radius < h - 8;
                 nameplates.Project(i, head, new Vector2(feet.x / scale, h - feet.y / scale), radius,
                     labelAllowed, i == target);
             }
