@@ -1,5 +1,20 @@
 # Who Put That There? 화면 검토
 
+## 0.48.0 홈과 게임 화면
+
+아래 사진은 [Unity 촬영 #90](https://github.com/kohjun/who-put-that-there-/actions/runs/53142986044)의 1280×720 원본이다. [오프라인 화면 모음 만들기](Tools/Capture/README.md#048-홈과-메뉴-모음)
+
+| 화면 | 확인한 내용 |
+| --- | --- |
+| [홈](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/01_Menu.png), [방 만들기와 참가](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/79_Room.png) | 홈의 멀티플레이 버튼으로 들어가 닉네임과 색을 고른다. 사진은 로컬 탭이다. |
+| [대기실](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/02_Lobby.png), [16인 대기실](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/08_LobbyFull.png) | 주자 아래와 참가자 목록에는 이름을 유지했다. 긴 영문과 한글 이름도 목록 안에 들어간다. |
+| [로봇 꾸미기](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/74_Outfit.png), [설정](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/07_Settings.png), [도움말](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/75_Help.png), [종료 확인](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/10_Confirm.png) | 에디터의 해상도 변경과 종료는 비활성 상태로 표시된다. |
+| [상점](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/03_Shop.png), [맵 만들기](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/04_Editor.png) | 상점은 카드에 윤곽선을 두고 편집 화면은 기존 버튼 형태를 유지했다. |
+| [첫 출발](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/76_Entry.png), [4명 주행](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/05_Race.png), [16명 단체 점프](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/film/Pack_012.png) | [이전 화면](https://github.com/kohjun/who-put-that-there-/blob/gallery/53139395669/05_Race.png)과 비교하면 왼쪽 순위에 있던 점수와 색상 점, 캐릭터 위 닉네임이 사라졌다. 본인이 16등일 때도 이름이 한 번만 나온다. |
+| [Tab 순위표](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/80_Board.png), [시상식](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/17_Awards.png), [최종 결과](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/06_Result.png), [16인 결과](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/09_ResultFull.png) | 순위는 `1st`부터 `16th`까지다. 시상대에는 순위와 이름만 두고 점수는 표에 표시한다. |
+
+16명 장면에서 W와 V를 연속으로 쓴 닉네임은 글자 폭을 검사하는 시험 데이터다. [관전 장면](https://github.com/kohjun/who-put-that-there-/blob/gallery/53142986044/78_Finish.png)의 오른쪽은 직전 완주 알림이고, 아래쪽은 관전 대상이다.
+
 ## 0.47.0 주행 화면과 도움말
 
 - 레이스에서 자주 변하는 순위와 인원은 화면 양쪽 위의 고정된 칸에 둔다. 내 순위 옆은 라운드 이전까지의 누적 점수다. 타격 보상은 발생할 때 짧게 알린다. 전체 점수와 재도전 횟수는 순위표를 펼쳐 확인한다.
@@ -251,7 +266,7 @@
 | 대기실 | 8명까지는 이름을 넓게, 9명부터는 두 열로 배치한다. 다섯 명부터는 이름 행으로 무대에 보여 줄 조를 선택한다. |
 | 장치 상점 | 3열 3행에 장치 그림, 이름, 설치 비용과 설치할 곳을 고정한다. 커서를 올리면 지갑에 설치 후 잔액 또는 부족분을 보여 준다. 비용은 호스트가 승인할 때만 차감된다. |
 | 맵 에디터 | 지형과 장치 도구에 그림과 이름을 표시한다. 맵 이름은 저장과 목록에서 확인한다. 금색은 시험 주행에 쓴다. |
-| 레이스 | 순위와 점수는 왼쪽, 시계는 가운데 위, 주행과 완주 인원은 오른쪽이다. 이름표는 표시 중인 창과 다른 주자를 피한다. 구조·방해 대상을 먼저 배치한다. |
+| 레이스 | 왼쪽은 서수와 닉네임, 가운데 위는 시계, 오른쪽은 주행과 완주 인원이다. 머리 위에 이름표를 두지 않는다. 구조와 방해 대상은 상호작용 카드에서 확인한다. |
 | 결과 | 16명까지 시상대와 점수표를 함께 표시한다. 순위 행을 누르면 아래 한 줄에서 완주·타격 등 점수 근거를 확인한다. 분석 화면이 정산표를 교체한다. |
 
 ### Unity에서 촬영한 화면
@@ -264,7 +279,7 @@
 | [대기실](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/02_Lobby.png) | 로봇과 표시 이름, 두 줄의 방 설정, 인원수와 준비 상태 |
 | [장치 상점](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/03_Shop.png) | 두 줄 설명, 비용과 설치 위치, 잔액과 종료 시간 |
 | [맵 만들기](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/04_Editor.png) | 사탕 조립소의 복숭아색 하늘 위에 놓인 도구·층·조작 안내 |
-| [레이스](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/05_Race.png) | 이름표와 순위표 간격, 시계 아래의 재개 안내, 바닥의 진행 방향 |
+| [레이스](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/05_Race.png) | 순위 행의 가독성, 시계 아래의 재개 안내, 바닥의 진행 방향 |
 | [결과](https://github.com/kohjun/who-put-that-there-/blob/gallery/52689265055/06_Result.png) | 상위 세 명의 무대, 선택 행과 점수 내역, 재경기 버튼 |
 
 설정과 종료 확인, 긴 이름이 들어간 16명 대기실과 16명 결과도 같은 폴더에서 볼 수 있다. [측정 결과와 수동 확인 범위](KNOWN_ISSUES.md#0340-개발본--밝은-ui와-촬영)는 별도로 기록했다.

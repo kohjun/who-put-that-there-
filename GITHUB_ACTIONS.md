@@ -1,5 +1,11 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.48 홈과 순위표 촬영
+
+**Actions → Unity Windows → Run workflow**에서 `capture_ui`만 켠다. `build_windows`, `capture`, `test_relay`는 끈다. `79_Room`은 방 만들기와 참가 화면, `80_Board`는 대전 중 Tab으로 여는 전체 순위표다. 두 화면의 한글과 영어 표시를 검사하고 한글 원본을 보관한다. [화면 모음 만들기](Tools/Capture/README.md#048-홈과-메뉴-모음)
+
+`UiReel`은 출발 때 코스명과 카운트다운만 있는지, 주행 시 예상한 닉네임만 한 번씩 왼쪽 위 서수 다음에 그려지는지, 16명 순위표에 `16th`가 있는지 검사한다. 이 검사는 이름이 서로 다른 자동 참가자를 사용한다.
+
 ## 0.47 화면 검증
 
 **Actions → Unity Windows → Run workflow**에서 **capture_ui**만 켠다. **build_windows**, **capture**, **test_relay**는 끈다. 설치한 에디터와 Test Runner로 진행하며 플레이어는 만들지 않는다. `Game-UI-실행번호`에 도움말, 카운트다운, 절반 남은 시계, 4명 완주 장면이 포함된다. 한글과 영어의 실제 텍스트 영역은 UI 측정 결과에서 확인한다. [촬영 조건](Tools/Capture/README.md#047-주행-화면과-도움말)

@@ -1,5 +1,18 @@
 # Who Put That There? 플레이 촬영
 
+## 0.48 홈과 메뉴 모음
+
+[UI 촬영](../../GITHUB_ACTIONS.md#048-홈과-순위표-촬영)에서 만든 한글 PNG를 `TestResults/after`에 모은다. 홈부터 시작해 방 만들기와 참가, 대기실, 로봇 꾸미기, 설정, 도움말, 종료 확인, 장치 상점, 맵 편집, 출발, 주행, Tab 순위표, 시상식과 결과를 포함한다. 대기실과 결과는 각각 4명과 16명 화면이 있다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 048 --gallery TestResults/after TestResults/review
+```
+
+- `WhoPutThatThere048UI.html`은 원본 16장과 프리텐다드, 폰트 라이선스가 포함된 한 파일이다. 메뉴를 누르거나 방향키로 이동한다. `#80_Board`처럼 주소 끝에 화면을 지정할 수 있다. `WhoPutThatThere048UI.zip`에는 같은 PNG 16장만 들어간다. 이전 버전이나 `film` 폴더 없이 생성할 수 있다.
+- `79_Room`은 테스트 닉네임을 설정한 방 접속 화면이다. `80_Board`는 에디터에서만 Tab과 같은 표시 경로를 호출한다. 두 화면 모두 실제 `MultiplayerHud`를 사용한다.
+- `film/Pack_012`는 자동 주자들이 실제로 함께 점프한 장면이다. 이 검사 후에는 `77_Half`, `78_Finish`의 배경에서 주자들이 겹치지 않도록 자동 참가자들을 출발 격자에 다시 놓는다. 결승 이동과 방 시계 가속은 0.47과 같다. 실제 주행 중 플레이어 간 충돌 규칙은 바뀌지 않았다.
+- 윤곽선 검사는 아래 0.47 절의 `CheckOutlines.py`에서 `--release 048`을 사용하고 이전 원본에 0.47의 `film` 폴더를 포함한다.
+
 ## 0.47 주행 화면과 도움말
 
 이전 원본은 [0.46 갤러리](https://github.com/kohjun/who-put-that-there-/tree/gallery/53133845611), 새 원본은 `capture_ui`로 촬영한다. 원본을 각각 `TestResults/before`와 `TestResults/after`에 넣고 `film` 하위 폴더를 유지한다. 저장소 루트에서 Pillow와 NumPy가 설치된 Python으로 실행한다.

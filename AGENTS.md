@@ -201,7 +201,7 @@
 
 ## 0.34 화면 촬영과 배경색
 
-- 밝은 패널에는 Ink·Muted·Teal·Danger·Honey를 사용한다. [팔레트](ART_DIRECTION.md#0340-구름-위의-공장)와 `RoomLayoutTests`에서 기본·호버·눌림 대비를 점검한다. 주행 중 이름표와 글자 영역에는 `UiLabelTests`를 사용한다.
+- 밝은 패널에는 Ink·Muted·Teal·Danger·Honey를 사용한다. [팔레트](ART_DIRECTION.md#0340-구름-위의-공장)와 `RoomLayoutTests`에서 기본·호버·눌림 대비를 점검한다. 주행 중 캐릭터 머리 위에는 닉네임을 표시하지 않는다. 실시간 순위 행에는 `1st 태엽` 형태로 서수와 이름만 둔다. `UiLabelTests`와 `UiReel`에서 중복 표시, 11~13등 접미사, 긴 이름의 글자 영역을 확인한다.
 - 실제 글자가 필요한 촬영은 [게임 UI 촬영](Tools/Capture/README.md#게임-ui-촬영)을 따른다. `capture_ui`와 기존 `capture`, `test_relay`, `build_windows`를 함께 실행하지 않는다. 촬영용 로컬 계정만 쓰고, 검사 결과와 원본 이미지를 모두 확인한다.
 - 카메라나 UI를 변경하면 첫 메뉴의 글자, 대기실과 시상대 무대의 로봇, 주행 배경에 이전 프레임이 남는지 확인한다. 연출용 훈련 주자의 순위를 실제 플레이 결과로 보고하지 않는다.
 
