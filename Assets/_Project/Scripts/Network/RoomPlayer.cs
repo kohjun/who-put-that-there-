@@ -63,7 +63,7 @@ namespace WhoPutThatThere
         internal int Peer;
         private readonly Queue<MoveInput> inputs = new Queue<MoveInput>();
         private MoveInput previous;
-        private int missed;
+        private int missed, lastAdvance;
         private int catchUpCooldown;
         private int received;
 
@@ -90,6 +90,7 @@ namespace WhoPutThatThere
             if (catchUpCooldown > 0) --catchUpCooldown;
             if (inputs.Count == 0)
             {
+                lastAdvance = 0;
                 if (++missed > HeldTicks) return default;
                 return new MoveInput(Acknowledged, previous.X, previous.Z, previous.Buttons & MoveButtons.Sprint);
             }
@@ -113,7 +114,9 @@ namespace WhoPutThatThere
                 // 같은 이동에 버튼만 추가됐다면 남겨 둔 두 틱 때문에 점프 등을 미루지 않는다.
                 // 버튼을 복사하지 않고 원래 명령에서 멈춰 다음 버튼은 별도 틱에 실행한다.
                 bool action = (next.Buttons & ~MoveButtons.Sprint) != 0;
-                if (!stale && sameMove && consumed >= 3) break;
+                // 두 틱 연속 세 건씩 확인하면 스냅샷 한 번에 네 걸음이 사라진다.
+                // 직전 틱이 이미 세 건 이상을 처리했다면 다음 직진은 두 건으로 제한한다.
+                if (!stale && sameMove && consumed >= (lastAdvance >= 3 ? 2 : 3)) break;
                 if (!action || !sameMove)
                 {
                     if (inputs.Count <= RoomSession.SnapshotInterval) break;
@@ -124,6 +127,7 @@ namespace WhoPutThatThere
                 input = inputs.Dequeue();
             }
             previous = input;
+            lastAdvance = input.Sequence - Acknowledged;
             Acknowledged = input.Sequence;
             return input;
         }
@@ -141,7 +145,7 @@ namespace WhoPutThatThere
 
         internal void Reset()
         {
-            FinishPlace = Falls = Respawns = Acknowledged = missed = received = catchUpCooldown = 0;
+            FinishPlace = Falls = Respawns = Acknowledged = missed = received = lastAdvance = catchUpCooldown = 0;
             LastDevice = -1;
             EliminatedBy = -1;
             CheckpointIndex = -1;

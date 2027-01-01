@@ -26,14 +26,14 @@ namespace WhoPutThatThere.Tools
         {
             const int duration = 6000;
             var delays = new List<int>();
-            int maxAdvance = 0;
+            int maxAdvance = 0, bursts = 0;
             for (int seed = 0; seed < RoomSession.Capacity; seed++)
             {
                 var random = new Random(seed);
                 var player = new RoomPlayer();
                 var planned = new Queue<(int tick, MoveInput input)>();
                 var transit = new List<MoveInput>();
-                int nextBatch = 0, nextAction = 1;
+                int nextBatch = 0, nextAction = 1, lastAdvance = 0;
                 for (int tick = 1; tick <= duration + RoomSession.TickRate; tick++)
                 {
                     if (tick <= duration)
@@ -59,7 +59,11 @@ namespace WhoPutThatThere.Tools
                     }
                     int previous = player.Acknowledged;
                     var used = player.Consume();
-                    maxAdvance = Math.Max(maxAdvance, player.Acknowledged - previous);
+                    int advance = player.Acknowledged - previous;
+                    maxAdvance = Math.Max(maxAdvance, advance);
+                    // 스냅샷 시작 시점에 따라 놓치지 않도록 서로 인접한 모든 두 틱을 본다.
+                    if (lastAdvance + advance >= 6) ++bursts;
+                    lastAdvance = advance;
                     if ((used.Buttons & ~MoveButtons.Sprint) == 0) continue;
                     if (planned.Count == 0 || !planned.Peek().input.Equals(used))
                         throw new InvalidOperationException($"중복 또는 순서 오류 {seed} {tick}");
@@ -71,7 +75,7 @@ namespace WhoPutThatThere.Tools
             }
             delays.Sort();
             Console.WriteLine($"최대 {maxBurst}개 묶음   단발 입력 {delays.Count}건 일치   대기 P50 {delays[(delays.Count - 1) / 2]}틱" +
-                $"   P95 {delays[(delays.Count * 95 - 1) / 100]}틱   최대 {delays[^1]}틱   한 틱 최대 확인 증가 {maxAdvance}건");
+                $"   P95 {delays[(delays.Count * 95 - 1) / 100]}틱   최대 {delays[^1]}틱   한 틱 최대 확인 증가 {maxAdvance}건   두 틱에 6건 이상 {bursts}회");
         }
 
         private static MoveInput Run(int sequence) => new MoveInput(sequence, 0, 1, MoveButtons.Sprint);

@@ -144,6 +144,26 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void BurstWithJumpOnSixthCommandDoesNotRemoveFourStepsInOneSnapshot()
+        {
+            var player = new RoomPlayer();
+            for (int tick = 1; tick <= 5; tick++) Assert.IsTrue(player.Enqueue(Run(tick)));
+            var jump = new MoveInput(6, 0, 1, MoveButtons.Sprint | MoveButtons.Jump);
+            Assert.IsTrue(player.Enqueue(jump));
+            Assert.IsTrue(player.Enqueue(Run(7)));
+            Assert.IsTrue(player.Enqueue(Run(8)));
+            Assert.AreEqual(Run(3), player.Consume());
+            Assert.AreEqual(Run(5), player.Consume());
+            Assert.AreEqual(5, player.Acknowledged);
+            Assert.AreEqual(jump, player.Consume());
+            Assert.AreEqual(Run(7), player.Consume());
+            Assert.AreEqual(Run(8), player.Consume());
+            player.Reset();
+            Assert.IsTrue(player.Enqueue(Run(1)));
+            Assert.AreEqual(Run(1), player.Consume());
+        }
+
+        [Test]
         public void EarlyActionCannotReplaceATurnOrSprintChange()
         {
             var player = new RoomPlayer();
