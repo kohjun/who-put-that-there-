@@ -73,8 +73,8 @@ namespace WhoPutThatThere
         internal DeviceDisplay()
         {
             if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
-            sheet = new RenderTexture(768, 768, 24, RenderTextureFormat.ARGB32)
-                { name = "WorkshopTray", wrapMode = TextureWrapMode.Clamp };
+            sheet = DisplaySamples.Create(768, 768, "WorkshopTray");
+            sheet.wrapMode = TextureWrapMode.Clamp;
             if (!sheet.Create()) return;
             root = new GameObject("DeviceDisplay");
             seat = 0;
@@ -96,6 +96,8 @@ namespace WhoPutThatThere
             fill.intensity = 5;
             fill.range = 12;
             fill.spotAngle = 118;
+            // 모서리 카드도 동일한 광원 원뿔 안에 둔다. 비싼 그림자 투영은 켜지 않는다.
+            fill.innerSpotAngle = 105;
         }
 
         internal static Rect Source(int slot) =>

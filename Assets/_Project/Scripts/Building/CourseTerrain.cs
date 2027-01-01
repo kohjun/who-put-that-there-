@@ -193,7 +193,8 @@ namespace WhoPutThatThere
                 foreach (Transform child in course.transform)
                 {
                     // 원경은 빌드 카메라 진입/복귀에 맞춰 SkyFactoryMotion에서 별도로 관리한다.
-                    if (!child.gameObject.activeSelf || child.name == "07_Horizon" || child.name == "CourseSkyline") continue;
+                    if (!child.gameObject.activeSelf || child.name == "07_Horizon" || child.name == "CourseSkyline" ||
+                        child.name == "BubbleHarbor") continue;
                     hidden.Add(child.gameObject);
                     child.gameObject.SetActive(false);
                 }
@@ -489,15 +490,15 @@ namespace WhoPutThatThere
             var (top, rim, frame, mark) = theme switch
             {
                 CourseTheme.Candy when profile == CourseProfile.Sprint => (0xFFECCA, 0xCB3F88, 0x5B295A, 0xFFE138),
-                CourseTheme.Candy     => (0xFFD594, 0xEE427C, 0x823F37, 0xFFFAE5),
+                CourseTheme.Candy     => (0xF9C77F, 0xDD3471, 0x682E42, 0xFFFAE5),
                 CourseTheme.Clockwork when profile == CourseProfile.Ascent => (0xFFF4CD, 0xE98865, 0x55346B, 0xFFDE62),
                 CourseTheme.Clockwork when profile == CourseProfile.Transit => (0xFFDC90, 0x118E91, 0x133953, 0xFFEA83),
                 CourseTheme.Clockwork => (0xF8D17A, 0xDD831C, 0x293757, 0xFFF5CD),
-                CourseTheme.Bubble    => (0x8AF6E7, 0xFF725F, 0x125789, 0xFEFFF3),
+                CourseTheme.Bubble    => (0xFFDA9E, 0xEB553D, 0x0A4270, 0xFFFEF3),
                 CourseTheme.Midnight when profile == CourseProfile.Transit => (0x91BAFA, 0xFF7758, 0x283270, 0xFFE64B),
-                CourseTheme.Midnight  => (0x9A8DDE, 0xF958C9, 0x25245D, 0x65FFEB),
+                CourseTheme.Midnight  => (0xB8BAF2, 0xEC489E, 0x292655, 0x65FFEB),
                 CourseTheme.Express when profile == CourseProfile.Transit => (0xDAF5FF, 0xE65245, 0x234273, 0xFFC433),
-                CourseTheme.Express   => (0xC7EDFF, 0x2465D0, 0x193266, 0xFFDA48),
+                CourseTheme.Express   => (0xA8D5F5, 0x225AB2, 0x193266, 0xFFCD28),
                 CourseTheme.Scrap when profile == CourseProfile.Descent => (0xFEBD72, 0xEA4923, 0x5A263B, 0xFFE854),
                 _                     => (0xB5CDCF, 0xDC662B, 0x383351, 0xFFD43B)
             };
@@ -520,7 +521,7 @@ namespace WhoPutThatThere
             if (lit)
             {
                 material.EnableKeyword("_EMISSION");
-                material.SetColor("_EmissionColor", material.GetColor("_BaseColor") * .58f);
+                material.SetColor("_EmissionColor", material.GetColor("_BaseColor") * .24f);
             }
             return material;
         }

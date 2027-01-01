@@ -9,30 +9,46 @@ namespace WhoPutThatThere
         // 실제 플레이어와 분리한 촬영 세트다. 한 카메라의 받침 네 개는 같은 메시와 도료를 쓴다.
         internal sealed class Plinth : System.IDisposable
         {
-            private readonly Mesh mesh;
-            private readonly Material enamel;
+            private readonly Mesh mesh, disc;
+            private readonly Material enamel, shadow;
             private readonly Texture2D palette;
 
             internal Plinth()
             {
                 var mould = new ToyMould();
-                // 주자의 색이 먼저 보이도록 전시 받침은 하늘색 옆면과 흰색 상판만 쓴다.
-                mould.Ring(0, Vector3.down * .078f, .66f, 0, .076f, sides: 40);
-                mould.Ring(1, Vector3.down * .022f, .69f, 0, .044f, sides: 40);
-                // 발밑의 접지 타원은 실시간 그림자 설정을 꺼도 남긴다.
-                mould.Oval(2, Vector3.zero, new Vector3(.44f, .007f, .31f), 24, 4);
+                // 흰색 회전판을 하늘색 드럼 위에 얹고 움푹 들어간 틈과 작은 금속 고정구를 둔다.
+                mould.Ring(3, Vector3.down * .095f, .625f, 0, .058f, sides: 48);
+                mould.Ring(0, Vector3.down * .079f, .679f, 0, .059f, sides: 48);
+                mould.Ring(3, Vector3.down * .046f, .654f, 0, .024f, sides: 48);
+                mould.Ring(1, Vector3.down * .03f, .69f, 0, .025f, sides: 48);
+                mould.Bezel(1, Vector3.down * .018f, .69f, 0, .018f, sides: 48);
+                for (int i = 0; i < 12; i++)
+                {
+                    var turn = new Vector3(0, i * 30f, 0);
+                    var at = Quaternion.Euler(turn) * new Vector3(0, -.079f, .678f);
+                    mould.Box(4, at, new Vector3(.092f, .025f, .014f), turn);
+                }
+                var shape = Resources.Load<Shader>("VFX/WindupShade");
+                if (shape && shape.isSupported)
+                {
+                    disc = StandShadow.Disc();
+                    shadow = new Material(shape) { name = "StandShadow" };
+                    shadow.EnableKeyword("_WINDUP_STAND");
+                }
+                else mould.Oval(2, Vector3.zero, new Vector3(.44f, .007f, .31f), 24, 4);
                 mesh = mould.Finish("WindupStand");
                 palette = new Texture2D(8, 1, TextureFormat.RGBA32, false)
                     { name = "StandPalette", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp };
                 palette.SetPixels(new Color[] { ToyUi.Blue, MultiplayerHud.Paper, new Color32(132, 171, 196, 255),
-                    Color.white, Color.white, Color.white, Color.white, Color.white });
+                    new Color32(34, 73, 121, 255), new Color32(144, 246, 247, 255),
+                    Color.white, Color.white, Color.white });
                 palette.Apply(false, true);
                 enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "StandEnamel" };
                 enamel.SetTexture("_BaseMap", palette);
                 enamel.SetFloat("_Smoothness", .24f);
             }
 
-            internal void Place(Transform parent)
+            internal StandShadow Place(Transform parent, RunnerVisual model)
             {
                 var baseObject = new GameObject("WindupStand");
                 baseObject.transform.SetParent(parent, false);
@@ -41,10 +57,13 @@ namespace WhoPutThatThere
                 display.sharedMaterial = enamel;
                 display.shadowCastingMode = ShadowCastingMode.Off;
                 display.receiveShadows = false;
+                return shadow ? new StandShadow(parent, model, shadow, disc) : null;
             }
 
             public void Dispose()
             {
+                if (shadow) Object.Destroy(shadow);
+                if (disc) Object.Destroy(disc);
                 Object.Destroy(enamel);
                 Object.Destroy(palette);
                 Object.Destroy(mesh);
@@ -81,12 +100,34 @@ namespace WhoPutThatThere
             light.innerSpotAngle = lineup ? 70f : 46f;
         }
 
+        // 옷장과 단체 사진에만 청색 후광 조명을 추가한다. 로봇을 제외한 코스와 UI,
+        // 장치 진열대의 조명에는 영향을 주지 않는다.
+        internal static void LightPortrait(Transform parent, bool lineup)
+        {
+            AddFill(parent, lineup);
+            if (VisualBudget.Economy) return;
+            var edge = new GameObject("PreviewRim").AddComponent<Light>();
+            edge.transform.SetParent(parent, false);
+            edge.transform.localPosition = lineup ? new Vector3(1.2f, 1.83f, 7.2f) : new Vector3(-1.4f, 2.25f, -1.2f);
+            var aim = lineup ? new Vector3(0, .16f, 5) : Vector3.up;
+            edge.transform.localRotation = Quaternion.LookRotation(aim - edge.transform.localPosition);
+            edge.type = LightType.Spot;
+            edge.cullingMask = 1 << PreviewLayer;
+            edge.shadows = LightShadows.None;
+            edge.color = new Color32(161, 216, 255, 255);
+            edge.range = lineup ? 6.8f : 4.1f;
+            edge.intensity = lineup ? 5.2f : 3.6f;
+            edge.spotAngle = lineup ? 128f : 72f;
+            edge.innerSpotAngle = lineup ? 106f : 48f;
+        }
+
         private static readonly System.Collections.Generic.HashSet<int> Occupied = new System.Collections.Generic.HashSet<int>();
         private int berth = -1;
         private readonly Plinth plinth;
         private readonly GameObject stage;
         private readonly RunnerVisual template;
         private readonly RunnerVisual[] cast = new RunnerVisual[4];
+        private readonly StandShadow[] shadows = new StandShadow[4];
         private readonly int[] paint = new int[4];
         private readonly int[] outfits = new int[4];
         private TrophyStage theatre;
@@ -108,7 +149,7 @@ namespace WhoPutThatThere
             if (!source || SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null) return;
             template = source.GetComponentInChildren<RunnerVisual>(true);
             if (!template) return;
-            image = new RenderTexture(1024, 448, 24) { name = "RobotLineup", antiAliasing = 1 };
+            image = DisplaySamples.Create(1024, 448, "RobotLineup");
             if (!image.Create()) return;
             plinth = new Plinth();
             stage = new GameObject("Showroom");
@@ -126,7 +167,7 @@ namespace WhoPutThatThere
             camera.targetTexture = image;
             camera.nearClipPlane = .1f;
             camera.farClipPlane = 16;
-            AddFill(stage.transform, true);
+            LightPortrait(stage.transform, true);
         }
 
         internal static int StageSlot(bool podium, int col, int count)
@@ -240,10 +281,10 @@ namespace WhoPutThatThere
                 {
                     var stand = new GameObject("Stand").transform;
                     stand.SetParent(stage.transform, false);
-                    plinth.Place(stand);
                     bot = cast[n] = Object.Instantiate(template, stand, false);
                     bot.gameObject.SetActive(true);
                     PrepareRobot(bot);
+                    shadows[n] = plinth.Place(stand, bot);
                     paint[n] = outfits[n] = -1;
                 }
                 if (!bot.transform.parent.gameObject.activeSelf) bot.transform.parent.gameObject.SetActive(true);
@@ -263,6 +304,7 @@ namespace WhoPutThatThere
                     float poseTime = Mathf.Max(0, awardAge - (rank == 0 ? 1.36f : rank == 1 ? .85f : .4f));
                     if (rank != 0) poseTime = Mathf.Repeat(poseTime, RoomSession.GestureDuration + .39f);
                     bot.PreviewPose(rank == 0 ? RobotGesture.Victory : RobotGesture.Cheer, poseTime);
+                    shadows[n]?.Follow();
                     n++;
                     continue;
                 }
@@ -283,6 +325,7 @@ namespace WhoPutThatThere
                 // 대기 동작의 시점만 나눈다. 실제 손짓과 순위 연출은 정해진 시계를 따른다.
                 if (gesture == RobotGesture.Idle) age += slot * .73f;
                 bot.PreviewPose(gesture, age);
+                shadows[n]?.Follow();
                 n++;
             }
             for (int i = n; i < 4; i++)

@@ -53,6 +53,17 @@ namespace WhoPutThatThere.Tests
                 Assert.That(meshes.Add(mesh), Is.True, kind.ToString());
                 Assert.That(mesh.vertexCount, Is.InRange(24, 1600));
                 Assert.That(mesh.uv.Length, Is.EqualTo(mesh.vertexCount));
+                float bright = 0, recessed = 1;
+                foreach (var point in mesh.uv)
+                {
+                    float index = point.x * 8 - .5f;
+                    if (index < 0 || index > 7 || index != Mathf.Round(index))
+                        Assert.Fail(kind + "의 팔레트 열이 다른 색과 섞입니다.");
+                    bright = Mathf.Max(bright, point.y);
+                    recessed = Mathf.Min(recessed, point.y);
+                }
+                Assert.That(bright, Is.EqualTo(.75f).Within(.0001f), kind.ToString());
+                Assert.That(recessed, Is.EqualTo(.25f).Within(.0001f), kind.ToString());
                 Assert.That(mesh.subMeshCount, Is.EqualTo(1));
                 CheckGeometry(mesh);
                 Assert.That(trim.GetComponent<Collider>(), Is.Null);
@@ -218,6 +229,10 @@ namespace WhoPutThatThere.Tests
             var preview = Spawn(kind, true);
             var trim = Trim(placed).GetComponent<MeshRenderer>();
             var active = trim.sharedMaterial;
+            var paint = active.GetTexture("_BaseMap");
+            Assert.AreEqual(8, paint.width);
+            Assert.AreEqual(2, paint.height);
+            Assert.AreEqual(FilterMode.Bilinear, paint.filterMode);
             var finish = active.GetTexture("_MetallicGlossMap");
             Assert.That(finish, Is.Not.Null);
             Assert.That(finish.width, Is.EqualTo(8));

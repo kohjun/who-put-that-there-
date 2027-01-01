@@ -71,16 +71,16 @@ namespace WhoPutThatThere
         private void Recoil(Vector3 at, Vector3 side, Vector3 axis, float t, bool economy)
         {
             float spring = Mathf.Sin(Mathf.PI * Mathf.Pow(t, .57f)) * (1 - t);
-            int segments = economy ? 9 : 16;
+            int segments = economy ? 7 : 12;
             var start = at + up * .43f;
             for (int i = 1; i <= segments; ++i)
             {
                 float along = i / (float)segments;
-                var phase = Radial(along * 540);
+                var phase = Radial(along * 380);
                 var end = at + axis * (along * spring) +
                     (side * phase.x + up * phase.z) * (.43f + .38f * along * spring);
-                mesh.Stroke(start, end, (.08f + .036f * along) * (1 - t),
-                    Fade(i % 4 == 0 ? Mint : Cream, (1 - t) * .88f));
+                mesh.Stroke(start, end, (.059f + .032f * along) * (1 - t),
+                    Fade(Cream, (1 - t) * (economy ? .55f : .79f)));
                 start = end;
             }
         }
@@ -92,19 +92,38 @@ namespace WhoPutThatThere
                 var ray = Radial(i * (360f / count) + 17f);
                 var p = at + ray * (.21f + spread * t)
                     + up * (t * (lift * (1 + .14f * (i % 3)) - t * 3.5f));
-                Chip(p, (.18f + .04f * (i % 2)) * (1 - t), 37 * i + t * 307, i % 3 == 0 ? Cream : tint);
+                Chip(p, (.137f + .038f * (i % 2)) * (1 - t), 37 * i + t * 307, i == 0 ? Cream : tint);
             }
         }
 
-        internal void Breakup(in PlacedDevice d, in DeviceSpec s, Vector3 at, float t, bool exit, bool economy)
+        // 충격 직후 굵은 쪽이 먼저 나아가고 꼬리가 따라잡는다. 기계의 회전 방향을 시점과 분리한다.
+        private void StrikeFan(Vector3 at, Vector3 impulse, float offset, float t, Color tint, bool economy)
+        {
+            float wave = t * (2 - t);
+            float tail = 1 - t;
+            Vector3 across = Cross(up, impulse);
+            int rays = economy ? 3 : 5;
+            for (int i = 0; i < rays; ++i)
+            {
+                float f = i * 2f / (rays - 1) - 1;
+                Vector3 ray = (impulse + across * (.64f * f) + up * (.38f - .46f * f * f)).normalized;
+                var head = at + ray * (offset + wave * (1.38f - .41f * f * f));
+                mesh.Stroke(head, head - ray * (.6f * tail + .1f), .16f * tail,
+                    Fade(f == 0 ? Cream : tint, tail), .1f);
+            }
+        }
+
+        internal void Breakup(in PlacedDevice d, in DeviceSpec s, Vector3 at, float t, bool exit, bool economy,
+            Vector3 impulse = default)
         {
             var dir = PlayerMotor.ToUnity(DeviceEffects.Forward(d.Rotation));
+            if (impulse.sqrMagnitude < .001f) impulse = dir;
             var side = Cross(up, dir);
             var floor = at + up * .16f;
             float wave = t * (2 - t);
             float decay = 1 - t;
             float rise = t * decay * 4;
-            int count = economy ? 4 : 7;
+            int count = economy ? 3 : 5;
             switch (d.Kind)
             {
                 case DeviceKind.FakeFloor:
@@ -115,7 +134,7 @@ namespace WhoPutThatThere
                         Recoil(at + up * .8f + dir * (sign * .59f * s.Depth), side * sign, dir * sign, t, economy);
                     break;
                 case DeviceKind.RotatingHammer:
-                    Scatter(at, t, count, 1.3f, 2.23f, Red);
+                    StrikeFan(at, impulse, .57f, t, Red, economy);
                     break;
                 case DeviceKind.Mine:
                     Scatter(floor, t, count, Mathf.Min(s.ArmLength, 2.5f), 3.4f, Honey);
@@ -173,18 +192,15 @@ namespace WhoPutThatThere
                     }
                     break;
                 case DeviceKind.Pendulum:
-                    for (int i = -2; i <= 2; i++)
-                    {
-                        var ray = Quaternion.AngleAxis(i * 30, dir) * down;
-                        mesh.Stroke(at + ray * .66f, at + ray * (.86f + wave * .74f), decay * .19f, Honey, .06f);
-                    }
+                    StrikeFan(at, impulse, PendulumLogic.Radius + .15f, t, Honey, economy);
                     break;
                 case DeviceKind.Fan:
                     for (int i = 0; i < count; i++)
                     {
                         var spin = Radial(t * 300 + 360f * i / count);
                         var p = at + up * .97f + (side * spin.x + up * spin.z) * (.51f + .41f * t);
-                        Chip(p + dir * (s.Travel * .64f * t), .11f * decay, i * 35 + 452 * t, Sky);
+                        var tip = p + dir * (.34f + s.Travel * .64f * t);
+                        mesh.Stroke(tip, tip - dir * (.22f + .42f * rise), .11f * decay, Sky, .16f);
                     }
                     break;
                 case DeviceKind.Banana:
@@ -236,9 +252,11 @@ namespace WhoPutThatThere
                         var edge = at + side * (sign * s.Width * .51f);
                         if (d.Kind == DeviceKind.MovingWall)
                         {
-                            for (int i = 0; i < 3; i++)
-                                Chip(edge + up * (.47f * (i + 1)) + side * (sign * .59f * t),
-                                    .142f * decay, t * 330 + i * 70, Red);
+                            for (int i = 0; i < (economy ? 1 : 2); i++)
+                            {
+                                var tip = edge + up * (.61f + .46f * i) + impulse * (.51f + wave * (1.16f - i * .27f));
+                                mesh.Stroke(tip, tip - impulse * .66f, .126f * decay, i == 0 ? Red : Cream, .16f);
+                            }
                         }
                         else if (d.Kind == DeviceKind.MovingPlatform)
                             mesh.Arc(edge - up * (.1f + .52f * t), .23f + wave * .35f, 0, 360, .082f * decay, Sky);

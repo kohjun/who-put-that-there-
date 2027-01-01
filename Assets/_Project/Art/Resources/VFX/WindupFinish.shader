@@ -80,7 +80,10 @@ Shader "WhoPutThatThere/WindupFinish"
                 p.y += .29h * p.x * p.x;
                 half stripe = 1.0h - smoothstep(.011h, .039h, abs(p.y - .185h));
                 half window = 1.0h - smoothstep(.09h, .141h, abs(p.x - .184h));
-                return stripe * window * smoothstep(.105h, .14h, xy.y);
+                half cut = smoothstep(.105h, .14h, xy.y);
+                // 양쪽 끝만 살짝 비치는 가는 보조 반사판. 가운데 표정과 LED는 가리지 않는다.
+                half dotLight = 1.0h - smoothstep(.009h, .022h, length(p - half2(-.28h, .182h)));
+                return (stripe * window + .53h * dotLight) * cut;
             }
 
             half4 RobotFragment(RobotVaryings i) : SV_Target
@@ -99,7 +102,8 @@ Shader "WhoPutThatThere/WindupFinish"
                 half smoothness = _Smoothness;
                 half metal = 0;
                 half glass = 0;
-                half gold = 0;
+                half brass = 0;
+                half rubber = 0;
                 #if defined(_METALLICSPECGLOSSMAP)
                     // WindupBaker의 16칸 팔레트. 두 LOD와 꾸미기 부품에 동일한 재질을 사용한다.
                     half2 uv = i.face.xy;
@@ -108,9 +112,10 @@ Shader "WhoPutThatThere/WindupFinish"
                     led = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, uv).rgb * _EmissionColor.rgb;
                     half slot = floor(uv.x * 16.0h);
                     glass = 1.0h - step(.5h, abs(slot - 10.0h));
-                    gold = 1.0h - step(.5h, abs(slot - 1.0h));
+                    rubber = 1.0h - step(.5h, abs(slot));
+                    brass = 1.0h - step(.5h, abs(abs(slot - 2.0h) - 1.0h));
                     smoothness *= finish.a;
-                    metal = max(finish.r * (1.0h - glass), gold * .42h);
+                    metal = max(finish.r * (1.0h - glass), brass * .53h);
                 #endif
 
                 #if defined(UNITY_COLORSPACE_GAMMA)
@@ -136,12 +141,22 @@ Shader "WhoPutThatThere/WindupFinish"
                     // 머리와 작업복이 맞닿는 곳의 접촉 음영. 몸통과 턱에만 적용한다.
                     irradiance *= .76h + .24h * smoothstep(.035h, .19h, abs(i.face.w + .094h));
                 #endif
+                // 밝은 면, 반그늘, 깊은 그늘의 경계를 완만하게 둔다. 화면 아래를 향한
+                // 면만 더 차갑게 칠해 역광의 로봇과 어두운 색 작업복도 구분되게 한다.
+                half lightBand = smoothstep(-.24h, .36h, nl) * key.shadowAttenuation;
+                half shadowBand = smoothstep(.09h, .45h, top + .27h * lightBand);
+                half3 halfTone = lerp(half3(.89h,.9h,1.04h), half3(1.04h,1.02h,.97h), lightBand);
+                irradiance *= halfTone * lerp(half3(.75h,.79h,.94h), half3(1,1,1), shadowBand);
                 half3 diffusePaint = paint * irradiance;
                 half3 r = reflect(-v, n);
                 half horizon = smoothstep(-.14h,.28h,r.y);
                 half3 room = lerp(floorTint * .34h, dome, horizon);
                 half ribbon = 1.0h - smoothstep(.012h,.22h - .13h * smoothness, abs(r.y - .52h));
+                // 황동에는 바닥과 천장 사이의 짙은 반사띠를 남긴다. 손잡이가 돌면
+                // 띠가 따라 흐르도록 화면 좌표나 프레임 수 대신 반사 방향으로 계산한다.
+                half horizonLine = 1.0h - smoothstep(.016h, .16h, abs(r.y + .05h));
                 half3 alloy = paint * (room + .62h * diffuse * direct + .3h);
+                alloy *= 1.0h - brass * .47h * horizonLine;
                 half3 base = lerp(diffusePaint, alloy, metal);
                 half3 specularTint = lerp(half3(1,1,1), paint, metal);
                 half3 h = SafeNormalize(v + key.direction);
@@ -150,14 +165,18 @@ Shader "WhoPutThatThere/WindupFinish"
                 half edge = 1.0h - nv;
                 half fresnel = .035h + .965h * edge * edge * edge * edge * edge;
                 // 표면을 바라보는 각도에 따라 바탕색의 몫을 줄이고 도막 반사를 더한다.
-                half film = fresnel * (.26h + coat * .42h);
+                half film = fresnel * (.26h + coat * .42h) * (1.0h - .78h * rubber);
                 half3 color = lerp(base, room * specularTint, film);
-                color += specularTint * direct * glint * saturate(nl * 5.0h) * (.12h + .62h * coat);
-                color += ribbon * (.018h + .085h * coat) * (1.0h - glass) * specularTint * smoothstep(.08h,.38h,n.y);
+                color += specularTint * direct * glint * saturate(nl * 5.0h) *
+                    (.12h + .62h * coat) * (1.0h - .87h * rubber);
+                color += ribbon * (.018h + .085h * coat + .48h * brass) * (1.0h - glass - rubber) *
+                    lerp(specularTint, half3(1,.9h,.6h), brass) * smoothstep(.08h,.38h,n.y);
+                // 고무 이음매·밑창은 흐린 반사만 남기고 광택 도막과 구분한다.
+                color += rubber * (.022h * side * side + .012h * top) * dome;
                 // 곡면 외곽부의 차가운 역광과 반대편의 넓은 반사판으로 실루엣을 분리한다.
                 half kicker = saturate(dot(viewN, half3(.92h,.39h,0)));
-                color += dome * kicker * kicker * edge * (.17h + .21h * coat);
-                color += glass * (GlassReflection(i.face.zw, r) * .24h + .025h * smoothstep(.05h,.24h,i.face.w)) * dome;
+                color += dome * kicker * kicker * edge * (.19h + .26h * coat - .14h * rubber);
+                color += glass * (GlassReflection(i.face.zw, r) * .41h + .045h * smoothstep(.05h,.24h,i.face.w)) * dome;
                 color += led * .92h;
                 // 밝은 실외와 전시대의 조명이 겹쳐도 가장 밝은 채널부터 부드럽게 압축한다.
                 half3 excess = max(0, color - .78h);

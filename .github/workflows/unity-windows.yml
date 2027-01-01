@@ -203,6 +203,7 @@ jobs:
         run: |
           audit=TestResults/UiCapture/audit.txt
           test -s "$audit" || { echo "::error::UI 측정 기록이 없습니다."; exit 1; }
+          awk '/^Photo [0-9][0-9]_(Drive|Course) 1920x1080 target [24] MSAA [1248] (Gamma|Linear) scale [0-9.]+$/ {print "::notice::" $0}' "$audit"
           # 개별 알림 수 제한이 있어 전체 화면의 측정값과 예외를 묶어 기록한다.
           # 점프가 확인된 첫 응원 프레임은 순번형 화면과 달리 Bell_016 또는 Bell_016En 형식이다.
           awk '/^([0-9][0-9]_[a-zA-Z]+|(Bell|Clock|Comet|Depart)_[0-9][0-9][0-9](En)?) [a-zA-Z0-9. -]+$/ {
@@ -280,7 +281,7 @@ jobs:
             test -s "TestResults/UiCapture/${index}_Drive.png"
             test -s "TestResults/UiCapture/$((index+20))_Course.png"
           done
-          for view in 79_Room 80_Board 75_Help 76_Entry 77_Half 78_Finish 74_Outfit 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
+          for view in 81_Drive 82_Course 83_Drive 79_Room 80_Board 75_Help 76_Entry 77_Half 78_Finish 74_Outfit 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
             test -s "TestResults/UiCapture/$view.png" || { echo "::error::게임 UI 누락 $view"; exit 1; }
           done
       - name: 게임 UI 원본 보관

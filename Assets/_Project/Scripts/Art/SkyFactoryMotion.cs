@@ -13,6 +13,7 @@ namespace WhoPutThatThere
         private readonly Shader enamel;
         private CourseTheme theme;
         private CourseSkyline skyline, skyPort;
+        private BubbleHarbor harbor;
         internal CourseSkyline District => theme == CourseTheme.Sky ? skyPort : skyline;
         private readonly List<(Transform node, Vector3 center)> clouds = new List<(Transform, Vector3)>();
         private readonly List<(Transform node, Quaternion rest)> gears = new List<(Transform, Quaternion)>();
@@ -63,6 +64,8 @@ namespace WhoPutThatThere
             {
                 skyline?.Dispose();
                 skyline = null;
+                harbor?.Dispose();
+                harbor = null;
                 theme = next;
             }
             bool original = theme == CourseTheme.Sky;
@@ -71,6 +74,9 @@ namespace WhoPutThatThere
             bool showHorizon = !building && skyline == null;
             if (horizon && horizon.gameObject.activeSelf != showHorizon) horizon.gameObject.SetActive(showHorizon);
             skyline?.Tick(layout, time, !building, signal);
+            if (!building && theme == CourseTheme.Bubble && harbor == null && enamel && horizon)
+                harbor = new BubbleHarbor(horizon.parent, enamel);
+            harbor?.Tick(layout, time, !building);
             daylight?.Tick(building, theme);
             // 사용자 코스에서는 원본 발판이 꺼진다. 새 도크와 안내등도 함께 숨긴다.
             bool baseCourse = original && launch && launch.gameObject.activeSelf && (layout == null || !layout.IsCustom);
@@ -114,6 +120,8 @@ namespace WhoPutThatThere
         {
             skyline?.Dispose();
             skyline = null;
+            harbor?.Dispose();
+            harbor = null;
             skyPort?.Dispose();
             skyPort = null;
             theme = CourseTheme.Sky;

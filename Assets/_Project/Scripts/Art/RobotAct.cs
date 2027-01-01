@@ -120,6 +120,12 @@ namespace WhoPutThatThere
                 pose.Nodding = -5 * turn;
                 pose.Tilt = -7 * turn;
                 pose.Twist = 8 * turn;
+                // 고개를 돌리고 한 박자 뒤에 발끝을 두 번 두드린다.
+                float tap = Hop(t, .91f, .32f) + .68f * Hop(t, 1.37f, .32f);
+                pose.Step = -22 * tap;
+                pose.Crouch = .023f * (Hold(t, 1.23f, 1.39f, .08f) + Hold(t, 1.69f, 1.94f, .12f));
+                pose.Left = 12 * tap;
+                pose.LeftWrist = 21 * Hold(t, 1.02f, 1.81f, .24f);
             }
             else if (t < 6)
             {
@@ -144,6 +150,9 @@ namespace WhoPutThatThere
                 pose.Right = 24 * Mathf.Max(0, -sway);
                 pose.Tilt = 9 * sway;
                 pose.Twist = -14 * sway;
+                pose.Step = 23 * sway;
+                pose.LeftWrist = 19 * sway;
+                pose.Wrist = -pose.LeftWrist;
                 pose.Look = -8 * sway;
                 if (t > 7.52f && t < 7.88f) pose.Mood = RobotMood.Wink;
             }

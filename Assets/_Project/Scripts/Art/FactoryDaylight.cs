@@ -62,10 +62,10 @@ namespace WhoPutThatThere
         {
             (uint top, uint mid, uint horizon, uint sunTint, uint reflected) = theme switch
             {
-                CourseTheme.Candy => (0xF07DB8u, 0xFFACBCu, 0xFFF1B6u, 0xFFF0EAu, 0xF69CBDu),
+                CourseTheme.Candy => (0xC764A1u, 0xF4A3B7u, 0xFFF1CEu, 0xFFF0EAu, 0xF69CBDu),
                 CourseTheme.Clockwork => (0x505FBCu, 0xF5929Bu, 0xFFE3A4u, 0xFFDAABu, 0xB26A65u),
-                CourseTheme.Bubble => (0x197DE6u, 0x37EBDAu, 0xE6FFF7u, 0xEDFFF6u, 0x4BC5C7u),
-                CourseTheme.Midnight => (0x19285Cu, 0x4156A8u, 0xDE82ACu, 0xB7DEFFu, 0xBD69A5u),
+                CourseTheme.Bubble => (0x2066D8u, 0x5AC3F8u, 0xFFF3D7u, 0xFFF1D9u, 0x4BC5C7u),
+                CourseTheme.Midnight => (0x111F52u, 0x354A94u, 0xC781AFu, 0xB7DEFFu, 0xBD69A5u),
                 CourseTheme.Express => (0x3C86E5u, 0x91DEFFu, 0xFFF8C9u, 0xFFFAEDu, 0x76ACDFu),
                 CourseTheme.Scrap => (0x8269AFu, 0xFF9569u, 0xFFE8A8u, 0xFFD09Au, 0xD37751u),
                 _ => (0x3287EEu, 0x3ED9FAu, 0xDDFFF5u, 0xFFEDD1u, 0xCCA49Fu)
@@ -85,13 +85,14 @@ namespace WhoPutThatThere
             bool sugar = theme == CourseTheme.Candy;
             bool liquid = theme == CourseTheme.Scrap || theme == CourseTheme.Bubble;
             sun.color = Color.Lerp(Read(sunTint), Color.white, night ? .12f : .19f);
-            sun.intensity = night ? .69f : sugar ? .415f : factory ? .465f : .45f;
-            sun.shadowStrength = night ? .56f : .62f;
+            // 상판과 옆판의 밝기 차이는 주광으로 만들고, 그늘 속의 재질 색은 보조광으로 유지한다.
+            sun.intensity = night ? .72f : sugar ? .46f : factory ? .52f : .53f;
+            sun.shadowStrength = night ? .59f : .66f;
 
             Color bounce = theme switch
             {
                 CourseTheme.Scrap => new Color32(255, 121, 66, 255),
-                CourseTheme.Bubble => new Color32(89, 222, 216, 255),
+                CourseTheme.Bubble => new Color32(55, 185, 210, 255),
                 _ => Read(reflected)
             };
             Color dome = factory ? new Color32(186, 224, 255, 255) :
@@ -99,14 +100,14 @@ namespace WhoPutThatThere
             Color rim = factory ? new Color32(194, 226, 255, 255) :
                 Color.Lerp(Read(horizon), Read(top), .30f);
             // 상판의 흰색이 날아가지 않도록 위쪽 광량만 제한한다. 노을·야간에도 옆면은 중립광을 보탠다.
-            RenderSettings.ambientSkyColor = Indirect(dome, rim, night ? .74f : sugar ? .45f : .48f);
-            RenderSettings.ambientEquatorColor = Indirect(Color.Lerp(rim, Color.white, .34f), dome, night ? .96f : .88f);
-            RenderSettings.ambientGroundColor = Indirect(bounce, rim, night || liquid ? .77f : .70f);
+            RenderSettings.ambientSkyColor = Indirect(dome, rim, night ? .60f : sugar ? .36f : .385f);
+            RenderSettings.ambientEquatorColor = Indirect(Color.Lerp(rim, Color.white, .34f), dome, night ? .82f : .725f);
+            RenderSettings.ambientGroundColor = Indirect(bounce, rim, night || liquid ? .65f : .56f);
             // 긴 내리막과 밝은 하늘에서는 원거리까지 다음 발판과 배경이 섞이지 않게 한다.
             bool bright = theme == CourseTheme.Candy || theme == CourseTheme.Scrap ||
                 theme == CourseTheme.Bubble || theme == CourseTheme.Express;
             RenderSettings.fogColor = factory ? new Color32(174, 235, 250, 255) :
-                bright ? Color.Lerp(Read(horizon), Read(top), .18f) : Read(horizon);
+                bright ? Color.Lerp(Read(horizon), Read(mid), .28f) : Read(horizon);
             RenderSettings.fogStartDistance = factory ? 32 : bright ? 48 : 38;
             RenderSettings.fogEndDistance = factory ? 214 : bright ? 372 : 255;
         }

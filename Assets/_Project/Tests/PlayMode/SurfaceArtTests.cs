@@ -65,6 +65,19 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void CoatingUsesHardwareBudgetAndPreservesTheGrooves()
+        {
+            Assert.AreEqual(4, DeckCoating.Anisotropy(false, "GeForce"));
+            Assert.AreEqual(0, DeckCoating.Anisotropy(true, "GeForce"));
+            Assert.AreEqual(0, DeckCoating.Anisotropy(false, "Mesa llvmpipe (LLVM)"));
+            var channel = DeckCoating.Finish(CourseTheme.Bubble, 102, 128);
+            var shell = DeckCoating.Finish(CourseTheme.Bubble, 145, 123);
+            Assert.Less(channel.g, shell.g);
+            Assert.Less(channel.a, shell.a);
+            Assert.Less(shell.r, DeckCoating.Finish(CourseTheme.Clockwork, 145, 123).r);
+        }
+
+        [Test]
         public void CoatingCachesPerThemeAndKeepsTheOriginalColour()
         {
             var shader = Shader.Find("Universal Render Pipeline/Lit");
@@ -90,9 +103,15 @@ namespace WhoPutThatThere.Tests
                     Assert.That(cache.Stamp(theme, second).GetTexture("_BaseMap"), Is.SameAs(texture));
                     var relief = coat.GetTexture("_BumpMap");
                     Assert.That(relief, Is.Not.Null);
-                    foreach (var sheet in new[] { texture, relief })
+                    var finish = coat.GetTexture("_MetallicGlossMap");
+                    Assert.That(finish, Is.Not.Null);
+                    Assert.AreSame(finish, coat.GetTexture("_OcclusionMap"));
+                    Assert.AreSame(finish, cache.Stamp(theme, second).GetTexture("_MetallicGlossMap"));
+                    Assert.AreEqual(!VisualBudget.Economy, coat.IsKeywordEnabled("_OCCLUSIONMAP"));
+                    Assert.AreEqual(!VisualBudget.Economy, coat.IsKeywordEnabled("_METALLICSPECGLOSSMAP"));
+                    foreach (var sheet in new[] { texture, relief, finish })
                     {
-                        Assert.That(sheet.anisoLevel, Is.Zero);
+                        Assert.AreEqual(DeckCoating.Anisotropy(VisualBudget.Economy, SystemInfo.graphicsDeviceName), sheet.anisoLevel);
                         Assert.That(sheet.filterMode, Is.EqualTo(FilterMode.Trilinear));
                     }
                     Assert.That(coat.IsKeywordEnabled("_NORMALMAP"), Is.EqualTo(!VisualBudget.Economy));

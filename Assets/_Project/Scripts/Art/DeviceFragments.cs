@@ -11,7 +11,7 @@ namespace WhoPutThatThere
         private struct Sample
         {
             internal int Index;
-            internal Vector3 Origin;
+            internal Vector3 Origin, Impulse;
             internal float Range, Phase;
             internal bool Exit;
         }
@@ -29,7 +29,7 @@ namespace WhoPutThatThere
             limit = economy ? 3 : Limit;
         }
 
-        private void Offer(int id, Vector3 origin, float phase, bool exit = false)
+        private void Offer(int id, Vector3 origin, float phase, bool exit = false, Vector3 impulse = default)
         {
             var offset = origin - eye;
             float range = offset.sqrMagnitude;
@@ -41,7 +41,10 @@ namespace WhoPutThatThere
                 --index;
             }
             if (index >= limit) return;
-            nearest[index] = new Sample { Index = id, Origin = origin, Range = range, Phase = phase, Exit = exit };
+            nearest[index] = new Sample
+            {
+                Index = id, Origin = origin, Range = range, Phase = phase, Exit = exit, Impulse = impulse
+            };
             if (Count < limit) ++Count;
         }
 
@@ -71,21 +74,28 @@ namespace WhoPutThatThere
             if (phase >= 1) return;
             var at = PlayerMotor.ToUnity(device.Position);
             var forward = PlayerMotor.ToUnity(DeviceEffects.Forward(device.Rotation));
+            Vector3 impulse = forward;
             switch (device.Kind)
             {
                 case DeviceKind.MovingPlatform:
                 case DeviceKind.Punch:
                 case DeviceKind.MovingWall:
-                    at += forward * MovingPlatformLogic.Offset(spec, trigger);
+                    float offset = MovingPlatformLogic.Offset(spec, trigger);
+                    at += forward * offset;
+                    if (trigger > 0 && offset < MovingPlatformLogic.Offset(spec, trigger - 1)) impulse = -forward;
                     break;
                 case DeviceKind.RotatingHammer:
                     float yaw = RotatingHammerLogic.Yaw(90 * device.Rotation, spec.AngularSpeed, trigger);
-                    at += up * .85f + SignalMesh.Radial(yaw) * spec.ArmLength;
+                    Vector3 arm = SignalMesh.Radial(yaw);
+                    at += up * .85f + arm * spec.ArmLength;
+                    impulse = Cross(up, arm) * Mathf.Sign(spec.AngularSpeed);
                     break;
                 case DeviceKind.Pendulum:
                     float angle = PendulumLogic.Swing(spec, trigger) * Mathf.Deg2Rad;
                     at += forward * (Mathf.Sin(angle) * spec.ArmLength) +
                         up * (PendulumLogic.Height + spec.ArmLength * (1 - Mathf.Cos(angle)));
+                    float previous = PendulumLogic.Swing(spec, Mathf.Max(0, trigger - 1)) * Mathf.Deg2Rad;
+                    if (angle < previous || (angle == previous && spec.AngularSpeed < 0)) impulse = -forward;
                     break;
                 case DeviceKind.Cannon:
                     at += forward * (.5f * spec.Depth) + up * CannonLogic.Height;
@@ -94,7 +104,23 @@ namespace WhoPutThatThere
                     Offer(id, PlayerMotor.ToUnity(device.Exit), phase, true);
                     break;
             }
-            Offer(id, at, phase);
+            Offer(id, at, phase, impulse: impulse);
+        }
+
+        // 같은 시선에 여러 충격이 겹치면 가장 앞의 것만 자세히 그린다.
+        // 실제 위험 예고와 주자별 피격 표시는 이 장식 예산에 포함되지 않는다.
+        internal bool Simplify(int index)
+        {
+            ref Sample current = ref nearest[index];
+            if (current.Range > 8 * 8) return true;
+            var ray = current.Origin - eye;
+            for (int i = 0; i < index; ++i)
+            {
+                ref Sample closer = ref nearest[i];
+                float alignment = Dot(ray, closer.Origin - eye);
+                if (alignment > 0 && alignment * alignment > .96f * current.Range * closer.Range) return true;
+            }
+            return false;
         }
 
         internal void Draw(RoomSession room, DeviceStrokes strokes, SignalMesh mesh, bool economy)
@@ -103,7 +129,8 @@ namespace WhoPutThatThere
             {
                 ref Sample sample = ref nearest[i];
                 var device = room.Devices[sample.Index];
-                strokes.Breakup(device, room.Spec(device.Kind), sample.Origin, sample.Phase, sample.Exit, economy);
+                strokes.Breakup(device, room.Spec(device.Kind), sample.Origin, sample.Phase,
+                    sample.Exit, economy || Simplify(i), sample.Impulse);
             }
         }
     }

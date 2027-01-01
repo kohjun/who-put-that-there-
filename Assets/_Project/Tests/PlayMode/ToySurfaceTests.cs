@@ -23,6 +23,30 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void CustomColorOnAnOriginalMouldKeepsItsMaterial()
+        {
+            var source = DeviceDefinition.Load(DeviceKind.MovingPlatform).Prefab;
+            var copy = Object.Instantiate(source);
+            var body = copy.transform.Find("Body");
+            var plate = body.Find("Plate").GetComponent<MeshRenderer>();
+            var original = plate.sharedMaterial;
+            var custom = new Material(original) { name = original.name };
+            try
+            {
+                custom.SetColor("_BaseColor", Color.magenta);
+                plate.sharedMaterial = custom;
+                ToyDeviceShell.Fit(DeviceKind.MovingPlatform, copy.transform, body);
+                Assert.AreSame(custom, plate.sharedMaterial);
+                Assert.AreSame(original, source.transform.Find("Body/Plate").GetComponent<MeshRenderer>().sharedMaterial);
+            }
+            finally
+            {
+                Object.Destroy(copy.gameObject);
+                Object.Destroy(custom);
+            }
+        }
+
+        [Test]
         public void FactoryModelsShareFinishesAndLeavePaintAndPreviewIntact()
         {
             var spec = DeviceSpec.Default(DeviceKind.RotatingHammer);

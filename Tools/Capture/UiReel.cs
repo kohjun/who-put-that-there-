@@ -88,6 +88,39 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 720p 비교 시퀀스와 독립적으로, 실제 주행 카메라를 움직이지 않고 고해상도 원본도 보관한다.
+        // UI를 합성하지 않고 MSAA 타깃은 단일 샘플로 해소한 다음 읽는다.
+        private void Photograph(string name, int samples = 4)
+        {
+            const int width = 1920, height = 1080;
+            var old = RenderTexture.active;
+            var previous = lens.targetTexture;
+            var frame = DisplaySamples.Create(width, height, name, samples);
+            var resolved = RenderTexture.GetTemporary(width, height, 0, RenderTextureFormat.ARGB32);
+            var photo = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                Assert.IsTrue(frame.Create());
+                lens.targetTexture = frame;
+                lens.Render();
+                Graphics.Blit(frame, resolved);
+                RenderTexture.active = resolved;
+                photo.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
+                File.WriteAllBytes($"{Folder}/{name}.png", photo.EncodeToPNG());
+                File.AppendAllText(Folder + "/audit.txt", FormattableString.Invariant(
+                    $"Photo {name} {width}x{height} target {samples} MSAA {frame.antiAliasing} {QualitySettings.activeColorSpace} scale {VisualBudget.Scale:F2}\n"));
+            }
+            finally
+            {
+                lens.targetTexture = previous;
+                RenderTexture.active = old;
+                RenderTexture.ReleaseTemporary(resolved);
+                frame.Release();
+                UnityEngine.Object.Destroy(frame);
+                UnityEngine.Object.Destroy(photo);
+            }
+        }
+
         private void Save(string name, bool publish = true)
         {
             shot = name;
@@ -494,6 +527,11 @@ namespace WhoPutThatThere.Tests
                 Assert.IsTrue(host.Runner(0), map.Name);
                 Assert.AreEqual(RoomState.Racing, host.Room.State);
                 Save($"{20+i:D2}_Drive");
+                if (i == 2)
+                {
+                    Photograph("81_Drive");
+                    Photograph("83_Drive", 2);
+                }
                 var (eye, look) = i switch
                 {
                     0 => (new Vector3(14, 12, 5), new Vector3(-3, 5, 32)),
@@ -517,6 +555,7 @@ namespace WhoPutThatThere.Tests
                     t.SetPositionAndRotation(eye, Quaternion.LookRotation(look - eye));
                     lens.fieldOfView = 59;
                     Save($"{40+i:D2}_Course");
+                    if (i == 2) Photograph("82_Course");
                     if (i == 0 || i == 2)
                     {
                         // F6·F7에 연결된 실제 주자의 동작을 해당 시점으로 재생한다.

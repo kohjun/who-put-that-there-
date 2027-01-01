@@ -16,23 +16,29 @@ namespace WhoPutThatThere
             if (string.IsNullOrEmpty(seed.name) || !Mathf.Approximately(seed.GetFloat("_Smoothness"), .34f) ||
                 seed.GetFloat("_Metallic") != 0 || seed.IsKeywordEnabled("_NORMALMAP") ||
                 seed.IsKeywordEnabled("_METALLICSPECGLOSSMAP") ||
-                seed.IsKeywordEnabled("_EMISSION") || seed.GetFloat("_Surface") != 0) return;
+                seed.IsKeywordEnabled("_EMISSION") || seed.GetFloat("_Surface") != 0 ||
+                seed.IsKeywordEnabled("_OCCLUSIONMAP") || seed.IsKeywordEnabled("_PARALLAXMAP") ||
+                seed.IsKeywordEnabled("_DETAIL_MULX2") || seed.IsKeywordEnabled("_DETAIL_SCALED") ||
+                seed.IsKeywordEnabled("_ALPHATEST_ON") || seed.GetFloat("_Cull") != 2f) return;
 
             Finish finish;
             switch (part.name)
             {
                 case "Bumper": case "Belt": case "Pad": case "Wall": case "Cuff":
                 case "Glove": case "Thumb": case "Gum": case "Contact": case "FoamBall":
+                case "Button": case "Skin":
                     finish = Finish.Rubber;
                     break;
                 case "Rivet": case "Collar": case "Axle": case "Hub": case "Bracket":
                 case "Tooth": case "Bolt": case "Tube": case "Rail": case "Chamber":
+                case "Pillar": case "Cord": case "Guide":
                     finish = Finish.Metal;
                     break;
                 case "Base": case "Plate": case "Casing": case "Float": case "Footing":
                 case "Cap": case "Rim": case "Mount": case "Socket": case "Ring":
                 case "Guard": case "Sled": case "Housing": case "Press": case "Emitter":
                 case "Disc": case "Spot": case "Lens": case "Sphere": case "Handle":
+                case "Frost": case "Star": case "Fin": case "Stem": case "Glow":
                     finish = Finish.Enamel;
                     break;
                 default: return;
@@ -41,6 +47,10 @@ namespace WhoPutThatThere
             if (!shader) shader = Resources.Load<Shader>("Factory/ToySurface");
             if (!shader || !shader.isSupported) return;
             var color = seed.GetColor("_BaseColor");
+            // 생성기의 Toy_RRGGBB에서 직접 색을 바꾼 자산은 원래 셰이더와 설정까지 보존한다.
+            string name = seed.name;
+            if (name.Length != 10 || string.CompareOrdinal(name, 4, ColorUtility.ToHtmlStringRGB(color), 0, 6) != 0)
+                return;
             if (!Paint.TryGetValue((color, finish), out var coat) || !coat)
             {
                 coat = new Material(shader) { name = "ToySurface_" + finish, enableInstancing = true };

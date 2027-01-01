@@ -59,6 +59,47 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void OverlappingHitsKeepOneFullBurstAndIndependentSightLinesStayDetailed()
+        {
+            var d = new PlacedDevice { Kind = DeviceKind.Bumper };
+            var spec = DeviceSpec.Default(d.Kind);
+            effects.Begin(Vector3.zero, Vector3.forward, false);
+            foreach (var point in new[] { (0, 9), (0, 6), (3, 3), (0, 3) })
+            {
+                d.Position.X = point.Item1;
+                d.Position.Z = point.Item2;
+                effects.Collect(0, d, spec, 1, 0, 1);
+            }
+            Assert.That(effects.Count, Is.EqualTo(4));
+            Assert.That(effects.Simplify(0), Is.False);
+            Assert.That(effects.Simplify(1), Is.False);
+            Assert.That(effects.Simplify(2), Is.True);
+            Assert.That(effects.Simplify(3), Is.True);
+        }
+
+        [TestCase(DeviceKind.RotatingHammer)]
+        [TestCase(DeviceKind.Pendulum)]
+        [TestCase(DeviceKind.MovingWall)]
+        public void StrikeStreaksFollowTheImpulseOnBothLegs(DeviceKind kind)
+        {
+            var d = new PlacedDevice { Kind = kind };
+            foreach (var impulse in new[] { Vector3.forward, Vector3.back })
+            {
+                mesh.Begin(parent.transform);
+                strokes.Breakup(d, DeviceSpec.Default(kind), Vector3.zero, .42f, false, false, impulse);
+                mesh.Submit();
+                var vertices = parent.GetComponentInChildren<MeshFilter>().sharedMesh.vertices;
+                Assert.That(vertices.Length, Is.Positive);
+                for (int i = 0; i < vertices.Length; i += 4)
+                {
+                    var head = parent.transform.TransformPoint((vertices[i] + vertices[i + 1]) * .5f);
+                    var tail = parent.transform.TransformPoint((vertices[i + 2] + vertices[i + 3]) * .5f);
+                    Assert.That(Vector3.Dot(head - tail, impulse), Is.Positive);
+                }
+            }
+        }
+
+        [Test]
         public void BrokenPlateFallsFromItsRotatedFootprint()
         {
             var d = new PlacedDevice { Kind = DeviceKind.FakeFloor, Rotation = 1 };

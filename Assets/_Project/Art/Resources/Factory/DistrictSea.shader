@@ -89,14 +89,26 @@ Shader "WhoPutThatThere/DistrictSea"
                     half grazing = 1 - saturate(dot(eye, normal));
                     half fresnel = grazing * grazing * grazing;
                     half3 sky = lerp(_Bank.rgb, half3(.11h, .43h, .88h), saturate(ray.y));
-                    half3 water = lerp(_Deep.rgb, _Crest.rgb, smoothstep(.21h, .71h, density));
-                    color = lerp(water, sky, .13h + .68h * fresnel);
+                    // 모래톱의 넓은 색 띠는 수면의 단파와 반대로 천천히 움직인다.
+                    // 위에서 보면 수심이, 수평선 쪽에서는 하늘 반사가 주로 보인다.
+                    half shoal = density;
+                    UNITY_BRANCH if (_Economy < .5)
+                    {
+                        half4 shelf = SAMPLE_TEXTURE2D(_Field, sampler_Field, p * .21 - drift * .17);
+                        shoal = .72h * shelf.b + .28h * density;
+                    }
+                    half shallows = smoothstep(.35h, .63h, shoal);
+                    half3 water = lerp(_Deep.rgb, _Crest.rgb, .10h + .78h * shallows);
+                    water *= .84h + .22h * smoothstep(.32h, .66h, density);
+                    color = lerp(water, sky, .045h + .70h * fresnel);
                     half foamCut = .031h + .16h * smoothstep(.48h, .68h, swell.b);
                     half aa = clamp(fwidth(ripple.a), .008h, .054h);
                     half foam = 1 - smoothstep(foamCut - aa, foamCut + aa, ripple.a);
-                    color = lerp(color, _Bank.rgb, (.14h + .54h * smoothstep(.4h, .75h, density)) * foam);
+                    color = lerp(color, _Bank.rgb, (.06h + .48h * smoothstep(.4h, .75h, density)) * foam);
                     half glint = saturate(dot(ray, _Key.xyz));
-                    color += _Bank.rgb * (.66h * smoothstep(.982h, 1.h, glint));
+                    half crest = smoothstep(.62h, .70h, density + slope.y * .25h);
+                    half sparkle = smoothstep(.975h, .997h, glint);
+                    color = lerp(color, _Bank.rgb, saturate(.32h * crest * shallows + .78h * sparkle));
                 }
                 else
                 {

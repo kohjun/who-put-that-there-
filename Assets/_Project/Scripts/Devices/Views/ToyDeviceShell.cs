@@ -172,12 +172,17 @@ namespace WhoPutThatThere
 
         private static Texture2D Swatches(int signal)
         {
-            var palette = new Texture2D(Paint.Length, 1, TextureFormat.RGBA32, false)
+            var palette = new Texture2D(Paint.Length, 2, TextureFormat.RGBA32, false)
             {
-                name = "FactoryEnamel", filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp
+                name = "FactoryEnamel", filterMode = FilterMode.Bilinear, wrapMode = TextureWrapMode.Clamp
             };
-            var colors = (Color32[])Paint.Clone();
-            colors[3] = Paint[signal];
+            var colors = new Color32[Paint.Length * 2];
+            for (int i = 0; i < Paint.Length; i++)
+            {
+                var tint = Paint[i == 3 ? signal : i];
+                colors[i] = new Color32((byte)(tint.r * .68f), (byte)(tint.g * .73f), (byte)(tint.b * .8f), 255);
+                colors[i + Paint.Length] = tint;
+            }
             palette.SetPixels32(colors);
             palette.Apply(false, true);
             return palette;

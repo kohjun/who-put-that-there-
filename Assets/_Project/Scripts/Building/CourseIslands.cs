@@ -121,13 +121,19 @@ namespace WhoPutThatThere
                     Band(.764f, -.984f, Ink);
                     break;
                 case CourseTheme.Bubble:
-                    Band(.966f, -.22f, Mark);
-                    Band(.998f, -.39f, Rim, Mark);
-                    Band(.996f, -.56f, Rim, Mark);
-                    Band(.952f, -.73f, Rim, Mark);
-                    Band(.857f, -.78f, Ink);
-                    Band(.834f, -.82f, Mark);
+                    // 공기 튜브는 큰 색 덩어리로 읽히고, 상판 바로 아래에 남색 고무 패킹이 보인다.
+                    Band(.945f, -.195f, Ink);
+                    Band(.927f, -.25f, Ink);
+                    Band(.968f, -.295f, Rim, Mark, 6);
+                    Band(.994f, -.409f, Rim, Mark, 6);
+                    Band(.994f, -.568f, Rim, Mark, 6);
+                    Band(.964f, -.69f, Rim, Mark, 6);
+                    Band(.903f, -.76f, Rim, Mark, 6);
+                    Band(.858f, -.771f, Ink);
+                    Band(.834f, -.819f, Top);
+                    Band(.721f, -.90f, Ink);
                     Band(.593f, -.972f, Ink);
+                    if (Mathf.Min(w, d) >= 5) HarborStraps(loop);
                     break;
                 case CourseTheme.Midnight:
                     Band(.948f, -.28f, Mark);
@@ -168,6 +174,34 @@ namespace WhoPutThatThere
                 Disc(theme == CourseTheme.Candy ? Rim : Ink, corner + up * .01f, right, back,
                     pad * .44f, sides);
                 Disc(Ink, corner + down * .32f, right, forward, pad, sides);
+            }
+        }
+
+        // 패킹의 여덟 잠금쇠는 실제 선체 윤곽을 따른다. 가로·세로 배율이 다른 섬도
+        // 두 단면의 꼭짓점을 보간해 구성하므로 기존 타일 밖으로 튀어나오지 않는다.
+        private void HarborStraps(Vector3[] loop)
+        {
+            for (int i = 0; i < loop.Length; i += 6)
+            {
+                var axis = loop[i];
+                var prev = loop[(i + loop.Length - 1) % loop.Length];
+                var next = loop[i + 1];
+                Vector3 Left(float width) => Vector3.MoveTowards(axis, prev, width);
+                Vector3 Right(float width) => Vector3.MoveTowards(axis, next, width);
+
+                void Belt(int ink, float width, float a, float y, float b, float z)
+                {
+                    var l = Left(width);
+                    var r = Right(width);
+                    Quad(ink, l * a + up * y, l * b + up * z, axis * b + up * z, axis * a + up * y);
+                    Quad(ink, axis * a + up * y, axis * b + up * z, r * b + up * z, r * a + up * y);
+                }
+                Belt(Ink, .24f, .983f, -.177f, .999f, -.396f);
+                Belt(Ink, .24f, .999f, -.396f, .999f, -.581f);
+                Belt(Ink, .24f, .999f, -.581f, .933f, -.783f);
+                Belt(Ink, .24f, .933f, -.783f, .779f, -.826f);
+                Belt(Top, .185f, 1, -.371f, 1, -.606f);
+                Belt(Ink, .106f, 1.002f, -.44f, 1.002f, -.537f);
             }
         }
 

@@ -13,8 +13,14 @@ Shader "WhoPutThatThere/WindupShade"
             HLSLPROGRAM
             #pragma vertex ContactVertex
             #pragma fragment ContactFragment
+            #pragma multi_compile_local _ _WINDUP_STAND
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
+
+            #if defined(_WINDUP_STAND)
+                float4 _StandLeft;
+                float4 _StandRight;
+            #endif
 
             struct ShadeVertex
             {
@@ -40,8 +46,16 @@ Shader "WhoPutThatThere/WindupShade"
                 #if !defined(UNITY_COLORSPACE_GAMMA)
                     o.shade.rgb = SRGBToLinear(v.shade.rgb);
                 #endif
-                o.a = v.a;
-                o.b = v.b;
+                #if defined(_WINDUP_STAND)
+                    // 전시대의 받침은 평평하므로 실제 주행용 지형 클리핑 대신
+                    // 각 받침의 로컬 좌표에서 양발을 같은 원판에 투영한다.
+                    o.a = half3((v.positionOS.xz - _StandLeft.xy) * 4.2, _StandLeft.z);
+                    o.b = half3((v.positionOS.xz - _StandRight.xy) * 4.2, _StandRight.z);
+                    o.shade.a *= .65h + .35h * max(o.a.z, o.b.z);
+                #else
+                    o.a = v.a;
+                    o.b = v.b;
+                #endif
                 return o;
             }
 

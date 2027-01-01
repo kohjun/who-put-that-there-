@@ -9,7 +9,7 @@ namespace WhoPutThatThere
     {
         private const int Size = 128;
         internal static float PrintScale(CourseTheme theme) => theme == CourseTheme.Sky ? .5f : .625f;
-        private readonly Dictionary<(CourseTheme, CourseProfile), (Texture2D print, Texture2D relief)> sheets = new();
+        private readonly Dictionary<(CourseTheme, CourseProfile), (Texture2D print, Texture2D relief, Texture2D finish)> sheets = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material), Material> enamel = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material[]), Material[]> palettes = new();
 
@@ -17,11 +17,15 @@ namespace WhoPutThatThere
 
         private void Quality(bool economy)
         {
+            int filter = Anisotropy(economy, SystemInfo.graphicsDeviceName);
+            foreach (var sheet in sheets.Values)
+            {
+                sheet.print.anisoLevel = sheet.relief.anisoLevel = sheet.finish.anisoLevel = filter;
+            }
             foreach (var paint in enamel.Values)
             {
                 if (!paint) continue;
-                if (economy) paint.DisableKeyword("_NORMALMAP");
-                else paint.EnableKeyword("_NORMALMAP");
+                Detail(paint, economy);
             }
         }
 
@@ -49,20 +53,48 @@ namespace WhoPutThatThere
                 CourseTheme.Scrap => .33f, CourseTheme.Midnight => .59f, _ => .47f
             });
             paint.SetFloat("_Metallic", theme == CourseTheme.Clockwork ? .24f : theme == CourseTheme.Scrap ? .18f : .035f);
-            if (VisualBudget.Economy) paint.DisableKeyword("_NORMALMAP");
-            else paint.EnableKeyword("_NORMALMAP");
+            // URP Lit은 금속도 맵을 쓸 때 _Metallic을 곱하지 않는다. 마스크 R에 재질별 값을 직접 기록한다.
+            paint.SetTexture("_MetallicGlossMap", surface.finish);
+            paint.SetTexture("_OcclusionMap", surface.finish);
+            paint.SetFloat("_OcclusionStrength", .82f);
+            Detail(paint, VisualBudget.Economy);
             paint.SetTexture("_BumpMap", surface.relief);
-            paint.SetFloat("_BumpScale", .29f);
+            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .54f : .41f);
             return enamel[(theme, profile, source)] = paint;
+        }
+
+        private static void Detail(Material paint, bool economy)
+        {
+            if (economy)
+            {
+                paint.DisableKeyword("_NORMALMAP");
+                paint.DisableKeyword("_METALLICSPECGLOSSMAP");
+                paint.DisableKeyword("_OCCLUSIONMAP");
+            }
+            else
+            {
+                paint.EnableKeyword("_NORMALMAP");
+                paint.EnableKeyword("_METALLICSPECGLOSSMAP");
+                paint.EnableKeyword("_OCCLUSIONMAP");
+            }
+        }
+
+        internal static int Anisotropy(bool economy, string device)
+        {
+            if (economy || string.IsNullOrEmpty(device)) return 0;
+            // 소프트웨어 장치에서는 기울어진 면의 샘플 수가 급증할 수 있다.
+            const System.StringComparison match = System.StringComparison.OrdinalIgnoreCase;
+            return device.IndexOf("llvmpipe", match) >= 0 || device.IndexOf("softpipe", match) >= 0 ||
+                device.IndexOf("SwiftShader", match) >= 0 || device.IndexOf("Basic Render", match) >= 0 ||
+                device.IndexOf("Null", match) >= 0 ? 0 : 4;
         }
 
         private static Texture2D Sheet(string name, bool linear, Color32[] pixels)
         {
             var texture = new Texture2D(Size, Size, TextureFormat.RGBA32, true, linear)
             {
-                // 세로면을 비스듬히 내려다볼 때 소프트웨어 렌더러의 타원 필터 범위가 급격히 커질 수 있다.
-                // 두 밉 레벨의 보간과 재질 요철은 유지하고 샘플 수를 일정하게 둔다.
-                name = name, filterMode = FilterMode.Trilinear, anisoLevel = 0, wrapMode = TextureWrapMode.Repeat
+                name = name, filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Repeat,
+                anisoLevel = Anisotropy(VisualBudget.Economy, SystemInfo.graphicsDeviceName)
             };
             texture.SetPixels32(pixels);
             texture.Apply(true, true);
@@ -81,10 +113,25 @@ namespace WhoPutThatThere
                 pixels[i] = Color32.Lerp(paper, pixels[i], .34f);
         }
 
-        private static (Texture2D, Texture2D) Print(CourseTheme theme, CourseProfile profile)
+        // R 금속도, G 틈새 차폐, A 광택. 움푹 팬 곳은 빛을 덜 받고, 돌출된 테두리는 더 매끈하다.
+        internal static Color32 Finish(CourseTheme theme, int height, int mean)
+        {
+            int seam = Mathf.Max(0, mean - height);
+            int cavity = Mathf.Max(0, 126 - height);
+            int alloy = theme == CourseTheme.Clockwork ? 62 : theme == CourseTheme.Scrap ? 46 : 9;
+            int gloss = theme switch
+            {
+                CourseTheme.Bubble => 221, CourseTheme.Midnight => 214, CourseTheme.Candy => 174, _ => 193
+            };
+            return new Color32((byte)alloy, (byte)Mathf.Max(115, 255 - 3 * seam - 2 * cavity), 0,
+                (byte)Mathf.Clamp(gloss + (height - 128) * 3 - seam, 78, 255));
+        }
+
+        private static (Texture2D, Texture2D, Texture2D) Print(CourseTheme theme, CourseProfile profile)
         {
             var color = new Color32[Size * Size];
             var normal = new Color32[color.Length];
+            var finish = new Color32[color.Length];
             var relief = new byte[color.Length];
             for (int y = 0; y < Size; ++y)
             for (int x = 0; x < Size; ++x)
@@ -100,10 +147,12 @@ namespace WhoPutThatThere
                 int i = y * Size + x;
                 int l = relief[y * Size + (x + Size - 1) % Size], r = relief[y * Size + (x + 1) % Size];
                 int d = relief[(i + color.Length - Size) % color.Length], u = relief[(i + Size) % color.Length];
+                finish[i] = Finish(theme, relief[i], (l + r + d + u) / 4);
                 var n = new Vector3(l - r, d - u, 118).normalized;
                 normal[i] = new Color32((byte)(128 + n.x * 127), (byte)(128 + n.y * 127), (byte)(128 + n.z * 127), 255);
             }
-            return (Sheet(theme + "Imprint", false, color), Sheet(theme + "Relief", true, normal));
+            return (Sheet(theme + "Imprint", false, color), Sheet(theme + "Relief", true, normal),
+                Sheet(theme + "Finish", true, finish));
         }
 
         public void Dispose()
@@ -113,7 +162,8 @@ namespace WhoPutThatThere
             foreach (var pair in sheets.Values)
             {
                 Object.Destroy(pair.print);
-                if (pair.relief) Object.Destroy(pair.relief);
+                Object.Destroy(pair.relief);
+                Object.Destroy(pair.finish);
             }
             sheets.Clear();
             enamel.Clear();

@@ -120,14 +120,17 @@ namespace WhoPutThatThere
             float u = (x + ((int)y / 32 % 2) * 32) % 64 - 32;
             float v = y % 32;
             float arc = v + u*u / 48;
-            if (arc is >= 25 and < 28) return (0x6EBDEB, 108);
+            if (arc is >= 25 and < 28) return (0xB87452, 97);
             if (arc is >= 28 and < 31) return (0xFFFFFF, 144);
             float dot = (u + 12)*(u + 12) + (v - 11)*(v - 11);
             if (dot is >= 18 and < 38 || (u + 5)*(u + 5) + (v - 16)*(v - 16) < 5) return (0xFFFFFF, 130);
             // 물결을 지난 지점은 엇갈린 다음 행의 호에 맞춰 바탕색을 이어 준다.
             float next = 32 - Mathf.Abs(u);
             float edge = arc < 25 ? arc : v - 32 + next * next / 48;
-            return (edge < 16 ? 0xD1FFF9 : 0xA0E8FF, 127);
+            // 부채꼴 패각의 살을 따라 밝은 법랑의 반사가 움직인다. 이웃 패각은 반 주기 엇갈린다.
+            float span = arc < 25 ? u : next;
+            float rib = Mathf.Cos(span * Mathf.PI * .18f) * Mathf.SmoothStep(1, 0, Mathf.Abs(edge - 12) / 14);
+            return (edge < 16 ? 0xFFF6DF : 0xFFD3A3, 126 + Mathf.RoundToInt(9 * rib));
         }
 
         private static (int, int) Circuit(int x, int y)

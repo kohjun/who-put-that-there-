@@ -150,6 +150,9 @@ namespace WhoPutThatThere
             transform.localPosition = Vector3.up * (.84f * (1 - squash) + act.Lift);
             transform.localScale = new Vector3(1 + squash * .5f, 1 - squash, 1 + squash * .5f);
             transform.localRotation = Quaternion.Euler(act.Forward, act.Twist, act.Tilt * .32f);
+            // 인사할 때 상체가 골반을 중심으로 숙여지게 한다. 발의 지지점은 받침 위에 둔다.
+            var hip = Vector3.up * (rig.Skin.pivots[5].y * transform.localScale.y);
+            transform.localPosition += hip - transform.localRotation * hip;
             head.localRotation = Quaternion.Euler(act.Nodding + breath * 2f, act.Look - act.Twist, act.Tilt);
             leftLeg.localRotation = Quaternion.Euler(-act.Forward - Mathf.Max(0, act.Step), 0, -act.Tilt * .32f);
             rightLeg.localRotation = Quaternion.Euler(-act.Forward - Mathf.Max(0, -act.Step), 0, -act.Tilt * .32f);

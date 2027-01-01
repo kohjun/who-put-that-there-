@@ -67,7 +67,7 @@ namespace WhoPutThatThere
         private readonly Transform root, cup, clock;
         private readonly Transform[] drums = new Transform[3];
         private readonly Texture2D palette;
-        private readonly Material enamel;
+        private readonly Material enamel, gilt;
         private readonly Mesh[] models = new Mesh[6];
         private readonly RenderTexture screen;
         internal RenderTexture Screen => screen;
@@ -75,7 +75,7 @@ namespace WhoPutThatThere
 
         internal TrophyStage(Transform stage)
         {
-            screen = new RenderTexture(1280, 720, 24) { name = "TrophyTheatre" };
+            screen = DisplaySamples.Create(1280, 720, "TrophyTheatre");
             screen.Create();
             root = new GameObject("TrophyTheatre").transform;
             root.SetParent(stage, false);
@@ -89,7 +89,10 @@ namespace WhoPutThatThere
             palette.Apply(false, true);
             enamel = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "TrophyEnamel" };
             enamel.SetTexture("_BaseMap", palette);
-            enamel.SetFloat("_Smoothness", .42f);
+            enamel.SetFloat("_Smoothness", .36f);
+            gilt = new Material(enamel) { name = "TrophyGold" };
+            gilt.SetFloat("_Metallic", .23f);
+            gilt.SetFloat("_Smoothness", .66f);
             for (int i = 0; i < 3; i++) drums[i] = Part(i, Drum(i));
             cup = Part(3, Cup());
             clock = Part(4, Cogs());
@@ -103,7 +106,7 @@ namespace WhoPutThatThere
             part.transform.SetParent(root, false);
             part.AddComponent<MeshFilter>().sharedMesh = mesh;
             var paint = part.AddComponent<MeshRenderer>();
-            paint.sharedMaterial = enamel;
+            paint.sharedMaterial = id == 3 ? gilt : enamel;
             paint.shadowCastingMode = ShadowCastingMode.Off;
             paint.receiveShadows = false;
             return part.transform;
@@ -116,17 +119,22 @@ namespace WhoPutThatThere
             for (int side = -1; side <= 1; side += 2)
             {
                 m.Ring(1, new Vector3(side * .47f, .16f, .03f), .295f, .205f, .117f, Face, 32);
-                m.Ring(2, new Vector3(side * .47f, .16f, -.03f), .29f, .22f, .04f, Face, 32);
+                m.Bezel(2, new Vector3(side * .47f, .16f, -.028f), .295f, .223f, .044f, -Face, 32);
             }
             m.Ring(0, Vector3.down * .56f, .398f, 0, .143f, sides: 32);
-            m.Ring(2, Vector3.down * .48f, .353f, 0, .055f, sides: 32);
+            m.Ring(1, Vector3.down * .589f, .402f, .38f, .018f, sides: 32);
+            m.Bezel(2, Vector3.down * .49f, .377f, 0, .055f, sides: 32);
+            m.Bezel(1, Vector3.down * .436f, .27f, 0, .066f, sides: 32);
             m.Ring(1, Vector3.down * .32f, .13f, 0, .34f);
             m.Oval(3, Vector3.down * .17f, new Vector3(.26f, .13f, .26f), 28);
             m.Oval(1, Vector3.up * .24f, new Vector3(.506f, .46f, .506f), 40, 14);
             m.Ring(1, Vector3.up * .4f, .505f, 0, .311f, sides: 40);
             m.Ring(2, Vector3.up * .557f, .558f, 0, .10f, sides: 40);
+            m.Ring(1, Vector3.up * .543f, .559f, .52f, .022f, sides: 40);
+            m.Bezel(2, Vector3.up * .606f, .558f, .477f, .033f, sides: 40);
             m.Ring(3, Vector3.up * .612f, .481f, 0, .02f, sides: 40);
             m.Ring(2, new Vector3(0, .2f, -.49f), .269f, 0, .065f, Face, 32);
+            m.Bezel(1, new Vector3(0, .2f, -.52f), .267f, .221f, .044f, -Face, 32);
             m.Ring(0, new Vector3(0, .2f, -.53f), .231f, 0, .04f, Face, 32);
             for (int s = -1; s <= 1; s += 2)
                 m.Ring(2, new Vector3(s * .081f, .23f, -.555f), .091f, .055f, .036f, Face, 16);
@@ -141,8 +149,16 @@ namespace WhoPutThatThere
             m.Ring(0, Vector3.down * 1.87f, 1.52f, 0, 3.42f, sides: 48);
             m.Ring(hue, Vector3.down * .118f, 1.58f, 0, .16f, sides: 48);
             m.Ring(4, Vector3.down * .052f, 1.53f, 0, .064f, sides: 48);
-            for (int i = 0; i < 4; ++i)
-                m.Ring(hue, Vector3.down * (1.12f + i * .41f), 1.53f, 0, .14f, sides: 48);
+            // 명패 아래의 승강대는 피스톤과 베어링이 맞물리는 구조로 만든다.
+            m.Bezel(hue, Vector3.down * 1.14f, 1.55f, 1.5f, .095f, sides: 48);
+            m.Ring(hue, Vector3.down * 1.21f, 1.55f, 1.5f, .14f, sides: 48);
+            for (int i = 0; i < 16; ++i)
+            {
+                var angle = new Vector3(0, i * 22.5f, 0);
+                var at = Quaternion.Euler(angle) * new Vector3(0, -2.35f, 1.51f);
+                m.Box(6, at, new Vector3(.133f, 2.15f, .077f), angle);
+                m.Box(hue, at + Vector3.up * .964f, new Vector3(.184f, .155f, .121f), angle, true);
+            }
             return m.Finish("Lift" + rank);
         }
 
@@ -151,13 +167,17 @@ namespace WhoPutThatThere
             var m = new ToyMould();
             m.Ring(6, Vector3.zero, 2.9f, 0, .32f, Face, 64);
             m.Ring(4, Vector3.back * .16f, 2.89f, 2.79f, .1f, Face, 64);
-            m.Ring(5, Vector3.back * .16f, 2.68f, 2.34f, .08f, Face, 64);
+            m.Bezel(5, Vector3.back * .154f, 2.69f, 2.34f, .094f, -Face, 64);
+            // 넓은 숫자판의 안쪽 턱과 바깥쪽 볼트만 돌려 우승자 주변은 비워 둔다.
+            m.Bezel(6, Vector3.back * .152f, 2.32f, 2.14f, .14f, -Face, 64);
             for (int i = 0; i < 24; i++)
             {
                 var angles = new Vector3(0, 0, i * 15f);
                 var radial = Quaternion.Euler(angles) * Vector3.up;
                 m.Box(6, radial * 3, new Vector3(.45f, .4f, .3f), angles, true);
-                m.Box(4, radial * 2.52f + Vector3.back * .209f, new Vector3(.067f, i % 3 == 0 ? .28f : .145f, .055f), angles);
+                m.Box(4, radial * 2.52f + Vector3.back * .251f, new Vector3(.067f, i % 3 == 0 ? .28f : .145f, .055f), angles);
+                if (i % 3 == 0)
+                    m.Bezel(4, radial * 3 + Vector3.back * .145f, .088f, 0, .045f, -Face, 12);
             }
             return m.Finish("PodiumGear");
         }
@@ -211,6 +231,7 @@ namespace WhoPutThatThere
             foreach (var mesh in models) Object.Destroy(mesh);
             Object.Destroy(palette);
             Object.Destroy(enamel);
+            Object.Destroy(gilt);
             screen.Release();
             Object.Destroy(screen);
         }

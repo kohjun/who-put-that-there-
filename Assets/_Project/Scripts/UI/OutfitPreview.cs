@@ -11,6 +11,7 @@ namespace WhoPutThatThere
         private readonly GameObject stage;
         private readonly Transform pivot;
         private readonly Showroom.Plinth plinth;
+        private readonly StandShadow shadow;
         private readonly Camera lens;
         private readonly RunnerVisual model;
         internal RenderTexture Texture { get; private set; }
@@ -22,7 +23,7 @@ namespace WhoPutThatThere
             if (!visual) return;
             int width = frame.width > 0 ? Mathf.RoundToInt(frame.width * 1.5f) : 480;
             int height = frame.height > 0 ? Mathf.RoundToInt(frame.height * 1.5f) : 512;
-            Texture = new RenderTexture(width, height, 24) { name = "OutfitPreview" };
+            Texture = DisplaySamples.Create(width, height, "OutfitPreview");
             if (!Texture.Create())
             {
                 Object.Destroy(Texture);
@@ -37,12 +38,12 @@ namespace WhoPutThatThere
             berth = slot;
             stage.transform.position = new Vector3(16 * berth, 2000, 0);
             plinth = new Showroom.Plinth();
-            plinth.Place(stage.transform);
             pivot = new GameObject("Turntable").transform;
             pivot.SetParent(stage.transform, false);
             model = Object.Instantiate(visual, pivot, false);
             model.gameObject.SetActive(true);
             Showroom.PrepareRobot(model);
+            shadow = plinth.Place(stage.transform, model);
             model.SetTint(RunnerColors.Get(color));
             Show(style);
 
@@ -59,7 +60,7 @@ namespace WhoPutThatThere
             lens.clearFlags = CameraClearFlags.SolidColor;
             lens.backgroundColor = Showroom.Sky;
             lens.targetTexture = Texture;
-            Showroom.AddFill(stage.transform, false);
+            Showroom.LightPortrait(stage.transform, false);
         }
 
         internal void Draw(Rect frame, float radius)
@@ -81,15 +82,18 @@ namespace WhoPutThatThere
         internal void Animate(RobotGesture gesture, float elapsed)
         {
             if (model) model.PreviewPose(gesture, elapsed);
+            shadow?.Follow();
         }
 
         internal void Front()
         {
             if (pivot) pivot.localRotation = Quaternion.identity;
+            shadow?.Follow();
         }
         internal void Turn(float degrees)
         {
             if (pivot) pivot.Rotate(Vector3.up, degrees);
+            shadow?.Follow();
         }
 
         public void Dispose()

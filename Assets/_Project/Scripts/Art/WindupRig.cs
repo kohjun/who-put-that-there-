@@ -256,13 +256,30 @@ namespace WhoPutThatThere
 
         internal void PreviewLimbs(in RobotAct pose)
         {
+            // 받침대의 경사와 회전을 제외한 좌표로 접지를 계산한다. 시상식에서 한 번에
+            // 다른 시각으로 건너뛰어도 이전 발 위치나 실제 코스 바닥을 참조하지 않는다.
+            var stage = transform.parent ? transform.parent.worldToLocalMatrix : Matrix4x4.identity;
+            var axis = Quaternion.Inverse(transform.localRotation) * Vector3.up;
+            var localUp = new Vector3(axis.x / transform.localScale.x, axis.y / transform.localScale.y,
+                axis.z / transform.localScale.z);
             for (int i = 0; i < 2; i++)
             {
                 float knee = Mathf.Max(0, i == 0 ? pose.Step : -pose.Step) * 1.55f;
                 joints[7 + i].localRotation = Quaternion.Euler(-8 - pose.Curl, 0, 0);
                 joints[9 + i].localRotation = Quaternion.Euler(0, 0, i == 0 ? pose.LeftWrist : pose.Wrist);
                 joints[11 + i].localRotation = Quaternion.Euler(knee, 0, 0);
-                joints[13 + i].localRotation = Quaternion.Euler(-.35f * knee, 0, 0);
+                var hip = joints[5 + i];
+                var boot = joints[13 + i];
+                var sole = i == 0 ? leftSole : rightSole;
+                hip.localPosition = skin.pivots[5 + i] - skin.pivots[0];
+                float raised = Mathf.SmoothStep(0, 1, knee / 42);
+                var shin = hip.localRotation * joints[11 + i].localRotation;
+                var flat = Quaternion.FromToRotation(Vector3.up, Quaternion.Inverse(shin) * localUp);
+                boot.localRotation = Quaternion.Slerp(flat, Quaternion.Euler(-.48f * knee, 0, 0), raised);
+                var floor = (stage * sole.localToWorldMatrix).GetRow(1);
+                float contact = floor.w - .5f * ((Vector3)floor).magnitude;
+                float gap = pose.Lift + .001f - contact;
+                hip.localPosition += localUp * Mathf.Clamp(gap, -.07f * (1 - raised), .07f);
             }
         }
 
@@ -348,9 +365,13 @@ namespace WhoPutThatThere
                 }
                 Turn(joints[7 + i], -Mathf.Clamp(elbow + lag + pose.Curl, 0, 82), 0, blend);
                 float wrist = i == 0 ? pose.LeftWrist : pose.Wrist;
-                Turn(joints[9 + i], -lag * .8f - 8 * bend, side * (motion.Turn * 12 + swing * 9 + lag) + wrist, blend);
+                // 장갑과 발끝은 팔꿈치와 무릎보다 약간 늦게 회전한다. 별도 시계를 두지
+                // 않고 보폭의 사인·코사인을 써서 로컬과 원격의 동작 위상을 맞춘다.
+                float drag = run ? side * flight * followThrough * (1 - load) : 0;
+                Turn(joints[9 + i], -lag * .8f - 8 * bend - 12 * drag,
+                    side * (motion.Turn * 12 + swing * 9 + lag) + wrist, blend);
                 Turn(joints[11 + i], Mathf.Clamp(knee - lag * .7f, 0, 79), 0, blend);
-                Turn(joints[13 + i], boot + lag * .58f, -motion.Slip * 11, blend);
+                Turn(joints[13 + i], boot + lag * .58f - 8 * Mathf.Max(0, drag), -motion.Slip * 11, blend);
             }
         }
 

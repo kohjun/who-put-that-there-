@@ -6,6 +6,7 @@ namespace WhoPutThatThere
     // 한 기계의 표식·테두리·고정구를 한 메시로 굽는다. 색상은 8칸 팔레트의 중앙 UV로 선택한다.
     internal sealed partial class ToyMould
     {
+        internal bool ShadeRecesses { get; set; }
         private readonly List<Vector3> points = new List<Vector3>();
         private readonly List<Vector3> normals = new List<Vector3>();
         private readonly List<Vector2> uv = new List<Vector2>();
@@ -21,11 +22,12 @@ namespace WhoPutThatThere
             return mesh;
         }
 
-        private void Add(Vector3 point, Vector3 normal, int paint)
+        private void Add(Vector3 point, Vector3 normal, int paint, float recess = 0)
         {
             points.Add(point);
             normals.Add(normal);
-            uv.Add(new Vector2((paint + .5f) / 8, .5f));
+            // 열은 도장, 행은 금형 안쪽 음영이다. 같은 열 안에서만 보간해 경고색을 섞지 않는다.
+            uv.Add(new Vector2((paint + .5f) / 8, ShadeRecesses ? .75f - .5f * recess : .5f));
         }
 
         private void Quad(int a, int b, int c, int d)
@@ -59,7 +61,7 @@ namespace WhoPutThatThere
                         p = core + n * .08f;
                     }
                     int i = points.Count;
-                    Add(center + rotation * Vector3.Scale(p, size), rotation * n, paint);
+                    Add(center + rotation * Vector3.Scale(p, size), rotation * n, paint, .5f - p.y);
                     if (x != 0 && y != 0) Quad(i - steps - 1, i - steps, i, i - 1);
                 }
             }
@@ -82,9 +84,21 @@ namespace WhoPutThatThere
             var rot = Quaternion.Euler(angles);
             float h = height * .5f;
             Band(paint, center, rot, sides, inner, -h, radius, -h);
-            Band(paint, center, rot, sides, radius, -h, radius, h);
+            Band(paint, center, rot, sides, radius, -h, radius, h, .35f, .35f);
             Band(paint, center, rot, sides, radius, h, inner, h);
-            if (inner > 0) Band(paint, center, rot, sides, inner, h, inner, -h);
+            if (inner > 0) Band(paint, center, rot, sides, inner, h, inner, -h, 1, 1);
+        }
+
+        // 본체 위에 눌러 끼우는 돌출부. 묻히는 밑면은 생략하고 외곽 경사와 안쪽 홈을 구분한다.
+        public void Bezel(int paint, Vector3 foot, float outer, float inner, float height,
+            Vector3 angles = default, int sides = 16)
+        {
+            var rot = Quaternion.Euler(angles);
+            float lip = Mathf.Min((outer - inner) * .28f, height * .65f);
+            Band(paint, foot, rot, sides, outer, 0, outer - lip, height, 1, .08f);
+            Band(paint, foot, rot, sides, outer - lip, height, inner, height);
+            if (inner > 0)
+                Band(paint, foot, rot, sides, inner, height, inner - Mathf.Min(lip, inner) * .5f, 0, .3f, 1);
         }
 
         // 장치 본체 전용. 발판 중앙은 수평으로 남기고 위·아래 두 단씩 둥글린다.
@@ -130,7 +144,7 @@ namespace WhoPutThatThere
         }
 
         private void Band(int paint, Vector3 center, Quaternion rotation, int sides,
-            float r0, float y0, float r1, float y1)
+            float r0, float y0, float r1, float y1, float recess0 = 0, float recess1 = 0)
         {
             for (int j = 0; j <= sides; j++)
             {
@@ -138,8 +152,8 @@ namespace WhoPutThatThere
                 var spoke = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
                 var n = rotation * (spoke * (y1 - y0) + Vector3.up * (r0 - r1)).normalized;
                 int i = points.Count;
-                Add(center + rotation * (spoke * r0 + Vector3.up * y0), n, paint);
-                Add(center + rotation * (spoke * r1 + Vector3.up * y1), n, paint);
+                Add(center + rotation * (spoke * r0 + Vector3.up * y0), n, paint, recess0);
+                Add(center + rotation * (spoke * r1 + Vector3.up * y1), n, paint, recess1);
                 if (j == 0) continue;
                 if (r1 > 0) { indices.Add(i - 2); indices.Add(i - 1); indices.Add(i + 1); }
                 if (r0 > 0) { indices.Add(i + 1); indices.Add(i); indices.Add(i - 2); }

@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     internal sealed class WindupInk : System.IDisposable
     {
         private static Material ink, frame, suit;
+        private static Mesh trimmed;
         private static WindupSkin stock;
         private static int users;
         private readonly Renderer[] parts;
@@ -94,6 +95,11 @@ namespace WhoPutThatThere
             {
                 if (!r || !skin) continue;
                 var current = r.sharedMaterial;
+                // 꾸미기 전시대는 이미 장식한 주자를 복제하기도 한다. 교체한 도료와
+                // 절약 모드에서는 공용 메시를 반환하고 원래 근거리 외장으로 복원한다.
+                if (trimmed && r is SkinnedMeshRenderer previous && previous.sharedMesh == trimmed &&
+                    (economy || skin != stock || current != frame))
+                    previous.sharedMesh = skin.frame;
                 if (!current) continue;
                 // 대기실에서 복제한 모델에는 이미 런타임 도료와 윤곽선이 있을 수 있다.
                 var original = current == frame ? skin.paint : current == suit ? skin.enamel : current;
@@ -107,7 +113,13 @@ namespace WhoPutThatThere
                 {
                     var model = body.sharedMesh;
                     bool main = original == skin.paint;
-                    near = model && model.subMeshCount == 1 && model == (main ? skin.frame : skin.suit);
+                    if (coat && main && frame && model == skin.frame)
+                    {
+                        if (!trimmed) trimmed = WindupTrim.Make(skin);
+                        if (trimmed) body.sharedMesh = model = trimmed;
+                    }
+                    near = model && model.subMeshCount == 1 &&
+                        (main ? model == skin.frame || model == trimmed : model == skin.suit);
                     coat &= near || model == (main ? skin.frameFar : skin.suitFar);
                 }
                 else
@@ -129,6 +141,8 @@ namespace WhoPutThatThere
             VisualBudget.Changed -= Quality;
             Quality(true);
             if (--users > 0) return;
+            if (trimmed) Object.Destroy(trimmed);
+            trimmed = null;
             if (ink) Object.Destroy(ink);
             if (frame) Object.Destroy(frame);
             if (suit) Object.Destroy(suit);
