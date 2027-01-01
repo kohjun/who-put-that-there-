@@ -71,6 +71,13 @@ class CaptureTests(unittest.TestCase):
                          {"film/Brace", "film/Boot", "film/Pack"})
         self.assertEqual(len({key for _, _, key, _ in next_shots}), len(next_shots))
 
+        halls = list(compare.shots("046"))
+        self.assertEqual({key for _, _, key, pair in halls if pair},
+                         {key for _, _, key, _ in next_shots})
+        self.assertEqual({key for _, _, key, pair in halls if not pair},
+                         {f"film/Hall{i}_{n:03}" for i in range(3) for n in (2, 14, 23)})
+        self.assertEqual(len({key for _, _, key, _ in halls}), len(halls))
+
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory
         spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")

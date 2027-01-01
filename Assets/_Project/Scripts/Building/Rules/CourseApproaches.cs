@@ -38,7 +38,7 @@ namespace WhoPutThatThere
             m.Tiles.Add(CourseTile.At(TileKind.Wall, 29, 129, 2, 1, 5).Sized(0, 4));
             m.Tiles.Add(CourseTile.At(TileKind.Railing, 20, 126, 8, 0, 6).Sized(0, 12));
             Floor(m, 26, 135, 3, 12, 6, 5, TileKind.Step);
-            Floor(m, 26, 142, 4, 12, 8, 2, TileKind.Step);
+            Floor(m, 24, 142, 4, 8, 8, 2, TileKind.Step);
         }
 
         // 화물장 끝에서 승강장 옆을 따라 선회한다. 두 구간 사이의 끊긴 레일을 뛰어넘는다.
@@ -67,7 +67,8 @@ namespace WhoPutThatThere
             Floor(m, x, z, y + 6, width, 12, roof);
             Floor(m, x, z + 9, y + 6, width, 6, roof, TileKind.Bridge);
             int stair = x + side * (width / 2 + 2);
-            Floor(m, stair, z + 14, y + 6, 4, 4, roof, TileKind.Step);
+            // 계단과 옥상 쪽에 각각 4m씩 닿는 참을 두어 점프 없이 돌아설 수 있게 한다.
+            Floor(m, stair - side * 2, z + 14, y + 6, 8, 4, roof, TileKind.Step);
             for (int i = 0; i < 3; ++i)
                 Floor(m, stair, z - 3 + 6 * i, y + 2 * i, 4, 6, i == 1 ? roof : wall,
                     m.Theme == CourseTheme.Express ? TileKind.Ramp : TileKind.Stairs);

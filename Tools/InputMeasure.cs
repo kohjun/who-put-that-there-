@@ -14,6 +14,7 @@ namespace WhoPutThatThere.Tools
         {
             foreach (int burst in new[] { 3, 6, 12, 24 }) MixedCommands(burst);
             foreach (int burst in new[] { 6, 10, 12, 14 }) StraightRun(burst);
+            foreach (int burst in new[] { 3, 6, 12, 24 }) StraightRun(burst, true);
         }
 
         private static void Enqueue(RoomPlayer player, MoveInput command)
@@ -75,7 +76,7 @@ namespace WhoPutThatThere.Tools
 
         private static MoveInput Run(int sequence) => new MoveInput(sequence, 0, 1, MoveButtons.Sprint);
 
-        private static void StraightRun(int burst)
+        private static void StraightRun(int burst, bool irregular = false)
         {
             // 등속을 가정해 한 걸음 단위의 변화량을 잰다. 20틱까지는 초기 예열이다.
             var pose = new RunnerPose { Grounded = true, Planar = Vector3.UnitZ * 8.625f };
@@ -85,11 +86,17 @@ namespace WhoPutThatThere.Tools
             var replay = new RoomReplay();
             int last = 0, changes = 0, sum = 0, count = 0, max = 0;
             int delivered = 0, distance = 0, previous = 0;
-            for (int tick = 1; tick <= 500; tick++)
+            // 고정 주기는 기존 결과와 직접 비교한다. 불규칙 간격은 동일한 난수열로 재현한다.
+            var random = new Random(0);
+            int next = 1, duration = irregular ? 30000 : 500;
+            for (int tick = 1; tick <= duration; tick++)
             {
                 pending.Enqueue(Run(tick + 8));
-                if (tick % 40 == 0 || tick % 40 >= burst)
+                if (irregular ? tick >= next : tick % 40 == 0 || tick % 40 >= burst)
+                {
+                    if (irregular) next = tick + random.Next(1, burst + 1);
                     while (delivered < tick) Enqueue(player, Run(++delivered));
+                }
                 if (player.Consume().Z > 0) distance++;
                 if (tick % RoomSession.SnapshotInterval != 0 || delivered == 0) continue;
                 MoveInput confirmed = default;
@@ -107,7 +114,8 @@ namespace WhoPutThatThere.Tools
                 }
                 previous = lead;
             }
-            Console.WriteLine($"직진 {burst}개 묶음   변화 {changes}/{count}   최대 {max}틱   합계 {sum}틱");
+            string method = irregular ? "불규칙 직진 최대" : "직진";
+            Console.WriteLine($"{method} {burst}개 묶음   변화 {changes}/{count}   최대 {max}틱   합계 {sum}틱");
         }
     }
 }

@@ -521,6 +521,7 @@ namespace WhoPutThatThere.Tests
                 if (i == 2) yield return RecordCheer("Bell", LandmarkPower.Bubble);
                 if (i == 3) yield return RecordCheer("Comet", LandmarkPower.Comet);
                 if (i == 10) yield return RecordCheer("Depart", LandmarkPower.Depart);
+                if (i is 0 or 3 or 4) yield return RecordHall(i == 0 ? 0 : i - 2);
                 yield return PhotographParade(i + 1);
                 Assert.IsTrue(host.ToggleLabPlay(), map.Name);
                 yield return null;
@@ -800,6 +801,60 @@ namespace WhoPutThatThere.Tests
         }
 
         // 같은 주행 모델과 카메라에서 손짓, 환호, 고개 숙이기와 승리를 비교한다.
+        // 입구 앞 10m에서 출발한다. 한밤의 작업장은 출구 계단을 점프로 넘는다.
+        private IEnumerator RecordHall(int index)
+        {
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var saved = new Pose(lens.transform.position, lens.transform.rotation);
+            float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
+            var center = index switch
+            {
+                0 => new Vector3(-62, 18, 106),
+                1 => new Vector3(26, 2, 126),
+                _ => new Vector3(29, 0, 153)
+            };
+            try
+            {
+                input.enabled = camera.enabled = false;
+                host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                motor.Respawn(center + new Vector3(0, .06f, -10), Quaternion.identity);
+                int falls = host.Room.Players[0].Falls;
+                bool jumped = false;
+                for (int n = 0; n < 72; n++)
+                {
+                    bool jump = index == 1 && !jumped && motor.transform.position.z > center.z + 3.25f;
+                    jumped |= jump;
+                    input.RecordMovement(new PlayerCommand(Vector3.forward, true, jump, false));
+                    yield return null;
+                    if (n % 2 == 0) continue;
+                    Vector3 feet = motor.transform.position;
+                    Vector3 focus = feet + new Vector3(0, 1.18f, 1.6f);
+                    Vector3 eye = feet + new Vector3(.72f, 2.3f, -3.8f);
+                    if (n < 13)
+                    {
+                        eye = center + new Vector3(index == 0 ? -13 : 13, 10, -20);
+                        focus = center + Vector3.up * 2;
+                    }
+                    lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus - eye));
+                    lens.fieldOfView = n < 13 ? 51 : 66;
+                    Photo($"Hall{index}_{n / 2:D3}");
+                }
+                Assert.Greater(motor.transform.position.z, center.z + 6, $"실내 {index} 통과");
+                Assert.AreEqual(falls, host.Room.Players[0].Falls);
+            }
+            finally
+            {
+                Time.captureDeltaTime = delta;
+                host.CaptureInterval = 0;
+                input.ClearCommands();
+                input.enabled = camera.enabled = true;
+                lens.transform.SetPositionAndRotation(saved.position, saved.rotation);
+                lens.fieldOfView = fov;
+            }
+        }
+
         // 갈림길 진입 위치만 지정한다. 곡면 진행은 실제 모터와 입력으로 확인한다.
         private IEnumerator RecordBypass(bool sea)
         {

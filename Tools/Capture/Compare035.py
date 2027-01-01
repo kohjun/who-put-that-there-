@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046')
 
 
 def shots(release="035"):
@@ -88,7 +88,11 @@ def shots(release="035"):
                                    ('Boot', '나선 주행', (10, 27, 48)),
                                    ('Pack', '단체 출발', (5, 12))):
             for n in frames:
-                yield '근접 주행', f'{label}  {n + 1}프레임', f'film/{key}_{n:03}', False
+                yield '근접 주행', f'{label}  {n + 1}프레임', f'film/{key}_{n:03}', version >= 46
+    if version >= 46:
+        for i, hall in enumerate(('과자 가마', '변전소', '우편물 분류역')):
+            for n, step in ((2, '외관'), (14, '입구'), (23, '실내')):
+                yield '두 층의 길', hall + ' ' + step, f'film/Hall{i}_{n:03}', False
 
 
 def encoded(file):
@@ -119,7 +123,9 @@ def generate(before, after, directory, release='035'):
     template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '045':
+    if release == '046':
+        template = template.replace('22_Drive-1', 'Pack_012-1')
+    elif release == '045':
         template = template.replace('22_Drive-1', 'Works11_000-1')
     elif release == '044':
         template = template.replace('22_Drive-1', 'Bell_029-1')

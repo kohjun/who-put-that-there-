@@ -249,6 +249,11 @@ jobs:
             test -s "TestResults/UiCapture/Start_${index}.png"
             test -s "TestResults/UiCapture/Chase_${index}.png"
           done
+          for index in {000..035}; do
+            for course in 0 1 2; do
+              test -s "TestResults/UiCapture/Hall${course}_${index}.png"
+            done
+          done
           for index in {000..029}; do
             for course in 0 1 2; do
               test -s "TestResults/UiCapture/Machine${course}_${index}.png"
@@ -407,7 +412,7 @@ jobs:
             for f in "$src/"*.png; do
               name="${f##*/}"
               [[ -f "$f" && ! -L "$f" && "$(stat -c %s "$f")" -lt 15000000 && "$(file -b --mime-type "$f")" == image/png ]]
-              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Brace|Boot|Pack|Start|Finish|Parade[01][0-9]|Works[01][0-9]|Bell|Clock|Comet|Depart|Reef|Dial|Set[012])_[0-9]{3})[.]png$ ]]; then
+              if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Brace|Boot|Pack|Hall[012]|Start|Finish|Parade[01][0-9]|Works[01][0-9]|Bell|Clock|Comet|Depart|Reef|Dial|Set[012])_[0-9]{3})[.]png$ ]]; then
                 cp "$f" "./film/$name"
               else
                 [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit|Outfit)(En|Full)?[.]png$ ]]

@@ -89,6 +89,10 @@ namespace WhoPutThatThere.Tests
                 Assert.That(walk[i].SurfaceHeight(stair, z - 6 + i * 6), Is.EqualTo(y + 2 * i));
                 Assert.That(walk[i].SurfaceHeight(stair, z + i * 6), Is.EqualTo(y + 2 * i + 2));
             }
+            var landing = map.Tiles.Single(t => t.Kind == TileKind.Step && t.Z == z + 14 && t.Height == y + 6);
+            Assert.That(landing.Width, Is.EqualTo(8));
+            Assert.That(System.Math.Abs(landing.X - stair), Is.EqualTo(2));
+            Assert.That(System.Math.Abs(landing.X - x), Is.LessThan(System.Math.Abs(stair - x)));
             using var room = new RoomSession();
             Assert.That(room.StartLab(map, out var reason), Is.True, reason);
             int count = room.Devices.Count;
