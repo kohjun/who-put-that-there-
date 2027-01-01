@@ -1,5 +1,16 @@
 # Who Put That There? · 에셋 선정과 사용 권리
 
+## 0.46.0 기상과 실내 및 단체 주행
+
+아래 원리를 프로젝트 코드에 적용했다. 외부 소스와 모델을 편입하거나 의존성을 추가하지 않았다.
+
+- [ozz-animation 가산 애니메이션](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/additive/sample_additive.cc#L92-L120)과 [MIT](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md)를 확인했다. 기본 자세와 가중치를 둔 보조 움직임을 합성하는 방식을 참고했다. [Daniel Holden의 Motion-Matching 회전 전환](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/spring.h#L189-L214)과 [MIT](https://github.com/orangeduck/Motion-Matching/blob/57b7250e0d34a4e456a34d47e24c2f05fdcc711e/LICENSE)도 대조했다. 회전과 속도의 잔여분을 분리하는 원리를 참고하고 자체 시간 곡선과 부모 관절 기준의 제한을 적용했다. 외부 코드, 데이터, 라이브러리를 포함하지 않았다.
+- [Godot 3D Platformer의 stage.tscn](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/platformer/stage/stage.tscn)과 [MIT 원문](https://github.com/godotengine/godot-demo-projects/blob/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/LICENSE.md)을 확인했다. GridMap으로 조립한 주행 지형과 별개 부품을 배치하는 구성을 참고했다. 코스, 메시, 코드 전재 없음.
+- [Valve GameNetworkingSockets의 전송량 및 한 번의 처리량 제한](https://github.com/ValveSoftware/GameNetworkingSockets/blob/27706bd740db333167f4c6b7f7bf7723479f8aaa/src/steamnetworkingsockets/clientlib/steamnetworkingsockets_snp.cpp#L4330-L4385), [BSD-3-Clause](https://github.com/ValveSoftware/GameNetworkingSockets/blob/27706bd740db333167f4c6b7f7bf7723479f8aaa/LICENSE). 누적된 처리 여유가 많아도 한 번에 모두 처리하지 않는 방식을 호스트 입력별 확인 한도에 응용했다.
+- [Mirror의 편차 기반 재생 속도 제어와 지터 여유](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/Assets/Mirror/Core/SnapshotInterpolation/SnapshotInterpolation.cs#L34-L88), [MIT](https://github.com/MirrorNetworking/Mirror/blob/ff17fbdad17dd9229a9fb1e1ffd7ee58ce33e1f8/LICENSE). 들쭉날쭉한 도착에 바로 반응하지 않고 정상 구간을 기다리는 원리를 중복 이동 제거에 적용했다.
+- [MapLibre GL JS의 충돌 검사와 등록](https://github.com/maplibre/maplibre-gl-js/blob/824f7a98f55aa63aa8c89dfee2367f975cda1290/src/symbol/collision_index.ts#L68-L77), [배치 순서](https://github.com/maplibre/maplibre-gl-js/blob/824f7a98f55aa63aa8c89dfee2367f975cda1290/src/symbol/placement.ts#L703-L778), [BSD 3조항](https://github.com/maplibre/maplibre-gl-js/blob/824f7a98f55aa63aa8c89dfee2367f975cda1290/LICENSE.txt)을 검토했다. 이름표 배치 전에 모든 주자의 영역을 예약한다.
+- [three.js LOD의 전환 거리](https://github.com/mrdoob/three.js/blob/6006eb97abfe460881948f421f78b2bb7b7c84e7/src/objects/LOD.js), [MIT](https://github.com/mrdoob/three.js/blob/6006eb97abfe460881948f421f78b2bb7b7c84e7/LICENSE)를 확인했다. 멀어질 때와 가까워질 때 기준을 다르게 두어 원격 주자의 관절 갱신 빈도가 경계에서 자주 바뀌지 않게 했다.
+
 ## 0.45.0 접지와 공방 위치 보정
 
 - GitHub [ozz-animation의 foot_ik](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/foot_ik/sample_foot_ik.cc#L113-L139), [partial_blend](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/samples/partial_blend/sample_partial_blend.cc#L95-L105), [MIT 원문](https://github.com/guillaumeblanc/ozz-animation/blob/744eb9d99f606eda849acb0b1204f7a3dc20bca1/LICENSE.md)을 직접 확인했다. 발별 하향 검사와 골반 보정 순서, 관절별 가중치를 참고해 태엽 로봇의 짧은 2절 다리와 Unity 표시에 맞게 새로 작성했다. 외부 코드·모델·라이브러리 편입은 없다.

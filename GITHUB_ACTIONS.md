@@ -1,5 +1,12 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.46 실내와 입력 확인
+
+**Actions → Unity Windows → Run workflow**에서 `build_windows`와 `capture`를 끈 채 별도의 두 실행을 시작한다. 한 번에 하나의 Unity 작업만 라이선스를 사용하므로 두 번째 실행의 Unity 단계는 대기할 수 있다.
+
+- `test_relay`만 켜면 UGS 인증과 Relay 경유 동기화를 시험한다. 네트워크가 불규칙하게 입력을 전달할 때의 영향을 재현하려면 별도로 `bash Tools/RunLogicTests.sh --measure-inputs`를 실행한다. 인터넷 실측 수치와 단순 직진 실험의 틱 수를 분리한다. `WPTT Relay 주행`에서 `최대 시점`은 캡슐 보정 최댓값의 시점이다. `화면 최대 시점`은 즉시 표시 이동이 최대인 순간이며 해당 시점의 캡슐 보정과 모델이 즉시 이동한 수직 거리를 기록한다. 두 시점이 다를 수 있다.
+- `capture_ui`만 켜면 `Hall0`, `Hall1`, `Hall2`를 각 36장씩 찍는다. 각 주자가 건물 중심에서 10m 앞에서 시작해 30Hz로 72틱을 달리고 중심보다 6m 이상 전진해 출구를 지나는지 검사한다. 0.45와 공통으로 찍는 `Pack`, `Boot`와 `Brace`도 비교한다. [원본과 재생 방법](Tools/Capture/README.md#046-단체-점프와-실내-주행)을 참고한다.
+
 ## 0.45 접지와 단체 주행 촬영
 
 **Actions → Unity Windows → Run workflow**에서 `build_windows`와 `capture`를 끈다. 두 검사를 별도로 실행한다.

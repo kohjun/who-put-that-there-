@@ -10,7 +10,7 @@
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
 
-[0.45 접지와 공방 거리 비교 PDF](Tools/Art/Direction/WPTT045Design.pdf)　[0.44 맵별 응원과 작업장 PDF](Tools/Art/Direction/WPTT044Design.pdf)　[0.43 로봇 도료와 갈림길 PDF](Tools/Art/Direction/WPTT043Design.pdf)　[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
+[0.46 단체 출발과 복층 주행 PDF](Tools/Art/Direction/WPTT046Design.pdf)　[0.45 접지와 공방 거리 비교 PDF](Tools/Art/Direction/WPTT045Design.pdf)　[0.44 맵별 응원과 작업장 PDF](Tools/Art/Direction/WPTT044Design.pdf)　[0.43 로봇 도료와 갈림길 PDF](Tools/Art/Direction/WPTT043Design.pdf)　[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
 
 [초기 태엽 로봇 동작 영상](Tools/Art/Direction/WindupReview.mp4) · [효과 비교 영상](Tools/Art/Direction/DeviceSignals.mp4) · [게임용 로봇과 장치 25종](ART_DIRECTION.md#게임용-모델과-효과) · [꾸미기와 장치 실험실 사용법](SETUP.md#태엽-로봇과-장치-효과-확인)
 
@@ -22,7 +22,9 @@
 
 ## 현재 개발 버전
 
-**0.45.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+**0.46.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+
+**0.46**에서는 사탕 조립소, 한밤의 작업장, 구름 특급의 새 건물 안으로 달리거나 옥상으로 올라갈 수 있습니다. 넘어지면 반동이 멎은 뒤 손을 짚고 일어납니다. 단체 출발 때는 여러 주자의 몸 위에 이름표가 겹치지 않도록 조정했습니다. [새 길 시험하기](SETUP.md#046-실내와-기상-동작-시험하기)　[검증과 제한](KNOWN_ISSUES.md)　[오픈소스 참고 자료](ASSET_RESEARCH.md#0460-기상과-실내-및-단체-주행)
 
 **0.45**에서는 로봇이 경사와 단차에 발을 맞추고 넘어지면 손을 짚고 일어납니다. 사탕 조립소, 한밤의 작업장, 구름 특급의 결승 옆길을 달려 보세요. [새 길과 접지 확인](SETUP.md#045-접지와-결승-옆길-확인하기)　[테스트 결과](KNOWN_ISSUES.md)
 

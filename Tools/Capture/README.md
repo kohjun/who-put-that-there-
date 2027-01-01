@@ -1,5 +1,20 @@
 # Who Put That There? 플레이 촬영
 
+## 0.46 단체 점프와 실내 주행
+
+[0.45 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53002478837)을 `TestResults/before`, [0.46 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53133845611)을 `TestResults/after`에 준비한다. 각각의 `film` 폴더를 유지한다.
+
+```sh
+python3 -B Tools/Capture/Compare035.py --release 046 TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/CheckOutlines.py --release 046 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Routes.py --release 046 TestResults/after TestResults/review --previous TestResults/before
+```
+
+- `Compare`는 두 버전의 단체 출발, 범퍼 근접 촬영, 나선 주행, 점프와 착지를 좌우로 맞춘다. `Overview`는 단체 출발, 범퍼, 나선 주행을 순서대로 대조한 뒤 새 실내 세 곳을 보여 준다. 범퍼만 0.5배속이다. `Brace`는 같은 장면을 정상 속도로 재생한다.
+- `Halls`는 세 실내를 순서대로 보여 준다. 건물 중심보다 10m 앞에서 주자를 출발시킨다. 처음 6장은 건물 외관을 보여 주고 이후에는 캐릭터를 뒤에서 따라간다. 편집 모드에서 주행 시험을 켜고 실제 이동 명령을 넣었다. 변전소는 첫 단차를 뛰어넘는다. 한밤의 작업장 촬영본은 편집 예제의 본선 곡선 도로와 후속 지형을 3m 높였다. `RecordHall`은 해당 레이아웃에서 실제 바닥과 지붕을 찾는다.
+- `Compare035.py`에 `--highlights`를 더하면 18개 장면만 별도 HTML과 ZIP으로 만든다. 전체 모음과 다른 파일명을 쓴다.
+- 사진은 132쌍과 새 건물 9장이다. 처음 촬영한 장소는 이전 버전 사진을 합성하지 않고 한 장만 표시한다. 영상은 고정 틱의 무음 녹화다. 참가자는 자동 입력을 사용했다.
+
 ## 0.45 접지와 공방 거리 비교
 
 [0.44 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/52934037761)은 `TestResults/before`, [0.45 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53002478837)은 `TestResults/after`에 둔다. 촬영 원본의 `film` 폴더를 유지한다.
