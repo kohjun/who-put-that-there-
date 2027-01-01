@@ -4,13 +4,15 @@
 
 **Actions → Unity Windows → Run workflow**에서 `capture_ui`만 켜고 `build_windows`, `capture`, `test_relay`를 끈다. **Unity 테스트 및 Windows x64**는 테스트와 빌드가 공유하는 작업 이름이다. EXE가 필요한 경우에만 별도로 빌드를 허용한다.
 
-[기존 720p 촬영](#048-홈과-순위표-촬영)에 다음 카메라 원본을 추가했다. 세 장은 UI를 합성하지 않는다. `Photo` 알림에서 요청한 MSAA 상한과 렌더 타깃의 실제 설정, 색 공간과 렌더 스케일을 확인한다. 장치와 URP가 지원하는 샘플 수에 따라 결과가 같을 수 있다.
+[기존 720p 촬영](#048-홈과-순위표-촬영)에 다음 카메라 원본을 추가했다. 세 장은 UI를 합성하지 않는다. `Photo` 알림에서 요청한 MSAA 샘플 수와 렌더 타깃의 실제 설정, 색 공간과 렌더 스케일을 확인한다. 장치와 URP가 지원하는 샘플 수에 따라 결과가 같을 수 있다.
 
-| 파일 | 위치 | 해상도 | MSAA 요청 상한 |
+| 파일 | 위치 | 해상도 | MSAA 요청값 |
 | --- | --- | --- | --- |
 | `81_Drive.png` | 출발 주행 카메라 | 1920×1080 | 4 |
 | `82_Course.png` | 항구 전경 카메라 | 1920×1080 | 4 |
 | `83_Drive.png` | 81과 같은 프레임 | 1920×1080 | 2 |
+
+[#91](https://github.com/kohjun/who-put-that-there-/actions/runs/53160011760)의 소프트웨어 렌더러는 2배 요청도 4배로 처리했다. [공개 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53160011760)에서 81번과 83번은 같은 이미지다.
 
 [비교 영상과 HTML 만들기](Tools/Capture/README.md#055-주행과-전시-비교)
 

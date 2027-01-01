@@ -1,5 +1,18 @@
 # Who Put That There? 화면 검토
 
+## 0.55.0 비눗방울 만과 태엽 로봇
+
+[8쪽 비교 자료](Tools/Art/Direction/WPTT055Design.pdf)와 [32초 전후 영상](Tools/Art/Direction/WPTT055Review.mp4)을 함께 본다. [0.55 단독 영상](Tools/Art/Direction/WPTT055Run.mp4)은 1280×720 주행과 근접 동작 촬영이다. 두 영상은 자동 입력에 따라 움직이는 Unity PlayMode 원본을 편집한 무음 영상이다. 왼쪽은 [0.48 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53142986044), 오른쪽은 [0.55 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53160011760)이다. 아래 링크는 새 버전의 Unity 촬영본이다.
+
+| 장면 | 관찰한 점 |
+| --- | --- |
+| [출발](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/81_Drive.png)과 [전경](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/82_Course.png) | 지평선과 출발 갑판의 색이 분리되고 부표 사이로 포털이 보인다. 공기펌프는 발판 아래에 있다. 멀리 있는 흰 모서리와 길이 겹치는 구간의 가독성은 추가 검토가 필요하다. |
+| [산호길](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/film/Reef_033.png)과 [복어 발판](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/film/Bell_016.png) | 수심이 짙어져 녹색 경사로의 곡선과 외곽 튜브가 보인다. 측면 카메라에서는 출발 부표와 복어가 겹쳐 보이는 순간이 있다. |
+| [환호](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/film/Act_031.png)와 [충격](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/film/Brace_008.png) | 손목의 조립부와 고무 밑창이 추가됐다. 몸이 옆으로 기울어질 때 밑창이 먼저 드러난다. |
+| [장치 상점](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/03_Shop.png)과 [시상식](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/17_Awards.png) | 상점의 기존 카드 폭과 윤곽선을 유지했다. 시상대의 승강축과 컵 손잡이가 보인다. 작은 카드에서 각 장치의 방향을 알아보는 데 걸리는 시간은 별도 플레이테스트로 확인한다. |
+
+[촬영과 측정 범위](KNOWN_ISSUES.md#0550-확인-범위)와 [실행 방법](SETUP.md#055-비눗방울-만-열기)을 참고한다.
+
 ## 0.48.0 홈과 게임 화면
 
 아래 사진은 [Unity 촬영 #90](https://github.com/kohjun/who-put-that-there-/actions/runs/53142986044)의 1280×720 원본이다. [오프라인 화면 모음 만들기](Tools/Capture/README.md#048-홈과-메뉴-모음)

@@ -3,3 +3,9 @@
 ProjectSettings/ProjectVersion.txt text eol=lf
 
 Tools/CI/Editor/unity-editor text eol=lf
+
+# Blender 원본과 렌더링 자료는 줄바꿈 변환 없이 보존한다.
+*.blend binary
+*.bytes binary
+*.pdf binary
+*.mp4 binary
