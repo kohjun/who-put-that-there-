@@ -13,6 +13,8 @@ namespace WhoPutThatThere
             float x = tile.Breadth * .5f, z = tile.Length * .5f;
             float span = Mathf.Min(x, z);
             float band = Mathf.Clamp(span * .25f, .28f, tile.IsGate ? 1.02f : .92f);
+            // 다리 끝의 흰 착지선은 넓은 다리에서도 낙차에서 40cm 안에 남긴다.
+            if (tile.Kind == TileKind.Bridge) band = Mathf.Min(band, .48f);
             bool wing = tile.Kind is TileKind.Step or TileKind.Piston;
             float corner = Mathf.Min(wing ? .86f : .81f, span * .56f);
 
@@ -31,11 +33,14 @@ namespace WhoPutThatThere
                     float r = Mathf.Min(Mathf.Min(dx, dz) * .82f, radius);
                     float cx = (c < 2 ? -1 : 1) * (dx - r);
                     float cz = (c == 0 || c == 3 ? -1 : 1) * (dz - r);
-                    float y = joinedX || joinedZ ? Mathf.Min(height, 0) : height;
                     for (int j = 0; j <= arc; ++j)
                     {
+                        // 양옆에 발판이 있어도 앞뒤가 열린 다리의 착지선은 낮추지 않는다.
                         float angle = (c * arc + j) * (Mathf.PI / (2 * arc));
-                        points.Add(new Vector3(cx - Mathf.Sin(angle) * r, y, cz - Mathf.Cos(angle) * r));
+                        float px = cx - Mathf.Sin(angle) * r;
+                        float pz = cz - Mathf.Cos(angle) * r;
+                        bool seam = (joinedX && x - Mathf.Abs(px) < .4f) || (joinedZ && z - Mathf.Abs(pz) < .4f);
+                        points.Add(new Vector3(px, seam ? Mathf.Min(height, 0) : height, pz));
                     }
                 }
                 return first;

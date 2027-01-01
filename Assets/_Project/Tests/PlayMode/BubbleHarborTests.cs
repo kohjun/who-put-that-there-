@@ -93,6 +93,39 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void FoamUsesTheRoomClockAndHidesForConstructionAndEconomy()
+        {
+            var shader = Resources.Load<Shader>("Factory/HarborFoam");
+            Assert.IsNotNull(shader);
+            Assert.IsFalse(ShaderUtil.ShaderHasError(shader));
+            var snapshot = LandmarkSignal.Race(51, new[] { new RoomPlayer() }, map);
+            motion.Tick(700, false, map, snapshot);
+            var foam = course.transform.Find("HarborFoam");
+            if (SystemInfo.graphicsDeviceType == GraphicsDeviceType.Null || !shader.isSupported)
+            {
+                Assert.IsFalse(foam);
+                return;
+            }
+            Assert.IsTrue(foam);
+            Assert.IsEmpty(foam.GetComponentsInChildren<Collider>(true));
+            var material = foam.GetComponent<MeshRenderer>().sharedMaterial;
+            Assert.AreEqual(snapshot.Seconds, material.GetFloat("_Seconds"), .001f);
+            motion.Tick(701, true, map);
+            Assert.IsFalse(foam.gameObject.activeSelf);
+            using var budget = new VisualBudget();
+            budget.Apply(true);
+            motion.Tick(702, false, map);
+            Assert.IsFalse(foam.gameObject.activeSelf);
+            budget.Apply(false);
+            motion.Tick(703, false, map);
+            Assert.IsTrue(foam.gameObject.activeSelf);
+            Assert.AreEqual(703, material.GetFloat("_Seconds"), .001f);
+            map.Tiles.Add(CourseTile.At(TileKind.Step, 11, 1, 8));
+            motion.Tick(704, false, map);
+            Assert.IsFalse(foam.gameObject.activeSelf);
+        }
+
+        [Test]
         public void HostTickDrivesBothBoatAndOpposedImpellersIndependentlyOfFrameTime()
         {
             var snapshot = LandmarkSignal.Race(51, new[] { new RoomPlayer() }, map);

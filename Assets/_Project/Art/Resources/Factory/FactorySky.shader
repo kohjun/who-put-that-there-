@@ -72,7 +72,7 @@ Shader "WhoPutThatThere/FactorySky"
                 if (_Lagoon > .5)
                 {
                     sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.035,.105,d.y));
-                    sky = lerp(sky, _Zenith.rgb, smoothstep(.058,.326,d.y));
+                    sky = lerp(sky, _Zenith.rgb, smoothstep(.043,.274,d.y));
                 }
                 // 직하방까지 색이 변하도록 하여 낙하 코스에서도 높이를 읽기 쉽게 한다.
                 sky = lerp(_Depth.rgb, sky, smoothstep(-.84,.015,d.y));
@@ -92,9 +92,9 @@ Shader "WhoPutThatThere/FactorySky"
                 UNITY_BRANCH if (_Lagoon > .5 && d.y > -.09 && d.y < .32)
                 {
                     float turns = atan2(d.x, d.z) * .159154943;
-                    sky = CloudShelf(sky, turns + .018 + _Time.y * .00032, d.y, 11, -.003, .86);
+                    sky = CloudShelf(sky, turns + .018 + _Time.y * .00032, d.y, 11, -.014, .81);
                     if (_Economy < .5)
-                        sky = CloudShelf(sky, turns - .009 - _Time.y * .00052, d.y, 17, .044, .56);
+                        sky = CloudShelf(sky, turns - .009 - _Time.y * .00052, d.y, 17, .033, .48);
                 }
                 // 멀리 보이는 높은 구름은 진행 방향 표식과 겹치지 않게 수평선 위로 흐른다.
                 UNITY_BRANCH if (_Lagoon < .5 && _Economy < .5 && d.y > .04 && d.y < .73)

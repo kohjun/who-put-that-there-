@@ -54,14 +54,14 @@ namespace WhoPutThatThere
         {
             int u = Fold(x), v = Fold(y);
             int seam = Mathf.Min(Mathf.Min(u, v), u + v - 6);
-            if (seam < 0) return u + v < 4 ? (0xFFBA37, 116) : (0x438FBC, 81);
-            if (seam == 0) return (0x75BDD6, 80);
-            if (seam == 1) return (0xCCF8FF, 112);
-            if (seam == 2) return (0xFFFFFF, 137);
+            if (seam < 0) return u + v < 4 ? (0xFFDE71, 124) : (0x8CD2FA, 115);
+            if (seam == 0) return (0x99DAF6, 114);
+            if (seam == 1) return (0xDAF8FF, 121);
+            if (seam == 2) return (0xFFFFFF, 132);
             bool blue = (x < 64) == (y < 64);
             if (v == 5 && u > 23) return (0x93D8F0, 112);
             if (u is 6 or 7 && v is >= 12 and <= 17) return (0x80CFE1, 122);
-            return (blue ? 0xA8EFFF : 0xF5FFFA, 128);
+            return (blue ? 0xD7EEFF : 0xF9FFFE, 128);
         }
 
         // 홈이 눌린 웨하스. 크림색 대각선에만 얕은 단차를 준다.

@@ -52,6 +52,27 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void FactoryDyeLeavesRepaintedOrRenamedStockPanelsAlone()
+        {
+            var source = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "Toy_FFF3D6" };
+            try
+            {
+                source.SetFloat("_Smoothness", .34f);
+                Assert.IsTrue(ColorUtility.TryParseHtmlString("#FFF3D6", out var cream));
+                source.SetColor("_BaseColor", cream);
+                Assert.IsTrue(FactoryPanels.TryDye(source, out var dye));
+                Assert.AreEqual("25C3FF", ColorUtility.ToHtmlStringRGB(dye));
+                Assert.AreEqual(cream, source.GetColor("_BaseColor"));
+                source.name = "MyDeck";
+                Assert.IsFalse(FactoryPanels.TryDye(source, out _));
+                source.name = "Toy_FFF3D6";
+                source.SetColor("_BaseColor", Color.red);
+                Assert.IsFalse(FactoryPanels.TryDye(source, out _));
+            }
+            finally { Object.Destroy(source); }
+        }
+
+        [Test]
         public void ChaseLensLeavesTheNextLandingVisibleAboveTheRunner()
         {
             var target = new GameObject("StartPosition");

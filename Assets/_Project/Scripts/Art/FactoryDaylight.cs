@@ -64,7 +64,7 @@ namespace WhoPutThatThere
             {
                 CourseTheme.Candy => (0xC764A1u, 0xF4A3B7u, 0xFFF1CEu, 0xFFF0EAu, 0xF69CBDu),
                 CourseTheme.Clockwork => (0x505FBCu, 0xF5929Bu, 0xFFE3A4u, 0xFFDAABu, 0xB26A65u),
-                CourseTheme.Bubble => (0x617EF0u, 0xFFA7D9u, 0xFFE8D8u, 0xFFF5E9u, 0x9DB6EEu),
+                CourseTheme.Bubble => (0x4987F1u, 0xFAB0DDu, 0xFFE8D8u, 0xFFF5E9u, 0x9DB6EEu),
                 CourseTheme.Midnight => (0x111F52u, 0x354A94u, 0xC781AFu, 0xB7DEFFu, 0xBD69A5u),
                 CourseTheme.Express => (0x3C86E5u, 0x91DEFFu, 0xFFF8C9u, 0xFFFAEDu, 0x76ACDFu),
                 CourseTheme.Scrap => (0x8269AFu, 0xFF9569u, 0xFFE8A8u, 0xFFD09Au, 0xD37751u),

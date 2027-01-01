@@ -490,7 +490,7 @@ namespace WhoPutThatThere
         internal static int BuoyColor(int tint) => tint switch
         {
             1 => 0x24E7BD, 2 => 0x36BBFF, 3 => 0xFFD231, 4 => 0xFF9035,
-            5 => 0xFF436B, 6 => 0xA970FF, 7 => 0xFFF4C1, _ => 0x12BEFA
+            5 => 0xFF436B, 6 => 0xA970FF, 7 => 0xFFEFA2, _ => 0x12BEFA
         };
 
         private Material[] CreatePalette()
@@ -525,10 +525,7 @@ namespace WhoPutThatThere
 
         private Material Coat(int rgb, bool lit = false)
         {
-            if (theme == CourseTheme.Bubble && !vinyl)
-                vinyl = Resources.Load<Shader>("Factory/BuoyVinyl");
-            var shader = theme == CourseTheme.Bubble && vinyl && vinyl.isSupported &&
-                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null ? vinyl : null;
+            var shader = theme == CourseTheme.Bubble ? DeckCoating.Vinyl() : null;
             var material = Paint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, shader);
             if (lit)
             {
@@ -537,8 +534,6 @@ namespace WhoPutThatThere
             }
             return material;
         }
-
-        private Shader vinyl;
 
         private Material Paint(byte r, byte g, byte b, Shader shader = null)
         {

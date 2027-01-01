@@ -54,7 +54,7 @@ Shader "WhoPutThatThere/DistrictVeil"
                 float3 offset = GetCameraPositionWS() - world;
                 float range = length(offset);
                 half3 view = offset / max(.001, range);
-                half mist = .48h * smoothstep(13., 82., range) + .39h * smoothstep(62., 156., range);
+                half mist = .32h * smoothstep(18., 84., range) + .32h * smoothstep(72., 162., range);
                 half3 haze = lerp(half3(.81h,.75h,.98h), half3(1,.87h,.88h), smoothstep(-.08h,.21h,view.y));
 
                 half3 n = TransformObjectToWorldNormal(input.normalOS);

@@ -46,6 +46,29 @@ namespace WhoPutThatThere.Tests
             finally { Object.Destroy(mesh); }
         }
 
+        [Test]
+        public void BridgeMarksFollowTheOpenEndsEvenWithBothSidesConnected()
+        {
+            foreach (int width in new[] { 2, 6, 16 })
+            for (byte pattern = 0; pattern < 16; ++pattern)
+            {
+                var tile = CourseTile.At(TileKind.Bridge, 0, 0).Sized(width, 10);
+                var mesh = new CourseTileMesh().Make(tile, CourseTheme.Bubble, pattern: pattern);
+                try
+                {
+                    var vertices = mesh.vertices;
+                    var marks = mesh.GetTriangles(3);
+                    foreach (int sign in new[] { 1, -1 })
+                    {
+                        bool open = (pattern & (sign > 0 ? 1 : 4)) == 0;
+                        bool marked = marks.Any(k => vertices[k].z * sign > 4.6f && vertices[k].y > 0);
+                        Assert.AreEqual(open, marked, $"width={width}, pattern={pattern}, sign={sign}");
+                    }
+                }
+                finally { Object.Destroy(mesh); }
+            }
+        }
+
         [TestCase(TileKind.RoundIsland)]
         [TestCase(TileKind.Curve)]
         [TestCase(TileKind.Spiral)]

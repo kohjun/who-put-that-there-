@@ -5,12 +5,14 @@ namespace WhoPutThatThere
     [DisallowMultipleComponent, RequireComponent(typeof(Camera))]
     public sealed class RaceCamera : MonoBehaviour
     {
+        private const float DefaultPivotHeight = 1.53f;
+        private const float DefaultDistance = 4.9f;
         [SerializeField] private Transform target;
-        [SerializeField, Min(0f)] private float pivotHeight = 1.53f;
-        [SerializeField, Min(0.1f)] private float distance = 4.9f;
+        [SerializeField, Min(0f)] private float pivotHeight = DefaultPivotHeight;
+        [SerializeField, Min(0.1f)] private float distance = DefaultDistance;
         [SerializeField, Min(0f)] private float sensitivity = 2.1f;
         [SerializeField] private bool invertY;
-        [SerializeField] private float initialPitch = 16.5f;
+        [SerializeField] private float initialPitch = 18f;
         [SerializeField] private float minPitch = -24f;
         [SerializeField] private float maxPitch = 72f;
         [SerializeField, Min(0f)] private float followTime = 0.07f;
@@ -66,6 +68,15 @@ namespace WhoPutThatThere
         private float currentDistance;
         private float distanceVelocity;
         private bool initialized;
+
+        // 기존 생성 씬에서도 감도, 상하 반전, 마우스 각도 범위는 보존한다.
+        [ContextMenu("기본 주행 구도 적용")]
+        private void ApplyDefaultFraming()
+        {
+            pivotHeight = DefaultPivotHeight;
+            distance = DefaultDistance;
+            if (Application.isPlaying) Snap();
+        }
 
         public void Configure(Transform followTarget)
         {

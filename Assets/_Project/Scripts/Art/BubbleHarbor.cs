@@ -12,6 +12,7 @@ namespace WhoPutThatThere
         private static readonly Vector3 Beacon = new(10.8f, 7.74f, .8f);
         private static readonly Vector2Int[] Docks = { new(0, 10), new(-6, 58), new(6, 122) };
         private readonly HarborKit kit = new();
+        private readonly HarborFoam foam;
         private readonly Transform[] bells = new Transform[2];
         private readonly Transform[] fans = new Transform[Docks.Length * 2];
         private readonly CourseTile[] previous = new CourseTile[CourseLayout.MaxTiles];
@@ -23,6 +24,7 @@ namespace WhoPutThatThere
         {
             if (!kit.Load(shader)) return;
             root = Node(course, "BubbleHarbor");
+            foam = HarborFoam.Create(course, Mooring(0), Mooring(1));
             boat = Mount(root, kit.Skipper, 1.55f);
             for (int i = 0; i < bells.Length; i++) bells[i] = Mount(root, kit.Bell, 1.37f);
             for (int i = 0; i < fans.Length; i++)
@@ -111,8 +113,9 @@ namespace WhoPutThatThere
             if (!root) return;
             visible &= map != null && map.Theme == CourseTheme.Bubble && map.Tiles.Count > 0 && map.Tiles.Count <= previous.Length;
             if (root.gameObject.activeSelf != visible) root.gameObject.SetActive(visible);
+            if (visible && Changed(map)) Arrange(map);
+            foam?.Tick(time, visible && !economy && bells[0].gameObject.activeSelf && bells[1].gameObject.activeSelf);
             if (!visible) return;
-            if (Changed(map)) Arrange(map);
             // 주행 중에는 방의 기준 시각만 사용한다. 관전 전환과 늦은 패킷에도 누적 회전이 없다.
             if (boat.gameObject.activeSelf)
             {
@@ -141,6 +144,7 @@ namespace WhoPutThatThere
                 root.gameObject.SetActive(false);
                 Object.Destroy(root.gameObject);
             }
+            foam?.Dispose();
             kit.Dispose();
         }
     }

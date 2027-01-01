@@ -118,6 +118,8 @@ namespace WhoPutThatThere
             // 같은 웨하스와 파도도 조각이 넓을수록 크게 인쇄한다. 이웃한 섬에서
             // 같은 표식이 반복되지 않도록 독립 섬의 두 번째 금형은 인쇄 원점도 옮긴다.
             float span = Mathf.Clamp(narrowest, 5, tile.IsGate ? 12 : 10);
+            // 출발대에서도 한 개의 원이 주자보다 커지지 않게 한다.
+            if (theme == CourseTheme.Bubble) span = Mathf.Min(span, 5.4f);
             printX = printZ = scale / (span * (other ? 1.22f : 1));
             if (other)
             {

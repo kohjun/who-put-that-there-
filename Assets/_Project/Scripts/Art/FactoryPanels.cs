@@ -28,6 +28,26 @@ namespace WhoPutThatThere
             }
         }
 
+        // 생성기에서 만든 원래 색과 광택인 경우에만 상판 사본을 칠한다.
+        // 이름이 같아도 직접 수정한 재질과 에디터에서 고른 타일 색을 보존한다.
+        internal static bool TryDye(Material source, out Color dye)
+        {
+            dye = default;
+            if (source.shader.name != "Universal Render Pipeline/Lit" ||
+                !Mathf.Approximately(source.GetFloat("_Smoothness"), .34f)) return false;
+            string replacement = source.name switch
+            {
+                "Toy_FFF3D6" => "#25C3FF",
+                "Toy_FFFDF3" => "#77E6FF",
+                "Toy_80EBCB" => "#31F0B7",
+                "Toy_89D9FF" => "#53BEFC",
+                "Toy_FFCA36" => "#FFCE24",
+                _ => null
+            };
+            return replacement != null && ColorUtility.ToHtmlStringRGB(source.GetColor("_BaseColor")) == source.name.Substring(4)
+                && ColorUtility.TryParseHtmlString(replacement, out dye);
+        }
+
         private void Panel(Transform node, bool print)
         {
             var size = node.localScale;

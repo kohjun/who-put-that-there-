@@ -15,6 +15,13 @@ namespace WhoPutThatThere
 
         internal DeckCoating() => VisualBudget.Changed += Quality;
 
+        internal static Shader Vinyl()
+        {
+            if (SystemInfo.graphicsDeviceType == UnityEngine.Rendering.GraphicsDeviceType.Null) return null;
+            var shader = Resources.Load<Shader>("Factory/BuoyVinyl");
+            return shader && shader.isSupported ? shader : null;
+        }
+
         private void Quality(bool economy)
         {
             int filter = Anisotropy(economy, SystemInfo.graphicsDeviceName);
@@ -43,6 +50,12 @@ namespace WhoPutThatThere
             var key = (theme, profile);
             if (!sheets.TryGetValue(key, out var surface)) sheets[key] = surface = Print(theme, profile);
             var paint = new Material(source) { name = "Stamped" + theme + source.name };
+            if (theme == CourseTheme.Sky && FactoryPanels.TryDye(source, out var dye))
+            {
+                var vinyl = Vinyl();
+                if (vinyl) paint.shader = vinyl;
+                paint.SetColor("_BaseColor", dye);
+            }
             paint.SetTexture("_BaseMap", surface.print);
             // 2.5m마다 반복하던 판을 넓혀 원거리에서 선이 모여 회색으로 보이지 않게 한다.
             float scale = PrintScale(theme);
