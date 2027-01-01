@@ -809,12 +809,16 @@ namespace WhoPutThatThere.Tests
             var camera = lens.GetComponent<RaceCamera>();
             var saved = new Pose(lens.transform.position, lens.transform.rotation);
             float fov = lens.fieldOfView, delta = Time.captureDeltaTime;
-            var center = index switch
-            {
-                0 => new Vector3(-62, 18, 106),
-                1 => new Vector3(26, 2, 126),
-                _ => new Vector3(29, 0, 153)
-            };
+            // Tune에서 후속 구간이 함께 올라간다. 원본 코스의 Y를 쓰면 지하에서 출발한다.
+            var (x, z) = index switch { 0 => (-62, 106), 1 => (26, 126), _ => (29, 153) };
+            var tiles = host.Room.Layout.Tiles;
+            var seams = new CourseSeams();
+            seams.Index(host.Room.Layout);
+            var roof = tiles.Find(t => t.X == x && t.Z == z && (seams.Mould(t) & CourseSeams.Gallery) != 0);
+            Assert.AreEqual(TileKind.Deck, roof.Kind, $"실내 {index} 지붕");
+            var floor = tiles.Find(t => t.X == x && t.Z == z && t.Kind == TileKind.Deck && t.Height < roof.Height);
+            Assert.AreEqual(6, roof.Height - floor.Height, $"실내 {index} 층고");
+            var center = new Vector3(x, floor.Height, z);
             try
             {
                 input.enabled = camera.enabled = false;
@@ -841,7 +845,7 @@ namespace WhoPutThatThere.Tests
                     lens.fieldOfView = n < 13 ? 51 : 66;
                     Photo($"Hall{index}_{n / 2:D3}");
                 }
-                Assert.Greater(motor.transform.position.z, center.z + 6, $"실내 {index} 통과");
+                Assert.Greater(motor.transform.position.z, center.z + 6, $"실내 {index} 통과, 위치 {motor.transform.position}, 시작 기준 {center}");
                 Assert.AreEqual(falls, host.Room.Players[0].Falls);
             }
             finally

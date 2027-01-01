@@ -99,14 +99,25 @@ def encoded(file):
     return base64.b64encode(file.read_bytes()).decode('ascii')
 
 
-def generate(before, after, directory, release='035'):
+def highlights(release):
+    if release != '046':
+        raise ValueError('주요 장면 모음은 0.46에서 지원합니다.')
+    names = {'Pack': '단체 출발', 'Brace': '착지와 주행', 'Boot': '착지와 주행',
+             'Hall0': '새 건물', 'Hall1': '새 건물', 'Hall2': '새 건물'}
+    for _, name, key, paired in shots(release):
+        part = Path(key).name.split('_')[0]
+        if part in names:
+            yield names[part], name, key, paired
+
+
+def generate(before, after, directory, release='035', compact=False):
     from PIL import Image
 
     previous = VERSIONS[VERSIONS.index(release) - 1]
     # 원본은 편집하지 않고 목록에 있는 PNG만 검증해 묶는다.
     data = {}
     files = {}
-    for group, name, key, pair in shots(release):
+    for group, name, key, pair in (highlights if compact else shots)(release):
         images = []
         for version, folder in [(previous, before), (release, after)]:
             if version == previous and not pair:
@@ -143,7 +154,7 @@ def generate(before, after, directory, release='035'):
     page = page.replace('FONTOFL', escape((FONTS / 'OFL.txt').read_text(encoding='utf-8')))
     page = page.replace('ALBUMDATA', json.dumps(data, separators=(',', ':'), ensure_ascii=False))
     directory.mkdir(parents=True, exist_ok=True)
-    output = directory / ('WhoPutThatThere' + release)
+    output = directory / ('WhoPutThatThere' + release + ('Highlights' if compact else ''))
     output.with_suffix('.html').write_text(page, encoding='utf-8')
     with zipfile.ZipFile(output.with_suffix('.zip'), 'w') as archive:
         for name, source in files.items():
@@ -154,8 +165,11 @@ def generate(before, after, directory, release='035'):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release', choices=VERSIONS[1:], default='035', help='비교할 새 버전')
+    parser.add_argument('--highlights', action='store_true', help='0.46의 단체 출발, 회복, 경사로와 실내만 모으기')
     parser.add_argument('before', type=Path, help='이전 버전 PNG 폴더')
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
-    generate(args.before, args.after, args.directory, args.release)
+    if args.highlights and args.release != '046':
+        parser.error('--highlights 옵션에는 --release 046이 필요합니다.')
+    generate(args.before, args.after, args.directory, args.release, args.highlights)

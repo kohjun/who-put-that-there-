@@ -78,6 +78,18 @@ class CaptureTests(unittest.TestCase):
                          {f"film/Hall{i}_{n:03}" for i in range(3) for n in (2, 14, 23)})
         self.assertEqual(len({key for _, _, key, _ in halls}), len(halls))
 
+    def test_highlights_link_only_to_real_frames_in_full_gallery(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        all_images = {(key, pair) for _, _, key, pair in compare.shots("046")}
+        small = [(key, pair) for _, _, key, pair in compare.highlights("046")]
+        self.assertTrue(set(small).issubset(all_images))
+        self.assertEqual((len(small), sum(pair for _, pair in small)), (18, 9))
+        self.assertIn(("film/Pack_012", True), small)
+        with self.assertRaises(ValueError):
+            list(compare.highlights("045"))
+
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory
         spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")
