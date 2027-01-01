@@ -10,11 +10,13 @@
 
 **0.56**에서 공식 13개 코스, 장치 25종, 전용 함정 12종과 태엽 로봇의 시각 표현을 함께 변경했습니다. [Unity에서 확인하기](SETUP.md#056-주행-시점-확인)　[비교 화면 만들기](Tools/Capture/README.md#056-비눗방울-만-전후-비교)　[검증 범위](KNOWN_ISSUES.md)
 
+[0.56 전후 비교 영상](Tools/Art/Direction/WPTT056Review.mp4)　[0.56 주행 영상](Tools/Art/Direction/WPTT056Run.mp4)　[13개 코스와 장치 25종 비교 자료](Tools/Art/Direction/WPTT056Design.pdf)　[Unity 검사 결과](https://github.com/kohjun/who-put-that-there-/actions/runs/53170923866)
+
 [0.55 실제 주행 전후 영상](Tools/Art/Direction/WPTT055Review.mp4)　[변경 후 주행](Tools/Art/Direction/WPTT055Run.mp4)　[8쪽 화면 비교](Tools/Art/Direction/WPTT055Design.pdf)　[비눗방울 만 1080p](https://github.com/kohjun/who-put-that-there-/blob/gallery/53160011760/81_Drive.png)　[Blender 편집 원본](Tools/Art/Direction/BubbleHarbor.blend)　[Unity 시험 결과](KNOWN_ISSUES.md#0550-확인-범위)
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
 
-[![비눗방울 만 출발 주행 카메라](https://raw.githubusercontent.com/kohjun/who-put-that-there-/gallery/53160011760/81_Drive.png)](https://github.com/kohjun/who-put-that-there-/tree/gallery/53160011760)
+[![비눗방울 만 출발 주행 카메라](https://raw.githubusercontent.com/kohjun/who-put-that-there-/gallery/53170923866/81_Drive.png)](https://github.com/kohjun/who-put-that-there-/tree/gallery/53170923866)
 
 [0.47 레이스 화면](https://github.com/kohjun/who-put-that-there-/blob/gallery/53139395669/05_Race.png)　[0.47 도움말](https://github.com/kohjun/who-put-that-there-/blob/gallery/53139395669/75_Help.png)　[0.46 단체 출발과 복층 주행 PDF](Tools/Art/Direction/WPTT046Design.pdf)　[0.45 접지와 공방 거리 비교 PDF](Tools/Art/Direction/WPTT045Design.pdf)　[0.44 맵별 응원과 작업장 PDF](Tools/Art/Direction/WPTT044Design.pdf)　[0.43 로봇 도료와 갈림길 PDF](Tools/Art/Direction/WPTT043Design.pdf)　[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
 

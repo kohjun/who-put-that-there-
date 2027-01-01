@@ -2,6 +2,9 @@
 
 ## 0.56.0 확인 범위
 
+- [전체 적용 후 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/53170923866)에서 `69823bd8`의 Setup Project, Validate Project와 Unity EditMode 638건, PlayMode 562건을 통과했다. UI 96개 화면에서 문구 2,028개를 검사해 경고가 없었다. 로컬 TCP 30Hz 자동 입력으로 방장과 참가자가 직선 3라운드와 오르막, 내리막, 나선을 완주했다.
+- 16슬롯 720p 장면의 소프트웨어 렌더링 20회에서 일반 모드의 중앙값은 220.47ms, 95백분위는 243.33ms였다. 성능 우선은 201.73ms와 212.49ms였다. 클라우드 실행기의 부하가 다르므로 이전 버전과의 차이를 실제 PC의 성능 향상으로 해석하지 않는다. 1080p 카메라의 81번과 83번은 동일한 이미지였다.
+
 - [첫 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/53165301895)에서 비눗방울 만 연결 발판의 착지선과 마우스 회전 검사가 실패했다. 좁은 다리의 노출 변까지 보정하고 초기 각도를 기존 18도로 돌렸다. [중간 검사](https://github.com/kohjun/who-put-that-there-/actions/runs/53168265230)에서 Unity EditMode 638건과 PlayMode 550건이 통과했다. 화면 96개에서 문구 2,026개를 검사해 경고가 없었다. 전 코스 적용 전 기록이다.
 - 전 코스 적용본에서는 독립 로직 623건과 Python 45건을 확인했다. Unity 6 참조 어셈블리를 사용한 Roslyn 컴파일은 에디터와 Windows, 로컬 전용, Linux, macOS 조건으로 통과했다. 로컬 TCP 2·16프로세스 대전과 Toxiproxy 지연·변동 8조건도 통과했다. 별도 수치 검사에서 장치와 함정 메시 42개, 환경 메시 52개와 발판 외피 45,056개 조합의 삼각형을 검사했다. 관리 코드 회전을 사용한 수치 검사로 Unity의 물리·시야·실제 드로우콜을 판단할 수 없다.
 - [Unity 실행 기록](https://github.com/kohjun/who-put-that-there-/actions/workflows/unity-windows.yml)에서 커밋별 Setup, Validate, Test Runner 결과를 확인한다. 실행기의 소프트웨어 렌더러가 2배 MSAA 요청에도 4배를 적용한 만큼 일반 PC에서 2배와 4배의 차이와 성능을 별도로 측정해야 한다.
