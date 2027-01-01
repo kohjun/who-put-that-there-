@@ -48,7 +48,7 @@ namespace WhoPutThatThere
             if (step == 0) return;
             float angle = step * (2 * Mathf.PI / Steps);
             float dx = Mathf.Sin(angle), dy = -Mathf.Cos(angle);
-            // 바늘 끝과 중앙축. GUI.matrix를 회전시키지 않아 배율과 이름표 예약이 어긋나지 않는다.
+            // 바늘 끝과 중앙축. GUI.matrix를 회전시키지 않아 배율이 바뀌어도 시계의 중심을 지킨다.
             for (int i = 3; i <= 15; i += 3)
                 Panel(x + (dx * i - 2.5f) * unit, y + (dy * i - 2.5f) * unit, 5 * unit, 5 * unit, Paper, 2.5f * unit);
             Panel(x - 5 * unit, y - 5 * unit, 10 * unit, 10 * unit, Gold, 5 * unit);

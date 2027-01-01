@@ -25,6 +25,7 @@ namespace WhoPutThatThere.Tests
         private LocalMultiplayer host;
         private bool oldLanguage;
         private int fontErrors, missingPanels;
+        private readonly List<string> hudText = new List<string>();
         private RenderTexture target;
         private Camera lens;
         private int viewportWidth, viewportHeight;
@@ -34,6 +35,7 @@ namespace WhoPutThatThere.Tests
 
         private void Measure(Rect area, string text, GUIStyle style)
         {
+            hudText.Add(text);
             viewportWidth = Screen.width;
             viewportHeight = Screen.height;
             if (!style.font || !style.font.name.Contains("Pretendard")) fontErrors++;
@@ -92,6 +94,7 @@ namespace WhoPutThatThere.Tests
             // 카메라가 다음 렌더에서 사용할 실제 프리뷰 모델과 글꼴 아틀라스를 준비한다.
             Draw();
             lines.Clear();
+            hudText.Clear();
             bool painted = false;
             MultiplayerHud.PaintedPractice = () => painted = true;
             UiLabel.Measure = Measure;
@@ -103,6 +106,12 @@ namespace WhoPutThatThere.Tests
                 bool testRun = host && host.Room.IsLab && host.Room.State == RoomState.Racing;
                 int minLabels = host && host.Room.State == RoomState.Countdown ? 2 : 3;
                 if (testRun ? !painted : lines.Count < minLabels) missingPanels++;
+                if (name is "76_Entry" or "76_EntryEn")
+                    Assert.AreEqual(2, lines.Count, "출발 때에는 코스명과 숫자만 표시해야 합니다.");
+                if (name is "05_Race" or "05_RaceEn" or "13_RaceFull" or "77_Half" or "77_HalfEn")
+                    CheckRaceLabels();
+                if (name is "80_Board" or "80_BoardEn")
+                    CollectionAssert.Contains(hudText, "16th");
                 if (publish)
                 {
                     RenderTexture.active = target;
@@ -116,6 +125,29 @@ namespace WhoPutThatThere.Tests
                 MultiplayerHud.PaintedPractice = null;
                 UiLabel.Measure = null;
                 RenderTexture.active = old;
+            }
+        }
+
+        // 촬영용 닉네임은 모두 다르다. 화면에 나타난 각 이름이 실제 순위 행에만 있는지 확인한다.
+        private void CheckRaceLabels()
+        {
+            var room = host.Room;
+            for (int i = 0; i < room.Players.Length; ++i)
+            {
+                var player = room.Players[i];
+                if (player == null) continue;
+                int rank = RaceOrder.Position(room, i);
+                int count = hudText.FindAll(t => t == player.Name).Count;
+                if (rank > 3 && i != room.LocalSlot)
+                {
+                    Assert.AreEqual(0, count, shot);
+                    continue;
+                }
+                Assert.AreEqual(1, count, shot);
+                int index = hudText.IndexOf(player.Name);
+                Assert.Greater(index, 0);
+                Assert.AreEqual(MatchText.RankLabel(rank), hudText[index - 1], shot);
+                Assert.LessOrEqual(lines[index].xMax, LiveStandings.Right + 1, shot);
             }
         }
 
@@ -212,6 +244,10 @@ namespace WhoPutThatThere.Tests
             yield return RecordMouseLook();
             trial.OpenMultiplayer();
             host = trial.GetComponent<LocalMultiplayer>();
+            host.GetComponent<MultiplayerHud>().SetLocalPlayer("태엽", 0, 7777);
+            yield return null;
+            yield return null;
+            Both("79_Room");
             host.OpenLab(true);
             yield return null;
             var lab = host.GetComponent<BuildController>().Lab;
@@ -1303,8 +1339,21 @@ namespace WhoPutThatThere.Tests
             else
             {
                 Save("13_RaceFull", false);
+                var hud = host.GetComponent<MultiplayerHud>();
+                hud.CaptureBoard = true;
+                try { Both("80_Board"); }
+                finally { hud.CaptureBoard = false; }
                 yield return ProfileGrid();
                 yield return RecordPack();
+                // 단체 점프 검사가 끝난 뒤 정지 화면은 4열로 나눠 찍는다. 같은 위치에 모인
+                // 자동 주자들의 모델이 겹치지 않게 하며, 주행 검사와 실제 게임 규칙은 건드리지 않는다.
+                for (int slot = 1; slot < count; ++slot)
+                {
+                    float x = (slot % 2 == 0 ? -1 : 1) * (slot % 4 < 2 ? 1 : 3);
+                    Vector3 offset = new Vector3(x, .03f, -1.55f * (slot / 4));
+                    host.Runner(slot).GetComponentInParent<PlayerMotor>().Respawn(
+                        trial.Course.Spawn.TransformPoint(offset), trial.Course.Spawn.rotation);
+                }
                 // 16개 TCP 세션의 실제 방 시계를 함께 진행한다. 초과 시간으로 끊기지 않게 매번 통신을 처리한다.
                 while (room.Remaining > options.RaceSeconds * .5)
                 {

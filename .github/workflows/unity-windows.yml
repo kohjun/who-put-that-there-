@@ -280,7 +280,7 @@ jobs:
             test -s "TestResults/UiCapture/${index}_Drive.png"
             test -s "TestResults/UiCapture/$((index+20))_Course.png"
           done
-          for view in 75_Help 76_Entry 77_Half 78_Finish 74_Outfit 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
+          for view in 79_Room 80_Board 75_Help 76_Entry 77_Half 78_Finish 74_Outfit 01_Menu 02_Lobby 03_Shop 04_Editor 05_Race 06_Result 07_Settings 08_LobbyFull 09_ResultFull 10_Confirm 11_Shop 12_Shop 14_Wave 15_Cheer 16_Lift 17_Awards 18_AwardsFull 19_Combo; do
             test -s "TestResults/UiCapture/$view.png" || { echo "::error::게임 UI 누락 $view"; exit 1; }
           done
       - name: 게임 UI 원본 보관
@@ -415,7 +415,7 @@ jobs:
               if [[ "$name" =~ ^(Frame[0-9]{3}_[0-9]{4}|Run[123]_[0-9]{3}|Look_[0-9]{3}|Bounce_[0-9]{3}|Chase_[0-9]{3}|Machine[012]_[0-9]{3}|Ride[012]_[0-9]{3}|(Act|Brace|Boot|Pack|Hall[012]|Start|Finish|Parade[01][0-9]|Works[01][0-9]|Bell|Clock|Comet|Depart|Reef|Dial|Set[012])_[0-9]{3})[.]png$ ]]; then
                 cp "$f" "./film/$name"
               else
-                [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit|Outfit|Help|Entry|Half|Finish)(En|Full)?[.]png$ ]]
+                [[ "$name" =~ ^[0-9]{2}_(Menu|Lobby|Shop|Editor|Race|Result|Settings|Confirm|Drive|Course|Wave|Cheer|Lift|Awards|Combo|Route|Panel|Transit|Outfit|Help|Entry|Half|Finish|Room|Board)(En|Full)?[.]png$ ]]
                 cp "$f" "./$name"
               fi
             done

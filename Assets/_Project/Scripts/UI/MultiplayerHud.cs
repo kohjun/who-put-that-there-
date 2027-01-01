@@ -125,8 +125,10 @@ namespace WhoPutThatThere
         private string courseWarning;
         private GUIStyle label, field;
         private readonly GUIContent measure = new GUIContent();
-        private readonly RaceNameplates nameplates = new RaceNameplates();
-        private static RaceNameplates drawingHud;
+#if UNITY_EDITOR
+        // 자동 촬영에서는 키보드 포커스 없이도 실제 Tab 화면을 그린다.
+        internal bool CaptureBoard { get; set; }
+#endif
         private readonly string[] seats = new string[RoomSession.Capacity];
         private readonly string[] measuredNames = new string[RoomSession.Capacity];
         private readonly string[] rosterNames = new string[RoomSession.Capacity];
@@ -208,22 +210,16 @@ namespace WhoPutThatThere
                 if (running)
                 {
                     bool board = room.IsMatch && Application.isFocused && ControllerInput.Board;
-                    int target = !board ? trapAction.Target(game) : -1;
-                    nameplates.Clear();
-                    var previousHud = drawingHud;
-                    drawingHud = board ? null : nameplates;
-                    try
+#if UNITY_EDITOR
+                    board |= room.IsMatch && CaptureBoard;
+#endif
+                    if (room.IsMatch) match.DrawRace(w, h, board);
+                    else DrawPractice(room, w, h);
+                    if (room.State == RoomState.Racing && !board)
                     {
-                        if (room.IsMatch) match.DrawRace(w, h);
-                        else DrawPractice(room, w, h);
-                        if (room.State == RoomState.Racing && !board)
-                        {
-                            DrawDeviceContact(room);
-                            trapAction.Draw(this, game, target);
-                        }
+                        DrawDeviceContact(room);
+                        trapAction.Draw(this, game, trapAction.Target(game));
                     }
-                    finally { drawingHud = previousHud; }
-                    if (!board) DrawNames(room, w, h, scale, target);
                     return;
                 }
                 if (room.State == RoomState.RoundResult || room.State == RoomState.FinalResult)
@@ -778,7 +774,7 @@ namespace WhoPutThatThere
             string effect = game.ShowCheer ? MatchText.Cheer(room.Power) :
                 room.IsMatch && room.BoostActive ? MatchText.SprintBoost : null;
             if (effect == null) return;
-            float x = room.IsMatch ? 248 : 24;
+            float x = room.IsMatch ? LiveStandings.Right + 12 : 24;
             Panel(x, 33, 172, 38, Mint, 19);
             Text(x + 8, 33, 156, 38, effect, 18, Teal);
         }
@@ -792,6 +788,7 @@ namespace WhoPutThatThere
 #endif
             if (practiceId != room.RaceId || practiceRunner != me)
             {
+                lastPlace = -1;
                 practiceId = room.RaceId;
                 practiceRunner = me;
                 entryUntil = Time.unscaledTime + 2f;
@@ -805,7 +802,7 @@ namespace WhoPutThatThere
                     if (lastPlace != me.FinishPlace)
                     {
                         lastPlace = me.FinishPlace;
-                        result = Copy.Finish(lastPlace);
+                        result = MatchText.RankedName(lastPlace, me.Name);
                     }
                     DrawPracticeOutcome(w, h, result);
                 }
@@ -820,49 +817,6 @@ namespace WhoPutThatThere
         {
             if (game.Spectating < 0 && !game.FinishCamera) Entry(w, outcome);
             match.DrawSpectator(w, h, outcome);
-        }
-
-        private void DrawNames(RoomSession room, float w, float h, float scale, int target)
-        {
-            var camera = game.Lens;
-            if (!camera) return;
-            float focal = camera.projectionMatrix.m11 * h * .5f;
-            float near = camera.nearClipPlane, far = camera.farClipPlane;
-            for (int i = 0; i < room.Players.Length; i++)
-            {
-                var player = room.Players[i];
-                if (player == null || player.Eliminated) continue;
-                var runner = game.Runner(i);
-                if (!runner) continue;
-                var root = runner.position;
-                Vector3 head = camera.WorldToScreenPoint(root + Vector3.up * 1.31f);
-                if (head.z <= near || head.z > far) continue;
-                Vector3 feet = camera.WorldToScreenPoint(root);
-                head.x /= scale;
-                head.y = h - head.y / scale;
-                float radius = .55f * focal / (camera.orthographic ? 1 : head.z);
-                if (head.x < -radius || head.x > w + radius) continue;
-                bool labelAllowed = i != room.LocalSlot && i != game.Spectating &&
-                    head.x >= 0 && head.x < w && head.y - radius < h - 8;
-                nameplates.Project(i, head, new Vector2(feet.x / scale, h - feet.y / scale), radius,
-                    labelAllowed, i == target);
-            }
-
-            for (int n = 0; n < nameplates.Count; n++)
-            {
-                var entry = nameplates[n];
-                int i = entry.Slot;
-                var player = room.Players[i];
-                label.fontSize = 16;
-                measure.text = player.Name;
-                float width = label.CalcSize(measure).x + 40f;
-                float x = Mathf.Clamp(entry.Anchor.x - width / 2, 8, w - width - 8);
-                var box = new Rect(x, entry.Anchor.y - 28, width, 28);
-                if (!nameplates.Place(ref box, i, i == target)) continue;
-                Panel(box.x, box.y, width, 28, i == target ? Gold : Ink, 13);
-                Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
-                Text(box.x + 27, box.y, width - 32, 28, player.Name, 16, i == target ? Ink : Paper, true);
-            }
         }
 
         internal bool Button(float x, float y, float w, float h, string text, Color color, bool enabled = true, bool row = false)
@@ -888,7 +842,6 @@ namespace WhoPutThatThere
         {
             if (Event.current.type != EventType.Repaint) return;
             var rect = new Rect(x, y, w, h);
-            drawingHud?.Reserve(rect);
             GUI.DrawTexture(rect, Texture2D.whiteTexture, ScaleMode.StretchToFill,
                 true, 0, color, 0, radius);
         }

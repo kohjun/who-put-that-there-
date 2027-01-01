@@ -50,7 +50,5 @@ namespace WhoPutThatThere
             UiLanguage.English ? $"Ready  {ready} of {count}" : $"준비 {ready}명";
         public static string Occupancy(int count) =>
             UiLanguage.English ? $"Players  {count} of {RoomSession.Capacity}" : $"정원 {RoomSession.Capacity}명 중 {count}명";
-        public static string Finish(int place) =>
-            UiLanguage.English ? $"Finished in place {place}" : $"{place}위 완주";
     }
 }

@@ -20,7 +20,7 @@ namespace WhoPutThatThere
             (korean, english) = kind switch
             {
                 PrizeKind.Comeback => ($"{value}명 추월", $"Passed {value}"),
-                PrizeKind.Last or PrizeKind.First => ($"{value}등", $"#{value}"),
+                PrizeKind.Last or PrizeKind.First => (MatchText.RankLabel(value), MatchText.RankLabel(value)),
                 PrizeKind.None => (null, null),
                 _ => ($"{value}점", $"{value} pts")
             };
@@ -65,9 +65,8 @@ namespace WhoPutThatThere
                 var colour = rank == 0 ? Gold : rank == 1 ? Cloud : new Color32(255, 173, 112, 255);
                 float x = plate.x, y = plate.y;
                 ToyUi.Gauge(x, y, plate.width, plate.height, colour, 19);
-                ui.Text(x + 7, y + 5, 80, 69, ranks[rank], 32, Ink);
-                ui.Text(x + 88, y + 5, 188, 38, row.Player.Name, 24, Ink);
-                ui.Text(x + 88, y + 42, 188, 30, row.Total, 20, Ink);
+                ui.Text(x + 7, y + 5, 80, 69, MatchText.RankLabel(rank + 1), 30, Ink);
+                ui.Text(x + 94, y + 5, 176, 69, row.Player.Name, 24, Ink, true);
             }
             float left = scene.x + 34, top = scene.y + 28;
             ToyUi.Gauge(left, top, 176, 57, Paper, 22);

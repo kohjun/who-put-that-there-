@@ -30,7 +30,6 @@ namespace WhoPutThatThere
         private readonly LocalMultiplayer game;
         private readonly RoomSession room;
         private readonly Row[] rows = new Row[RoomSession.Capacity];
-        private readonly string[] ranks = new string[RoomSession.Capacity];
         private readonly string[] breakdown = new string[Copy.BreakdownLabels.Length];
         private readonly int[] events = new int[3];
         private readonly float[] eventExpiry = new float[3];
@@ -52,10 +51,10 @@ namespace WhoPutThatThere
         private int lastHits;
         private string reward;
         private bool english;
-        private readonly RoomPlayer[] leaders = new RoomPlayer[3];
+        private readonly LiveStandings leaders = new LiveStandings();
         private int raceId = -1, round = -1, seconds = -1;
         private RoomState state;
-        private string clock, next, points, title, roundText, personal;
+        private string clock, next, title, roundText, personal;
 
         internal MatchHud(MultiplayerHud ui, LocalMultiplayer game)
         {
@@ -68,7 +67,6 @@ namespace WhoPutThatThere
         private void RefreshLabels()
         {
             english = UiLanguage.English;
-            for (int i = 0; i < ranks.Length; ++i) ranks[i] = Copy.RankLabel(i + 1);
             retries = -1;
         }
 
@@ -147,12 +145,11 @@ namespace WhoPutThatThere
                     Total = player.Score.ToString(), Change = player.RoundScore.ToString("+0;-0;0"),
                     HitChange = player.HitPoints.ToString("+0;-0;0"),
                     State = player.TimedOut ? Copy.TimedOut : player.Eliminated ? Copy.Eliminated :
-                        player.FinishPlace > 0 ? Copy.Finish(player.FinishPlace) : Copy.Racing
+                        player.FinishPlace > 0 ? Copy.RankLabel(player.FinishPlace) : Copy.Racing
                 };
             }
             if (!changed) return;
             order = room.Standings;
-            points = Copy.Score(runner.Score);
             roundText = Copy.Round(round, room.Options.Rounds);
             title = state == RoomState.FinalResult ? Copy.Final :
                 state == RoomState.RoundResult ? Copy.Result(round) : Copy.Tab;
@@ -162,7 +159,7 @@ namespace WhoPutThatThere
                 int slot = order[i];
                 var row = rows[slot];
                 if (i > 0 && row.Score == rows[order[i - 1]].Score) tied = true;
-                if (slot == room.LocalSlot) personal = Copy.PersonalRank(i + 1, row.Score);
+                if (slot == room.LocalSlot) personal = Copy.RankedName(i + 1, row.Player.Name);
                 if (state is RoomState.RoundResult or RoomState.FinalResult)
                     row.Summary = Copy.RunnerScore(row.Player.Breakdown);
                 row.Cause = row.TimedOut ? Copy.TimeEnded : row.Eliminated ? Copy.Fall : Copy.None;
@@ -194,11 +191,11 @@ namespace WhoPutThatThere
             return true;
         }
 
-        internal void DrawRace(float w, float h)
+        internal void DrawRace(float w, float h, bool board)
         {
             if (room.LocalSlot < 0 || room.Players[room.LocalSlot] == null) return;
             Refresh();
-            if (Application.isFocused && ControllerInput.Board)
+            if (board)
             {
                 DrawBoard(w, h);
                 return;
@@ -206,7 +203,6 @@ namespace WhoPutThatThere
 
             var local = rows[room.LocalSlot];
             bool live = state == RoomState.Racing && !local.Player.Done;
-            int place = live ? RaceOrder.Position(room, room.LocalSlot) : local.Finish;
             if (state == RoomState.Countdown)
             {
                 float mid = w * .5f;
@@ -218,15 +214,7 @@ namespace WhoPutThatThere
                 return;
             }
 
-            bool ranked = place > 0 && place <= ranks.Length;
-            ToyUi.Gauge(24, 22, 212, 60, Ink, 30);
-            if (ranked)
-            {
-                Panel(29, 27, 86, 50, place == 1 ? Gold : Mint, 25);
-                ui.Text(29, 27, 86, 50, ranks[place - 1], 28, Ink);
-            }
-            else ui.Text(29, 27, 86, 50, local.State, 18, Coral);
-            ui.Text(117, 22, 112, 60, points, 22, Paper);
+            DrawLeaders();
             DrawClock(new Rect(w / 2 - 39, 14, 78, 78));
             ui.DrawPopulation(room, w);
             DrawLog(w);
@@ -237,7 +225,6 @@ namespace WhoPutThatThere
             }
             else DrawSpectator(w, h, local.State);
 
-            if (room.Count > 1 && h >= 600) DrawLeaders();
             if (Time.unscaledTime < rewardUntil)
             {
                 float rise = 1 - Mathf.Clamp01((rewardUntil - Time.unscaledTime) * 2);
@@ -247,27 +234,20 @@ namespace WhoPutThatThere
             }
         }
 
-        // 완주자는 호스트가 확정한 순위로, 주행 중인 사람은 코스 진행 축 기준으로 표시한다.
         private void DrawLeaders()
         {
-            if (Event.current.type != EventType.Repaint) return;
-            System.Array.Clear(leaders, 0, leaders.Length);
-            for (int i = 0; i < room.Players.Length; ++i)
+            leaders.Refresh(room, room.LocalSlot);
+            for (int i = 0; i < leaders.Count; i++)
             {
-                int position = RaceOrder.Position(room, i);
-                if (position >= 1 && position <= 3) leaders[position - 1] = room.Players[i];
-            }
-            int visible = 0;
-            for (int i = 0; i < leaders.Length; ++i)
-            {
-                var leader = leaders[i];
-                if (leader == null) continue;
-                float y = 94 + 38 * visible++;
-                bool self = room.Players[room.LocalSlot] == leader;
-                ToyUi.Gauge(24, y, 240, 34, self ? Mint : Paper, 17);
-                ui.Text(28, y, 44, 34, ranks[i], 18, Ink);
-                RunnerDot(76, y + 10, 14, leader.Color);
-                ui.Text(98, y, 154, 34, leader.Name, 16, Ink, true);
+                var area = LiveStandings.Row(i);
+                int slot = leaders.Slot(i);
+                int rank = leaders.Position(i);
+                bool self = slot == room.LocalSlot;
+                Panel(area.x, area.y, area.width, area.height, self ? Mint : Ink, 20);
+                ui.Text(area.x + 6, area.y, 58, area.height, Copy.RankLabel(rank), 20,
+                    self ? Ink : rank == 1 ? Gold : Paper);
+                ui.Text(area.x + 69, area.y, area.width - 82, area.height, room.Players[slot].Name, 18,
+                    self ? Ink : Paper, true);
             }
         }
 
@@ -323,7 +303,14 @@ namespace WhoPutThatThere
             {
                 var row = rows[events[i]];
                 if (row == null || Time.unscaledTime >= eventExpiry[i]) continue;
-                float x = width - 345, y = 112 + 65 * visible++;
+                float x = width - 345, y = 96 + 60 * visible++;
+                if (row.Finish > 0)
+                {
+                    Panel(width - 264, y, 240, 36, Paper, 18);
+                    ui.Text(width - 258, y, 58, 36, row.State, 18, Teal);
+                    ui.Text(width - 195, y, 158, 36, row.Player.Name, 18, Ink, true);
+                    continue;
+                }
                 bool detail = row.Cause != Copy.None;
                 ToyUi.Gauge(x, y, 321, detail ? 57 : 33, Paper, 14);
                 ui.Text(x + 14, y, 189, 30, row.Player.Name, 16, Ink, true);
@@ -481,10 +468,8 @@ namespace WhoPutThatThere
             Rect area = layout.Stage;
             Rect scene = layout.Robots;
             int count = Mathf.Min(3, order.Length);
-            var leader = rows[order[0]];
             float head = (area.y + scene.y) * .5f;
-            ui.Text(area.x, head - 34, area.width, 26, Copy.Leader(final), 18, Ink);
-            ui.Text(area.x, head - 8, area.width, 40, leader.Player.Name, 32, Honey);
+            ui.Text(area.x, head - 20, area.width, 40, Copy.Leader(final), 24, Honey);
 
             // 카메라와 명패가 같은 순서를 사용해야 세 명일 때 1등이 가운데 선다.
             ui.Stage.Draw(room, scene, order, 0);
@@ -497,7 +482,7 @@ namespace WhoPutThatThere
                 int slot = order[place];
                 float left = area.x + width * i;
                 if (place == 0) Panel(left + 2, foot - 31, width - 4, 62, SelectedRow, 12);
-                ui.Text(left, foot - 31, width, 33, ranks[place], place == 0 ? 24 : 20, place == 0 ? Honey : Teal);
+                ui.Text(left, foot - 31, width, 33, Copy.RankLabel(place + 1), place == 0 ? 24 : 20, place == 0 ? Honey : Teal);
                 ui.Text(left, foot + 2, width, 28, ui.RosterName(slot, rows[slot].Player.Name), 16, Ink);
             }
         }
@@ -512,10 +497,12 @@ namespace WhoPutThatThere
             float gain = settled ? 376 : 784;
             float total = settled ? 460 : 904;
             float gainWidth = settled ? 84 : 104;
-            float nameWidth = status - 138;
-            ui.Text(x + 4, header, 40, 26, Copy.Rank, 16, Muted, right: true);
-            ui.Text(x + 48, header, 34, 26, Copy.Seat, 16, Muted, right: true);
-            ui.Text(x + 108, header, nameWidth, 26, Copy.Player, 16, Muted, true);
+            // 자리 번호는 동점일 때만 순서의 근거로 표시한다. 순위와 이름 사이에는 넣지 않는다.
+            const float nameLeft = 76;
+            float nameWidth = status - nameLeft - (tied ? 56 : 12);
+            ui.Text(x + 6, header, 58, 26, Copy.Rank, 16, Muted);
+            ui.Text(x + nameLeft, header, nameWidth, 26, Copy.Player, 16, Muted, true);
+            if (tied) ui.Text(x + status - 48, header, 44, 26, Copy.Seat, 16, Muted);
             ui.Text(x + status, header, 92, 26, final ? Copy.LastStatus : Copy.Status, 16, Muted);
             if (!settled) ui.Text(x + 468, header, 308, 26, Copy.Device, 16, Muted);
             ui.Text(x + gain, header, gainWidth, 26, final ? Copy.LastPoints : settled ? Copy.Points : Copy.Hits, 16, Muted, right: true);
@@ -540,18 +527,16 @@ namespace WhoPutThatThere
                 float top = center - 12;
                 int size = cell.height >= 34 ? 18 : 16;
                 int emphasis = cell.height >= 56 ? 24 : size;
-                ui.Text(x + 4, cell.y, 40, cell.height, ranks[i], emphasis, i == 0 ? Honey : Ink, right: true);
-                ui.Text(x + 48, cell.y, 34, cell.height, ui.Seat(slot), 16, secondary, right: true);
-                RunnerDot(x + 92, center - 6, 12, row.Player.Color);
-                string name = settled ? ui.RosterName(slot, row.Player.Name) : row.Player.Name;
+                ui.Text(x + 6, top, 58, 24, Copy.RankLabel(i + 1), size, i == 0 ? Honey : Ink);
+                if (tied) ui.Text(x + status - 48, top, 44, 24, ui.Seat(slot), 16, secondary);
+                string name = tied && settled ? ui.RosterName(slot, row.Player.Name) : row.Player.Name;
                 if (name != row.Player.Name && cell.Contains(Event.current.mousePosition)) hovered = row.Player.Name;
-                ui.Text(x + 108, top, nameWidth, 24, name, size, Ink, true);
-                if (self) ui.Text(x + status - 30, top, 30, 24, MultiplayerText.Me, 16, Teal);
+                ui.Text(x + nameLeft, top, nameWidth, 24, name, size, self ? Teal : Ink, true);
                 ui.Text(x + status, top, 92, 24, state == RoomState.Countdown ? Copy.Ready : row.State,
                     16, row.Eliminated ? Danger : Ink);
                 if (!settled) ui.Text(x + 468, top, 308, 24, row.Cause, 16, secondary);
                 if (details)
-                    ui.Text(x + 108, top + 26, 340, 24, row.Cause != Copy.None ? row.Cause : row.Summary, 16, secondary, true);
+                    ui.Text(x + nameLeft, top + 26, 370, 24, row.Cause != Copy.None ? row.Cause : row.Summary, 16, secondary, true);
                 int gained = settled ? row.Points : row.Hits;
                 ui.Text(x + gain, top, gainWidth, 24, settled ? row.Change : row.HitChange, size,
                     gained < 0 ? Danger : gained > 0 ? Teal : secondary, right: true);

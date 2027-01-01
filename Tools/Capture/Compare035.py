@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '048')
 
 
 def shots(release="035"):
@@ -97,6 +97,24 @@ def shots(release="035"):
         for key, name in (('75_Help', '도움말'), ('76_Entry', '첫 출발'),
                           ('77_Half', '절반 남은 시계'), ('78_Finish', '주행 12명, 완주 4명')):
             yield '새 화면', name, key, version >= 48
+    if version >= 48:
+        yield '메뉴와 결과', '방 만들기와 참가', '79_Room', version >= 49
+        yield '메뉴와 결과', '순위표', '80_Board', version >= 49
+
+
+def interfaces(release):
+    # 같은 버전의 실제 메뉴를 모은다. 이전 버전 사진으로 비어 있는 화면을 채우지 않는다.
+    for key, name in (
+        ('01_Menu', '홈'), ('79_Room', '멀티플레이'), ('02_Lobby', '대기실'),
+        ('08_LobbyFull', '16인 대기실'), ('74_Outfit', '꾸미기'), ('07_Settings', '설정'),
+        ('75_Help', '도움말'), ('10_Confirm', '종료 확인'), ('03_Shop', '장치 상점'),
+        ('04_Editor', '맵 편집'), ('76_Entry', '출발'), ('05_Race', '레이스'),
+        ('80_Board', '순위표'), ('17_Awards', '시상식'), ('06_Result', '최종 결과'),
+        ('09_ResultFull', '16인 결과'),
+    ):
+        if int(release) < 48 and key in ('79_Room', '80_Board'):
+            continue
+        yield '게임 화면', name, key, False
 
 
 def encoded(file):
@@ -126,14 +144,15 @@ def highlights(release):
             yield names[part], name, key, paired
 
 
-def generate(before, after, directory, release='035', compact=False):
+def generate(before, after, directory, release='035', compact=False, gallery=False):
     from PIL import Image
 
     previous = VERSIONS[VERSIONS.index(release) - 1]
     # 원본은 편집하지 않고 목록에 있는 PNG만 검증해 묶는다.
     data = {}
     files = {}
-    for group, name, key, pair in (highlights if compact else shots)(release):
+    selection = interfaces if gallery else highlights if compact else shots
+    for group, name, key, pair in selection(release):
         images = []
         for version, folder in [(previous, before), (release, after)]:
             if version == previous and not pair:
@@ -147,10 +166,13 @@ def generate(before, after, directory, release='035', compact=False):
             files[version + '/' + file.name] = file
         data.setdefault(group, []).append([name, Path(key).name, images])
 
-    template = Path(__file__).with_suffix('.html.in').read_text(encoding='utf-8')
+    layout = 'InterfaceGallery.html.in' if gallery else 'Compare035.html.in'
+    template = Path(__file__).with_name(layout).read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '047':
+    if int(release) >= 48:
+        template = template.replace('22_Drive-1', '01_Menu-2')
+    elif release == '047':
         template = template.replace('22_Drive-1', 'Pack_012-2')
     elif release == '046':
         template = template.replace('22_Drive-1', 'Pack_012-1')
@@ -172,7 +194,8 @@ def generate(before, after, directory, release='035', compact=False):
     page = page.replace('FONTOFL', escape((FONTS / 'OFL.txt').read_text(encoding='utf-8')))
     page = page.replace('ALBUMDATA', json.dumps(data, separators=(',', ':'), ensure_ascii=False))
     directory.mkdir(parents=True, exist_ok=True)
-    output = directory / ('WhoPutThatThere' + release + ('Highlights' if compact else ''))
+    suffix = 'UI' if gallery else 'Highlights' if compact else ''
+    output = directory / ('WhoPutThatThere' + release + suffix)
     output.with_suffix('.html').write_text(page, encoding='utf-8')
     with zipfile.ZipFile(output.with_suffix('.zip'), 'w') as archive:
         for name, source in files.items():
@@ -183,11 +206,17 @@ def generate(before, after, directory, release='035', compact=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--release', choices=VERSIONS[1:], default='035', help='비교할 새 버전')
-    parser.add_argument('--highlights', action='store_true', help='해당 버전의 주요 변경 장면만 모으기')
-    parser.add_argument('before', type=Path, help='이전 버전 PNG 폴더')
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument('--gallery', action='store_true', help='홈을 첫 화면으로 현재 버전의 메뉴와 주행 화면만 모으기')
+    mode.add_argument('--highlights', action='store_true', help='해당 버전의 주요 변경 장면만 모으기')
+    parser.add_argument('before', type=Path, nargs='?', help='이전 버전 PNG 폴더. --gallery에서는 생략')
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
     if args.highlights and args.release not in ('046', '047'):
         parser.error('--highlights 옵션은 --release 046 또는 047에서 지원합니다.')
-    generate(args.before, args.after, args.directory, args.release, args.highlights)
+    if args.gallery and (int(args.release) < 47 or args.before is not None):
+        parser.error('--gallery에는 047 이상 버전과 촬영 원본, 출력 폴더만 지정하세요.')
+    if not args.gallery and args.before is None:
+        parser.error('비교할 이전 버전 PNG 폴더가 필요합니다.')
+    generate(args.before, args.after, args.directory, args.release, args.highlights, args.gallery)

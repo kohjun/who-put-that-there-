@@ -103,6 +103,24 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual({key for key in samples if not samples[key]},
                          {"75_Help", "76_Entry", "77_Half", "78_Finish"})
 
+    def test_interface_gallery_opens_on_home_and_only_uses_current_frames(self):
+        spec = importlib.util.spec_from_file_location("compare", CAPTURE / "Compare035.py")
+        compare = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(compare)
+        previous = {key for _, _, key, _ in compare.shots("047")}
+        comparison = {key: pair for _, _, key, pair in compare.shots("048")}
+        self.assertEqual({key for key, pair in comparison.items() if pair}, previous)
+        self.assertEqual(set(comparison) - previous, {"79_Room", "80_Board"})
+        for version, count in (("047", 14), ("048", 16)):
+            slides = list(compare.interfaces(version))
+            self.assertEqual(slides[0][1:3], ("홈", "01_Menu"))
+            keys = {key for _, _, key, _ in slides}
+            self.assertEqual(len(keys), len(slides))
+            self.assertEqual(len(keys), count)
+            self.assertTrue(keys <= {key for _, _, key, _ in compare.shots(version)})
+            self.assertFalse(any(pair or "/" in key for _, _, key, pair in slides))
+            self.assertEqual(keys - previous, {"79_Room", "80_Board"} if version == "048" else set())
+
     def test_missing_or_extra_frames_do_not_shift_the_comparison(self):
         from tempfile import TemporaryDirectory
         spec = importlib.util.spec_from_file_location("routes", CAPTURE / "Routes.py")

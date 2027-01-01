@@ -4,7 +4,7 @@ namespace WhoPutThatThere
 {
     public static class RunnerColors
     {
-        // 방에서는 인덱스만 교환한다. 로봇의 안전모, 대기실과 이름표가 같은 색을 쓴다.
+        // 방에서는 인덱스만 교환한다. 로봇의 안전모, 대기실과 관전 표시가 같은 색을 쓴다.
         private static readonly Color32[] Palette =
         {
             new Color32(255, 103, 61, 255),

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>누가 여기다 놨어? NEWVER 게임 화면</title>
+<style>
+@font-face{font-family:Pretendard;src:url(data:font/ttf;base64,FONTB64);font-weight:700}
+*{box-sizing:border-box}
+body{margin:0;background:#d9f8ff;color:#11294e;font:700 16px/1.25 Pretendard,sans-serif}
+main{width:min(calc(100% - 32px),1280px,max(820px,calc((100svh - 208px)*16/9)));margin:16px auto}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+h1{margin:0;font-size:24px;letter-spacing:-.04em}
+a,button{display:grid;place-items:center;min-height:44px;padding:6px 8px;font:inherit;color:inherit;
+ cursor:pointer;text-decoration:none;background:white;border:none;border-radius:14px;word-break:keep-all}
+a{padding-inline:18px;background:#11294e;color:white}
+a:hover{background:#00534f}
+button:hover{background:#a4e1ff}
+button[aria-pressed=true]{background:#ffc933}
+a:focus-visible,button:focus-visible{outline:3px solid #00534f;outline-offset:2px}
+img{display:block;width:100%;height:auto;aspect-ratio:16/9;margin:14px 0;border-radius:12px}
+nav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px}
+@media(max-width:1000px){
+ main{width:calc(100% - 24px);margin:12px auto}
+ nav{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:560px){
+ body{font-size:15px}
+ h1{font-size:20px}
+ nav{grid-template-columns:repeat(3,minmax(0,1fr))}
+ button{padding-inline:3px}
+ nav button:nth-last-child(1):nth-child(3n+1){grid-column:span 3}
+ img{margin:10px 0}
+}
+</style>
+</head>
+<body>
+<main>
+<header><h1 aria-live="polite">홈</h1><a download>원본 저장</a></header>
+<img width="1280" height="720" alt="">
+<nav aria-label="게임 화면 선택"></nav>
+</main>
+<script>
+const data=ALBUMDATA;
+const frames=Object.values(data).flat();
+const photo=document.querySelector('img'),save=document.querySelector('a'),nav=document.querySelector('nav');
+let selected=-1;
+function show(index){
+ if(selected===index)return;
+ selected=index;
+ const [name,id,images]=frames[index];
+ photo.src='data:image/png;base64,'+images[0];
+ photo.alt='누가 여기다 놨어? NEWVER '+name;
+ document.querySelector('h1').textContent=name==='홈'?'홈 화면':name;
+ save.href=photo.src;
+ save.download='NEWTAG_'+id+'.png';
+ save.setAttribute('aria-label',name+' 원본 저장');
+ for(const [i,button] of [...nav.children].entries())button.setAttribute('aria-pressed',i===index);
+ if(location.hash!=='#'+id){
+  try{history.replaceState(null,'','#'+id)}catch{location.hash=id}
+ }
+}
+frames.forEach(([name],i)=>{
+ const button=document.createElement('button');
+ button.textContent=name;
+ button.onclick=()=>show(i);
+ nav.append(button)
+});
+function openHash(){show(Math.max(0,frames.findIndex(([,id])=>id===location.hash.slice(1))))}
+window.addEventListener('hashchange',openHash);
+window.addEventListener('keydown',event=>{
+ if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+ const delta=event.key==='ArrowRight'?1:event.key==='ArrowLeft'?-1:0;
+ if(!delta)return;
+ event.preventDefault();
+ show((selected+delta+frames.length)%frames.length);
+ if(nav.contains(document.activeElement))nav.children[selected].focus({preventScroll:true})
+});
+openHash()
+</script>
+<pre hidden id="Pretendard-OFL">FONTOFL</pre>
+</body>
+</html>

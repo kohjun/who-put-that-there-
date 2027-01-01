@@ -15,7 +15,7 @@ namespace WhoPutThatThere
         internal static Rect Inset(Rect r, float edge, float top, float bottom) =>
             Rect.MinMaxRect(r.xMin + edge, r.yMin + top, r.xMax - edge, r.yMax - bottom);
 
-        // 이름표 충돌 예약은 가장 바깥쪽 Panel 한 번으로 충분하다.
+        // 내부의 채움 면은 바깥 패널과 별도로 그린다.
         internal static void Paint(Rect r, Color tint, float radius)
         {
             if (Event.current.type != EventType.Repaint || r.width <= 0 || r.height <= 0) return;

@@ -197,13 +197,26 @@ namespace WhoPutThatThere
             UiLanguage.English ? $"Final standings in {seconds}s" : $"{seconds}초 후 최종 순위를 발표합니다.";
         internal static string Remaining(int seconds) => $"{seconds / 60:00}:{seconds % 60:00}";
         internal static string SprintBoost => UiLanguage.T("속도와 점프 강화", "Speed and jump");
-        internal static string Score(int score) => UiLanguage.English ? $"{score} pts" : $"{score}점";
+        // 모든 언어의 순위를 같은 서수로 쓴다. 11~13은 끝자리가 1~3이어도 th다.
+        private static readonly string[] Ordinals = MakeOrdinals();
+
+        private static string[] MakeOrdinals()
+        {
+            var labels = new string[RoomSession.Capacity + 1];
+            labels[0] = string.Empty;
+            for (int n = 1; n < labels.Length; n++)
+            {
+                string suffix = n % 100 is 11 or 12 or 13 ? "th" :
+                    (n % 10) switch { 1 => "st", 2 => "nd", 3 => "rd", _ => "th" };
+                labels[n] = n.ToString(System.Globalization.CultureInfo.InvariantCulture) + suffix;
+            }
+            return labels;
+        }
+
         internal static string RankLabel(int position) =>
-            UiLanguage.English ? $"#{position}" : $"{position}위";
-        internal static string PersonalRank(int position, int score) =>
-            UiLanguage.English ? $"You    #{position}    {score} pts" : $"나    {position}위    {score}점";
-        internal static string Finish(int position) =>
-            UiLanguage.English ? $"Finish #{position}" : $"{position}위 완주";
+            (uint)position < Ordinals.Length ? Ordinals[position] : string.Empty;
+
+        internal static string RankedName(int position, string name) => RankLabel(position) + "  " + name;
         internal static string Cause(string owner, string device) => $"{owner}   {device}";
     }
 }
