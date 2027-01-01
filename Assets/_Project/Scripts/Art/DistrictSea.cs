@@ -35,7 +35,7 @@ namespace WhoPutThatThere
             surface.SetFloat("_Style", !liquid ? 0 : theme == CourseTheme.Bubble ? 1 : 2);
             var (deep, crest, bank) = theme switch
             {
-                CourseTheme.Bubble    => (0x073D87, 0x12BAB9, 0xCBFFF0),
+                CourseTheme.Bubble    => (0x536DD6, 0x63C2EF, 0xFFDFEE),
                 CourseTheme.Scrap     => (0x542040, 0xFF551B, 0xFFDE63),
                 CourseTheme.Candy     => (0xA776C9, 0xF9B4CB, 0xFFE9DC),
                 CourseTheme.Clockwork => (0x644589, 0xC47290, 0xFFCD9C),

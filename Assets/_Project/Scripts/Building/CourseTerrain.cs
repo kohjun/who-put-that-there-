@@ -482,8 +482,16 @@ namespace WhoPutThatThere
                 themedPaint[(theme, profile, 0)] = basePaint = CreatePalette();
             if (tile.Tint == 0) return basePaint;
             // 색상 도구로 칠하는 윗판과 배경 고유의 구조재를 분리한다.
-            return themedPaint[key] = new[] { tint[tile.Tint][0], basePaint[1], basePaint[2], basePaint[3] };
+            var top = theme == CourseTheme.Bubble ? Coat(BuoyColor(tile.Tint)) : tint[tile.Tint][0];
+            return themedPaint[key] = new[] { top, basePaint[1], basePaint[2], basePaint[3] };
         }
+
+        // 에디터의 일곱 가지 색상 순서를 유지한 채 해안 코스용 안료만 교체한다.
+        internal static int BuoyColor(int tint) => tint switch
+        {
+            1 => 0x24E7BD, 2 => 0x36BBFF, 3 => 0xFFD231, 4 => 0xFF9035,
+            5 => 0xFF436B, 6 => 0xA970FF, 7 => 0xFFF4C1, _ => 0x12BEFA
+        };
 
         private Material[] CreatePalette()
         {
@@ -494,7 +502,7 @@ namespace WhoPutThatThere
                 CourseTheme.Clockwork when profile == CourseProfile.Ascent => (0xFFF4CD, 0xE98865, 0x55346B, 0xFFDE62),
                 CourseTheme.Clockwork when profile == CourseProfile.Transit => (0xFFDC90, 0x118E91, 0x133953, 0xFFEA83),
                 CourseTheme.Clockwork => (0xF8D17A, 0xDD831C, 0x293757, 0xFFF5CD),
-                CourseTheme.Bubble    => (0xFFDA9E, 0xEB553D, 0x0A4270, 0xFFFEF3),
+                CourseTheme.Bubble    => (BuoyColor(0), 0xFF5489, 0x4741BD, 0xFFFEF3),
                 CourseTheme.Midnight when profile == CourseProfile.Transit => (0x91BAFA, 0xFF7758, 0x283270, 0xFFE64B),
                 CourseTheme.Midnight  => (0xB8BAF2, 0xEC489E, 0x292655, 0x65FFEB),
                 CourseTheme.Express when profile == CourseProfile.Transit => (0xDAF5FF, 0xE65245, 0x234273, 0xFFC433),
@@ -517,7 +525,11 @@ namespace WhoPutThatThere
 
         private Material Coat(int rgb, bool lit = false)
         {
-            var material = Paint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb);
+            if (theme == CourseTheme.Bubble && !vinyl)
+                vinyl = Resources.Load<Shader>("Factory/BuoyVinyl");
+            var shader = theme == CourseTheme.Bubble && vinyl && vinyl.isSupported &&
+                SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null ? vinyl : null;
+            var material = Paint((byte)(rgb >> 16), (byte)(rgb >> 8), (byte)rgb, shader);
             if (lit)
             {
                 material.EnableKeyword("_EMISSION");
@@ -526,9 +538,11 @@ namespace WhoPutThatThere
             return material;
         }
 
-        private Material Paint(byte r, byte g, byte b)
+        private Shader vinyl;
+
+        private Material Paint(byte r, byte g, byte b, Shader shader = null)
         {
-            var material = new Material(Shader.Find("Universal Render Pipeline/Lit"));
+            var material = new Material(shader ? shader : Shader.Find("Universal Render Pipeline/Lit"));
             material.SetColor("_BaseColor", new Color32(r, g, b, 255));
             material.SetFloat("_Smoothness", .36f);
             paints.Add(material);

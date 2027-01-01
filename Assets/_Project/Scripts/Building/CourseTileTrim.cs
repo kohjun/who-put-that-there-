@@ -12,7 +12,13 @@ namespace WhoPutThatThere
             bool stairs = tile.Kind == TileKind.Stairs;
             // 교량과 경사판에는 연결 보를, 광장과 발판에는 각 코스 모양의 선체를 쓴다.
             bool pier = tile.Kind is TileKind.Truss or TileKind.Bridge || tile.IsIncline;
-            if (pier)
+            bool cushion = theme == CourseTheme.Bubble && !stairs;
+            if (cushion)
+            {
+                HarborCushion(tile, pattern);
+                if (tile.Kind == TileKind.Start) HarborLaunch(profile);
+            }
+            else if (pier)
             {
                 if (stairs) Block(Top, 0, -.16f, 0, w, d, .04f, .052f);
                 else
@@ -28,7 +34,7 @@ namespace WhoPutThatThere
                 }
             }
             else Island(tile, theme, profile, pattern);
-            if (!stairs)
+            if (!stairs && !cushion)
             {
                 // 주행 중앙은 발과 장치에 남긴다. 다리와 경사로는 양옆의 재료만으로
                 // 테마를 보여주고, 맞닿지 않은 끝에는 짧은 착지 표시만 넣는다.
@@ -38,7 +44,7 @@ namespace WhoPutThatThere
                 else if (tile.Kind == TileKind.Start) LaunchDeck(theme, profile);
                 Splices(tile, pattern);
             }
-            if (tile.Kind == TileKind.Step && w >= 3 && d >= 3)
+            if (!cushion && tile.Kind == TileKind.Step && w >= 3 && d >= 3)
             {
                 // 어느 쪽에서 접근해도 착지 가능한 모서리를 읽을 수 있는 네 개의 꺾쇠.
                 for (int s = -1; s <= 1; s += 2)
@@ -78,7 +84,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Plaza && w >= 6 && d >= 8)
             {
                 var at = forward * (d * .5f - 1.6f);
-                Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
+                if (!cushion) Face(Ink, at + up * .044f, right * 1.42f, back * .92f);
                 for (int side = -1; side <= 1; side += 2)
                 {
                     var edge = right * (side * 1.14f) + back * .54f;
@@ -91,7 +97,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Piston) Piston();
             if (tile.Kind == TileKind.Truss) Truss(tile, true);
             if (tile.Kind == TileKind.Finish) Arch(theme, profile);
-            if (tile.Kind == TileKind.Start)
+            if (tile.Kind == TileKind.Start && !cushion)
             {
                 Stripe(Ink, 0, 2.5f, 8.48f, .3f);
                 for (int i = 0; i < 4; ++i)

@@ -16,6 +16,24 @@ namespace WhoPutThatThere
         internal float EyeLift, EyeBeat, EyeRoll, LeftReach, RightReach;
         internal RobotMood Mood;
 
+        // 한 발이 땅을 밀면 반대쪽 장갑을 길게 내민다. 같은 보폭의 앞선 위상과
+        // 뒤처진 위상을 써서 보간 주기가 다른 원격 주자도 손과 발이 엇갈리지 않는다.
+        internal static RobotAct Stride(float swing, float crossing, float drive)
+        {
+            float lead = .84f * swing + .54f * crossing;
+            float follow = .91f * swing - .41f * crossing;
+            float pulse = (2f * swing * swing - 1f) * drive;
+            float left = Mathf.Max(0, -lead) * drive, right = Mathf.Max(0, lead) * drive;
+            return new RobotAct
+            {
+                Left = 10 * right + 3 * left, Right = 10 * left + 3 * right,
+                LeftReach = .16f * left, RightReach = .16f * right,
+                LeftPitch = -9 * left, RightPitch = -9 * right,
+                Twist = -5 * lead * drive, Tilt = -6 * follow * drive,
+                Nodding = 4 * pulse, Crouch = .018f * pulse
+            };
+        }
+
         internal static RobotGesture Key()
         {
             if (!Application.isFocused) return RobotGesture.Idle;

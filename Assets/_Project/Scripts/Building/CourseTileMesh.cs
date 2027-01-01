@@ -16,9 +16,15 @@ namespace WhoPutThatThere
             var kind = tile.Kind;
             if (!tile.IsProp && !tile.IsKinetic)
                 PreparePrint(tile, theme, pattern);
-            if (kind == TileKind.RoundIsland) Island(tile);
-            else if (tile.IsShaped) return Finish("Workshop" + kind, Trackway(tile));
-            else if (tile.IsKinetic) Guideway(tile);
+            if (tile.IsShaped)
+            {
+                // 렌더러와 MeshCollider가 한 메시를 공유하는 구간은 법선만 둥글게 잇는다.
+                List<Vector2> uv = null;
+                if (kind == TileKind.RoundIsland) Island(tile);
+                else uv = Trackway(tile);
+                return Finish("Workshop" + kind, uv, theme == CourseTheme.Bubble);
+            }
+            if (tile.IsKinetic) Guideway(tile);
             else if (tile.IsTrap) TrapSocket(kind);
             else if (tile.IsBarrier) Barrier(tile);
             else if (tile.IsDecoration) Decoration(kind, theme, profile);
@@ -128,13 +134,13 @@ namespace WhoPutThatThere
             }
         }
 
-        private Mesh Finish(string name, List<Vector2> uv = null)
+        private Mesh Finish(string name, List<Vector2> uv = null, bool smooth = false)
         {
             var mesh = new Mesh { name = name };
             mesh.SetVertices(points);
             mesh.subMeshCount = faces.Length;
             for (int i = 0; i < faces.Length; i++) mesh.SetTriangles(faces[i], i);
-            Seal(mesh, uv ?? Projection());
+            Seal(mesh, uv ?? Projection(), smooth);
             return mesh;
         }
 

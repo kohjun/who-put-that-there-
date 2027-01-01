@@ -95,6 +95,7 @@ namespace WhoPutThatThere
                 var p = end ? new Vector3(center.x, 0, center.z + s * (size.z * .5f + distance))
                     : new Vector3(center.x + s * (size.x * .5f + distance), 0, center.z);
                 p.y = min.y + size.y * ((i * 3 % 4) * .25f) - (end ? 19 : 15);
+                if (theme == CourseTheme.Bubble) p.y -= 5;
                 blocks[i].localPosition = p;
                 blocks[i].localRotation = Quaternion.Euler(0, end ? s == 1 ? 180 : 0 : -90 * s, 0);
                 blocks[i].localScale = new Vector3(((end ? size.x : size.z) + 154) / 180, .82f + .18f * i + size.y / 175, 1);
@@ -127,6 +128,8 @@ namespace WhoPutThatThere
                 if (i != 1)
                     lanes[i] = i == 0 ? new Vector3(min.x - 25, min.y + 20, center.z) :
                         new Vector3(center.x, max.y + 20, min.z - 30);
+                // 비행선은 복어와 겹치지 않게 상공 뒤편을 지난다. 정면의 퍼레이드 궤도는 유지한다.
+                if (i == 0 && theme == CourseTheme.Bubble) lanes[i] += new Vector3(-8, 6, 7);
                 airships[i].localScale = Vector3.one * (i == 1 ? airspace.Scale : 1.1f + i * .32f);
             }
             return berth;

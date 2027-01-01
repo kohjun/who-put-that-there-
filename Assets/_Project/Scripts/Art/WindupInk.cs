@@ -8,7 +8,7 @@ namespace WhoPutThatThere
     internal sealed class WindupInk : System.IDisposable
     {
         private static Material ink, frame, suit;
-        private static Mesh trimmed;
+        private static Mesh trimmed, shell, shellFar;
         private static WindupSkin stock;
         private static int users;
         private readonly Renderer[] parts;
@@ -100,6 +100,11 @@ namespace WhoPutThatThere
                 if (trimmed && r is SkinnedMeshRenderer previous && previous.sharedMesh == trimmed &&
                     (economy || skin != stock || current != frame))
                     previous.sharedMesh = skin.frame;
+                if (r is SkinnedMeshRenderer enamel && (economy || skin != stock || current != suit))
+                {
+                    if (shell && enamel.sharedMesh == shell) enamel.sharedMesh = skin.suit;
+                    if (shellFar && enamel.sharedMesh == shellFar) enamel.sharedMesh = skin.suitFar;
+                }
                 if (!current) continue;
                 // 대기실에서 복제한 모델에는 이미 런타임 도료와 윤곽선이 있을 수 있다.
                 var original = current == frame ? skin.paint : current == suit ? skin.enamel : current;
@@ -118,9 +123,22 @@ namespace WhoPutThatThere
                         if (!trimmed) trimmed = WindupTrim.Make(skin);
                         if (trimmed) body.sharedMesh = model = trimmed;
                     }
+                    if (coat && !main && suit)
+                    {
+                        if (model == skin.suit)
+                        {
+                            if (!shell) shell = WindupShell.Make(skin, false);
+                            if (shell) body.sharedMesh = model = shell;
+                        }
+                        else if (model == skin.suitFar)
+                        {
+                            if (!shellFar) shellFar = WindupShell.Make(skin, true);
+                            if (shellFar) body.sharedMesh = model = shellFar;
+                        }
+                    }
                     near = model && model.subMeshCount == 1 &&
-                        (main ? model == skin.frame || model == trimmed : model == skin.suit);
-                    coat &= near || model == (main ? skin.frameFar : skin.suitFar);
+                        (main ? model == skin.frame || model == trimmed : model == skin.suit || model == shell);
+                    coat &= near || (model && (main ? model == skin.frameFar : model == skin.suitFar || model == shellFar));
                 }
                 else
                 {
@@ -142,7 +160,9 @@ namespace WhoPutThatThere
             Quality(true);
             if (--users > 0) return;
             if (trimmed) Object.Destroy(trimmed);
-            trimmed = null;
+            if (shell) Object.Destroy(shell);
+            if (shellFar) Object.Destroy(shellFar);
+            trimmed = shell = shellFar = null;
             if (ink) Object.Destroy(ink);
             if (frame) Object.Destroy(frame);
             if (suit) Object.Destroy(suit);

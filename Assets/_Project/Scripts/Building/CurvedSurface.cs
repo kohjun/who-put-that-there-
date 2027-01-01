@@ -10,6 +10,25 @@ namespace WhoPutThatThere
         private static readonly float[] Band = { -1, -.92f, -.86f, -.04f, .04f, .86f, .92f, 1 };
         private static readonly Vector3 BaseDrop = Vector3.down * .68f;
 
+        // 재질과 UV 때문에 갈라진 이음매의 법선을 메시 생성 시 한 번만 평균화한다.
+        // 정점·삼각형·주행면 높이는 그대로이므로 충돌 메시의 정밀도와 순서도 유지된다.
+        private void SmoothShoulders(Mesh mesh)
+        {
+            var normals = mesh.normals;
+            var sums = new Dictionary<Vector3, Vector3>(points.Count);
+            for (int i = 0; i < points.Count; ++i)
+            {
+                sums.TryGetValue(points[i], out var sum);
+                sums[points[i]] = sum + normals[i];
+            }
+            for (int i = 0; i < points.Count; ++i)
+            {
+                var sum = sums[points[i]];
+                if (sum.sqrMagnitude > .0001f) normals[i] = sum.normalized;
+            }
+            mesh.normals = normals;
+        }
+
         private static Vector3 Track(CourseTile tile, int i, float side)
         {
             var p = CurvedPath.Row(tile, i, side);

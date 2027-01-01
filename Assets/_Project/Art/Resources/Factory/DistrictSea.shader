@@ -59,7 +59,7 @@ Shader "WhoPutThatThere/DistrictSea"
             half4 Frag(Varyings input) : SV_Target
             {
                 float t = _Time.y;
-                float2 p = input.world.xz / (_Style < .5 ? 96 : (_Style < 1.5 ? 31 : 53));
+                float2 p = input.world.xz / (_Style < .5 ? 96 : (_Style < 1.5 ? 46 : 53));
                 float2 drift = float2(.0061, -.0047) * t;
                 // 주기로 저장한 높이장의 수직 기울기를 따라 흐르는 좌표. 저사양은 한 번만 읽는다.
                 half4 swell = SAMPLE_TEXTURE2D(_Field, sampler_Field, p + drift);
@@ -81,14 +81,15 @@ Shader "WhoPutThatThere/DistrictSea"
                 }
                 else if (_Style < 1.5)
                 {
-                    half2 slope = (swell.rg - .5h) * .54h + (ripple.gr - .5h) * .31h;
+                    half2 slope = (swell.rg - .5h) * .31h + (ripple.gr - .5h) * .18h;
                     half3 normal = normalize(half3(slope.x, 1, slope.y));
                     float3 eye = normalize(GetCameraPositionWS() - input.world);
                     float3 ray = reflect(-eye, normal);
                     // 법선에 비친 하늘색과 같은 방향의 광원. 반사 전용 카메라와 화면 복사는 쓰지 않는다.
                     half grazing = 1 - saturate(dot(eye, normal));
-                    half fresnel = grazing * grazing * grazing;
-                    half3 sky = lerp(_Bank.rgb, half3(.11h, .43h, .88h), saturate(ray.y));
+                    // 하늘의 살구빛 반사와 잔물결의 대비를 분리해 먼 바다는 한 층으로 읽히게 한다.
+                    half fresnel = grazing * grazing;
+                    half3 sky = lerp(_Bank.rgb, _Deep.rgb, smoothstep(.045h, .62h, ray.y));
                     // 모래톱의 넓은 색 띠는 수면의 단파와 반대로 천천히 움직인다.
                     // 위에서 보면 수심이, 수평선 쪽에서는 하늘 반사가 주로 보인다.
                     half shoal = density;
@@ -99,16 +100,16 @@ Shader "WhoPutThatThere/DistrictSea"
                     }
                     half shallows = smoothstep(.35h, .63h, shoal);
                     half3 water = lerp(_Deep.rgb, _Crest.rgb, .10h + .78h * shallows);
-                    water *= .84h + .22h * smoothstep(.32h, .66h, density);
-                    color = lerp(water, sky, .045h + .70h * fresnel);
-                    half foamCut = .031h + .16h * smoothstep(.48h, .68h, swell.b);
+                    water *= .94h + .10h * smoothstep(.32h, .66h, density);
+                    color = lerp(water, sky, .045h + .91h * fresnel);
+                    half foamCut = .018h + .096h * smoothstep(.48h, .68h, swell.b);
                     half aa = clamp(fwidth(ripple.a), .008h, .054h);
                     half foam = 1 - smoothstep(foamCut - aa, foamCut + aa, ripple.a);
-                    color = lerp(color, _Bank.rgb, (.06h + .48h * smoothstep(.4h, .75h, density)) * foam);
+                    color = lerp(color, _Bank.rgb, (.07h + .39h * smoothstep(.4h, .75h, density)) * foam * (1 - fresnel));
                     half glint = saturate(dot(ray, _Key.xyz));
                     half crest = smoothstep(.62h, .70h, density + slope.y * .25h);
                     half sparkle = smoothstep(.975h, .997h, glint);
-                    color = lerp(color, _Bank.rgb, saturate(.32h * crest * shallows + .78h * sparkle));
+                    color = lerp(color, _Bank.rgb, saturate(.21h * crest * shallows + .67h * sparkle));
                 }
                 else
                 {

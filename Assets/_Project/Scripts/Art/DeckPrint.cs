@@ -21,7 +21,7 @@ namespace WhoPutThatThere
                     var (ink, level) = theme switch
                     {
                         CourseTheme.Clockwork => Clock(u, v, profile),
-                        CourseTheme.Bubble => Shell(u, v),
+                        CourseTheme.Bubble => Foam(u, v),
                         _ => Taffy(u, v)
                     };
                     r += ink >> 16;
@@ -114,23 +114,23 @@ namespace WhoPutThatThere
             return rr < 3190 ? (0xFFF5CF, 127) : (0xF2BD83, 118);
         }
 
-        private static (int, int) Shell(float x, float y)
+        // 큰 기포와 위로 뜨는 물방울을 한 쌍으로 찍는다. 작은 무늬와 바탕의
+        // 파도는 모두 128픽셀에서 이어지고 걸을 때 홈의 음영이 과장되지 않는다.
+        private static (int, int) Foam(float x, float y)
         {
-            // 비늘 모양의 두 겹 파도와 둥근 기포. 다음 행은 반 칸씩 엇갈린다.
-            float u = (x + ((int)y / 32 % 2) * 32) % 64 - 32;
-            float v = y % 32;
-            float arc = v + u*u / 48;
-            if (arc is >= 25 and < 28) return (0xB87452, 97);
-            if (arc is >= 28 and < 31) return (0xFFFFFF, 144);
-            float dot = (u + 12)*(u + 12) + (v - 11)*(v - 11);
-            if (dot is >= 18 and < 38 || (u + 5)*(u + 5) + (v - 16)*(v - 16) < 5) return (0xFFFFFF, 130);
-            // 물결을 지난 지점은 엇갈린 다음 행의 호에 맞춰 바탕색을 이어 준다.
-            float next = 32 - Mathf.Abs(u);
-            float edge = arc < 25 ? arc : v - 32 + next * next / 48;
-            // 부채꼴 패각의 살을 따라 밝은 법랑의 반사가 움직인다. 이웃 패각은 반 주기 엇갈린다.
-            float span = arc < 25 ? u : next;
-            float rib = Mathf.Cos(span * Mathf.PI * .18f) * Mathf.SmoothStep(1, 0, Mathf.Abs(edge - 12) / 14);
-            return (edge < 16 ? 0xFFF6DF : 0xFFD3A3, 126 + Mathf.RoundToInt(9 * rib));
+            float u = (x + (y < 64 ? 0 : 32)) % 64 - 29;
+            float v = y % 64 - 28;
+            float radius = Mathf.Sqrt(u * u + v * v);
+            if (radius < 13)
+            {
+                int h = 128 + Mathf.RoundToInt(8 * Mathf.Cos(radius * Mathf.PI / 13));
+                if (radius > 10) return (0xC3E6F6, h);
+                if (radius > 6 && u < 0 && v > 0) return (0xFFFFFF, h);
+                return (0xE3FBFF, h);
+            }
+            if ((u - 14) * (u - 14) + (v - 12) * (v - 12) < 19) return (0xFFFFFF, 132);
+            float swell = y + 9 * Mathf.Sin(x * (Mathf.PI / 64));
+            return (Mathf.Repeat(swell, 64) < 19 ? 0xD4ECFA : 0xF7FDFF, 128);
         }
 
         private static (int, int) Circuit(int x, int y)

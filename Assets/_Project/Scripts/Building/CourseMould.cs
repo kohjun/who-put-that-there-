@@ -139,10 +139,11 @@ namespace WhoPutThatThere
             return uv;
         }
 
-        private static void Seal(Mesh mesh, List<Vector2> uv)
+        private void Seal(Mesh mesh, List<Vector2> uv, bool smooth = false)
         {
             mesh.SetUVs(0, uv);
             mesh.RecalculateNormals();
+            if (smooth) SmoothShoulders(mesh);
             mesh.RecalculateTangents();
             mesh.RecalculateBounds();
         }

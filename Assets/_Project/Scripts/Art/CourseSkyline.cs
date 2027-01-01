@@ -35,7 +35,7 @@ namespace WhoPutThatThere
                 CourseTheme.Sky => new uint[] { 0x233251, 0x315F95, 0x48AFD8, 0x79F0DB, 0xFFCF43, 0x9DD8F6, 0xFFF9EA, 0xFC6430 },
                 CourseTheme.Candy => new uint[] { 0x743E66, 0xAF4569, 0xEE8198, 0xF4D3C6, 0x82CFC0, 0xDC9F6B, 0xFFEDE3, 0xE7865A },
                 CourseTheme.Clockwork => new uint[] { 0x1F2847, 0x355386, 0x99522B, 0xE49F51, 0xFFDB65, 0x5DCAC0, 0xFFF1C9, 0xEC7548 },
-                CourseTheme.Bubble => new uint[] { 0x2D4674, 0x397CA8, 0x299EA7, 0x74D4C5, 0x81CCED, 0xB69CD9, 0xEAF9FD, 0xF18373 },
+                CourseTheme.Bubble => new uint[] { 0x3A417B, 0x606FC9, 0x449AD1, 0x74E2D5, 0x94D5FE, 0xC598EB, 0xFFF7F1, 0xFF827D },
                 CourseTheme.Midnight => new uint[] { 0x15173A, 0x2F2963, 0x445290, 0x7372DA, 0x4BDCCA, 0xB6A2EE, 0xF8E8AF, 0xEE78A7 },
                 CourseTheme.Express => new uint[] { 0x213557, 0x4C7296, 0x349AE2, 0x78DEFF, 0xFFDC42, 0xBCEDFB, 0xFBFFF0, 0xEF643D },
                 _ => new uint[] { 0x332F43, 0x594D57, 0x966051, 0xCE7941, 0xFFA635, 0xFFD255, 0xFFEAA0, 0xE54129 }
@@ -44,6 +44,13 @@ namespace WhoPutThatThere
                 { filterMode = FilterMode.Point, wrapMode = TextureWrapMode.Clamp, name = "DistrictPaint" };
             palette.SetPixels32(System.Array.ConvertAll(colors, Swatch));
             palette.Apply(false, true);
+            // 기본 URP 재질을 사용하는 만에만 해무를 입힌다. 사용자 셰이더와 헤드리스 환경은 원본 유지.
+            if (style == CourseTheme.Bubble && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null &&
+                shader.name == "Universal Render Pipeline/Lit")
+            {
+                var veil = Resources.Load<Shader>("Factory/DistrictVeil");
+                if (veil && veil.isSupported) shader = veil;
+            }
             material = new Material(shader) { name = "DistrictEnamel", enableInstancing = true };
             material.SetTexture("_BaseMap", palette);
             material.SetFloat("_Smoothness", .32f);
@@ -118,7 +125,8 @@ namespace WhoPutThatThere
                 station.localPosition = panorama.ClearSight(berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z)));
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;
                 station.localRotation = Quaternion.Euler(0, yaw + (i * 11 % 23) - 9, 0);
-                station.localScale = Vector3.one * (.72f + i * 3 % 5 * .1f);
+                float size = .72f + i * 3 % 5 * .1f;
+                station.localScale = Vector3.one * (theme == CourseTheme.Bubble ? .78f * size : size);
                 homes[i] = station.localPosition;
             }
             positioned = layout;

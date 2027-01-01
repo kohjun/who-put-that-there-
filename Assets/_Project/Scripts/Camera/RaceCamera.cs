@@ -6,11 +6,11 @@ namespace WhoPutThatThere
     public sealed class RaceCamera : MonoBehaviour
     {
         [SerializeField] private Transform target;
-        [SerializeField, Min(0f)] private float pivotHeight = 1.22f;
-        [SerializeField, Min(0.1f)] private float distance = 5.4f;
+        [SerializeField, Min(0f)] private float pivotHeight = 1.53f;
+        [SerializeField, Min(0.1f)] private float distance = 4.9f;
         [SerializeField, Min(0f)] private float sensitivity = 2.1f;
         [SerializeField] private bool invertY;
-        [SerializeField] private float initialPitch = 18f;
+        [SerializeField] private float initialPitch = 16.5f;
         [SerializeField] private float minPitch = -24f;
         [SerializeField] private float maxPitch = 72f;
         [SerializeField, Min(0f)] private float followTime = 0.07f;

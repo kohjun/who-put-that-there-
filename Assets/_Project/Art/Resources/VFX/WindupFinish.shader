@@ -154,9 +154,9 @@ Shader "WhoPutThatThere/WindupFinish"
                 half ribbon = 1.0h - smoothstep(.012h,.22h - .13h * smoothness, abs(r.y - .52h));
                 // 황동에는 바닥과 천장 사이의 짙은 반사띠를 남긴다. 손잡이가 돌면
                 // 띠가 따라 흐르도록 화면 좌표나 프레임 수 대신 반사 방향으로 계산한다.
-                half horizonLine = 1.0h - smoothstep(.016h, .16h, abs(r.y + .05h));
+                half horizonLine = 1.0h - smoothstep(.016h, .28h, abs(r.y + .05h));
                 half3 alloy = paint * (room + .62h * diffuse * direct + .3h);
-                alloy *= 1.0h - brass * .47h * horizonLine;
+                alloy *= 1.0h - brass * .28h * horizonLine;
                 half3 base = lerp(diffusePaint, alloy, metal);
                 half3 specularTint = lerp(half3(1,1,1), paint, metal);
                 half3 h = SafeNormalize(v + key.direction);
@@ -169,10 +169,26 @@ Shader "WhoPutThatThere/WindupFinish"
                 half3 color = lerp(base, room * specularTint, film);
                 color += specularTint * direct * glint * saturate(nl * 5.0h) *
                     (.12h + .62h * coat) * (1.0h - .87h * rubber);
-                color += ribbon * (.018h + .085h * coat + .48h * brass) * (1.0h - glass - rubber) *
-                    lerp(specularTint, half3(1,.9h,.6h), brass) * smoothstep(.08h,.38h,n.y);
+                #if defined(_METALLICSPECGLOSSMAP)
+                    color += ribbon * (.012h + .055h * coat + .28h * brass) * (1.0h - glass - rubber) *
+                        lerp(specularTint, half3(1,.9h,.6h), brass) * smoothstep(.08h,.38h,n.y);
+                #else
+                    // 둥근 도막 위에 큰 반사판 하나를 비춘다. 카메라 가장자리에서도
+                    // 입사각에 따라 움직이도록 화면 UV 대신 시선과 표면 법선을 사용한다.
+                    half2 panel = viewN.xy - .42h * TransformWorldToViewDir(v).xy - half2(-.35h, .56h);
+                    panel.y += .51h * panel.x * panel.x - .31h * panel.x;
+                    panel *= half2(2.55h, 5.75h);
+                    half d = dot(panel, panel);
+                    half box = 1.0h - smoothstep(.15h, 1.26h, d);
+                    half halo = saturate(1.0h - .125h * d);
+                    half facing = smoothstep(.14h, .57h, nv);
+                    color += half3(1, .95h, .89h) * facing * (.235h * box + .081h * halo * halo);
+                    // 옆면의 차가운 빛과 밑면의 회광이 역광에서도 몸통을 분리한다.
+                    half bounce = saturate(-viewN.y) * (1.0h - top);
+                    color += half3(.072h,.044h,.064h) * bounce * bounce;
+                #endif
                 // 고무 이음매·밑창은 흐린 반사만 남기고 광택 도막과 구분한다.
-                color += rubber * (.022h * side * side + .012h * top) * dome;
+                color += rubber * (.042h * side * side + .026h * top) * dome;
                 // 곡면 외곽부의 차가운 역광과 반대편의 넓은 반사판으로 실루엣을 분리한다.
                 half kicker = saturate(dot(viewN, half3(.92h,.39h,0)));
                 color += dome * kicker * kicker * edge * (.19h + .26h * coat - .14h * rubber);

@@ -59,7 +59,7 @@ namespace WhoPutThatThere
             paint.SetFloat("_OcclusionStrength", .82f);
             Detail(paint, VisualBudget.Economy);
             paint.SetTexture("_BumpMap", surface.relief);
-            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .54f : .41f);
+            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .23f : .41f);
             return enamel[(theme, profile, source)] = paint;
         }
 

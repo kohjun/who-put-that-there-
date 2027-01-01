@@ -29,6 +29,7 @@ namespace WhoPutThatThere
             trim.weights.AddRange(source.boneWeights);
             if (trim.normals.Count != source.vertexCount || trim.palette.Count != source.vertexCount ||
                 trim.weights.Count != source.vertexCount) return null;
+            trim.RoundLimbs(skin.pivots);
             trim.Detail(skin.pivots);
             var mesh = new Mesh
             {
@@ -42,6 +43,27 @@ namespace WhoPutThatThere
             mesh.SetTriangles(trim.indices, 0);
             mesh.boneWeights = trim.weights.ToArray();
             return mesh;
+        }
+
+        // 장갑과 신발 코만 부풀린다. 밑창·발목·손목과 접하는 부분은 원형을 유지한다.
+        private void RoundLimbs(Vector3[] joint)
+        {
+            for (int i = 0; i < points.Count; i++)
+            {
+                int bone = weights[i].boneIndex0;
+                bool hand = bone == 9 || bone == 10;
+                if (!hand && bone != 13 && bone != 14) continue;
+                var p = points[i];
+                var n = normals[i];
+                var local = p - joint[bone];
+                var center = joint[bone] + (hand ? new Vector3(0, -.0957f, 0) : new Vector3(0, -.125f, .066f));
+                var radii = hand ? new Vector3(.164f, .166f, .162f) : new Vector3(.144f, .154f, .216f);
+                float gain = hand ? Mathf.InverseLerp(.01f, -.085f, local.y) :
+                    Mathf.InverseLerp(-.20f, -.135f, local.y) * Mathf.InverseLerp(-.10f, .08f, local.z);
+                WindupShell.Round(ref p, ref n, center, radii, Mathf.SmoothStep(0, 1, gain));
+                points[i] = p;
+                normals[i] = n;
+            }
         }
 
         private void Detail(Vector3[] joint)

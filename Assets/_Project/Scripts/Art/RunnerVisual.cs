@@ -497,6 +497,29 @@ namespace WhoPutThatThere
             else if (gesture == RobotGesture.Idle)
             {
                 if (restingTime > .5f) act = RobotAct.Sample(gesture, restingTime - .5f + breathPhase);
+                else if (rig && !reaching && !motion.Diving && !motion.Hanging && pose.TrapTicks <= 0)
+                {
+                    if (free && !still)
+                    {
+                        float drive = pace * (.35f + .65f * sprint) * springResponse;
+                        act = RobotAct.Stride(swing, crossing, drive);
+                    }
+                    else if (!motion.Grounded && motion.AirBrace <= 0)
+                    {
+                        // 상승할 때 한쪽 장갑을 먼저 당기고 정점에서 두 팔을 넓게 편다.
+                        // 착지 예비 동작과 충돌하지 않도록 지면 접근 시 천천히 해제한다.
+                        float rise = Mathf.Clamp(pose.Velocity.Y / 9f, -1, 1);
+                        float arc = (1 - rise * rise) * (1 - prepare) * springResponse;
+                        float push = motion.Launch * (1 - prepare) * springResponse;
+                        act.LeftReach = .14f * arc + .11f * push;
+                        act.RightReach = .14f * arc;
+                        act.Left = 11 * arc + 9 * push;
+                        act.Right = 11 * arc - 13 * push;
+                        act.Tilt = 8 * push - 4 * arc;
+                        act.Nodding = -7 * push + 4 * arc;
+                        act.Crouch = .028f * arc - .021f * push;
+                    }
+                }
             }
             else if (still || free && gesture == RobotGesture.Wave)
             {
@@ -697,6 +720,8 @@ namespace WhoPutThatThere
             }
             // 압축될 때 밑창이 바닥으로 파고들지 않게 하고, 지지면을 떠날 때는 천천히 해제한다.
             float settle = stepping && motion.Landing > 0 ? Mathf.Max(blend, motion.Landing) : blend;
+            // 발이 내려올 때 바닥에 파묻히는 지연만 없앤다. 발을 뗄 때는 기존 완충을 유지한다.
+            if (stepping && rig && support > footOffset) settle = 1;
             footOffset = Mathf.Lerp(footOffset, support, settle);
             Vector3 shift = PlayerMotor.ToUnity(motion.Inertia) * (impactLag * Mathf.Min(1, impactResponse));
             transform.localPosition = rest + Vector3.up * (lift + footOffset + rest.y * (height - 1)) + shift;

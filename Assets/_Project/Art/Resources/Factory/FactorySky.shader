@@ -8,6 +8,7 @@ Shader "WhoPutThatThere/FactorySky"
         _Horizon ("Horizon", Vector) = (0.86, 0.95, 1, 1)
         _Depth ("Depth", Vector) = (0.19, 0.43, 0.74, 1)
         _Night ("Night", Float) = 0
+        _Lagoon ("Lagoon", Float) = 0
         _Economy ("Economy", Float) = 0
     }
     SubShader
@@ -23,7 +24,7 @@ Shader "WhoPutThatThere/FactorySky"
             #include "Packages/com.unity.render-pipelines.core/ShaderLibrary/Color.hlsl"
             CBUFFER_START(UnityPerMaterial)
                 float4 _SunDirection, _Zenith, _Middle, _Horizon, _Depth;
-                float _Night, _Economy;
+                float _Night, _Economy, _Lagoon;
             CBUFFER_END
 
             struct Varyings
@@ -40,11 +41,39 @@ Shader "WhoPutThatThere/FactorySky"
                 return o;
             }
 
+            // 구름봉 사이의 너비와 높이를 달리해 수평선에 크고 작은 틈을 남긴다.
+            float Puff(float2 p, float2 center, float radius)
+            {
+                float2 q = p - center;
+                return radius * radius - dot(q, q);
+            }
+
+            half3 CloudShelf(half3 sky, float turns, float y, float count, float height, float opacity)
+            {
+                float cell = turns * count;
+                // 경도 ±π에서 같은 모양을 되찾도록 정수 개의 군집을 반복한다.
+                float seed = sin((floor(cell) + .5) * (6.2831853 * 5 / count));
+                float2 p = float2((frac(cell) - .5) * (1.21 + .119 * seed), (y - height) * (3.35 + .79 * seed));
+                float crest = max(Puff(p, float2(-.28, -.005), .133), Puff(p, float2(-.11, .04), .211));
+                crest = max(crest, Puff(p, float2(.105, .045 + seed * .045), .166));
+                crest = max(crest, Puff(p, float2(.25, -.001), .116));
+                float cover = smoothstep(-.002, .002, crest) * smoothstep(-.085, .002, p.y);
+                float edge = 1 - smoothstep(.001, .007, crest);
+                half3 cloud = lerp(half3(.98,.8,.92), half3(1,.979,.927), saturate(.13 + 4.2 * p.y + .38 * edge));
+                return lerp(sky, cloud, opacity * cover);
+            }
+
             half4 Frag(Varyings input) : SV_Target
             {
                 float3 d = normalize(input.ray);
                 half3 sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.065,.185,d.y));
                 sky = lerp(sky, _Zenith.rgb, smoothstep(.14,.98,d.y));
+                // 경주 카메라가 주로 보는 수평선 위 18도에 분홍빛에서 라벤더로 이어지는 띠를 둔다.
+                if (_Lagoon > .5)
+                {
+                    sky = lerp(_Horizon.rgb, _Middle.rgb, smoothstep(-.035,.105,d.y));
+                    sky = lerp(sky, _Zenith.rgb, smoothstep(.058,.326,d.y));
+                }
                 // 직하방까지 색이 변하도록 하여 낙하 코스에서도 높이를 읽기 쉽게 한다.
                 sky = lerp(_Depth.rgb, sky, smoothstep(-.84,.015,d.y));
 
@@ -60,8 +89,15 @@ Shader "WhoPutThatThere/FactorySky"
                 float edge = smoothstep(-.243,-.233,lobe) * bank;
                 sky = lerp(sky, _Horizon.rgb, .76 * edge);
 
+                UNITY_BRANCH if (_Lagoon > .5 && d.y > -.09 && d.y < .32)
+                {
+                    float turns = atan2(d.x, d.z) * .159154943;
+                    sky = CloudShelf(sky, turns + .018 + _Time.y * .00032, d.y, 11, -.003, .86);
+                    if (_Economy < .5)
+                        sky = CloudShelf(sky, turns - .009 - _Time.y * .00052, d.y, 17, .044, .56);
+                }
                 // 멀리 보이는 높은 구름은 진행 방향 표식과 겹치지 않게 수평선 위로 흐른다.
-                UNITY_BRANCH if (_Economy < .5 && d.y > .04 && d.y < .73)
+                UNITY_BRANCH if (_Lagoon < .5 && _Economy < .5 && d.y > .04 && d.y < .73)
                 {
                     float t = _Time.y * .035;
                     float2 u = float2(d.x * 6 + d.z * 4, d.z * 8 - d.x * 5);

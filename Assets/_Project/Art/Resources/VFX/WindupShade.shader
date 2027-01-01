@@ -62,7 +62,8 @@ Shader "WhoPutThatThere/WindupShade"
             half Boot(half3 localFoot)
             {
                 half falloff = saturate(1.0h - dot(localFoot.xy, localFoot.xy));
-                return falloff * falloff * localFoot.z;
+                // 밑창 폭만큼 눌린 중심을 남기고 바깥으로 갈수록 빠르게 퍼진다.
+                return falloff * falloff * (2.0h - falloff) * localFoot.z;
             }
 
             half4 ContactFragment(ShadeVaryings i) : SV_Target
@@ -71,7 +72,7 @@ Shader "WhoPutThatThere/WindupShade"
                 half contact = max(Boot(i.a), Boot(i.b));
                 half weight = max(i.a.z,i.b.z);
                 half baseAlpha = i.shade.a * (1.0h - .29h * weight);
-                half darken = .61h * contact * saturate(i.shade.a * 6.0h);
+                half darken = .71h * contact * saturate(i.shade.a * 6.0h);
                 return half4(i.shade.rgb, lerp(baseAlpha, 1.0h, darken));
             }
             ENDHLSL
