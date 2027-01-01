@@ -127,6 +127,39 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        [TestCase(false, 1)]
+        [TestCase(true, -1)]
+        public void BraceCrossesToOtherBootOnlyAfterReboundWithoutMovingCapsule(bool remote, int side)
+        {
+            var controller = runner.GetComponent<CharacterController>();
+            controller.enabled = !remote;
+            void Draw(RunnerPose pose, int frames)
+            {
+                if (remote) runner.DisplayPose(pose);
+                else runner.RestorePose(pose);
+                var before = runner.CapturePose();
+                for (int i = 0; i < frames; i++) visual.Animate(Frame);
+                Assert.AreEqual(before, runner.CapturePose());
+                Assert.AreEqual(!remote, controller.enabled);
+                Assert.AreEqual(Vector3.up, runner.transform.up);
+            }
+
+            var ground = new RunnerPose { Grounded = true, Position = Origin };
+            Draw(ground, 1);
+            Draw(new RunnerPose { Position = Origin + Vec.UnitY, Stun = .2f,
+                Velocity = new Vec(9 * side, 8, 0), Vertical = 8 }, 3);
+            Draw(new RunnerPose { Position = Origin + Vec.UnitY, Velocity = -Vec.UnitY * 10, Vertical = -10 }, 20);
+            Assert.IsFalse(visual.RagdollActive);
+            Draw(ground, 8);
+            Assert.That(visual.transform.localPosition.x, Is.Zero.Within(.001f));
+            Draw(ground, 13);
+            Assert.That(visual.transform.localPosition.x * side, Is.LessThan(-.02f));
+            Draw(ground, 8);
+            Assert.That(visual.transform.localPosition.x * side, Is.GreaterThan(.02f));
+            Draw(ground, 20);
+            Assert.That(visual.transform.localPosition.x, Is.Zero.Within(.001f));
+        }
+
         [Test]
         public void GloveUsesOnlySolidGroundAndReleasesTheShoulder()
         {
@@ -164,6 +197,34 @@ namespace WhoPutThatThere.Tests
                 floor.enabled = false;
                 Object.Destroy(floor.gameObject);
             }
+        }
+
+        [TestCase(4f, false)]
+        [TestCase(10f, true)]
+        public void AirborneWristCoastsOnlyWhenFasterThanItsParent(float speed, bool coasts)
+        {
+            var rig = visual.GetComponent<WindupRig>();
+            var bones = rig.ImpactBones();
+            var proxy = new ImpactRig(bones[0], bones[1], bones[2], bones[3], bones[4], rig);
+            try
+            {
+                proxy.Begin(Vector3.right * 9);
+                var wrist = bones[7];
+                var joint = proxy.Root.Find(wrist.name).GetComponent<CharacterJoint>();
+                joint.connectedBody.angularVelocity = Vector3.forward * 4;
+                joint.GetComponent<Rigidbody>().angularVelocity = Vector3.forward * speed;
+                var before = wrist.localRotation;
+                proxy.Recover(true);
+                Assert.IsFalse(proxy.Active);
+                proxy.Settle(.06f);
+                float travel = Quaternion.Angle(before, wrist.localRotation);
+                if (coasts) Assert.That(travel, Is.InRange(3f, 4f));
+                else Assert.That(travel, Is.LessThan(.1f));
+                proxy.RestorePose();
+                proxy.Settle(.15f);
+                Assert.That(Quaternion.Angle(before, wrist.localRotation), Is.LessThan(.1f));
+            }
+            finally { proxy.Dispose(); }
         }
 
         [Test]

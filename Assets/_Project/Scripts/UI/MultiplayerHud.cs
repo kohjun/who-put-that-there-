@@ -800,25 +800,39 @@ namespace WhoPutThatThere
         {
             var camera = game.Lens;
             if (!camera) return;
-            // 구조·방해 대상이 밀집한 다른 주자보다 먼저 자리를 얻는다.
-            for (int pass = target >= 0 ? -1 : 0; pass < room.Players.Length; pass++)
+            float focal = camera.projectionMatrix.m11 * h * .5f;
+            float near = camera.nearClipPlane, far = camera.farClipPlane;
+            for (int i = 0; i < room.Players.Length; i++)
             {
-                if (pass >= 0 && pass == target) continue;
-                int i = pass < 0 ? target : pass;
                 var player = room.Players[i];
-                if (player == null || i == room.LocalSlot || player.Eliminated || i == game.Spectating) continue;
+                if (player == null || player.Eliminated) continue;
                 var runner = game.Runner(i);
                 if (!runner) continue;
-                Vector3 screen = camera.WorldToScreenPoint(runner.position + Vector3.up * 1.97f);
-                if (screen.z <= camera.nearClipPlane || screen.z > camera.farClipPlane) continue;
+                var root = runner.position;
+                Vector3 head = camera.WorldToScreenPoint(root + Vector3.up * 1.31f);
+                if (head.z <= near || head.z > far) continue;
+                Vector3 feet = camera.WorldToScreenPoint(root);
+                head.x /= scale;
+                head.y = h - head.y / scale;
+                float radius = .55f * focal / (camera.orthographic ? 1 : head.z);
+                if (head.x < -radius || head.x > w + radius) continue;
+                bool labelAllowed = i != room.LocalSlot && i != game.Spectating &&
+                    head.x >= 0 && head.x < w && head.y - radius < h - (game.Spectating >= 0 ? 163 : 78);
+                nameplates.Project(i, head, new Vector2(feet.x / scale, h - feet.y / scale), radius,
+                    labelAllowed, i == target);
+            }
+
+            for (int n = 0; n < nameplates.Count; n++)
+            {
+                var entry = nameplates[n];
+                int i = entry.Slot;
+                var player = room.Players[i];
                 label.fontSize = 16;
                 measure.text = player.Name;
                 float width = label.CalcSize(measure).x + 40f;
-                var box = new Rect(screen.x / scale - width / 2, h - screen.y / scale - 28, width, 28);
-                if (screen.x < 0 || screen.x >= Screen.width ||
-                    box.yMax > h - (game.Spectating >= 0 ? 163 : 78)) continue;
-                box.x = Mathf.Clamp(box.x, 8, w - width - 8);
-                if (!nameplates.Place(ref box)) continue;
+                float x = Mathf.Clamp(entry.Anchor.x - width / 2, 8, w - width - 8);
+                var box = new Rect(x, entry.Anchor.y - 28, width, 28);
+                if (!nameplates.Place(ref box, i, i == target)) continue;
                 Panel(box.x, box.y, width, 28, i == target ? Gold : Ink, 13);
                 Panel(box.x + 8, box.y + 7, 14, 14, RunnerColors.Get(player.Color), 7);
                 Text(box.x + 27, box.y, width - 32, 28, player.Name, 16, i == target ? Ink : Paper, true);

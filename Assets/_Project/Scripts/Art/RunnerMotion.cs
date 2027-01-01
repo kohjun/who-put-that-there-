@@ -21,9 +21,13 @@ namespace WhoPutThatThere
         public float Launch { get; private set; }
         public float GetUp { get; private set; }
         public float RiseProgress { get; private set; }
+        internal float ReactionProgress { get; private set; }
         public float StrikeAge { get; private set; }
         public float StrikeForce { get; private set; }
         public float StrikeSide => impactAxis.X;
+        internal Vector3 SupportAxis { get; private set; }
+        internal Vector3 WeightShift { get; private set; }
+        internal float AirBrace { get; private set; }
         // 충격이 들어온 방향의 압축과 그 반동을 렌더 간격과 무관한 시간 곡선으로 계산한다.
         internal float Crush { get; private set; }
         internal float CrushBias => impactAxis.X * impactAxis.X - impactAxis.Z * impactAxis.Z;
@@ -52,7 +56,7 @@ namespace WhoPutThatThere
         private const float RiseDuration = .34f;
         private float launchTime, standTime;
         private bool riseOnLanding;
-        private Vector3 previousVelocity, impactAxis;
+        private Vector3 previousVelocity, impactAxis, worldImpact;
         private Vector3 releaseTilt;
         private float releaseAge;
 
@@ -109,7 +113,9 @@ namespace WhoPutThatThere
                 StrikeAge = 0;
                 StrikeForce = Math.Min(1f, Impact.Length() / 12f);
                 var direction = new Vector3(Impact.X, 0, Impact.Z);
-                impactAxis = direction / Math.Max(10f, direction.Length());
+                float scale = Math.Max(10f, direction.Length());
+                impactAxis = direction / scale;
+                worldImpact = new Vector3(change.X, 0, change.Z) / scale;
             }
             else Impact = Vector3.Zero;
 
@@ -155,12 +161,9 @@ namespace WhoPutThatThere
             // 공중 점프·매달리기 등으로 스스로 빠져나왔거나 새 충격을 받으면 취소한다.
             if (wasStunned && !Stunned) riseOnLanding = true;
             bool interrupt = Diving || Hanging || (pose.AirJumpUsed && !usedAirJump) || pose.TrapTicks > 0;
-            if (Stunned || interrupt) riseOnLanding = false;
+            if (Stunned || interrupt || (takeoff && !Grounded)) riseOnLanding = false;
             usedAirJump = pose.AirJumpUsed;
             Launch = Pulse(ref launchTime, .19f, takeoff, !Grounded && !Diving && !Hanging && !Stunned, dt);
-            GetUp = Pulse(ref standTime, RiseDuration, riseOnLanding && stepping, stepping && pose.TrapTicks == 0, dt);
-            if (stepping) riseOnLanding = false;
-            RiseProgress = standTime > 0 ? 1 - standTime / RiseDuration : 0;
             if (dt > 0)
             {
                 // 각도 변화와 가속을 시간으로 평활화한 뒤 제한한다. 30Hz 자세를 여러
@@ -222,8 +225,40 @@ namespace WhoPutThatThere
                 Landing = landingAge < .27f && landingStrength > 0 ?
                     landingStrength * 2.17f * (float)(Math.Exp(-14 * landingAge) * Math.Sin(23 * landingAge)) : 0;
             }
-            Roll(dt, tumbleSpeed, interrupt || (takeoff && !Stunned), previousContact);
+            float delay = Roll(dt, tumbleSpeed, interrupt || (takeoff && !Stunned), previousContact);
+            Recover(dt, delay, stepping && !interrupt, c, s);
             return reset;
+        }
+
+        private void Recover(float dt, float delay, bool stepping, float c, float s)
+        {
+            // 얼굴은 착지 순간 바로 반응한다. 몸이 지면을 다시 잡을 때 표정을 두 번 재생하지 않는다.
+            ReactionProgress = stepping && (riseOnLanding || standTime > 0)
+                ? Math.Min(1, ReactionProgress + dt / RiseDuration) : 0;
+            // 반동과 구르기가 겹쳐도 둘 중 마지막에 끝난 시점부터 손을 짚는다.
+            // 달리기를 재개한 주자는 발을 붙잡지 않고 원래 보폭으로 바로 복귀한다.
+            float elapsed = riseOnLanding && Speed < 5f ? Math.Max(0, dt - delay) : dt;
+            bool start = riseOnLanding && stepping && elapsed > 0;
+            GetUp = Pulse(ref standTime, RiseDuration, start, stepping, elapsed);
+            if (start) riseOnLanding = false;
+            RiseProgress = standTime > 0 ? 1 - standTime / RiseDuration : 0;
+
+            // 피격 후 공중에서 방향을 바꿔도 원래 넘어진 쪽 손으로 받친다.
+            SupportAxis = default;
+            WeightShift = default;
+            AirBrace = 0;
+            if (!riseOnLanding && standTime <= 0) return;
+            SupportAxis = new Vector3(worldImpact.X * c - worldImpact.Z * s, 0,
+                worldImpact.Z * c + worldImpact.X * s);
+            if (riseOnLanding)
+            {
+                float prepare = Grounded ? 1 - Math.Min(1, Speed / 5) : Math.Clamp(FallSpeed / 8, 0, 1);
+                AirBrace = prepare * StrikeForce * (1 - Tuck);
+                return;
+            }
+            // 첫 반주기에는 짚은 손 쪽으로, 다음에는 반대 발 쪽으로 중심을 옮긴다.
+            float transfer = GetUp * (float)Math.Sin(2 * Math.PI * RiseProgress);
+            WeightShift = -SupportAxis * (transfer * StrikeForce * (1 - Math.Min(1, Speed / 5)));
         }
 
         // 회전 스프링의 감쇠 진동 해를 직접 평가한다. 먼 주자의 갱신 간격이 길어도
@@ -270,8 +305,8 @@ namespace WhoPutThatThere
         // 왼쪽으로 쓰러지면 왼손으로 먼저 몸을 받친다. 무게가 발로 옮겨가면 양손을 놓는다.
         internal float PalmLoad(bool left)
         {
-            if (GetUp <= 0 || Tuck > .1f) return 0;
-            float side = Math.Clamp(.63f + (left ? StrikeSide : -StrikeSide) * .65f, .12f, 1f);
+            if (GetUp <= 0 || Tuck > .1f || Bounce > 0) return 0;
+            float side = Math.Clamp(.63f + (left ? SupportAxis.X : -SupportAxis.X) * .65f, .12f, 1f);
             float phase = Math.Clamp(RiseProgress / .72f, 0, 1);
             return side * StrikeForce * (float)Math.Sin(Math.PI * phase);
         }
@@ -318,7 +353,7 @@ namespace WhoPutThatThere
 
         // 발 쪽으로 전달된 수평 충격의 토크를 한 바퀴 연출로 제한한다.
         // 몸통만 돌리며 발판 판정, 조작 방향, 호스트 캡슐에는 쓰지 않는다.
-        private void Roll(float dt, float threshold, bool cancel, bool previousContact)
+        private float Roll(float dt, float threshold, bool cancel, bool previousContact)
         {
             if (Hit || cancel)
             {
@@ -336,6 +371,7 @@ namespace WhoPutThatThere
                     }
                 }
             }
+            float delay = turnDuration > 0 ? turnDuration - turnTime : 0;
             TumbleAngle = Tuck = Bounce = 0;
             if (turnDuration > 0)
             {
@@ -353,7 +389,7 @@ namespace WhoPutThatThere
                 }
             }
             if (!Grounded) rebound = 0;
-            else if (!previousContact && !cancel && (turnDuration > 0 || GetUp > 0 || Stunned))
+            else if (!previousContact && !cancel && (turnDuration > 0 || riseOnLanding || Stunned))
             {
                 // 첫 접지 압축이 풀리는 시점부터 작은 포물선을 그린다. 같은 스냅샷에서는 다시 뛰지 않는다.
                 reboundAge = -.06f;
@@ -361,11 +397,14 @@ namespace WhoPutThatThere
             }
             if (rebound > 0)
             {
+                const float duration = .19f;
+                delay = Math.Max(delay, duration - reboundAge);
                 reboundAge += dt;
-                float t = Math.Clamp(reboundAge / .19f, 0, 1);
+                float t = Math.Clamp(reboundAge / duration, 0, 1);
                 Bounce = rebound * 4f * t * (1 - t);
                 if (t >= 1) rebound = 0;
             }
+            return delay;
         }
     }
 }

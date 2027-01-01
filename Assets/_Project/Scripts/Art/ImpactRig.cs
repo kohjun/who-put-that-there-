@@ -11,7 +11,8 @@ namespace WhoPutThatThere
         private readonly Transform[] bones;
         private readonly Rigidbody[] bodies, parents;
         private readonly Quaternion[] lastHit, locomotion;
-        private float released;
+        private readonly Vector3[] releaseSpin;
+        private float released, lastStun;
         private bool recovering, displayed;
         public bool Active => root && root.activeSelf;
         internal bool Articulated => bodies.Length > 5;
@@ -24,6 +25,7 @@ namespace WhoPutThatThere
             parents = new Rigidbody[bones.Length];
             lastHit = new Quaternion[bones.Length];
             locomotion = new Quaternion[bones.Length];
+            releaseSpin = new Vector3[bones.Length];
             torso = NewBody("Anchor");
             torso.isKinematic = true;
             torso.interpolation = RigidbodyInterpolation.Interpolate;
@@ -78,6 +80,7 @@ namespace WhoPutThatThere
         public void Begin(Vector3 localImpact, Quaternion orientation)
         {
             recovering = false;
+            lastStun = 1f;
             bool chained = Active;
             root.SetActive(true);
             torso.rotation = orientation;
@@ -130,6 +133,7 @@ namespace WhoPutThatThere
 
         public void Blend(float amount, float remaining = 1f)
         {
+            lastStun = remaining;
             // 물리 프록시는 평평한 계층이다.
             for (int i = 0; i < bones.Length; ++i)
             {
@@ -140,10 +144,22 @@ namespace WhoPutThatThere
 
         // 네트워크 스냅샷이 기절 말미를 건너뛰어도 실제로 보이던 마지막 뼈 자세에서 시작한다.
         // 물리 관절은 즉시 끄므로 조작·재피격에 대기 시간이 없다.
-        internal void Recover()
+        internal void Recover(bool airborne = false)
         {
+            // 공중에서 래그돌을 끌 때 손끝이 멈추지 않게 부모와의 상대 각속도만 보존한다.
+            // 무릎과 팔꿈치에는 관절 한계를 넘길 수 있는 추가 회전을 넣지 않는다.
+            for (int i = 0; i < bones.Length; ++i)
+            {
+                lastHit[i] = bones[i].localRotation;
+                releaseSpin[i] = Vector3.zero;
+                if (!airborne || i is 5 or 6 or 9 or 10) continue;
+                var parent = parents[i];
+                var relative = bodies[i].angularVelocity - parent.angularVelocity;
+                float limit = i == 0 ? .5f : i < 5 ? 1f : 1.45f;
+                releaseSpin[i] = Quaternion.Inverse(parent.rotation) * Vector3.ClampMagnitude(relative, limit)
+                    * ReleaseWeight(i, lastStun);
+            }
             Release();
-            for (int i = 0; i < bones.Length; ++i) lastHit[i] = bones[i].localRotation;
             released = 0;
             recovering = true;
         }
@@ -168,7 +184,11 @@ namespace WhoPutThatThere
             {
                 locomotion[i] = bones[i].localRotation;
                 float weight = RunnerMotion.ResidualPose(i, released);
-                bones[i].localRotation = Quaternion.Slerp(locomotion[i], lastHit[i], weight);
+                var carry = lastHit[i];
+                var spin = releaseSpin[i];
+                if (weight > 0 && spin.sqrMagnitude > .0001f)
+                    carry = Quaternion.AngleAxis(released * spin.magnitude * Mathf.Rad2Deg, spin) * carry;
+                bones[i].localRotation = Quaternion.Slerp(locomotion[i], carry, weight);
             }
             displayed = true;
         }

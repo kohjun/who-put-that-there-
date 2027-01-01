@@ -348,6 +348,33 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void RemotePoseRateHoldsAtBoundaryUntilCameraClosesTheGap()
+        {
+            var motor = clientWorld.Runner(0);
+            var visual = motor.GetComponentInChildren<RunnerVisual>();
+            var pose = motor.CapturePose();
+            pose.Grounded = true;
+            motor.DisplayPose(pose);
+            visual.Animate(.02f);
+            float near = VisualBudget.Economy ? 12 : 22;
+            int Frames(float ratio)
+            {
+                visual.SetDistance(near * near * ratio * ratio);
+                int count = 0;
+                for (int i = 0; i < 12; ++i)
+                    if (visual.PoseStep(1f / 60) > 0) ++count;
+                return count;
+            }
+            Assert.AreEqual(12, Frames(.8f));
+            Assert.AreEqual(6, Frames(1.01f));
+            Assert.AreEqual(6, Frames(.99f));
+            Assert.AreEqual(3, Frames(2.01f));
+            Assert.AreEqual(3, Frames(1.99f));
+            Assert.AreEqual(6, Frames(1.7f));
+            Assert.AreEqual(12, Frames(.88f));
+        }
+
+        [Test]
         public void DistantAnimationSamplesLessOftenUntilSpectatedOrHit()
         {
             var motor = clientWorld.Runner(0);

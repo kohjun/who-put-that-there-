@@ -27,6 +27,30 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(258, next.y);
         }
 
+        [Test]
+        public void NamesProtectLocalAndRemoteFacesBeforeSortingAndStayNearTheirOwner()
+        {
+            var labels = new RaceNameplates();
+            labels.Project(0, new Vector3(500, 300, 6), new Vector2(500, 400), 38, false, false);
+            labels.Project(1, new Vector3(510, 385, 10), new Vector2(510, 441), 24, true, false);
+            labels.Project(2, new Vector3(730, 346, 11), new Vector2(730, 382), 22, true, true);
+            labels.Project(3, new Vector3(260, 334, 8), new Vector2(260, 390), 28, true, false);
+            Assert.AreEqual(3, labels.Count);
+            Assert.AreEqual(2, labels[0].Slot);
+            Assert.AreEqual(3, labels[1].Slot);
+            var longName = new Rect(394, labels[2].Anchor.y - 28, 232, 28);
+            Assert.IsFalse(labels.Place(ref longName, 1));
+            var shortName = new Rect(220, labels[1].Anchor.y - 28, 80, 28);
+            Assert.IsTrue(labels.Place(ref shortName, 3));
+            labels.Clear();
+            labels.Project(1, new Vector3(250, 300, 7.9f), new Vector2(250, 400), 28, true, false);
+            labels.Project(3, new Vector3(260, 334, 8), new Vector2(260, 390), 28, true, false);
+            Assert.AreEqual(3, labels[0].Slot);
+            labels.Clear();
+            var cleared = new Rect(394, 326, 232, 28);
+            Assert.IsTrue(labels.Place(ref cleared, 1));
+        }
+
         [TestCase("WWWWVVVVVVVV", 18, 146, 26)]
         [TestCase("가나다라마바사아자차카타", 20, 146, 26)]
         [TestCase("설치 코인 8개", 20, 180, 28)]

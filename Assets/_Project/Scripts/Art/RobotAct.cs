@@ -330,15 +330,16 @@ namespace WhoPutThatThere
         {
             float t = motion.RiseProgress;
             if (t <= 0) return default;
-            float side = motion.StrikeSide;
+            float side = motion.SupportAxis.X;
+            float backward = motion.SupportAxis.Z;
             float plant = Hold(t, 0, .64f, .22f) * motion.StrikeForce;
             float rebound = Hold(t, .38f, 1, .30f) * motion.StrikeForce;
             float slow = 1 - Mathf.Clamp01(motion.Speed / 5f);
             float release = Hold(t, .49f, 1, .22f) * motion.StrikeForce;
             return new RobotAct
             {
-                LeftPitch = -plant * (24 + side * 21),
-                RightPitch = -plant * (24 - side * 21),
+                LeftPitch = -plant * (24 + side * 21 - backward * 25),
+                RightPitch = -plant * (24 - side * 21 - backward * 25),
                 LeftReach = .125f * plant * (1 + side),
                 RightReach = .125f * plant * (1 - side),
                 Left = rebound * (44 + side * 16),
@@ -348,6 +349,7 @@ namespace WhoPutThatThere
                 Glance = side * (rebound - plant),
                 EyeLift = release - plant,
                 EyeBeat = rebound,
+                Forward = backward * (10 * rebound - 19 * plant) * slow,
                 Twist = side * (21 * plant - 12 * rebound),
                 Tilt = side * (8 * plant - 14 * rebound),
                 Nodding = 15 * plant - 19 * rebound + 7 * release,
@@ -382,10 +384,10 @@ namespace WhoPutThatThere
             if (motion.Hanging || motion.Landing > .47f) return RobotMood.Squeeze;
             if (motion.Diving) return RobotMood.Focus;
             if (reaching) return pushing ? RobotMood.Focus : RobotMood.Wink;
-            if (motion.RiseProgress > 0 && motion.StrikeForce > .35f)
+            if (motion.ReactionProgress > 0 && motion.StrikeForce > .35f)
             {
-                if (motion.RiseProgress < .41f) return RobotMood.Squeeze;
-                if (motion.RiseProgress < .86f) return RobotMood.Wide;
+                if (motion.ReactionProgress < .41f) return RobotMood.Squeeze;
+                if (motion.ReactionProgress < .86f) return RobotMood.Wide;
             }
             if (motion.FallSpeed > 10 || Mathf.Abs(motion.Slip) > .7f) return RobotMood.Wide;
             if (motion.Launch > .5f) return RobotMood.Laugh;

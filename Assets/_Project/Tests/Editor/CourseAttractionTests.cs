@@ -72,6 +72,37 @@ namespace WhoPutThatThere.Tests
             Assert.That(room.Devices.Count, Is.EqualTo(prior + 3), room.BuildMessage);
         }
 
+        [TestCase(CourseTheme.Candy, -62, 106, 18, -69)]
+        [TestCase(CourseTheme.Midnight, 26, 126, 2, 34)]
+        [TestCase(CourseTheme.Express, 29, 153, 0, 36)]
+        public void GalleryAndRoofTakeIndependentDevicesAfterTransmission(CourseTheme theme,
+            int x, int z, int y, int stair)
+        {
+            var source = OfficialCourses.Create(theme);
+            var map = CourseCodec.Decode(CourseCodec.Encode(source));
+            Assert.That(map.Tiles, Is.EqualTo(source.Tiles));
+            var walk = map.Tiles.Where(t => t.X == stair && t.IsIncline && t.Z >= z - 3 && t.Z <= z + 9)
+                .OrderBy(t => t.Z).ToArray();
+            Assert.That(walk.Length, Is.EqualTo(3));
+            for (int i = 0; i < walk.Length; ++i)
+            {
+                Assert.That(walk[i].SurfaceHeight(stair, z - 6 + i * 6), Is.EqualTo(y + 2 * i));
+                Assert.That(walk[i].SurfaceHeight(stair, z + i * 6), Is.EqualTo(y + 2 * i + 2));
+            }
+            using var room = new RoomSession();
+            Assert.That(room.StartLab(map, out var reason), Is.True, reason);
+            int count = room.Devices.Count;
+            foreach (int height in new[] { y, y + 6 })
+            {
+                room.Place(DeviceKind.IceFloor, x, z, 0, 0, 0, height, 0);
+                Assert.That(room.Devices.Count, Is.EqualTo(++count), room.BuildMessage);
+                Assert.That(room.Devices[count - 1].Position, Is.EqualTo(new Vector3(x, height, z)));
+            }
+            var saved = CourseCodec.Decode(CourseCodec.Encode(room.Layout));
+            Assert.That(saved.Devices[count - 2].Position.Y, Is.EqualTo(y));
+            Assert.That(saved.Devices[count - 1].Position.Y, Is.EqualTo(y + 6));
+        }
+
         [Test]
         public void ShortcutRoofCollapsePropagatesInTheDirectionOfTravel()
         {

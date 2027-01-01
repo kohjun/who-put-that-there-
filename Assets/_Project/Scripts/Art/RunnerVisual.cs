@@ -51,6 +51,8 @@ namespace WhoPutThatThere
         [SerializeField, Range(0, 45)] private float jumpTuck = 25f;
         [Tooltip("지면에서 기절이 풀릴 때 몸을 숙이고 일어나는 각도")]
         [SerializeField, Range(0, 30)] private float standBend = 16f;
+        [Tooltip("장갑을 짚고 반대쪽 발로 일어설 때 골반이 움직이는 최대 거리(m)")]
+        [SerializeField, Range(0, .07f)] private float standShift = .045f;
         [Tooltip("옆으로 미끄러질 때 반대 방향으로 기우는 각도")]
         [SerializeField, Range(0, 25)] private float balanceLean = 13f;
         [Tooltip("태엽과 안테나가 충격, 방향 전환과 도약에 따라 튀는 정도")]
@@ -244,7 +246,10 @@ namespace WhoPutThatThere
         internal void SetDistance(float metresSquared)
         {
             float near = VisualBudget.Economy ? 12 : 22;
-            poseInterval = metresSquared < near * near ? 0 : metresSquared < 4 * near * near ? 1f / 30f : 1f / 15f;
+            // 경계에 머무를 때 발 접지와 관절 갱신 빈도가 번갈아 바뀌지 않게 복귀 거리를 짧게 둔다.
+            float full = poseInterval > 0 ? near * .9f : near;
+            float medium = poseInterval > 1f / 30f ? near * 1.8f : near * 2;
+            poseInterval = metresSquared < full * full ? 0 : metresSquared < medium * medium ? 1f / 30f : 1f / 15f;
         }
 
         internal float PoseStep(float delta)
@@ -307,7 +312,7 @@ namespace WhoPutThatThere
             {
                 if (!motion.Stunned) impact?.Release();
             }
-            else if (!motion.Stunned && RagdollActive) impact.Recover();
+            else if (!motion.Stunned && RagdollActive) impact.Recover(!motion.Grounded);
 
             float blend = reset ? 1f : 1f - Mathf.Exp(-poseResponse * dt);
             float time = Time.time;
@@ -531,9 +536,27 @@ namespace WhoPutThatThere
                 pitch += (pushing ? 18f : -13f) * reachWeight;
                 hip -= (pushing ? 18f : -13f) * reachWeight;
             }
-            bool bracing = !reaching && motion.GetUp > 0 && gesture == RobotGesture.Idle;
+            // 기절이 풀린 뒤에도 착지할 때까지 떨어지는 쪽 장갑을 먼저 내민다.
+            // 회전이 끝나기 전에는 팔을 몸 가까이 두고 구조나 밀기가 시작되면 즉시 양보한다.
+            bool balancing = !reaching && gesture == RobotGesture.Idle;
+            if (balancing && motion.AirBrace > 0)
+            {
+                float guard = motion.AirBrace * Mathf.Min(1, impactResponse);
+                float side = motion.SupportAxis.X * guard;
+                float back = motion.SupportAxis.Z * guard;
+                pitch += 10 * guard - 17 * back;
+                roll += 14 * side;
+                armSwing -= 24 * side;
+                arm += 19 * back - 9 * guard;
+                spread = Mathf.Lerp(spread, 35, guard);
+                hip -= 20 * guard;
+                kick -= 14 * side;
+            }
+            bool bracing = balancing && motion.GetUp > 0;
+            Vector3 transfer = Vector3.zero;
             if (bracing)
             {
+                transfer = PlayerMotor.ToUnity(motion.WeightShift) * (standShift * Mathf.Min(1, impactResponse));
                 // 손바닥을 쓰러진 방향으로 벌려 몸을 받친 뒤, 가슴보다 한 박자 늦게 손목을 거둔다.
                 float left = motion.PalmLoad(true), right = motion.PalmLoad(false);
                 float load = Mathf.Max(left, right);
@@ -574,8 +597,11 @@ namespace WhoPutThatThere
                 blend, turn * 12f - twist + act.Look);
             Pose(leftArm, arm + armSwing + act.LeftPitch, -spread - act.Left, blend);
             Pose(rightArm, arm - armSwing + act.RightPitch, spread + act.Right, blend);
-            Pose(leftLeg, hip - kick - Mathf.Max(0, act.Step), 0, blend);
-            Pose(rightLeg, hip + kick - Mathf.Max(0, -act.Step), 0, blend);
+            // 골반이 옆으로 움직일 때 고관절은 반대쪽으로 틀어 짧은 두 다리를 지면에 남긴다.
+            float counter = Mathf.Rad2Deg / .23f;
+            hip += transfer.z * counter;
+            Pose(leftLeg, hip - kick - Mathf.Max(0, act.Step), -transfer.x * counter, blend);
+            Pose(rightLeg, hip + kick - Mathf.Max(0, -act.Step), -transfer.x * counter, blend);
             // 태엽 인형의 짧은 팔을 손짓 방향으로만 잠시 늘려 큰 머리 뒤에 장갑이 숨지 않게 한다.
             float extension = motion.Hanging ? .23f : diveReach * (reach + .52f * recovery);
             var leftReach = Vector3.one + Vector3.up * (extension + (rig ? act.LeftReach : 0));
@@ -609,6 +635,7 @@ namespace WhoPutThatThere
             if (spin != Quaternion.identity)
                 lift += .35f * Mathf.Max(0, -(transform.localRotation * Vector3.up).y);
             AlignFeet(squash, lift + act.Lift - lower, stepping && down < .2f && tuckWeight < .1f, blend);
+            if (bracing) transform.localPosition += transfer;
             bool contact = stepping && rig && leftSole && rightSole && transform.parent && poseInterval == 0 &&
                 !VisualBudget.Economy && tuckWeight < .1f && gesture == RobotGesture.Idle &&
                 !reaching && pose.TrapTicks <= 0 && motion.Bounce <= 0;
@@ -630,9 +657,10 @@ namespace WhoPutThatThere
                 float floor = basis.position.y;
                 // 달리기 재개 시에는 보폭과 팔치기를 우선한다.
                 float strength = 1f - Mathf.Clamp01(speed / 7f);
-                leftPalm.Brace(rig.Hand(true), basis.TransformDirection(-.1f, 0, .16f), floor,
+                float reachZ = .09f - .24f * motion.SupportAxis.Z;
+                leftPalm.Brace(rig.Hand(true), basis.TransformDirection(-.1f, 0, reachZ), floor,
                     motor.GroundMask, strength * motion.PalmLoad(true));
-                rightPalm.Brace(rig.Hand(false), basis.TransformDirection(.1f, 0, .16f), floor,
+                rightPalm.Brace(rig.Hand(false), basis.TransformDirection(.1f, 0, reachZ), floor,
                     motor.GroundMask, strength * motion.PalmLoad(false));
             }
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.

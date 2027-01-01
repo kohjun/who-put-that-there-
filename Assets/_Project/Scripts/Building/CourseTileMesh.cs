@@ -26,6 +26,7 @@ namespace WhoPutThatThere
             {
                 DistrictFloor(tile, theme, profile, pattern);
                 if ((pattern & CourseSeams.Plinth) != 0) Plinth(theme, profile);
+                if ((pattern & CourseSeams.Gallery) != 0) GalleryFrame(tile, theme);
                 return Finish("Workshop" + theme + kind);
             }
             else if (tile.IsIncline) Incline(tile, profile, pattern);

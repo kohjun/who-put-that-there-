@@ -228,6 +228,78 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LandingAfterTurningUsesTheWorldImpactAndReleasesForNewInput()
+        {
+            var motion = new RunnerMotion();
+            motion.Step(Ground(), Dt, Stride);
+            var hit = Air(8);
+            hit.Velocity.Z = 9;
+            hit.Stun = .13f;
+            motion.Step(hit, Dt, Stride);
+            var fall = Air(-10);
+            fall.Yaw = 90;
+            motion.Step(fall, Dt, Stride);
+            Assert.That(motion.AirBrace, Is.GreaterThan(.95f));
+            Assert.That(motion.SupportAxis.X, Is.EqualTo(-.9f).Within(.001f));
+            Assert.That(motion.SupportAxis.Z, Is.EqualTo(0).Within(.001f));
+            var floor = Ground(0, 90);
+            for (int i = 0; i < 6; ++i) motion.Step(floor, Dt, Stride);
+            Assert.That(motion.Bounce, Is.Positive);
+            foreach (var action in new[] { Air(7), new RunnerPose { Dive = .2f },
+                         new RunnerPose { TrapTicks = 4 }, default })
+            {
+                var copy = motion;
+                copy.Step(action, Dt, Stride);
+                Assert.That(copy.AirBrace + copy.Bounce + copy.GetUp, Is.Zero);
+                Assert.AreEqual(Vector3.Zero, copy.SupportAxis);
+                for (int i = 0; i < 40; ++i)
+                {
+                    copy.Step(floor, Dt, Stride);
+                    Assert.That(copy.GetUp, Is.Zero);
+                }
+            }
+            for (int i = 0; i < 16; ++i) motion.Step(floor, Dt, Stride);
+            Assert.That(motion.PalmLoad(false), Is.GreaterThan(.85f));
+            Assert.That(motion.PalmLoad(true), Is.LessThan(.13f));
+        }
+
+        [TestCase(30, -1)]
+        [TestCase(60, 1)]
+        [TestCase(120, -1)]
+        public void WeightTransfersFromGloveToOppositeBootAfterSpinAndBounce(int fps, int sign)
+        {
+            var motion = new RunnerMotion();
+            float dt = 1f / fps;
+            motion.Step(Ground(), dt, Stride);
+            var hit = Air(3);
+            hit.Velocity.X = 12 * sign;
+            hit.Stun = .11f;
+            // 0.51초 회전 중 0.1초 뒤 착지한다. 반동 0.25초는 회전과 겹친다.
+            for (int i = 0; i < fps / 10 - 1; ++i) motion.Step(hit, dt, Stride);
+            motion.Step(Air(-14), dt, Stride);
+            float palm = 0, lean = 0, push = 0;
+            for (int i = 1; i <= fps; ++i)
+            {
+                motion.Step(Ground(), dt, Stride);
+                if (motion.Bounce > 0 || motion.TumbleAngle > 0)
+                {
+                    Assert.That(motion.GetUp, Is.Zero);
+                    Assert.AreEqual(Vector3.Zero, motion.WeightShift);
+                }
+                if (i == fps / 2)
+                    Assert.That(motion.RiseProgress, Is.EqualTo(.09f / .34f).Within(.001f));
+                palm = Math.Max(palm, motion.PalmLoad(sign > 0));
+                lean = Math.Min(lean, sign * motion.WeightShift.X);
+                push = Math.Max(push, sign * motion.WeightShift.X);
+            }
+            Assert.That(palm, Is.GreaterThan(.95f));
+            Assert.That(lean, Is.LessThan(-.7f));
+            Assert.That(push, Is.GreaterThan(.7f));
+            Assert.That(motion.GetUp + motion.AirBrace, Is.Zero);
+            Assert.AreEqual(Vector3.Zero, motion.WeightShift);
+        }
+
+        [Test]
         public void HangingJumpingOrDivingCancelsThePendingRise()
         {
             foreach (var action in new[] { new RunnerPose { Ledge = 1 },

@@ -32,9 +32,10 @@ namespace WhoPutThatThere
                 overlap = Math.Clamp(overlap + extra, 0, RoomPlayer.HeldTicks);
                 steadyTicks = 0;
             }
-            else if (overlap > 0 && (steadyTicks += elapsed) >= 2 * RoomSession.SnapshotInterval)
+            else if (overlap > 0 && (steadyTicks += elapsed) >= 4 * RoomSession.SnapshotInterval)
             {
-                // 계속 일정한 속도로 확인되는 경우에는 한 번에 한 틱씩 원래 예측 거리로 복귀한다.
+                // 6틱까지 묶여 온 입력이 다시 확인되기 전에 겹침을 풀면 앞뒤로 한 걸음씩 튄다.
+                // 네 번의 정상 스냅샷 주기마다 한 틱만 풀고 추가 확인이 오면 위에서 즉시 차감한다.
                 --overlap;
                 steadyTicks = 0;
             }

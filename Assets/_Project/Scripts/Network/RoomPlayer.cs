@@ -96,39 +96,43 @@ namespace WhoPutThatThere
 
             missed = 0;
             var input = inputs.Dequeue();
-            // 6틱을 넘었다고 동일한 직진 입력까지 한꺼번에 버리면 한 번의 스냅샷에서
-            // 미확인 거리가 수 m 줄어든다. 연속 구간은 두 틱에 하나씩만 더 소비한다.
+            // 0.4초 이하의 직진은 한 스냅샷마다 한 건만 더 확인한다.
+            // 더 긴 직진도 두 건씩 나눠서 따라잡는다. 오래된 방향 전환도 최대 다섯 건까지만 건너간다.
             int queued = inputs.Count + 1;
-            bool steady = true;
-            if (queued > RoomSession.SnapshotInterval + 1)
+            bool stale = queued > 2 * RecentTicks;
+            int limit = 5;
+            if (queued <= RoomSession.SnapshotInterval + 1) limit = 2;
+            else if (AllSameRun(input)) limit = stale || catchUpCooldown == 0 ? 2 : 1;
+
+            for (int consumed = 1; consumed < limit && inputs.Count > 0; ++consumed)
             {
-                foreach (var queuedInput in inputs)
-                    if (!SameRun(input, queuedInput)) { steady = false; break; }
-            }
-            int consumed = 1;
-            while (inputs.Count > RoomSession.SnapshotInterval && (input.Buttons & ~MoveButtons.Sprint) == 0)
-            {
+                if ((input.Buttons & ~MoveButtons.Sprint) != 0) break;
                 var next = inputs.Peek();
-                if (SameRun(input, next))
+                bool sameMove = next.X == input.X && next.Z == input.Z &&
+                    (next.Buttons & MoveButtons.Sprint) == input.Buttons;
+                // 같은 이동에 버튼만 추가됐다면 남겨 둔 두 틱 때문에 점프 등을 미루지 않는다.
+                // 버튼을 복사하지 않고 원래 명령에서 멈춰 다음 버튼은 별도 틱에 실행한다.
+                bool action = (next.Buttons & ~MoveButtons.Sprint) != 0;
+                if (!stale && sameMove && consumed >= 3) break;
+                if (!action || !sameMove)
                 {
-                    // 지속 과부하에서 서버 대기열을 무한히 늘리지 않는다. 뒤에 전환이나 점프가
-                    // 있을 때는 같은 방향만 두 건씩 처리하고 짧아지면 기존 응답 속도를 우선한다.
-                    if (inputs.Count < 2 * RecentTicks)
-                    {
-                        if (steady && catchUpCooldown > 0) break;
-                        if (!steady && queued >= RecentTicks && consumed >= 2) break;
-                    }
-                    catchUpCooldown = RoomSession.SnapshotInterval;
+                    if (inputs.Count <= RoomSession.SnapshotInterval) break;
+                    if (inputs.Count < RecentTicks && !sameMove) break;
+                    if (!stale && sameMove && inputs.Count > RecentTicks && consumed >= 2) break;
                 }
-                // 단발 입력을 서로 합치지 않고 최근 방향 전환을 보존한다.
-                if (inputs.Count < RecentTicks &&
-                    (next.Buttons != input.Buttons || next.X != input.X || next.Z != input.Z)) break;
+                if (SameRun(input, next)) catchUpCooldown = RoomSession.SnapshotInterval;
                 input = inputs.Dequeue();
-                consumed++;
             }
             previous = input;
             Acknowledged = input.Sequence;
             return input;
+        }
+
+        private bool AllSameRun(MoveInput first)
+        {
+            foreach (var command in inputs)
+                if (!SameRun(first, command)) return false;
+            return true;
         }
 
         private static bool SameRun(MoveInput a, MoveInput b) =>

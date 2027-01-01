@@ -261,6 +261,32 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(changed, CourseCodec.Encode(late.Layout));
         }
 
+        [TestCase(CourseTheme.Candy, -62, 106, 18)]
+        [TestCase(CourseTheme.Midnight, 26, 126, 2)]
+        [TestCase(CourseTheme.Express, 29, 153, 0)]
+        public void GuestCanPlaceAboveHostInsideTheSameGallery(CourseTheme theme, int x, int z, int y)
+        {
+            using var host = new RoomSession();
+            using var guest = new RoomSession();
+            host.Host("방장", 0, 0);
+            Assert.That(host.SelectCourse(OfficialCourses.Create(theme), out var reason), Is.True, reason);
+            guest.Join("손님", 1, host.Port);
+            Until(() => guest.State == RoomState.Lobby, host, guest);
+            Assert.That(guest.Layout.Tiles, Is.EqualTo(host.Layout.Tiles));
+            guest.ToggleReady();
+            Until(() => host.CanStart, host, guest);
+            host.StartMatch();
+            Until(() => guest.State == RoomState.Building, host, guest);
+            int count = host.Devices.Count;
+            host.Place(DeviceKind.IceFloor, x, z, 0, 0, 0, y, 0);
+            guest.Place(DeviceKind.IceFloor, x, z, 0, 0, 0, y + 6, 0);
+            Until(() => guest.Devices.Count == count + 2, host, guest);
+            Assert.That(guest.Devices, Is.EqualTo(host.Devices));
+            Assert.That(guest.Devices[count].Position.Y, Is.EqualTo(y));
+            Assert.That(guest.Devices[count + 1].Position.Y, Is.EqualTo(y + 6));
+            Assert.That(guest.Devices[count + 1].Owner, Is.EqualTo(guest.LocalSlot));
+        }
+
         [Test]
         public void CourseReplacesReadinessOnceAndReachesLateJoinersBeforeRace()
         {

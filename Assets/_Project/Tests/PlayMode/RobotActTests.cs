@@ -184,6 +184,9 @@ namespace WhoPutThatThere.Tests
             {
                 var motion = new RunnerMotion();
                 motion.Step(new RunnerPose { Grounded = true, Velocity = Vec.UnitX * side * 12, Stun = .24f }, .05f, 2.65f);
+                // 회전이 끝나기 전에는 손을 짚지 않는다. 같은 95ms 기상 시점의 자세를 비교한다.
+                for (int i = 0; i < 5; i++) motion.Step(new RunnerPose { Grounded = true }, .092f, 2.65f);
+                Assert.That(motion.GetUp, Is.Zero.Within(.001f));
                 motion.Step(new RunnerPose { Grounded = true }, .095f, 2.65f);
                 return RobotAct.Stand(motion);
             }

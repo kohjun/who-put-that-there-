@@ -129,6 +129,44 @@ namespace WhoPutThatThere.Tests
             Probe(lastX, lastZ, lastHeight);
         }
 
+        [TestCase(CourseTheme.Candy, -62, 106, 18, -69)]
+        [TestCase(CourseTheme.Midnight, 26, 126, 2, 34)]
+        [TestCase(CourseTheme.Express, 29, 153, 0, 36)]
+        public void GalleryUnderpassStairsAndRoofCarryTheRunner(CourseTheme theme,
+            int x, int z, int y, int stair)
+        {
+            var map = Layout(CourseCodec.Decode(CourseCodec.Encode(OfficialCourses.Create(theme))));
+            var seams = new CourseSeams();
+            seams.Index(map);
+            var roof = map.Tiles.Find(t => t.X == Offset + x && t.Z == z && t.Height == y + 6);
+            Assert.That(seams.Mould(roof) & CourseSeams.Gallery, Is.Not.Zero);
+            var center = new Vector3(Offset + x, y + 1.5f, z);
+            Assert.That(Physics.Raycast(center, Vector3.up, out var ceiling, 6, 1, QueryTriggerInteraction.Ignore));
+            Assert.That(ceiling.point.y, Is.EqualTo(y + 6 - .68f).Within(.01f));
+            Assert.That(Physics.Raycast(center, Vector3.right, out var wall, 6, 1, QueryTriggerInteraction.Ignore));
+            Assert.That(wall.distance, Is.EqualTo(roof.Breadth * .5f - 1.2f).Within(.01f));
+
+            var motor = Runner();
+            void Run(int lane, int fromZ, int toZ, int startY, int endY)
+            {
+                motor.Respawn(new Vector3(Offset + lane, startY + .08f, fromZ), Quaternion.identity);
+                var move = new PlayerCommand(Vector3.forward, false, false, false);
+                for (int i = 0; i < 260 && motor.transform.position.z < toZ; ++i)
+                    motor.Simulate(move, NetworkRace.Step);
+                Assert.That(motor.transform.position.z, Is.GreaterThanOrEqualTo(toZ));
+                Assert.That(motor.transform.position.y, Is.EqualTo(endY).Within(.2f));
+                Assert.That(motor.IsGrounded, Is.True);
+            }
+            Run(x, z - 9, z + 5, y, y);
+            Run(stair, z - 9, z + 14, y, y + 6);
+            Run(x, z - 5, z + 10, y + 6, y + 6);
+
+            // 한쪽 벽만 옮겨도 이전 장식이 편집 화면에 남지 않는다.
+            map.Tiles.RemoveAll(t => t.Kind == TileKind.Wall && t.Z == z && t.X > Offset + x);
+            seams.Index(map);
+            Assert.That(seams.Mould(roof) & CourseSeams.Gallery, Is.Zero);
+        }
+
         [Test]
         public void CollapseDropsRiderAndRewindRestoresTheSameRoof()
         {

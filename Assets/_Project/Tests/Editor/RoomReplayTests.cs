@@ -124,6 +124,80 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(jumpAtEnd ? 1 : 0, jumps);
         }
 
+        [TestCase(MoveButtons.Jump)]
+        [TestCase(MoveButtons.Dive)]
+        [TestCase(MoveButtons.Rescue)]
+        [TestCase(MoveButtons.Shove)]
+        [TestCase(MoveButtons.Reset)]
+        public void MatchingActionDoesNotWaitBehindBufferedStepsOrRepeat(MoveButtons button)
+        {
+            var player = new RoomPlayer();
+            var action = new MoveInput(2, 0, 1, MoveButtons.Sprint | button);
+            var second = new MoveInput(3, 0, 1, MoveButtons.Sprint | button);
+            Assert.True(player.Enqueue(Run(1)));
+            Assert.True(player.Enqueue(action));
+            Assert.True(player.Enqueue(second));
+            Assert.AreEqual(action, player.Consume());
+            Assert.AreEqual(2, player.Acknowledged);
+            Assert.AreEqual(second, player.Consume());
+            Assert.AreEqual(Run(3), player.Consume());
+        }
+
+        [Test]
+        public void EarlyActionCannotReplaceATurnOrSprintChange()
+        {
+            var player = new RoomPlayer();
+            var turn = new MoveInput(2, 1, 0, MoveButtons.Sprint | MoveButtons.Jump);
+            var walk = new MoveInput(4, 0, 1, MoveButtons.Dive);
+            Assert.True(player.Enqueue(Run(1)));
+            Assert.True(player.Enqueue(turn));
+            Assert.AreEqual(Run(1), player.Consume());
+            Assert.AreEqual(turn, player.Consume());
+            Assert.True(player.Enqueue(Run(3)));
+            Assert.True(player.Enqueue(walk));
+            Assert.AreEqual(Run(3), player.Consume());
+            Assert.AreEqual(walk, player.Consume());
+        }
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void StaleBatchNeverAcknowledgesAnEntireRunInOneTick(bool jumpAtEnd)
+        {
+            var player = new RoomPlayer();
+            for (int i = 1; i <= 24; ++i)
+                Assert.True(player.Enqueue(jumpAtEnd && i == 24
+                    ? new MoveInput(i, 0, 1, MoveButtons.Sprint | MoveButtons.Jump)
+                    : Run(i)));
+
+            int jumps = 0;
+            for (int tick = 0; tick < 24; ++tick)
+            {
+                int previous = player.Acknowledged;
+                var input = player.Consume();
+                Assert.LessOrEqual(player.Acknowledged - previous, jumpAtEnd ? 5 : 2);
+                if ((input.Buttons & MoveButtons.Jump) == 0) continue;
+                Assert.AreEqual(24, input.Sequence);
+                Assert.LessOrEqual(tick, 6);
+                ++jumps;
+            }
+            Assert.AreEqual(24, player.Acknowledged);
+            Assert.AreEqual(jumpAtEnd ? 1 : 0, jumps);
+        }
+
+        [Test]
+        public void SixTicksOfNormalAcksBetweenBatchesDoNotReleaseAndReapplyOverlap()
+        {
+            var replay = new RoomReplay();
+            int Overlap(int ack) => replay.Repeated(2, ack, Run(ack), Window(ack + 1), Grounded, false);
+            Assert.Zero(Overlap(2));
+            // 한 틱은 호스트가 직전 명령을 유지했다. 뒤늦은 입력이 확인될 때까지 같은 거리만 제외한다.
+            Assert.AreEqual(1, Overlap(3));
+            Assert.AreEqual(1, Overlap(5));
+            Assert.AreEqual(1, Overlap(7));
+            Assert.AreEqual(1, Overlap(9));
+            Assert.Zero(Overlap(12));
+        }
+
         [Test]
         public void PeakKeepsTheMatchingSnapshotAndResetsForRematch()
         {

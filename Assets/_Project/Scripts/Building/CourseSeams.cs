@@ -7,16 +7,21 @@ namespace WhoPutThatThere
     internal sealed class CourseSeams
     {
         private readonly HashSet<(int, int, int, int)> ends = new();
+        private readonly HashSet<(int, int, int, int)> galleryWalls = new();
         private CourseLayout layout;
         internal const byte Plinth = 32;
+        internal const byte Gallery = 64;
 
         // 타일 순서가 뒤집혀도 같은 결과가 나와야 하므로 등록과 조회를 분리한다.
         internal void Index(CourseLayout map)
         {
             layout = map;
             ends.Clear();
+            galleryWalls.Clear();
             foreach (var tile in map.Tiles)
             {
+                if (tile.Kind == TileKind.Wall && tile.Length == 12)
+                    galleryWalls.Add((tile.X, tile.Height, tile.Z, tile.Rotation % 2));
                 if (tile.IsProp || tile.IsKinetic) continue;
                 for (int local = 0; local < 4; local += tile.EndOnly ? 2 : 1)
                     ends.Add(End(tile, local, false));
@@ -31,6 +36,7 @@ namespace WhoPutThatThere
             if (layout == null || layout.Theme == CourseTheme.Sky ||
                 tile.Kind is not (TileKind.Deck or TileKind.Plaza) || tile.Width < 8 || tile.Depth < 8)
                 return code;
+            if (HasGalleryWalls(tile)) return (byte)(code | Gallery);
             foreach (var lower in layout.Tiles)
             {
                 if (lower.Height >= tile.Height || lower.Height + lower.Rise < tile.Height - 16) continue;
@@ -38,6 +44,18 @@ namespace WhoPutThatThere
                     System.Math.Abs(lower.Z - tile.Z) <= 5 + lower.Depth * .5f) return code;
             }
             return (byte)(code | Plinth);
+        }
+
+        // 같은 층의 양쪽 벽이 있을 때만 지붕 밑에 창틀을 단다. 편집 시 벽을 하나라도
+        // 옮기면 덩달아 사라져야 하므로 테마·지도 이름이나 타일 순서로 판정하지 않는다.
+        private bool HasGalleryWalls(CourseTile roof)
+        {
+            if (roof.Kind != TileKind.Deck || roof.Length != 12) return false;
+            int axis = roof.Rotation % 2;
+            int edge = roof.Breadth / 2 - 1;
+            int dx = axis == 0 ? edge : 0, dz = axis == 0 ? 0 : edge;
+            return galleryWalls.Contains((roof.X - dx, roof.Height - 6, roof.Z - dz, axis)) &&
+                galleryWalls.Contains((roof.X + dx, roof.Height - 6, roof.Z + dz, axis));
         }
 
         private static (int, int, int, int) End(CourseTile tile, int local, bool opposite)
