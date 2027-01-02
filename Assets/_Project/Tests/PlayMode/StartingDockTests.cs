@@ -43,6 +43,17 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void AnUpperIslandCanOccupyBothWingsEvenAtTheRecessedPosition()
+        {
+            var map = CourseLayout.Empty();
+            map.Tiles.Clear();
+            map.Tiles.Add(CourseTile.At(TileKind.Start, 0, -8));
+            map.Tiles.Add(CourseTile.At(TileKind.RoundIsland, 0, -3, 5).Shaped(24, 12, 0, 0));
+            Assert.Zero(StartingDock.Sides(map, out _));
+            Assert.Zero(StartingDock.Sides(map, out _, -2));
+        }
+
+        [Test]
         public void ACustomRoadCanReplaceEitherWingAtEveryGateHeading()
         {
             var map = CourseLayout.Empty();

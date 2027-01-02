@@ -10,6 +10,9 @@ namespace WhoPutThatThere
     internal sealed class RunnerShade : IDisposable
     {
         private const int Segments = 16, Vertices = 1 + Segments * 3;
+        // 절약 모드에는 추적 대상 한 명만 남는다. 생략된 UV의 w를 1로 읽는 장치에서도
+        // 손목이 바닥에 붙어 있는 것으로 해석되지 않게 빈 데이터를 명시한다.
+        private static readonly Vector4[] NoContact = new Vector4[Vertices];
         private readonly MeshRenderer display;
         private readonly Mesh mesh;
         private readonly Material paint;
@@ -78,11 +81,15 @@ namespace WhoPutThatThere
             }
             display.enabled = points.Count > 0;
             if (!display.enabled) return;
-            // 절약 모드로 바뀐 첫 프레임에도 이전 UV에 남은 발 위치가 비치지 않도록 한다.
-            mesh.Clear(!VisualBudget.Economy);
+            mesh.Clear();
             mesh.SetVertices(points);
             mesh.SetColors(colors);
-            if (contact && !VisualBudget.Economy)
+            if (contact && VisualBudget.Economy)
+            {
+                for (int channel = 0; channel < 3; channel++)
+                    mesh.SetUVs(channel, NoContact, 0, points.Count);
+            }
+            else if (contact)
             {
                 mesh.SetUVs(0, leftContact);
                 mesh.SetUVs(1, rightContact);

@@ -206,3 +206,25 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual({fps for _, _, fps, _ in routes.MOTION}, {15})
         self.assertEqual(sum(count for _, count, _, _ in routes.MOTION), 635)
         self.assertEqual(len(set(k for k, *_ in routes.MOTION)), len(routes.MOTION))
+
+    def test_059_pairs_matching_cameras_and_retains_both_impact_sequences(self):
+        def load(name):
+            spec = importlib.util.spec_from_file_location(name, CAPTURE / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        compare, routes = load("Compare035"), load("Routes")
+        self.assertEqual(compare.VERSIONS[compare.VERSIONS.index("059") - 1], "058")
+        scenes = list(compare.highlights("059"))
+        self.assertEqual(len({key for _, _, key, paired in scenes if paired}), 47)
+        self.assertEqual(len(scenes), 47)
+        self.assertEqual(scenes[0][2], "93_Wave")
+        self.assertEqual([item for item in scenes if item[2] not in compare.FULL_HD],
+                         [item for item in compare.highlights("058") if item[2] not in compare.FULL_HD])
+        self.assertEqual(len(compare.FULL_HD), 9)
+        self.assertNotIn("13_Course", compare.FULL_HD)
+        clips = routes.PERFORMANCE
+        self.assertEqual([key for key, _, fps, _ in clips if fps == 30], ["Bounce_", "Brace_"])
+        self.assertEqual([key for key, *_ in clips[:3]], ["Act_", "Pack_", "Boot_"])
+        self.assertEqual(sum(count * 30 // fps for _, count, fps, _ in clips), 1390)

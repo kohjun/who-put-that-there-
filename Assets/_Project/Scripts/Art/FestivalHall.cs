@@ -29,7 +29,7 @@ namespace WhoPutThatThere
         // 시작 층에서 보이는 뒤쪽 여백을 사용한다. y는 시작점으로부터의 높이다.
         private (int x, int y, int z, float scale) Plot(CourseProfile profile) => (theme, profile) switch
         {
-            (CourseTheme.Candy, CourseProfile.Sprint) => (49, 2, 97, 1.53f),
+            (CourseTheme.Candy, CourseProfile.Sprint) => (48, 2, 127, 1.53f),
             (CourseTheme.Candy, _) => (60, 8, 140, 1.94f),
             (CourseTheme.Clockwork, CourseProfile.Ascent) => (34, 13, 88, 1.47f),
             (CourseTheme.Clockwork, CourseProfile.Transit) => (65, 3, 153, 2f),
@@ -38,7 +38,7 @@ namespace WhoPutThatThere
             (CourseTheme.Midnight, CourseProfile.Transit) => (63, 4, 149, 1.98f),
             (CourseTheme.Midnight, _) => (-36, 4, 91, 1.49f),
             (CourseTheme.Express, CourseProfile.Transit) => (24, 8, 136, 1.66f),
-            (CourseTheme.Express, _) => (-48, 4, 100, 1.66f),
+            (CourseTheme.Express, _) => (-47, 4, 143, 1.66f),
             (CourseTheme.Scrap, CourseProfile.Descent) => (-49, -7, 61, 1.43f),
             (CourseTheme.Scrap, _) => (-46, -3, 123, 1.88f),
             _ => (46, 6, 89, 1.66f)

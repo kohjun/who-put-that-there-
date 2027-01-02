@@ -37,8 +37,10 @@ namespace WhoPutThatThere
                 float along = (gate.Rotation < 2 ? 1 : -1) * (across ? x : z);
                 float side = (gate.Rotation < 2 ? 1 : -1) * (across ? -z : x);
                 if (Mathf.Abs(along - 5.1f - offset) > 2.25f + (across ? t.Width : t.Depth) * .5f) continue;
-                if (Mathf.Abs(Mathf.Abs(side) - 10) <= 3 + (across ? t.Depth : t.Width) * .5f)
-                    mask &= side < 0 ? 2 : 1;
+                // 위층의 넓은 섬은 좌우 장식을 동시에 덮을 수 있다.
+                float reach = 3 + (across ? t.Depth : t.Width) * .5f;
+                if (Mathf.Abs(side + 10) <= reach) mask &= 2;
+                if (Mathf.Abs(side - 10) <= reach) mask &= 1;
             }
             return mask;
         }

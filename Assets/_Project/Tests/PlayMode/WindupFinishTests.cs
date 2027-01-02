@@ -172,6 +172,20 @@ namespace WhoPutThatThere.Tests
                 mesh.GetUVs(1, uv);
                 Assert.AreEqual(mesh.vertexCount, uv.Count);
                 Assert.AreEqual(0, uv[0].z);
+                using var budget = new VisualBudget();
+                budget.Apply(true);
+                shade.Tick(root.GetComponent<PlayerMotor>(), null, null);
+                var empty = new List<Vector4>();
+                for (int channel = 0; channel < 3; channel++)
+                {
+                    mesh.GetUVs(channel, empty);
+                    Assert.AreEqual(mesh.vertexCount, empty.Count);
+                    foreach (var sample in empty) Assert.AreEqual(Vector4.zero, sample);
+                }
+                budget.Apply(false);
+                shade.Tick(root.GetComponent<PlayerMotor>(), null, null);
+                mesh.GetUVs(0, uv);
+                Assert.AreEqual(1, uv[0].z);
             }
             finally { Object.Destroy(stage); }
         }

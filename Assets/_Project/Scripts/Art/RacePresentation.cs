@@ -165,6 +165,7 @@ namespace WhoPutThatThere
 
         private void OnDisable()
         {
+            trail?.Hide();
             bell?.Hide();
             factory?.Restore();
             shelter.Dispose();

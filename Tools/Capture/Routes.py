@@ -105,9 +105,19 @@ MOTION = (
 )
 
 
+# 0.59는 손동작을 맨 앞에 놓고 뒤에서 보는 관절 움직임과 충격 직후를 이어 본다.
+# 30 Hz 충격 구간을 보존하기 위해 15 Hz 구간만 각 프레임을 두 번 표시한다.
+PERFORMANCE = (
+    MOTION[-1], MOTION[0], MOTION[1],
+    ('Bounce_', 60, 30, '범퍼 연쇄 타격'),
+    ('Brace_', 60, 30, '손 짚기와 회복'),
+    *MOTION[2:-1],
+)
+
+
 def review(source, target, release='056'):
     inputs, filters = [], []
-    clips = {'057': SURFACES, '058': MOTION}.get(release, REVIEW)
+    clips = {'057': SURFACES, '058': MOTION, '059': PERFORMANCE}.get(release, REVIEW)
     rate = 15 if release in ('057', '058') else 30
     for i, (key, count, fps, _) in enumerate(clips):
         inputs.extend(sequence(source, key, count, fps))
@@ -145,6 +155,9 @@ def action_compare(before, after, output, release="041"):
     if release == '058':
         clips = MOTION
         versions = ('0.57', '0.58')
+    if release == '059':
+        clips = PERFORMANCE
+        versions = ('0.58', '0.59')
     rate = 15 if release in ('057', '058') else 30
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
@@ -156,7 +169,7 @@ def action_compare(before, after, output, release="041"):
                 f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
                 f"text='{label}    {name}'[side{index}]")
         filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps={rate}[pair{i}]')
-    if release in ('042', '043', '044', '045', '046', '055', '056', '057', '058'):
+    if release in ('042', '043', '044', '045', '046', '055', '056', '057', '058', '059'):
         pairs = ''.join(f'[pair{i}]' for i in range(len(clips)))
         filters.append(pairs + f'concat=n={len(clips)}:v=1:a=0,fps={rate}')
     else:
@@ -308,14 +321,14 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058'):
+    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059'):
         cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57, 0.58 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    if args.release in ('055', '056', '057', '058'):
+    if args.release in ('055', '056', '057', '058', '059'):
         review(args.source, prefix.with_name(prefix.name + '_Run.mp4'), args.release)
         if args.previous:
             action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), args.release)
