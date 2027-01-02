@@ -8,6 +8,8 @@ namespace WhoPutThatThere
     internal sealed class ThroughHall : System.IDisposable
     {
         private Transform root;
+        private Camera renderLens;
+        private int hidden;
         private CourseLayout source;
         private PassageSite site;
         private bool checkedSite, valid, economy, lighting, checkedQuality;
@@ -80,13 +82,52 @@ namespace WhoPutThatThere
 
             PassageCrest.Pose(site, signal, out var position, out var angle);
             sections[3].transform.SetLocalPositionAndRotation(position, Quaternion.AngleAxis(angle, Vector3.forward));
-            int mask = lens ? Obstruction(site, root.InverseTransformPoint(lens.transform.position),
-                root.InverseTransformDirection(lens.transform.forward)) : 0;
+            Observe(lens);
+        }
+
+        private void Observe(Camera lens)
+        {
+            if (ReferenceEquals(renderLens, lens)) return;
+            if (!ReferenceEquals(renderLens, null))
+            {
+                RenderPipelineManager.beginCameraRendering -= Begin;
+                RenderPipelineManager.endCameraRendering -= End;
+                RestoreView();
+            }
+            renderLens = lens;
+            if (!lens) return;
+            RenderPipelineManager.beginCameraRendering += Begin;
+            RenderPipelineManager.endCameraRendering += End;
+        }
+
+        // Tick 이후 바뀌는 관전·촬영 시점까지 반영한다. 같은 프레임에 다른 카메라가
+        // 배경을 그릴 때 앞 카메라에서 걷어낸 벽을 물려받지 않게 한다.
+        private void Begin(ScriptableRenderContext context, Camera lens)
+        {
+            if (lens != renderLens || !root || !root.gameObject.activeInHierarchy) return;
+            int mask = Obstruction(site, root.InverseTransformPoint(lens.transform.position),
+                root.InverseTransformDirection(lens.transform.forward));
+            if (mask == 0) return;
             for (int i = 0; i < sections.Length; ++i)
             {
-                bool show = (mask & (i == 3 ? 1 : 1 << i)) == 0;
-                if (sections[i].enabled != show) sections[i].enabled = show;
+                int flag = 1 << i;
+                if ((mask & (i == 3 ? 1 : flag)) == 0 || sections[i].forceRenderingOff) continue;
+                sections[i].forceRenderingOff = true;
+                hidden |= flag;
             }
+        }
+
+        private void End(ScriptableRenderContext context, Camera lens)
+        {
+            if (lens == renderLens) RestoreView();
+        }
+
+        private void RestoreView()
+        {
+            if (hidden == 0) return;
+            for (int i = 0; i < sections.Length; ++i)
+                if ((hidden & (1 << i)) != 0 && sections[i]) sections[i].forceRenderingOff = false;
+            hidden = 0;
         }
 
         // 건물 쪽으로 돌아간 카메라와 주자 사이만 절개한다. 멀리서 보는 외관은 유지한다.
@@ -95,6 +136,11 @@ namespace WhoPutThatThere
             float end = site.Length * .5f;
             float edge = site.Width * .5f;
             if (Mathf.Abs(eye.z) > end + 8 || Mathf.Abs(eye.x) > edge + 9) return 0;
+            // 높은 사선에서는 렌즈 중심 광선이 간판과 탑 사이를 통과해도 화면 가장자리가
+            // 막힐 수 있다. 근거리에서 안쪽으로 내려다볼 때만 지붕과 가까운 날개를 걷어낸다.
+            if (eye.y >= 5 && eye.y <= site.Ceiling + 8 && Mathf.Abs(eye.x) >= edge - 1.2f &&
+                look.y < -.1f && look.x * Mathf.Sign(eye.x) < -.12f)
+                return 1 | (eye.x < 0 ? 2 : 4);
             int mask = 0;
             float sideRatio = Mathf.Clamp01(Mathf.Abs(eye.x) / edge);
             // 중앙에서 평범한 점프를 할 때는 지붕이 사라지지 않는다.
@@ -152,6 +198,7 @@ namespace WhoPutThatThere
 
         private void Hide()
         {
+            Observe(null);
             if (root && root.gameObject.activeSelf) root.gameObject.SetActive(false);
             // 코스 자체가 먼저 비활성화되거나 파괴돼도 전역 조명이 다음 장면에 남지 않는다.
             if (!lighting) return;

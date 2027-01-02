@@ -108,6 +108,23 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void HighSideViewsCutAwayOnlyTheNearWingAndRoof()
+        {
+            foreach (var map in Courses())
+            {
+                Assert.IsTrue(PassageSite.TryFind(map, out var s));
+                foreach (int side in new[] { -1, 1 })
+                {
+                    var eye = new Vector3(side * (s.Width * .5f + 6), s.Ceiling + 3, -s.Length * .5f);
+                    var look = new Vector3(-side * .5f, -.3f, 1).normalized;
+                    Assert.AreEqual(side < 0 ? 3 : 5, ThroughHall.Obstruction(s, eye, look), map.Name);
+                    Assert.AreEqual(0, ThroughHall.Obstruction(s, eye + Vector3.back * 12, look), map.Name);
+                    Assert.AreEqual(0, ThroughHall.Obstruction(s, eye, -look), map.Name);
+                }
+            }
+        }
+
+        [Test]
         public void RunnerCrossesEveryInteriorUsingRealCourseColliders()
         {
             var stage = new GameObject("PassageFixture");
