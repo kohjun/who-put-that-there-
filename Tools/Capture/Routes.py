@@ -76,13 +76,30 @@ REVIEW = (
 )
 
 
-def review(source, target):
+# 0.57은 동일하게 초당 15장인 입력만 사용한다. 촬영본의 프레임을 보간하거나 늘리지 않는다.
+SURFACES = (
+    ('Pack_', 24, 15, 'Sky Factory 단체 출발'),
+    ('Hall0_', 36, 15, '사탕 조립소'),
+    ('Run1_', 132, 15, '태엽 시계탑 나선'),
+    ('Run2_', 50, 15, '비눗방울 만 원형 섬'),
+    ('Reef_', 60, 15, '비눗방울 만 산호길'),
+    ('Bell_', 48, 15, '복어 발판에서 도약'),
+    ('Run3_', 90, 15, '한밤의 작업장 곡선'),
+    ('Dial_', 60, 15, '태엽 대회전'),
+    ('Hall2_', 36, 15, '구름 특급 우편물 분류역'),
+    ('Chase_', 45, 15, '와르르 빌딩숲'),
+)
+
+
+def review(source, target, release='056'):
     inputs, filters = [], []
-    for i, (key, count, fps, _) in enumerate(REVIEW):
+    clips = SURFACES if release == '057' else REVIEW
+    rate = 15 if release == '057' else 30
+    for i, (key, count, fps, _) in enumerate(clips):
         inputs.extend(sequence(source, key, count, fps))
-        filters.append(f'[{i}:v]fps=30[cut{i}]')
-    cuts = ''.join(f'[cut{i}]' for i in range(len(REVIEW)))
-    filters.append(cuts + f'concat=n={len(REVIEW)}:v=1:a=0')
+        filters.append(f'[{i}:v]fps={rate}[cut{i}]')
+    cuts = ''.join(f'[cut{i}]' for i in range(len(clips)))
+    filters.append(cuts + f'concat=n={len(clips)}:v=1:a=0')
     encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
 
 
@@ -108,6 +125,10 @@ def action_compare(before, after, output, release="041"):
     if release in ('055', '056'):
         clips = REVIEW
         versions = ('0.48', '0.55') if release == '055' else ('0.55', '0.56')
+    if release == '057':
+        clips = SURFACES
+        versions = ('0.56', '0.57')
+    rate = 15 if release == '057' else 30
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
     for i, (key, count, fps, name) in enumerate(clips):
@@ -117,10 +138,10 @@ def action_compare(before, after, output, release="041"):
                 f'[{index}:v]scale=960:540:flags=lanczos,pad=960:604:0:64:color=0xDBF5FF,'
                 f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
                 f"text='{label}    {name}'[side{index}]")
-        filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps=30[pair{i}]')
-    if release in ('042', '043', '044', '045', '046', '055', '056'):
+        filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps={rate}[pair{i}]')
+    if release in ('042', '043', '044', '045', '046', '055', '056', '057'):
         pairs = ''.join(f'[pair{i}]' for i in range(len(clips)))
-        filters.append(pairs + f'concat=n={len(clips)}:v=1:a=0,fps=30')
+        filters.append(pairs + f'concat=n={len(clips)}:v=1:a=0,fps={rate}')
     else:
         filters.extend(('[pair0]split[hit][detail]', '[detail]setpts=3*PTS,fps=30[slow]',
                         '[hit][slow][pair1][pair2][pair3][pair4]concat=n=6:v=1:a=0,fps=30'))
@@ -270,15 +291,15 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056'):
-        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057'):
+        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    if args.release in ('055', '056'):
-        review(args.source, prefix.with_name(prefix.name + '_Run.mp4'))
+    if args.release in ('055', '056', '057'):
+        review(args.source, prefix.with_name(prefix.name + '_Run.mp4'), args.release)
         if args.previous:
             action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), args.release)
         sys.exit(0)

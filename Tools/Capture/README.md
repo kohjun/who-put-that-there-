@@ -1,5 +1,27 @@
 # Who Put That There? 플레이 촬영
 
+## 0.57 주행면과 구조물 비교
+
+[이전 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53170923866)을 `TestResults/before`, [현재 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`을 유지한다. 저장소 루트에서 다음 명령을 실행한다.
+
+```sh
+python3 -B Tools/Capture/CheckFinish.py TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py --release 057 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 057 --highlights TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 057 --previous TestResults/before TestResults/after TestResults/review
+```
+
+| 720p Game View | 평균색 | 인쇄만 | 평균색에 상세 마감 | 인쇄와 마감 |
+| --- | --- | --- | --- | --- |
+| 사탕 조립소 | 84 | 85 | 86 | 20 |
+| 비눗방울 만 | 87 | 88 | 89 | 22 |
+| 한밤의 작업장 | 90 | 91 | 92 | 23 |
+
+- 모두 `번호_Drive.png`다. 각 행은 같은 틱의 같은 카메라다. 평균색은 인쇄판을 1×1로 축소한 값이며 기본 조명과 주광 그림자는 유지한다. 상세 마감은 법선, 틈새 차폐, 볼록부 잉크와 광택을 묶어 켠다. `CheckFinish`는 아래쪽 x 128~1151, y 600~719에서 실제 픽셀이 바뀌는지 확인한다. 명도 폭은 감마 부호화 RGB에 0.2126, 0.7152, 0.0722를 곱해 구한 값의 95백분위와 5백분위 차이다. 카메라 각도와 바닥 표식의 영향도 받는다.
+- 비교 페이지는 Unity 원본 사진 32쌍을 묶는다. 81과 82는 UI를 제외한 1080p 사진이다. 21~23, 41~43, 81~83은 `UiReel.Tune`으로 크기와 경사를 바꾼 맵 에디터 사본이다. 84~92는 전후 비교에 사용하지 않는다.
+- 영상 열 구간은 자동 입력으로 촬영한 실제 PlayMode 화면이다. `Run1`~`Run3`은 편집 사본을 따라가는 외부 카메라다. 각 구간 시작 때 주자를 배치하고 실제 이동 명령을 넣는다. `Chase`는 기본 추적 시점이다. 단체 출발은 자동 참가자가 있는 로컬 방이다. 양쪽 581장을 각각 15fps로 재생한다. 영상에는 소리, 보간, 화면 색 보정이 없다.
+
 ## 0.56 비눗방울 만 전후 비교
 
 두 촬영의 `gallery/` 브랜치에서 PNG와 `film/`을 내려받는다. 0.55는 `TestResults/before`, 0.56은 `TestResults/after`에 둔다. 원본 경로는 [화면 검토 기록](../../DESIGN_REVIEW.md)에서 확인한다.

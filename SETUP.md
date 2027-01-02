@@ -1,5 +1,14 @@
 # Who Put That There? 실행 안내
 
+## 0.57 주행판과 항구 확인
+
+1. Unity **6000.0.75f1**로 저장소 루트를 연다. **Tools → Who Put That There? → Setup Project**를 실행한 뒤 같은 메뉴의 **Validate Project → Open Test Scene** 순서로 진행한다. 기존 사용자 씬이나 프리팹은 보존한다.
+2. **Play → 혼자 연습**에서 Sky Factory의 출발선과 첫 점프를 확인한다. 카메라를 좌우로 돌릴 때 바닥의 넓은 반사와 고정된 무늬를 구분할 수 있어야 한다.
+3. **맵 만들기**에서 사탕 조립소, 비눗방울 만, 한밤의 작업장 예시를 열어 시험 주행한다. 비행 시점에서 받침을 살펴보고 함정의 설치 미리보기와 배치 후 그림자를 비교한다. 층을 숨기면 그 층의 접촉 음영도 사라져야 한다.
+4. 그래픽 설정에서 **성능 우선**을 켰다 끈다. 인쇄와 착지선은 양쪽에서 유지된다. 일반 모드에서는 상판의 요철과 반사가 돌아온다.
+
+기존 게임 데이터로 바로 시험할 수 있다. Blender는 [항구 조형물의 원본을 수정할 때](#비눗방울-만-원본-내보내기)만 필요하다.
+
 ## 0.56 주행 시점 확인
 
 홈의 로봇 뒤에 출발 고리가 보이는지 확인한다. **혼자 연습**에서 Sky Factory를 달려 보고 **장치 실험실**에서 장치의 타격부와 상태 표시를 확인한다. **맵 만들기**에서는 테마와 바닥색을 바꿔 저장하고 다시 열어 본다. 저장한 코스 코드와 색 번호는 여전히 유효하다. 기존의 사용자 지정 도료와 조명은 보존되므로 자동 생성 씬과 일부 색이 다를 수 있다.
@@ -41,7 +50,9 @@ blender -b -t 4 --factory-startup --python-exit-code 1 -P Tools/Art/ExportHarbor
 python3 -B -m unittest discover -s Tools/CI -p 'test_bubble_harbor.py'
 ```
 
-- 스크립트는 `Skipper`, `Bell`, `Pump`, `Impeller`의 직속 메시·곡선과 기존 16가지 재질의 뷰포트 색을 읽고 [게임 데이터](Assets/_Project/Art/Resources/Factory/BubbleHarbor.bytes)를 교체한다. 그룹 이름과 중심, 축은 유지한다.
+- 스크립트는 `Skipper`, `Bell`, `Pump`, `Impeller`의 직속 메시·곡선과 16개 슬롯의 뷰포트 색, 거칠기와 금속도를 읽고 [게임 데이터](Assets/_Project/Art/Resources/Factory/BubbleHarbor.bytes)를 교체한다. 그룹 이름과 중심, 축은 유지한다.
+- Blender의 **Material Properties → Viewport Display** 값을 사용한다. 셰이더 노드의 텍스처를 굽지 않는다. 오브젝트에 직접 할당한 재질도 같은 팔레트 이름으로 연결한다. 새 마감이 의도한 변경이라면 `Tools/CI/test_bubble_harbor.py`의 원본 기준값도 확인한다.
+- 원본과 게임 파일이 일치하는지만 확인하려면 `blender -b -t 4 --factory-startup --python-exit-code 1 -P Tools/Art/ExportHarbor.py -- --check`를 실행한다. 입력과 출력을 쓰지 않고 비교한다.
 - 명령 맨 뒤에 `-- --output 다른파일.bytes --preview 정물.png`를 붙이면 다른 경로에서 미리 확인할 수 있다. **`--regenerate`는 .blend 자체를 생성 코드의 초기 모델로 덮어쓴다.** 수정 중인 원본에 쓰지 않는다.
 
 ## 0.48 홈과 순위 확인하기

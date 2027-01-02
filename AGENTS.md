@@ -133,6 +133,11 @@
 - 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
 
+## 0.57 표면과 모델 검증
+
+- [제작 기준](ART_DIRECTION.md#057-바닥에서-읽는-경로)과 [검수 도구](Tools/Capture/README.md#057-주행면과-구조물-비교)를 따른다. 마감 비교용 84~92번은 같은 틱의 재질 대조군이다. 이전 버전 화면으로 쓰지 않는다.
+- [BAY2 재출력 검사](SETUP.md#비눗방울-만-원본-내보내기)에서 원본과 게임 파일을 대조한다. BAY1 읽기, 개별 슬롯, 손상 파일과 사용자 셰이더는 `StageEnamelTests`에서 검사한다. 지형을 바꾸면 `CoursePlinthTests`, `FactorySceneryTests`, `SurfaceArtTests`, `MapTrapVisualTests`도 실행한다.
+
 ## 0.55 비눗방울 만과 렌더링
 
 - `ExportHarbor.py`의 기본 입력은 저장소의 `BubbleHarbor.blend`다. 직접 수정한 원본을 지우지 않게 주의한다. 스크립트로 원본을 교체하는 `--regenerate`는 별도 사본에서만 시험한다. 경로와 시험은 [내보내기](SETUP.md#비눗방울-만-원본-내보내기)를 참고한다.

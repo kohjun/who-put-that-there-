@@ -165,3 +165,25 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual(set(new[2:]), old | {f"{index}_Drive" for index in range(26, 32)}
                          | {"04_Editor", "07_Settings", "06_Result"})
         self.assertTrue(set(new[:2]).isdisjoint(key for _, _, key, _ in compare.shots("056")))
+
+    def test_057_compares_same_courses_and_preserves_capture_rate(self):
+        def load(name):
+            spec = importlib.util.spec_from_file_location(name, CAPTURE / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        compare, routes = load("Compare035"), load("Routes")
+        self.assertEqual(compare.VERSIONS[compare.VERSIONS.index("057") - 1], "056")
+        slides = list(compare.highlights("057"))
+        self.assertEqual(len({key for _, _, key, paired in slides if paired}), len(slides))
+        for group in ("출발 시점", "지형 보기"):
+            self.assertEqual([label.removesuffix(" (편집본)") for g, label, _, _ in slides if g == group],
+                             list(compare.TRACKS))
+        self.assertFalse(any(key in {f"{i}_Drive" for i in range(84, 93)} for _, _, key, _ in slides))
+        self.assertEqual({fps for _, _, fps, _ in routes.SURFACES}, {15})
+        self.assertEqual(sum(count for _, count, _, _ in routes.SURFACES), 581)
+        # RecordHall은 공식 코스 0, 3, 4를 각각 Hall0, Hall1, Hall2로 기록한다.
+        halls = {key: title for key, _, _, title in routes.SURFACES if key.startswith("Hall")}
+        self.assertTrue(halls["Hall0_"].startswith(compare.TRACKS[0]))
+        self.assertTrue(halls["Hall2_"].startswith(compare.TRACKS[4]))

@@ -8,6 +8,10 @@
 
 ## 아트 디렉션
 
+**0.57**에서는 비눗방울 만의 기포 무늬와 사탕 조립소의 웨하스처럼 코스마다 다른 바닥 마감이 주행 중에도 보입니다. 공식 코스의 발판 아래와 주변 건물을 다시 모델링했고, 항구 조형물에는 Blender에서 지정한 재질의 거칠기가 적용됩니다.
+
+[0.57 전후 비교 영상](Tools/Art/Direction/WPTT057Review.mp4)　[0.57 주행 영상](Tools/Art/Direction/WPTT057Run.mp4)　[화면과 측정 결과 10쪽](Tools/Art/Direction/WPTT057Design.pdf)　[Unity에서 확인하기](SETUP.md#057-주행판과-항구-확인)　[촬영 조건](DESIGN_REVIEW.md#0570-주행판과-구조물)
+
 **0.56**에서 공식 13개 코스, 장치 25종, 전용 함정 12종과 태엽 로봇의 시각 표현을 함께 변경했습니다. [Unity에서 확인하기](SETUP.md#056-주행-시점-확인)　[비교 화면 만들기](Tools/Capture/README.md#056-비눗방울-만-전후-비교)　[검증 범위](KNOWN_ISSUES.md)
 
 [0.56 전후 비교 영상](Tools/Art/Direction/WPTT056Review.mp4)　[0.56 주행 영상](Tools/Art/Direction/WPTT056Run.mp4)　[13개 코스와 장치 25종 비교 자료](Tools/Art/Direction/WPTT056Design.pdf)　[Unity 검사 결과](https://github.com/kohjun/who-put-that-there-/actions/runs/53170923866)
@@ -16,7 +20,7 @@
 
 [화면 디자인과 참고 자료](DESIGN_REVIEW.md)　[프리텐다드와 라이선스](DESIGN_REVIEW.md#글꼴과-배포)　[메뉴와 저장 안내](SETUP.md#메뉴와-저장-목록-확인하기)
 
-[![비눗방울 만 출발 주행 카메라](https://raw.githubusercontent.com/kohjun/who-put-that-there-/gallery/53170923866/81_Drive.png)](https://github.com/kohjun/who-put-that-there-/tree/gallery/53170923866)
+[![비눗방울 만 출발 주행 카메라](https://raw.githubusercontent.com/kohjun/who-put-that-there-/gallery/53287332443/81_Drive.png)](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)
 
 [0.47 레이스 화면](https://github.com/kohjun/who-put-that-there-/blob/gallery/53139395669/05_Race.png)　[0.47 도움말](https://github.com/kohjun/who-put-that-there-/blob/gallery/53139395669/75_Help.png)　[0.46 단체 출발과 복층 주행 PDF](Tools/Art/Direction/WPTT046Design.pdf)　[0.45 접지와 공방 거리 비교 PDF](Tools/Art/Direction/WPTT045Design.pdf)　[0.44 맵별 응원과 작업장 PDF](Tools/Art/Direction/WPTT044Design.pdf)　[0.43 로봇 도료와 갈림길 PDF](Tools/Art/Direction/WPTT043Design.pdf)　[0.42 로봇의 표정과 공중 퍼레이드 PDF](Tools/Art/Direction/WPTT042Design.pdf)　[0.41 물리 반응과 고가 경로 PDF](Tools/Art/Direction/WPTT041Design.pdf)　[0.40 주행 전후 비교 PDF](Tools/Art/Direction/WPTT040Design.pdf)　[현재 디자인 기준](ART_DIRECTION.md#039-구름-위-장난감-공장)　[실제 게임 화면으로 보는 4쪽 가이드](Tools/Art/Direction/WPTT039Design.pdf)　[로봇 앞뒤 모습](Tools/Art/Direction/Windup039.png)　[초기 콘셉트 기록](Tools/Art/Direction/WhoPutThatThereArtGuide.pdf) · [무료 상업용 에셋과 라이선스 조사](ASSET_RESEARCH.md)
 
@@ -30,7 +34,7 @@
 
 ## 현재 개발 버전
 
-**0.56.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+**0.57.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
 
 **0.49~0.55**에서 비눗방울 만의 구조 잠수정, 등부표와 펌프를 제작했습니다. 태엽 로봇과 장치 25종의 외장, 코스 조명과 상판, 홈과 시상식 연출을 개선했습니다. [비눗방울 만 실행 방법](SETUP.md#055-비눗방울-만-열기)과 [소스 보관 범위](SETUP.md#github에서-복원되는-범위)를 확인하세요.
 

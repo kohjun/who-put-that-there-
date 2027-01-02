@@ -172,7 +172,8 @@ namespace WhoPutThatThere
             m.Bolster(Ink, new Vector3(0, -2.36f, 0), new Vector3(19, 1.18f, 11.3f));
             // FBX 하단의 짙은 받침과 터널 바닥의 빈 공간을 잇는 두 교각.
             var shop = new Vector3(-4 * side, 0, 1);
-            m.Box(Blue, shop, new Vector3(9.5f, .24f, 8.8f));
+            // 높이 .12m인 두 받침의 끝을 -3.25m와 -3.31m에 둬 겹치는 윗면을 없앤다.
+            m.Box(Blue, shop, new Vector3(9.5f, .24f, 8.5f));
             m.Box(Ink, new Vector3(CargoX(id) + 1.2f, 0, -4.55f), new Vector3(5, .24f, 2.48f));
             m.Bezel(Ink, new Vector3(7 * side, 0, -3), 1.98f, 0, .12f, sides: 12);
             int engines = kind == 0 ? 2 : kind == 1 ? 1 : 3;
