@@ -1,5 +1,22 @@
 # Who Put That There? 플레이 촬영
 
+## 0.59 촬영본 대조
+
+[0.58 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)을 `TestResults/before`에, [0.59 원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53295019670)을 `TestResults/after`에 둔다. 두 폴더의 `film` 디렉터리와 파일명은 그대로 유지한다. 저장소 루트에서 실행한다.
+
+```sh
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py --release 059 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/CheckFinish.py --photos TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 059 --highlights TestResults/before TestResults/after TestResults/Review059
+python3 -B Tools/Capture/Routes.py --release 059 --previous TestResults/before TestResults/after TestResults/Review059
+```
+
+- 비교 도구는 같은 파일명과 카메라를 갖는 47쌍을 모은다. 이 중 9쌍은 1920×1080이다. 93~99번의 같은 틱 대조는 아래 0.58 표를 사용한다. 뷰어 첫 사진은 93번이다.
+- 번호 00~12 뒤에 `_Course.png`가 붙은 사진은 Sky Factory와 아래 코스 순서대로 촬영한 대형 건물이다. 가동부와 외벽만 카메라에 보이게 한 뒤 레이어와 카메라를 복구한다. `13_Course.png`는 `96_Course.png`와 같은 순간의 비눗방울 만 반대 시점이다. 이 14장은 0.59 전용이며 전후 비교 대상에서 뺐다.
+- `Routes.PERFORMANCE`는 11구간을 연결한다. 인사, 단체 출발, 나선 달리기, 범퍼, 회복, 세 종류의 주행면, 산호길, 도약과 추적 시점이 포함된다. 30Hz인 `Bounce`와 `Brace`에서는 원본 60장씩을 모두 쓴다. 나머지 635장은 15Hz이므로 한 장당 두 프레임을 쓴다. 1,390프레임, 약 46.33초다. 오디오와 생성 프레임은 없다.
+- `ProfileGrid`는 16슬롯 접속 상태에서 추가 틱을 진행하지 않고 같은 틱을 두 해상도로 그린다. 동기식 읽기 비용을 포함한다. [측정 조건](../../GITHUB_ACTIONS.md#059-코스-건물과-16인-렌더링-측정)을 참고한다.
+
 ## 0.58 주행과 로봇 비교
 
 [이전 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)을 `TestResults/before`, [현재 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`을 유지한다. 저장소 루트에서 다음 명령을 실행한다.

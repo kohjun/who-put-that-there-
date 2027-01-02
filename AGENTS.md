@@ -133,6 +133,12 @@
 - 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
 
+## 0.59 스키닝과 대형 건물 검사
+
+- 표준 외장의 두 거리 단계에 같은 본 순서와 바인드 포즈를 유지한다. 커스텀 재질과 성능 우선에서 원본 복귀를 확인한다. `WindupTrimTests`와 `WindupFinishTests`에서 양쪽 관절과 화질 전환을 검사한다.
+- `FestivalHall` 배치 변경 시 주행 타일 외에 기존 고정 역, 공방 테라스, 비행체의 이동 범위까지 대조한다. `StartingDockTests`에는 회전한 출발대와 양쪽을 동시에 덮는 섬이 포함된다. 방 시계로 가동부를 움직이고 배경 장식으로 게임 판정을 바꾸지 않는다.
+- `StageLightTests`는 위층 차폐와 손발 접지, 피격 효과의 중복과 순간이동을 확인한다. [촬영본 대조](Tools/Capture/README.md#059-촬영본-대조)에서 주행 카메라와 모델 분리 촬영을 구별한다. 소프트웨어 렌더링 측정값을 실기 GPU 성능으로 인용하지 않는다.
+
 ## 0.58 주행 지형과 태엽 로봇 검사
 
 - 곡선과 나선은 `CourseShoulders`의 단면과 `CurvedPath`의 판정을 분리하고 나선 윗면의 삼각형을 같은 대각선으로 나눈다. 모서리 네 점의 위치가 같아도 삼각형이 다르면 발이 바닥에 묻힐 수 있다. 테마 전환과 설치 미리보기, 좁은 다리 이음새도 `CourseShoulderTests`로 확인한다.

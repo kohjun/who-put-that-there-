@@ -1,5 +1,12 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.59 코스 건물과 16인 렌더링 측정
+
+**Actions → Unity Windows → Run workflow**에서 브랜치 **main**을 선택한다. 기본 체크된 **Unity 테스트 통과 후 Windows x64 빌드**를 해제한다. `capture_ui`만 켜고 `capture`, `test_relay`, `build_windows`를 끈다. 작업명에 Windows가 있어도 빌드 단계가 **Skipped**인지 별도로 확인한다.
+
+- `WPTT Grid`는 16슬롯이 연결된 한 방에서 일반과 성능 우선을 각각 기록한다. 틱마다 1280×720과 1920×1080을 순서대로 그린다. 각 조건은 준비 5회 후 20회다. 동기식 픽셀 읽기를 포함하므로 초당 프레임 수나 GPU 단독 시간으로 환산하지 않는다. `SW`는 소프트웨어 렌더링을 뜻한다.
+- 기존 사진 번호를 유지한다. `00_Course`부터 `12_Course`는 건물 분리 촬영이고 `13_Course`는 비눗방울 만의 추가 측면 구도다. 대응하는 이전 사진이 없는 14장은 전후 비교에서 제외한다. [원본과 비교 절차](Tools/Capture/README.md#059-촬영본-대조)를 참고한다.
+
 ## 0.58 지형과 캐릭터 촬영
 
 **Actions → Unity Windows → Run workflow**에서 `main`과 `capture_ui`만 선택하고 `build_windows`, `capture`, `test_relay`는 끈다. [Unity 검사 기록](https://github.com/kohjun/who-put-that-there-/actions/runs/53290905733)과 [원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)을 참고한다. [검사 명령](Tools/Capture/README.md#058-주행과-로봇-비교)으로 같은 순간의 720p와 1080p, 직전 버전과의 차이를 따로 확인할 수 있다. 실제 GPU 시간은 [에디터에서 기록](SETUP.md#프레임과-위치-보정-기록하기)한다.
