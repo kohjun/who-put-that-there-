@@ -106,9 +106,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Start && !cushion)
             {
                 Stripe(Rim, 0, 2.5f, 8.48f, .3f);
-                for (int i = 0; i < 4; ++i)
-                for (int j = 0; j < 4; ++j)
-                    Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, .93f, .11f);
+                GridMarks(theme, profile);
                 for (int side = -1; side <= 1; side += 2)
                     Stripe(Rim, side * 4.33f, -1.4f, .2f, 9.5f);
             }

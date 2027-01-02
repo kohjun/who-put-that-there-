@@ -8,6 +8,7 @@ namespace WhoPutThatThere
     {
         private readonly Transform horizon, launch;
         private readonly FactoryDocks docks;
+        private readonly StartingDock wings = new();
         private readonly FactoryPanels panels;
         private readonly FactoryDaylight daylight;
         private readonly Shader enamel;
@@ -87,6 +88,7 @@ namespace WhoPutThatThere
             if (showFactory && enamel && horizon && skyPort == null)
                 skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky, daylight);
             skyPort?.Tick(null, time, showFactory, signal);
+            if (horizon) wings.Tick(horizon.parent, District, layout, original ? showFactory : !building);
             if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)
             {
@@ -119,6 +121,7 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
+            wings.Dispose();
             skyline?.Dispose();
             skyline = null;
             harbor?.Dispose();

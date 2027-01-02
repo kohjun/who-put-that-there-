@@ -11,6 +11,7 @@ namespace WhoPutThatThere
         private const int Count = 6;
         private readonly DistrictPanorama panorama;
         private readonly LaunchPavilion pavilion;
+        private readonly FestivalHall hall;
         private readonly Transform[] stations = new Transform[Count];
         private readonly Transform[] movers = new Transform[Count];
         private readonly Vector3[] homes = new Vector3[Count];
@@ -65,9 +66,11 @@ namespace WhoPutThatThere
             if (style != CourseTheme.Sky) SetStation(CourseProfile.Standard);
             panorama = new DistrictPanorama(Root, style, Part);
             pavilion = new LaunchPavilion(style, Root, Part);
+            hall = new FestivalHall(style, Root, Part);
             if (style == CourseTheme.Sky)
             {
                 pavilion.Arrange(null, CourseProfile.Standard);
+                hall.Arrange(null, CourseProfile.Standard);
                 panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133),
                     Vector3.zero, CourseProfile.Standard);
             }
@@ -186,6 +189,7 @@ namespace WhoPutThatThere
                 homes[i] = station.localPosition;
             }
             pavilion.Arrange(layout, Profile);
+            hall.Arrange(layout, Profile);
             positioned = layout;
         }
 
@@ -205,6 +209,7 @@ namespace WhoPutThatThere
             if (pulse.Networked) time = pulse.Seconds;
             panorama.Tick(time, pulse);
             pavilion.Tick(pulse);
+            hall.Tick(pulse);
             if (theme == CourseTheme.Sky) return;
             if (theme == CourseTheme.Clockwork)
             {
@@ -249,6 +254,7 @@ namespace WhoPutThatThere
             }
             heart?.Dispose();
             pavilion.Dispose();
+            hall.Dispose();
             panorama.Dispose();
             Object.Destroy(body);
             Object.Destroy(detail);

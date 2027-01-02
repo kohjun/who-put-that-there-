@@ -38,6 +38,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
                 float2 shell : TEXCOORD1;
+                float2 pattern : TEXCOORD2;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -48,7 +49,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 half3 normal : TEXCOORD1;
                 half4 face : TEXCOORD2;
                 half4 fillAndFog : TEXCOORD3;
-                half2 shell : TEXCOORD4;
+                half4 shell : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -61,7 +62,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 o.positionCS = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normalOS);
                 o.face = half4(v.uv, v.positionOS.xy);
-                o.shell = v.shell;
+                o.shell = half4(v.shell, v.pattern);
                 // 전시대의 따뜻한 보조 조명은 정점에서 계산한다. 코스에는 주자마다 조명을 붙이지 않는다.
                 half3 fill = 0;
                 #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
@@ -152,6 +153,12 @@ Shader "WhoPutThatThere/WindupFinish"
                     half lip = helmet * (1.0h - smoothstep(-.18h,.018h,join));
                     irradiance *= lerp(half3(1,1,1), half3(.74h,.73h,.91h), lip);
                     smoothness -= .14h * lip;
+                    // 작업복의 허리 감싸개. 몸통 앞 교체용 배지와 겹치지 않게 가장자리를 낮춘다.
+                    half2 local = i.shell.zw;
+                    half waist = local.y + .412h - .56h * local.x * local.x;
+                    half hem = (1.0h - helmet) * (1.0h - smoothstep(-.012h,.01h,waist));
+                    irradiance *= lerp(half3(1,1,1), half3(.39h,.49h,.7h), hem);
+                    smoothness -= .11h * hem;
                 #endif
                 // 밝은 면, 반그늘, 깊은 그늘의 경계를 완만하게 둔다. 화면 아래를 향한
                 // 면만 더 차갑게 칠해 역광의 로봇과 어두운 색 작업복도 구분되게 한다.
@@ -212,6 +219,20 @@ Shader "WhoPutThatThere/WindupFinish"
                     half width = .031h + .48h * footprint;
                     half seam = 1.0h - smoothstep(.006h,width,abs(join));
                     half bevel = 1.0h - smoothstep(.006h,width,abs(join - .042h));
+                    // 추적 시점에 보이는 뒤통수 환기구. 스키닝 전 좌표라 고개를 숙여도 미끄러지지 않는다.
+                    // 세 슬롯과 허리 이음매은 한 픽셀 안에 들어오기 전에 감쇠시킨다.
+                    half aa = max(.001h, .5h * (fwidth(local.x) + fwidth(local.y)));
+                    half read = facing * (1.0h - smoothstep(.019h,.055h,aa));
+                    half belt = (1.0h - helmet) * (1.0h - smoothstep(.002h,.010h + aa,abs(waist - .011h)));
+                    color += read * belt * .21h * dome;
+                    half dx = abs(local.x);
+                    half2 hole = half2(min(dx,abs(dx-.091h)), max(0,abs(local.y-.339h) - .043h + .12h*dx));
+                    half dist = length(hole);
+                    half vent = helmet * read * (1.0h - smoothstep(-.89h,-.76h,i.shell.y));
+                    half groove = 1.0h - smoothstep(.022h-aa,.03h+aa,dist);
+                    half bevelLight = 1.0h - smoothstep(.028h-aa,.039h+aa,dist);
+                    color += .15h * dome * vent * (bevelLight - groove) * step(local.y,.339h);
+                    color = lerp(color,half3(.007h,.013h,.035h),vent * groove * .86h);
                     color *= 1.0h - .37h * detail * seam;
                     color += (.064h + .12h * side) * detail * bevel * lerp(dome, paint, .4h);
                     half shoulder = smoothstep(.51h,.96h,viewN.x) * smoothstep(-.13h,.48h,viewN.y);

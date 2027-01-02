@@ -31,6 +31,41 @@ namespace WhoPutThatThere
             Badge(theme, profile, origin, right, down, .92f);
         }
 
+        // 16명 출발선의 크기와 간격은 고정하고 실루엣만 각 공장의 제품을 따라간다.
+        private void GridMarks(CourseTheme theme, CourseProfile profile)
+        {
+            for (int i = 0; i < 4; ++i)
+            for (int j = 0; j < 4; ++j)
+            {
+                var p = right * (2 * i - 3) + back * (.53f + 1.55f * j);
+                var baseLine = p + up * .014f;
+                var edge = p + up * .024f;
+                if (theme == CourseTheme.Bubble || theme == CourseTheme.Candy && profile != CourseProfile.Sprint)
+                {
+                    // 두께가 다른 타원 두 겹으로 물방울과 젤리를 찍는다.
+                    Disc(Rim, baseLine, right, back * .36f, .66f, 18);
+                    Disc(Mark, edge, right, back * .28f, .51f, 18);
+                }
+                else if (theme == CourseTheme.Express || theme == CourseTheme.Midnight)
+                {
+                    for (int s = -1; s <= 1; s += 2)
+                    {
+                        var wing = right * .33f + back * (s * .14f);
+                        Face(Ink, baseLine + wing * s, wing, back * .16f);
+                        Face(Mark, edge + wing * (.85f * s), wing * .85f, back * .085f);
+                    }
+                }
+                else
+                {
+                    Face(Rim, baseLine, right * .65f, back * .177f);
+                    Face(Mark, edge, right * .47f, back * .081f);
+                    if (theme == CourseTheme.Clockwork)
+                        for (int s = -1; s <= 1; s += 2)
+                            Face(Rim, baseLine + forward * (.216f * s), right * .14f, back * .039f);
+                }
+            }
+        }
+
         private void LaunchDeck(CourseTheme theme, CourseProfile profile)
         {
             for (int sign = -1; sign <= 1; sign += 2)

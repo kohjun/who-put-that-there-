@@ -37,6 +37,13 @@ Shader "WhoPutThatThere/BuoyVinyl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FactoryLight.hlsl"
 
+            #if defined(_METALLICSPECGLOSSMAP)
+                TEXTURE3D(_WpttCanopy);
+                SAMPLER(sampler_WpttCanopy);
+                float4x4 _WpttCanopyFromWorld;
+                float _WpttCanopyStrength;
+            #endif
+
             struct VinylInput
             {
                 float3 positionOS : POSITION;
@@ -105,6 +112,17 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 half up = saturate(n.y);
                 // 압인된 볼록부는 안료 위에 밝은 잉크가 얇게 남아 진한 바탕에서도 읽힌다.
                 half3 paint = lerp(dye, half3(.98h,.99h,1.0h), .18h * inlay);
+                #if defined(_METALLICSPECGLOSSMAP)
+                    // 직사광과 간접광을 분리한다. 위층이 하늘을 가려도 도로의 경고선은 남긴다.
+                    UNITY_BRANCH if (_WpttCanopyStrength > 0)
+                    {
+                        float3 cell = mul(_WpttCanopyFromWorld, float4(i.world,1)).xyz;
+                        half blocked = SAMPLE_TEXTURE3D_LOD(_WpttCanopy, sampler_WpttCanopy, cell, 0).r;
+                        half occlusion = blocked * (.38h + .62h * up) * (1.0h - .52h * light);
+                        shade *= 1.0h - occlusion * half3(.31h,.26h,.13h);
+                        gloss *= 1.0h - .46h * occlusion;
+                    }
+                #endif
                 half3 body = paint * shade * contact + _EmissionColor.rgb * .65h;
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 half3 reflection = reflect(-view, n);

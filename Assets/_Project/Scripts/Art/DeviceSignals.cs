@@ -16,6 +16,7 @@ namespace WhoPutThatThere
         private const int VisibleLimit = 48;
         private const float Radius = 28f;
         private const float Duration = .38f;
+        private readonly ImpactWake[] wakes = new ImpactWake[RoomSession.Capacity];
         private readonly ImpactCascade[] bursts = new ImpactCascade[RoomSession.Capacity];
         private readonly Contact[] contacts = new Contact[RoomSession.Capacity * 2];
         // 경기 중 설치 좌표는 고정된다. 시점이 4m 이동하기 전에는 후보를 재사용하고
@@ -51,6 +52,7 @@ namespace WhoPutThatThere
             sampled = -1;
             Scans = Candidates = 0;
             ContactCount = 0;
+            System.Array.Clear(wakes, 0, wakes.Length);
             System.Array.Clear(bursts, 0, bursts.Length);
             System.Array.Clear(contacts, 0, contacts.Length);
             System.Array.Clear(arms, 0, arms.Length);
@@ -233,6 +235,7 @@ namespace WhoPutThatThere
                 var runner = room.Players[slot];
                 DeviceKind? kind = runner != null && (uint)runner.LastDevice < room.Devices.Count
                     ? room.Devices[runner.LastDevice].Kind : null;
+                wakes[slot].Observe(runner, room.SnapshotTick, delta);
                 bursts[slot].Observe(runner, room.SnapshotTick, kind, delta);
                 var visual = runner == null ? null : game ? game.Runner(slot) : preview?.DisplayRoot(slot);
                 if (runner != null && !runner.Done && runner.Contact.Ticks > 0)
@@ -271,6 +274,14 @@ namespace WhoPutThatThere
             {
                 int slot = (Mathf.Max(0, room.LocalSlot) + n) % bursts.Length;
                 if (bursts[slot].Active) bursts[slot].Draw(mesh, camera, economy);
+            }
+            for (int n = 0; n < wakes.Length && mesh.Count <= SignalMesh.MaxQuads - 20; ++n)
+            {
+                int slot = (Mathf.Max(0, room.LocalSlot) + n) % wakes.Length;
+                if (!wakes[slot].Active || bursts[slot].Active) continue;
+                var root = game ? game.Runner(slot) : preview?.DisplayRoot(slot);
+                var feet = root ? root.position : PlayerMotor.ToUnity(room.Players[slot].Pose.Position);
+                wakes[slot].Draw(mesh, camera, feet, economy);
             }
             // 화면을 채우는 장식 파편은 경고선과 주자별 반응 뒤에 남은 예산만 쓴다.
             fragments.Draw(room, strokes, mesh, economy);

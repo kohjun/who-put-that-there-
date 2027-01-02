@@ -88,7 +88,32 @@ namespace WhoPutThatThere
 
             // 흰색 착지선과 모서리 네 곳의 구명환 띠까지 같은 외피에 직접 칠한다.
             int upper = Ring(band, 0, corner + band * (wing ? 1.7f : 1.5f));
-            Cap(upper, Top, 0, false);
+            // 물결이 안쪽으로 접히는 두 개의 둥근 홈을 원래 표면과 같은 정점으로 봉합한다.
+            // 각 고리의 원점 비율을 보존하므로 좁은 발판에서도 면이 뒤집히지 않는다.
+            if (span >= 3 && (tile.IsGate || tile.Kind is TileKind.Deck or TileKind.Plaza))
+            {
+                int outer = upper;
+                void Tide(float radius, float y, bool foam)
+                {
+                    int inner = points.Count;
+                    for (int i = 0; i < count; i++)
+                    {
+                        float wave = .036f * Mathf.Cos(i * (Mathf.PI / 4));
+                        points.Add(points[upper + i] * (radius + wave) + up * y);
+                        int side = i / stride + (i % stride < arc / 2 ? 2 : 3);
+                        var indices = faces[foam && !Linked(side) && (i & 7) < 6 ? Rim : Top];
+                        int j = (i + 1) % count;
+                        indices.Add(inner + i); indices.Add(outer + i); indices.Add(outer + j);
+                        indices.Add(inner + i); indices.Add(outer + j); indices.Add(inner + j);
+                    }
+                    outer = inner;
+                }
+                Tide(.91f, .003f, false);
+                Tide(.86f, -.008f, true);
+                Tide(.81f, 0, false);
+                Cap(outer, Top, 0, false);
+            }
+            else Cap(upper, Top, 0, false);
             void Wrap(float inset, float y, float radius, int paint)
             {
                 int lower = Ring(inset, y, radius);
@@ -128,9 +153,7 @@ namespace WhoPutThatThere
         private void HarborLaunch(CourseProfile profile)
         {
             Stripe(Ink, 0, 2.48f, 8.4f, .36f);
-            for (int i = 0; i < 4; ++i)
-            for (int j = 0; j < 4; ++j)
-                Stripe(Mark, 2 * i - 3, -.53f - 1.55f * j, 1.06f, .175f);
+            GridMarks(CourseTheme.Bubble, profile);
 
             for (int sign = -1; sign <= 1; sign += 2)
             {

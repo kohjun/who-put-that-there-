@@ -197,7 +197,7 @@ namespace WhoPutThatThere
                 {
                     // 원경은 빌드 카메라 진입/복귀에 맞춰 SkyFactoryMotion에서 별도로 관리한다.
                     if (!child.gameObject.activeSelf || child.name == "07_Horizon" || child.name == "CourseSkyline" ||
-                        child.name == "BubbleHarbor") continue;
+                        child.name == "BubbleHarbor" || child.name == "StartingDock") continue;
                     hidden.Add(child.gameObject);
                     child.gameObject.SetActive(false);
                 }

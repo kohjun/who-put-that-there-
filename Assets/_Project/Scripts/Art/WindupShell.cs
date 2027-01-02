@@ -14,6 +14,7 @@ namespace WhoPutThatThere
                 source.vertexCount != (far ? 240 : 640) || source.subMeshCount != 1 ||
                 source.GetIndexCount(0) != (far ? 1128 : 3528) || source.blendShapeCount != 0 ||
                 source.bindposeCount != 15 || source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1) ||
+                source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord2) ||
                 source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent))
                 return null;
 
@@ -24,6 +25,7 @@ namespace WhoPutThatThere
             // 외피 성형선의 높이와 깊이는 관절이 움직이기 전 좌표로 보관한다.
             // 머리는 x가 2~4, 몸통은 0이다. 원본 팔레트와 거리별 스킨 가중치를 유지한다.
             var shell = new Vector2[points.Length];
+            var pattern = new Vector2[points.Length];
             for (int i = 0; i < points.Length; i++)
             {
                 int bone = weights[i].boneIndex0;
@@ -36,6 +38,22 @@ namespace WhoPutThatThere
                 float blend = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0, head ? .338f : .244f, p.z));
                 Round(ref p, ref normals[i], center, radii, blend);
                 if (head) shell[i] = new Vector2(3 + (p.y - center.y) / radii.y, (p.z - center.z) / radii.z);
+                else
+                {
+                    // 허리 아래에서 외장이 넓어지며 발등으로 이어진다. 앞의 배지 접점은 고정하고
+                    // 가로 배율의 높이·깊이 기울기까지 법선에 반영한다.
+                    float z = Mathf.Clamp01(p.z / .244f);
+                    float slope = -.31f * blend;
+                    float depth = .31f * (p.y - center.y) * 6 * z * (1 - z) / .244f;
+                    float scale = 1 + slope * (p.y - center.y);
+                    var n = normals[i];
+                    n.x /= scale;
+                    n.y -= slope * p.x * n.x;
+                    n.z -= depth * p.x * n.x;
+                    normals[i] = n.normalized;
+                    p.x *= scale;
+                }
+                pattern[i] = new Vector2(p.x, p.y);
                 points[i] = p;
             }
             var mesh = Object.Instantiate(source);
@@ -44,6 +62,7 @@ namespace WhoPutThatThere
             mesh.vertices = points;
             mesh.normals = normals;
             mesh.uv2 = shell;
+            mesh.uv3 = pattern;
             mesh.RecalculateBounds();
             return mesh;
         }

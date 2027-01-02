@@ -15,6 +15,7 @@ namespace WhoPutThatThere
         private LandmarkTrail trail;
         private Camera lens;
         private RunnerShade shade;
+        private readonly DeckShelter shelter = new();
         private bool racing, grounded;
         private RunnerPose previous;
         private int finishedMask;
@@ -39,7 +40,11 @@ namespace WhoPutThatThere
 
         private void LateUpdate()
         {
-            if (!practice || !practice.Runner) return;
+            if (!practice || !practice.Runner)
+            {
+                shelter.Dispose();
+                return;
+            }
             if (!practice.enabled && !multiplayer) multiplayer = GetComponent<LocalMultiplayer>();
             var room = !practice.enabled && multiplayer && multiplayer.enabled ? multiplayer.Room : null;
             bool running = room != null ? room.State == RoomState.Racing
@@ -56,6 +61,10 @@ namespace WhoPutThatThere
                 room.State is RoomState.Countdown or RoomState.Racing && CheerPad.Supported(room.Layout);
             if (show && CheerClock.Active(start, at)) landmark = landmark.Encourage(at - start);
             factory.Tick(Time.time, room?.State == RoomState.Building, room?.Layout, landmark);
+
+            // 설치·편집 중 숨긴 층과 이전 방의 차폐는 다음 주행에 남기지 않는다.
+            var live = room != null && room.State is RoomState.Countdown or RoomState.Racing;
+            shelter.Show(live ? room.Layout : null, practice.Course ? practice.Course.transform : null);
 
             if (show && lens && factory.District != null)
             {
@@ -158,6 +167,7 @@ namespace WhoPutThatThere
         {
             bell?.Hide();
             factory?.Restore();
+            shelter.Dispose();
             shade?.Hide();
             particles?.Clear();
             signals?.Clear();
@@ -168,6 +178,7 @@ namespace WhoPutThatThere
             trail?.Dispose();
             bell?.Dispose();
             factory?.Dispose();
+            shelter.Dispose();
             shade?.Dispose();
             particles?.Dispose();
             signals?.Dispose();

@@ -92,7 +92,18 @@ namespace WhoPutThatThere
                 return start;
             }
 
-            int ring = Ring(1, 0, 1, 1);
+            // 큰 갑판에는 테마마다 홈과 투톤 패널을 한 겹씩 끼운다. 바깥쪽에서
+            // 안으로 파고드는 간격을 다르게 둬 코스마다 위에서 본 윤곽도 달라진다.
+            bool wide = w >= 6 && d >= 6 && !round;
+            float apron = theme switch
+            {
+                CourseTheme.Candy => .15f,
+                CourseTheme.Clockwork => .20f,
+                CourseTheme.Midnight => .13f,
+                CourseTheme.Express => .17f,
+                _ => .14f
+            };
+            int ring = Ring(wide ? 1 - apron : 1, 0, 1, 1);
             void Cap(int color, bool bottom)
             {
                 int center = points.Count;
@@ -125,6 +136,32 @@ namespace WhoPutThatThere
             }
 
             Cap(Top, false);
+            if (wide)
+            {
+                // 12mm 홈보다 깊게 파지 않아 주행 중 발이 뜨지 않는다.
+                Band(1 - apron * .85f, -.009f, Rim, Top, 6, lip: 1, landing: true);
+                switch (theme)
+                {
+                    case CourseTheme.Clockwork:
+                        Band(1 - apron * .43f, -.004f, Top, Rim, 2, lip: 1, landing: true);
+                        Band(1 - apron * .24f, .003f, Rim, Top, 6, lip: 1, landing: true);
+                        break;
+                    case CourseTheme.Candy:
+                        Band(1 - apron * .24f, .004f, Rim, Top, profile == CourseProfile.Sprint ? 2 : 4,
+                            lip: 1, landing: true);
+                        break;
+                    case CourseTheme.Express:
+                        Band(1 - apron * .24f, .004f, Top, Rim, 6, lip: 1, landing: true);
+                        break;
+                    case CourseTheme.Midnight:
+                        Band(1 - apron * .24f, -.004f, Top, lip: 1);
+                        break;
+                    default:
+                        Band(1 - apron * .24f, .004f, Top, Rim, 3, lip: 1, landing: true);
+                        break;
+                }
+                Band(1, 0, Top, lip: 1);
+            }
             Band(1, .005f, Mark, lip: .63f, landing: true);
             // 넓은 몰딩을 평면으로 덮지 않고 안쪽 골과 둥근 어깨로 연결한다.
             Band(1, -.048f, Rim, shape: .73f, lip: .46f);

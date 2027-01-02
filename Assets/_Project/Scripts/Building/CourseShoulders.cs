@@ -18,7 +18,7 @@ namespace WhoPutThatThere
             bool island = tile.Kind == TileKind.RoundIsland;
             int count = CurvedPath.Count(tile.Kind);
             int sides = island ? 1 : 2;
-            const int width = 12;
+            int width = island ? 14 : 12;
             int stride = sides * width;
             int last = width - 1;
             var uv = new List<Vector2>((count + 1) * stride + 2);
@@ -77,13 +77,21 @@ namespace WhoPutThatThere
                     }
                     // 둥근 섬의 중심은 아래에서 단일 부채꼴로 닫는다.
                     Add(island ? .52f : .04f, 0);
+                    if (island)
+                    {
+                        // 섬 중앙은 하나의 평면으로 남기고 바깥 48%에 톱니와 물결,
+                        // 사선 등 실제 단차가 있는 코스별 원형 인레이를 넣는다.
+                        float radial = .58f + .12f * pulse;
+                        Add(radial, 0);
+                        Add(radial + .096f, .009f);
+                    }
                     Add(1 - trim, 0);
                     Add(1 - trim * .62f, 0);
                     Add(1 - trim * .27f, -roll);
                     Add(1 - trim * .065f, -.34f * roll);
                     Add(1, .062f * blend);
-                    Add(1, thickness * .29f);
-                    Add(1 - inset * .023f, thickness * .49f);
+                    Add(1 - inset * .036f * (1 - pulse), thickness * .29f);
+                    Add(1 - inset * .023f, thickness * (.45f + .09f * pulse));
                     Add(1 - inset * waist, thickness * .67f);
                     Add(1 - inset * (theme == CourseTheme.Candy ? .047f : .11f), thickness * .86f);
                     Add(1 - inset * (.24f + .15f * (1 - pulse)), thickness);
@@ -121,10 +129,17 @@ namespace WhoPutThatThere
                     int v = side == 0 ? b : a + width;
                     for (int j = 0; j < last; ++j)
                     {
-                        int paint = j switch
+                        int paint = (island ? j - 2 : j) switch
                         {
+                            -2 => Top,
+                            -1 when theme == CourseTheme.Clockwork => (i & 7) < 4 ? Rim : Top,
+                            -1 when theme == CourseTheme.Bubble => rib ? Top : Rim,
+                            -1 when theme == CourseTheme.Express => (i & 15) < 8 ? Top : Rim,
+                            -1 => rib ? Rim : Top,
                             0 => Top,
                             1 => Mark,
+                            2 or 3 or 4 or 5 when theme == CourseTheme.Clockwork => (i & 7) < 2 ? Mark : Rim,
+                            2 or 3 or 4 or 5 when theme == CourseTheme.Midnight => (i & 15) < 7 ? Rim : Ink,
                             2 or 3 or 4 or 5 => rib ? Mark : Rim,
                             6 => theme == CourseTheme.Midnight ? Ink : Rim,
                             7 => theme == CourseTheme.Candy || (rib && theme == CourseTheme.Midnight) ? Mark : Ink,
@@ -144,7 +159,8 @@ namespace WhoPutThatThere
                 }
                 else
                 {
-                    Sheet(i < 2 || i >= count - 2 ? Mark : Top, a, b, b + width, a + width);
+                    bool lane = (theme == CourseTheme.Midnight || theme == CourseTheme.Express) && (i & 15) < 7;
+                    Sheet(i < 2 || i >= count - 2 || lane ? Mark : Top, a, b, b + width, a + width);
                     Sheet(Ink, a + last, a + last + width, b + last + width, b + last);
                 }
             }

@@ -8,7 +8,7 @@ namespace WhoPutThatThere
     internal sealed class WindupInk : System.IDisposable
     {
         private static Material ink, frame, suit;
-        private static Mesh trimmed, shell, shellFar;
+        private static Mesh trimmed, trimmedFar, shell, shellFar;
         private static WindupSkin stock;
         private static int users;
         private readonly Renderer[] parts;
@@ -96,10 +96,16 @@ namespace WhoPutThatThere
                 if (!r || !skin) continue;
                 var current = r.sharedMaterial;
                 // 꾸미기 전시대는 이미 장식한 주자를 복제하기도 한다. 교체한 도료와
-                // 절약 모드에서는 공용 메시를 반환하고 원래 근거리 외장으로 복원한다.
-                if (trimmed && r is SkinnedMeshRenderer previous && previous.sharedMesh == trimmed &&
-                    (economy || skin != stock || current != frame))
-                    previous.sharedMesh = skin.frame;
+                // 절약 모드에서는 공용 메시를 반환하고 원래 외장으로 복원한다.
+                if (r is SkinnedMeshRenderer previous && (economy || skin != stock || current != frame))
+                {
+                    var active = previous.sharedMesh;
+                    if (active && (active == trimmed || active == trimmedFar))
+                    {
+                        previous.sharedMesh = active == trimmed ? skin.frame : skin.frameFar;
+                        previous.quality = SkinQuality.Bone1;
+                    }
+                }
                 if (r is SkinnedMeshRenderer enamel && (economy || skin != stock || current != suit))
                 {
                     if (shell && enamel.sharedMesh == shell) enamel.sharedMesh = skin.suit;
@@ -118,10 +124,18 @@ namespace WhoPutThatThere
                 {
                     var model = body.sharedMesh;
                     bool main = original == skin.paint;
-                    if (coat && main && frame && model == skin.frame)
+                    if (coat && main && frame && (model == skin.frame || model == skin.frameFar))
                     {
-                        if (!trimmed) trimmed = WindupTrim.Make(skin);
-                        if (trimmed) body.sharedMesh = model = trimmed;
+                        bool distant = model == skin.frameFar;
+                        if (distant && !trimmedFar) trimmedFar = WindupTrim.Make(skin, true);
+                        if (!distant && !trimmed) trimmed = WindupTrim.Make(skin);
+                        var tailored = distant ? trimmedFar : trimmed;
+                        if (tailored)
+                        {
+                            // 원본 프리팹에 저장된 한 본 제한을 두 관절 소매에만 풀어 준다.
+                            body.quality = SkinQuality.Bone2;
+                            body.sharedMesh = model = tailored;
+                        }
                     }
                     if (coat && !main && suit)
                     {
@@ -138,7 +152,7 @@ namespace WhoPutThatThere
                     }
                     near = model && model.subMeshCount == 1 &&
                         (main ? model == skin.frame || model == trimmed : model == skin.suit || model == shell);
-                    coat &= near || (model && (main ? model == skin.frameFar : model == skin.suitFar || model == shellFar));
+                    coat &= near || (model && (main ? model == skin.frameFar || model == trimmedFar : model == skin.suitFar || model == shellFar));
                 }
                 else
                 {
@@ -160,9 +174,10 @@ namespace WhoPutThatThere
             Quality(true);
             if (--users > 0) return;
             if (trimmed) Object.Destroy(trimmed);
+            if (trimmedFar) Object.Destroy(trimmedFar);
             if (shell) Object.Destroy(shell);
             if (shellFar) Object.Destroy(shellFar);
-            trimmed = shell = shellFar = null;
+            trimmed = trimmedFar = shell = shellFar = null;
             if (ink) Object.Destroy(ink);
             if (frame) Object.Destroy(frame);
             if (suit) Object.Destroy(suit);

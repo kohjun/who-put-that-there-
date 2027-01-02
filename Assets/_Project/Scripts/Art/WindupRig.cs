@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
-    // Blender의 기계 부품마다 하나의 관절에 가중치 1을 준다. 손·발을 접어도 외장이 늘어나지 않는다.
+    // Blender 원본은 단일 본으로 묶는다. WindupInk가 표준 외장에만 두 본 스키닝을 적용한다.
     [DisallowMultipleComponent]
     public sealed class WindupRig : MonoBehaviour
     {

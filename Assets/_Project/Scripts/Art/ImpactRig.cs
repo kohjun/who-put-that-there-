@@ -85,7 +85,7 @@ namespace WhoPutThatThere
             root.SetActive(true);
             torso.rotation = orientation;
             Vector3 kick = Vector3.ClampMagnitude(localImpact, 16f);
-            Vector3 spread = Mathf.Clamp01(kick.magnitude * .1f) * new Vector3(3, 1, 5);
+            var localKick = Quaternion.Inverse(orientation) * kick;
             for (int i = 0; i < bones.Length; ++i)
             {
                 var body = bodies[i];
@@ -96,14 +96,32 @@ namespace WhoPutThatThere
                 body.position = parent.position + offset;
                 body.rotation = parent.rotation * Quaternion.RotateTowards(Quaternion.identity,
                     bones[i].localRotation, i == 0 ? 18 : i >= 5 ? 29 : 48);
-                float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
-                Vector3 twist = Vector3.Cross(body.rotation * body.centerOfMass, -kick) * 4f;
-                body.angularVelocity = Vector3.ClampMagnitude(followThrough + twist + orientation * (side * spread), 14);
+                var lever = Quaternion.Inverse(orientation) * (body.rotation * body.centerOfMass);
+                var reaction = Swing(i, localKick, lever);
+                body.angularVelocity = Vector3.ClampMagnitude(followThrough + orientation * reaction, body.maxAngularVelocity);
                 // 중심점 속도를 맞춰 관절이 벌어졌다가 갑자기 당겨지는 현상을 줄인다.
                 body.linearVelocity = parent.GetPointVelocity(body.position)
                     + Vector3.Cross(body.angularVelocity, body.rotation * body.centerOfMass);
                 body.WakeUp();
             }
+        }
+
+        // 밀려나는 방향의 반대쪽이 먼저 충격을 받는다. 손발은 뒤늦게 채찍처럼 따라가고
+        // 무거운 머리는 덜 회전한다. 좌우를 뒤집을 때 회전 벡터의 Y와 Z 부호만 바뀐다.
+        internal static Vector3 Swing(int bone, Vector3 kick, Vector3 lever)
+        {
+            var spin = Vector3.Cross(lever, -kick);
+            if (bone == 0) return spin * 2.7f;
+            float side = bone % 2 == 0 ? 1 : -1;
+            float load = 1 - side * Mathf.Clamp(kick.x / 12, -1, 1) * .37f;
+            float amount = Mathf.Clamp01(kick.magnitude / 10);
+            bool arm = bone == 1 || bone == 2 || (bone >= 5 && bone <= 8);
+            bool tip = bone == 7 || bone == 8 || bone >= 11;
+            float bend = arm ? -1 : 1;
+            var spread = new Vector3(bend * (tip ? 1.3f : 2.4f), side * 1.25f, side * (arm ? 5 : 3));
+            if (bone == 5 || bone == 6 || bone == 9 || bone == 10)
+                spread = Vector3.right * (bend * 4.2f);
+            return (spin * (tip ? 6 : 4) + spread * amount) * load;
         }
 
         // 외부 프록시의 고정점을 회전시켜 팔꿈치와 무릎이 관성으로 뒤따르게 한다.
@@ -113,13 +131,17 @@ namespace WhoPutThatThere
         public void Touchdown(float force)
         {
             if (!Active) return;
+            var basis = torso.rotation;
+            float tilt = Vector3.Dot(basis * Vector3.right, Vector3.up);
             for (int i = 0; i < bodies.Length; ++i)
             {
                 var body = bodies[i];
                 float side = i == 0 ? 0 : i % 2 == 0 ? 1 : -1;
                 bool arm = i == 1 || i == 2 || (i >= 5 && i <= 8);
                 var impulse = new Vector3(i == 0 ? 3 : arm ? -6 : 5, 0, side * 4);
-                body.angularVelocity = Vector3.ClampMagnitude(body.angularVelocity * .58f + force * impulse,
+                // 몸이 옆으로 기운 채 착지하면 바닥 쪽 팔과 무릎이 먼저 하중을 받는다.
+                float load = Mathf.Clamp01(force) * (1 - side * tilt * .48f);
+                body.angularVelocity = Vector3.ClampMagnitude(body.angularVelocity * .58f + basis * (load * impulse),
                     body.maxAngularVelocity);
             }
         }

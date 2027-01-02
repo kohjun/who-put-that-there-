@@ -25,12 +25,16 @@ namespace WhoPutThatThere.Tests
                 CollectionAssert.AreEqual(source.uv, mesh.uv);
                 CollectionAssert.AreEqual(source.triangles, mesh.triangles);
                 var points = mesh.vertices;
+                var pattern = mesh.uv3;
+                Assert.IsEmpty(source.uv3);
+                Assert.AreEqual(points.Length, pattern.Length);
                 var normals = mesh.normals;
                 var joints = mesh.boneWeights;
                 var faces = mesh.triangles;
                 int rounded = 0, fixedFront = 0;
                 for (int i = 0; i < points.Length; ++i)
                 {
+                    Assert.AreEqual(new Vector2(points[i].x, points[i].y), pattern[i]);
                     bool head = joints[i].boneIndex0 == 1;
                     if (before[i].z >= (head ? .338f : .244f))
                     {

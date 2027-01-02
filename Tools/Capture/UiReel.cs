@@ -682,13 +682,14 @@ namespace WhoPutThatThere.Tests
         {
             yield return PhotographModel(index, false);
             yield return PhotographModel(index, true);
+            yield return PhotographModel(index, true, true);
         }
 
-        private IEnumerator PhotographModel(int index, bool workshop)
+        private IEnumerator PhotographModel(int index, bool workshop, bool hall = false)
         {
-            string key = workshop ? "Works" : "Parade";
-            var parade = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(),
-                f => f.name == (workshop ? "WorkshopStand" : "SkyParade"));
+            string key = hall ? "FestivalHall" : workshop ? "Works" : "Parade";
+            string node = hall ? "FestivalHall" : workshop ? "WorkshopStand" : "SkyParade";
+            var parade = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(), f => f.name == node);
             Assert.IsTrue(parade, $"{key} {index}");
             var model = parade.transform;
             var rotation = model.rotation * (workshop ? Quaternion.Euler(12, 201, 0) : Quaternion.Euler(10, 196, 0));
@@ -697,7 +698,7 @@ namespace WhoPutThatThere.Tests
             var bounds = new Bounds(inverse * model.TransformPoint(vertices[0]), Vector3.zero);
             foreach (var point in vertices) bounds.Encapsulate(inverse * model.TransformPoint(point));
             var parts = workshop ? model.GetComponentsInChildren<MeshFilter>() : Array.Empty<MeshFilter>();
-            if (workshop)
+            if (workshop && !hall)
             {
                 var terrace = Array.Find(trial.Course.GetComponentsInChildren<MeshFilter>(),
                     f => f.name == "WorkshopTerrace" && (f.transform.position - model.position).sqrMagnitude < .01f);
@@ -709,7 +710,7 @@ namespace WhoPutThatThere.Tests
             int originalMask = lens.cullingMask;
             if (workshop)
             {
-                Assert.AreEqual(3, parts.Length);
+                Assert.AreEqual(hall ? 2 : 3, parts.Length);
                 foreach (var part in parts)
                     foreach (var v in part.sharedMesh.vertices)
                         bounds.Encapsulate(inverse * part.transform.TransformPoint(v));
@@ -733,6 +734,14 @@ namespace WhoPutThatThere.Tests
                     const int previewLayer = 29;
                     foreach (var part in parts) part.gameObject.layer = previewLayer;
                     lens.cullingMask = 1 << previewLayer;
+                }
+                if (hall)
+                {
+                    // 실제 코스의 가동부와 외벽만 보이는 카탈로그용 정지 사진이다.
+                    lens.transform.SetPositionAndRotation(eye, rotation);
+                    lens.fieldOfView = 42;
+                    Photograph($"{index:D2}_Course");
+                    yield break;
                 }
                 host.CaptureInterval = Time.captureDeltaTime = 1f / 15;
                 for (int frame = 0; frame < count; ++frame)
@@ -925,6 +934,13 @@ namespace WhoPutThatThere.Tests
                     finally { RenderTexture.active = old; }
                     // 기존 720p 영상의 한 프레임과 같은 자세에서 1080p 외피도 검수한다.
                     if (n / 2 == (i == 1 ? 59 : i == 2 ? 20 : 62)) Photograph($"{94+i}_Course");
+                    if (i == 2 && n / 2 == 20)
+                    {
+                        // 오른쪽 열기구에 가려진 발 디딤은 같은 틱의 반대편에서도 확인한다.
+                        var side = focus + new Vector3(-5, 4, -6);
+                        lens.transform.SetPositionAndRotation(side, Quaternion.LookRotation(focus + Vector3.forward - side));
+                        Photograph("13_Course");
+                    }
                     if (i == 1 && n < 120)
                     {
                         var arm = motor.transform.rotation * new Vector3(3.4f, .95f, 1.15f);
@@ -1263,7 +1279,9 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(16, host.Room.Count);
             var pixel = new Texture2D(1, 1, TextureFormat.RGB24, false);
             var old = lens.targetTexture;
-            var times = new double[20];
+            var samples = new[] { new double[20], new double[20] };
+            var hd = RenderTexture.GetTemporary(1920, 1080, 24, RenderTextureFormat.ARGB32);
+            var buffers = new[] { target, hd };
             float delta = Time.captureDeltaTime;
             var name = SystemInfo.graphicsDeviceName.ToLowerInvariant();
             bool software = name.Contains("llvmpipe") || name.Contains("swiftshader") || name.Contains("software");
@@ -1275,38 +1293,48 @@ namespace WhoPutThatThere.Tests
                 {
                     budget.Apply(eco);
                     Assert.AreEqual(eco, VisualBudget.Economy);
-                    for (int k = -5; k < times.Length; ++k)
+                    for (int k = -5; k < samples[0].Length; ++k)
                     {
                         foreach (var guest in guests) guest.Poll(host.CaptureInterval);
                         yield return null;
-                        var active = RenderTexture.active;
-                        lens.targetTexture = target;
-                        long start = System.Diagnostics.Stopwatch.GetTimestamp();
-                        try
+                        // 두 해상도가 같은 16인 틱을 그린다. 측정 때문에 레이스를 더 진행하지 않는다.
+                        for (int i = 0; i < buffers.Length; ++i)
                         {
-                            lens.Render();
-                            RenderTexture.active = target;
-                            pixel.ReadPixels(new Rect(640, 360, 1, 1), 0, 0, false);
+                            var active = RenderTexture.active;
+                            var buffer = buffers[i];
+                            lens.targetTexture = buffer;
+                            long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                            try
+                            {
+                                lens.Render();
+                                RenderTexture.active = buffer;
+                                pixel.ReadPixels(new Rect(buffer.width / 2, buffer.height / 2, 1, 1), 0, 0, false);
+                            }
+                            finally
+                            {
+                                RenderTexture.active = active;
+                                lens.targetTexture = old;
+                            }
+                            if (k >= 0) samples[i][k] = (System.Diagnostics.Stopwatch.GetTimestamp() - start) *
+                                1000.0 / System.Diagnostics.Stopwatch.Frequency;
                         }
-                        finally
-                        {
-                            RenderTexture.active = active;
-                            lens.targetTexture = old;
-                        }
-                        if (k >= 0) times[k] = (System.Diagnostics.Stopwatch.GetTimestamp() - start) *
-                            1000.0 / System.Diagnostics.Stopwatch.Frequency;
                     }
                     Assert.AreEqual(16, host.Room.Count);
-                    Array.Sort(times);
                     string mode = eco ? "Eco" : "Full";
                     string device = software ? "SW" : "GPU";
-                    Debug.Log(FormattableString.Invariant($"WPTT Grid | {device} 16 {mode} | 720p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms"));
+                    for (int i = 0; i < buffers.Length; ++i)
+                    {
+                        var times = samples[i];
+                        Array.Sort(times);
+                        Debug.Log(FormattableString.Invariant($"WPTT Grid | {device} 16 {mode} | {buffers[i].height}p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms"));
+                    }
                 }
             }
             finally
             {
                 host.CaptureInterval = 0;
                 Time.captureDeltaTime = delta;
+                RenderTexture.ReleaseTemporary(hd);
                 UnityEngine.Object.Destroy(pixel);
             }
         }

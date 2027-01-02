@@ -18,8 +18,9 @@ namespace WhoPutThatThere
         private readonly List<int> indices = new(RoomSession.Capacity * Segments * 15);
         private readonly Transform[] owners = new Transform[RoomSession.Capacity];
         private readonly WindupRig[] rigs = new WindupRig[RoomSession.Capacity];
-        private readonly List<Vector3> leftContact = new(RoomSession.Capacity * Vertices);
-        private readonly List<Vector3> rightContact = new(RoomSession.Capacity * Vertices);
+        private readonly List<Vector4> leftContact = new(RoomSession.Capacity * Vertices);
+        private readonly List<Vector4> rightContact = new(RoomSession.Capacity * Vertices);
+        private readonly List<Vector4> palms = new(RoomSession.Capacity * Vertices);
         private readonly bool contact;
         private readonly Vector3[] circle = new Vector3[Segments];
         private Matrix4x4 local;
@@ -53,6 +54,7 @@ namespace WhoPutThatThere
         {
             leftContact.Clear();
             rightContact.Clear();
+            palms.Clear();
             points.Clear();
             colors.Clear();
             indices.Clear();
@@ -84,6 +86,7 @@ namespace WhoPutThatThere
             {
                 mesh.SetUVs(0, leftContact);
                 mesh.SetUVs(1, rightContact);
+                mesh.SetUVs(2, palms);
             }
             mesh.SetTriangles(indices, 0);
         }
@@ -104,16 +107,16 @@ namespace WhoPutThatThere
             var low = box ? box.center - half : Vector3.zero;
             var high = box ? box.center + half : Vector3.zero;
             float lift = Mathf.Clamp01((hit.distance - .28f) / 1.5f);
-            float size = .68f + lift * .21f;
+            float size = .76f + lift * .21f;
             float alpha = 1 - Mathf.SmoothStep(0, 1, lift);
             var forward = Vector3.ProjectOnPlane(runner.forward, hit.normal).normalized;
             var right = Vector3.Cross(hit.normal, forward);
             var x = toBox.MultiplyVector(right * size);
-            var z = toBox.MultiplyVector(forward * (.76f * size));
+            var z = toBox.MultiplyVector(forward * (.87f * size));
             var bias = toBox.MultiplyVector(.018f * hit.normal);
             int first = points.Count;
             points.Add(toMesh.MultiplyPoint3x4(center + bias));
-            colors.Add(new Color32(19, 35, 74, (byte)(168 * alpha)));
+            colors.Add(new Color32(28, 25, 76, (byte)(153 * alpha)));
             for (int i = 0; i < Segments; ++i)
             {
                 var radial = x * circle[i].x + z * circle[i].z;
@@ -123,9 +126,9 @@ namespace WhoPutThatThere
                 // 기존 테두리의 광선만 사용한다. 모서리 위에서 각 띠를 잘라낸다.
                 Vector3 Band(float k) => box ? Clip(center + radial * k, low, high) : Vector3.Lerp(center, extent, k);
                 points.Add(toMesh.MultiplyPoint3x4(Band(.34f) + bias));
-                colors.Add(new Color32(24, 44, 85, (byte)(131 * alpha)));
+                colors.Add(new Color32(40, 37, 96, (byte)(119 * alpha)));
                 points.Add(toMesh.MultiplyPoint3x4(Band(.72f) + bias));
-                colors.Add(new Color32(29, 59, 105, (byte)(37 * alpha)));
+                colors.Add(new Color32(54, 53, 118, (byte)(38 * alpha)));
                 points.Add(toMesh.MultiplyPoint3x4(extent + bias));
                 colors.Add(new Color32(37, 74, 120, 0));
                 int a = first + 1 + i * 3, b = first + 1 + (i + 1) % Segments * 3;
@@ -143,26 +146,31 @@ namespace WhoPutThatThere
                 rigs[slot] = runner.GetComponentInChildren<WindupRig>(true);
             }
             var rig = nearby && lift < .31f ? rigs[slot] : null;
-            var aFoot = rig ? Contact(rig.LeftSole, hit.point, hit.normal) : Vector4.zero;
-            var bFoot = rig ? Contact(rig.RightSole, hit.point, hit.normal) : Vector4.zero;
-            var world = display.transform.localToWorldMatrix;
-            for (int i = first; i < points.Count; i++)
+            GroundPatch Patch(bool left)
             {
-                if (aFoot.w + bFoot.w == 0)
+                if (!rig) return default;
+                var sole = left ? rig.LeftSole : rig.RightSole;
+                return new GroundPatch(sole, sole ? rig.Hand(left) : null, hit.point, hit.normal, forward);
+            }
+
+            var aFoot = Patch(true);
+            var bFoot = Patch(false);
+            bool hands = aFoot.PalmLoad + bFoot.PalmLoad > 0;
+            bool any = hands || aFoot.Load + bFoot.Load > 0;
+            var world = display.transform.localToWorldMatrix;
+            for (int i = first; i < points.Count; ++i)
+            {
+                var p = any ? world.MultiplyPoint3x4(points[i]) : default;
+                leftContact.Add(aFoot.Boot(p));
+                rightContact.Add(bFoot.Boot(p));
+                if (!hands)
                 {
-                    leftContact.Add(Vector3.zero);
-                    rightContact.Add(Vector3.zero);
+                    palms.Add(default);
                     continue;
                 }
-                var p = world.MultiplyPoint3x4(points[i]);
-                Vector3 Footprint(Vector4 foot)
-                {
-                    Vector3 offset = p - (Vector3)foot;
-                    return new Vector3(Vector3.Dot(offset, right) / .197f,
-                        Vector3.Dot(offset, forward) / .276f, foot.w);
-                }
-                leftContact.Add(Footprint(aFoot));
-                rightContact.Add(Footprint(bFoot));
+                var l = aFoot.Palm(p, right, forward);
+                var r = bFoot.Palm(p, right, forward);
+                palms.Add(new Vector4(l.x, l.y, r.x, r.y));
             }
         }
 

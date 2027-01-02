@@ -10,62 +10,116 @@ namespace WhoPutThatThere.Tests
     {
         private const string Prefab = "Assets/_Project/Prefabs/Characters/WhoPutThatThereRunner.prefab";
 
-        [Test]
-        public void TrimPreservesSourceAndAddsClosedSingleBoneParts()
+        [TestCase(false)]
+        [TestCase(true)]
+        public void TrimPreservesSourceAndRigidPartsButBlendsTheFourSleeves(bool far)
         {
             var stock = Resources.Load<WindupSkin>(WindupSkin.Resource);
-            var source = stock.frame;
-            var mesh = WindupTrim.Make(stock);
+            var source = far ? stock.frameFar : stock.frame;
+            var before = source.vertices;
+            var mesh = WindupTrim.Make(stock, far);
             Assert.IsTrue(mesh);
             try
             {
-                Assert.AreSame(source, stock.frame);
+                Assert.AreSame(source, far ? stock.frameFar : stock.frame);
+                CollectionAssert.AreEqual(before, source.vertices);
                 Assert.AreEqual(1, mesh.subMeshCount);
                 CollectionAssert.AreEqual(source.bindposes, mesh.bindposes);
-                Assert.That(mesh.vertexCount - source.vertexCount, Is.InRange(1, 700));
+                Assert.That(mesh.vertexCount - source.vertexCount, Is.InRange(1, far ? 360 : 700));
                 var weights = mesh.boneWeights;
                 var uv = mesh.uv;
                 var pts = mesh.vertices;
                 var normals = mesh.normals;
                 var faces = mesh.triangles;
-                var seen = new bool[15];
-                for (int i = source.vertexCount; i < pts.Length; i++)
+                var rigid = new bool[15];
+                var joins = new int[15];
+                float key = 0;
+                for (int i = 0; i < pts.Length; i++)
                 {
-                    Assert.AreEqual(1, weights[i].weight0);
-                    int joint = weights[i].boneIndex0;
-                    seen[joint] = true;
-                    Assert.That(Mathf.FloorToInt(uv[i].x * 16), Is.EqualTo(0).Or.EqualTo(3).Or.EqualTo(4));
+                    var w = weights[i];
+                    int joint = w.boneIndex0;
+                    Assert.That(w.weight0 + w.weight1, Is.EqualTo(1).Within(.0001f));
+                    Assert.GreaterOrEqual(w.weight0, w.weight1);
+                    Assert.AreEqual(0, w.weight2 + w.weight3);
+                    int color = Mathf.FloorToInt(uv[i].x * 16);
+                    Assert.That(color, Is.InRange(0, 4));
+                    if (w.weight1 > 0)
+                    {
+                        int upper = Mathf.Min(joint, w.boneIndex1);
+                        int lower = Mathf.Max(joint, w.boneIndex1);
+                        Assert.That(upper, Is.InRange(3, 6));
+                        Assert.AreEqual(upper + (upper < 5 ? 4 : 6), lower);
+                        Assert.AreEqual(0, color);
+                        ++joins[upper];
+                    }
+                    else
+                    {
+                        Assert.AreEqual(1, w.weight0);
+                        rigid[joint] = true;
+                    }
+                    if (joint == 2) key = Mathf.Max(key, Mathf.Abs(pts[i].x));
                     if (joint == 13 || joint == 14) Assert.GreaterOrEqual(pts[i].y, -.84f);
+                    Assert.That(normals[i].sqrMagnitude, Is.EqualTo(1).Within(.001f));
                 }
-                foreach (int i in new[] { 0, 2, 9, 10, 13, 14 }) Assert.IsTrue(seen[i]);
-                for (int i = (int)source.GetIndexCount(0); i < faces.Length; i += 3)
+                Assert.IsTrue(key > .36f && key < .39f, $"태엽 너비 {2 * key}m");
+                Assert.That(rigid, Is.All.True);
+                for (int i = 3; i <= 6; ++i) Assert.GreaterOrEqual(joins[i], 15);
+
+                // 팔레트 인덱스가 한 면에서 섞이거나 팔·발끼리 피부가 붙으면 안 된다.
+                foreach (int angle in new[] { 0, 41, 82 })
                 {
-                    int a = faces[i], b = faces[i + 1], c = faces[i + 2];
-                    var face = Vector3.Cross(pts[b] - pts[a], pts[c] - pts[a]);
-                    Assert.Greater(Vector3.Dot(face, normals[a] + normals[b] + normals[c]), 0);
-                    Assert.AreEqual(weights[a].boneIndex0, weights[b].boneIndex0);
-                    Assert.AreEqual(weights[a].boneIndex0, weights[c].boneIndex0);
+                    for (int i = 0; i < pts.Length; ++i)
+                    {
+                        var w = weights[i];
+                        int bone = w.boneIndex0;
+                        if (bone < 3 || bone == 9 || bone == 10 || bone > 12) continue;
+                        int hinge = bone < 5 ? bone + 4 : bone < 7 ? bone + 6 : bone;
+                        float t = bone == hinge ? w.weight0 : w.weight1;
+                        var rotation = Quaternion.Euler(hinge < 9 ? -angle : angle, 0, 0);
+                        var pivot = stock.pivots[hinge];
+                        pts[i] = Vector3.Lerp(pts[i], pivot + rotation * (pts[i] - pivot), t);
+                        normals[i] = Vector3.Lerp(normals[i], rotation * normals[i], t);
+                    }
+                    for (int i = 0; i < faces.Length; i += 3)
+                    {
+                        int a = faces[i], b = faces[i + 1], c = faces[i + 2];
+                        var face = Vector3.Cross(pts[b] - pts[a], pts[c] - pts[a]);
+                        if (Vector3.Dot(face, normals[a] + normals[b] + normals[c]) <= 0 ||
+                            uv[a] != uv[b] || uv[a] != uv[c] ||
+                            Group(weights[a]) != Group(weights[b]) || Group(weights[a]) != Group(weights[c]))
+                            Assert.Fail($"거리 {far} 각도 {angle} 면 {i / 3}");
+                    }
+                    pts = mesh.vertices;
+                    normals = mesh.normals;
                 }
             }
             finally { Object.Destroy(mesh); }
         }
 
-        [Test]
-        public void CustomMeshIsNeverRebuiltAsStock()
+        private static int Group(BoneWeight weight) => weight.boneIndex0 switch
+        {
+            7 => 3, 8 => 4, 11 => 5, 12 => 6, _ => weight.boneIndex0
+        };
+
+        [TestCase(false)]
+        [TestCase(true)]
+        public void CustomMeshIsNeverRebuiltAsStock(bool far)
         {
             var copy = Object.Instantiate(Resources.Load<WindupSkin>(WindupSkin.Resource));
-            copy.frame = Object.Instantiate(copy.frame);
-            copy.frame.name = "Handmade";
-            try { Assert.IsNull(WindupTrim.Make(copy)); }
+            var handmade = Object.Instantiate(far ? copy.frameFar : copy.frame);
+            handmade.name = "Handmade";
+            if (far) copy.frameFar = handmade;
+            else copy.frame = handmade;
+            try { Assert.IsNull(WindupTrim.Make(copy, far)); }
             finally
             {
-                Object.Destroy(copy.frame);
+                Object.Destroy(handmade);
                 Object.Destroy(copy);
             }
         }
 
         [Test]
-        public void DisplayAndRunnerShareOnlyTheNearTrimAndReleaseIndependently()
+        public void DisplayAndRunnerShareBothTrimsAndReleaseIndependently()
         {
             var root = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(Prefab));
             var rig = root.GetComponentInChildren<WindupRig>();
@@ -76,16 +130,29 @@ namespace WhoPutThatThere.Tests
             var clone = (SkinnedMeshRenderer)b[0].renderers[0];
             try
             {
+                var distant = (SkinnedMeshRenderer)a[1].renderers[0];
+                var copy = (SkinnedMeshRenderer)b[1].renderers[0];
                 var expected = original.sharedMesh;
+                var expectedFar = distant.sharedMesh;
                 if (!VisualBudget.Economy && SystemInfo.graphicsDeviceType != GraphicsDeviceType.Null)
+                {
                     Assert.AreNotSame(rig.Skin.frame, expected);
+                    Assert.AreNotSame(rig.Skin.frameFar, expectedFar);
+                    Assert.AreEqual(SkinQuality.Bone2, original.quality);
+                    Assert.AreEqual(SkinQuality.Bone2, distant.quality);
+                }
                 Assert.AreSame(expected, clone.sharedMesh);
-                Assert.AreSame(rig.Skin.frameFar, ((SkinnedMeshRenderer)a[1].renderers[0]).sharedMesh);
+                Assert.AreSame(expectedFar, copy.sharedMesh);
                 root.SetActive(false);
                 Assert.AreSame(rig.Skin.frame, original.sharedMesh);
+                Assert.AreSame(rig.Skin.frameFar, distant.sharedMesh);
+                Assert.AreEqual(SkinQuality.Bone1, original.quality);
+                Assert.AreEqual(SkinQuality.Bone1, distant.quality);
                 Assert.AreSame(expected, clone.sharedMesh);
+                Assert.AreSame(expectedFar, copy.sharedMesh);
                 preview.gameObject.SetActive(false);
                 Assert.AreSame(rig.Skin.frame, clone.sharedMesh);
+                Assert.AreSame(rig.Skin.frameFar, copy.sharedMesh);
             }
             finally
             {
