@@ -35,6 +35,7 @@ Shader "WhoPutThatThere/BuoyVinyl"
             #pragma multi_compile_local_fragment _ _METALLICSPECGLOSSMAP
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FactoryLight.hlsl"
 
             struct VinylInput
             {
@@ -84,24 +85,21 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 #endif
                 half gloss = _Smoothness;
                 half contact = 1.0h;
+                half inlay = 0.0h;
                 #if defined(_METALLICSPECGLOSSMAP)
                     half4 finish = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
                     gloss *= finish.a;
-                    contact = lerp(1.0h, finish.g, .4h * _OcclusionStrength);
+                    contact = lerp(1.0h, finish.g, .56h * _OcclusionStrength);
+                    inlay = finish.b;
                 #endif
                 half3 dye = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
-                // 태양이 닿지 않는 면은 남보라색 반사광을 남긴다. 착지 그림자는 인쇄 위에도 이어진다.
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half face = saturate(.22h + .88h * dot(n, sun.direction));
-                half light = saturate(face * sun.shadowAttenuation * sun.distanceAttenuation * sun.color.g * 2.15h);
+                half light;
+                half3 shade = FactoryTone(n, sun, light);
                 half up = saturate(n.y);
-                half3 fill = lerp(half3(.57h,.48h,.75h), half3(.76h,.68h,.9h), up);
-                half3 shade = lerp(fill, half3(1.07h,1.04h,1.0h), light);
-                #if !defined(UNITY_COLORSPACE_GAMMA)
-                    shade *= shade;
-                #endif
-                half3 body = dye * shade * contact + _EmissionColor.rgb * .65h;
-                // 평평한 길은 빛나지 않게 하고 둥글게 말린 어깨에만 길고 부드러운 반사 띠를 만든다.
+                // 압인된 볼록부는 안료 위에 밝은 잉크가 얇게 남아 진한 바탕에서도 읽힌다.
+                half3 paint = lerp(dye, half3(.98h,.99h,1.0h), .18h * inlay);
+                half3 body = paint * shade * contact + _EmissionColor.rgb * .65h;
                 half3 view = GetWorldSpaceNormalizeViewDir(i.world);
                 half3 reflection = reflect(-view, n);
                 half edge = (1.0h - up * up) * saturate(.5h + n.y);
@@ -110,7 +108,16 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 // 시계탑과 고철 공장의 합금 몰딩은 같은 햇빛에도 더 좁고 선명하게 반사한다.
                 half alloy = saturate(_Metallic - .04h);
                 half film = edge * (.16h * softbox + (.32h + alloy) * glint * light);
-                half3 color = lerp(body, half3(.94h,.99h,1.0h), film);
+                // 조명창이 수평면에도 비치게 한다. 경사 모서리와 달리 시선이 스칠수록 넓게 보인다.
+                // 절약 모드와 단색 진행 표지에는 이 반사를 더하지 않는다.
+                #if defined(_METALLICSPECGLOSSMAP)
+                    half grazing = 1.0h - saturate(dot(n, view));
+                    half panel = 1.0h - smoothstep(.02h, .48h, abs(reflection.y - .52h));
+                    half window = panel * (.72h + .28h * reflection.x);
+                    half sheen = (.19h * window + .16h * grazing * grazing + .22h * glint) * gloss;
+                    film += up * up * contact * (.26h + .74h * light) * sheen;
+                #endif
+                half3 color = lerp(body, half3(.94h,.99h,1.0h), saturate(film));
                 return half4(MixFog(color, i.fog), 1.0h);
             }
             ENDHLSL

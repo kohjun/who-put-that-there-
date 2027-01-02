@@ -17,6 +17,7 @@ namespace WhoPutThatThere
             const int count = 48;
             var loop = new Vector3[count];
             var cuff = new Vector3[count];
+            var scallop = new float[count];
             // 넓은 광장에서도 모서리를 깎는 거리는 30cm 이내로 제한한다.
             float corner = Mathf.Min(round ? .1f : .08f, .30f / Mathf.Max(x, z));
             for (int i = 0; i < count; ++i)
@@ -57,6 +58,16 @@ namespace WhoPutThatThere
                 float diagonal = Mathf.Min(ax, az) * 1.41421356f;
                 float edgeRadius = limit * (1 - corner * Mathf.Pow(diagonal, 8));
                 var ray = new Vector3(u * x, 0, v * z);
+                // 어깨 아래로 갈수록 층을 걷어 올린다. 같은 줄의 정점은 같은 비율로
+                // 움직여 2m짜리 발판에서도 앞뒤 면이 교차하지 않는다.
+                scallop[i] = theme switch
+                {
+                    CourseTheme.Candy => .195f * (1 - Mathf.Cos((other ? 8 : 6) * a)),
+                    CourseTheme.Clockwork => (i + (other ? 2 : 0)) % 4 < 2 ? 0 : .32f,
+                    CourseTheme.Midnight => .19f * (1 - Mathf.Cos((profile == CourseProfile.Transit ? 8 : 6) * a)),
+                    CourseTheme.Express => .46f * Mathf.Max(0, v) + .20f * ax,
+                    _ => (i % 6) * .075f
+                };
                 cuff[i] = ray * edgeRadius;
                 loop[i] = ray * Mathf.Min(r, edgeRadius * .986f);
             }
@@ -72,7 +83,8 @@ namespace WhoPutThatThere
                 for (int i = 0; i < count; ++i)
                 {
                     var point = Vector3.LerpUnclamped(cuff[i], loop[i], shape);
-                    points.Add(Vector3.Scale(point, size) + up * level);
+                    float lift = Mathf.Max(0, -.2f - level) * scallop[i];
+                    points.Add(Vector3.Scale(point, size) + up * (level + lift));
                 }
                 return start;
             }
@@ -81,7 +93,7 @@ namespace WhoPutThatThere
             void Cap(int color, bool bottom)
             {
                 int center = points.Count;
-                points.Add(up * points[ring].y);
+                points.Add(up * (bottom ? -.996f : 0));
                 for (int i = 0; i < count; ++i)
                 {
                     int a = ring + i, b = ring + (i + 1) % count;

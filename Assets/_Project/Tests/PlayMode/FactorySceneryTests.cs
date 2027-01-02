@@ -29,6 +29,16 @@ namespace WhoPutThatThere.Tests
                 Assert.That(foundry.GetComponentsInChildren<Collider>(true), Is.Empty);
                 Assert.That(trim.GetComponent<MeshFilter>().sharedMesh.bounds.min.y, Is.LessThan(-2));
                 Assert.That(docks.childCount, Is.EqualTo(6));
+                var hulls = docks.Cast<Transform>().Select(o => o.GetComponent<MeshFilter>().sharedMesh).ToArray();
+                // 기존 선체 1,788정점 여섯 번 제출하던 예산 안에서 서로 다른 외곽을 만든다.
+                Assert.That(hulls.Sum(m => m.vertexCount), Is.LessThanOrEqualTo(1788 * 6));
+                Assert.That(hulls.Select(m => m.bounds.max.y).Distinct().Count(), Is.GreaterThanOrEqualTo(4));
+                for (int i = 0; i < hulls.Length; ++i)
+                {
+                    CheckSurface(hulls[i]);
+                    for (int j = 0; j < i; ++j)
+                        Assert.IsFalse(hulls[i].vertices.SequenceEqual(hulls[j].vertices));
+                }
                 Assert.That(trim.GetComponent<MeshFilter>().sharedMesh.vertexCount, Is.GreaterThan(0));
                 var rotors = docks.GetComponentsInChildren<MeshRenderer>()
                     .Where(r => r.name.Contains("_fan")).ToArray();
@@ -123,6 +133,58 @@ namespace WhoPutThatThere.Tests
                 course.SetActive(false);
                 Object.Destroy(course);
             }
+        }
+
+        private static void CheckSurface(Mesh mesh)
+        {
+            var vertices = mesh.vertices;
+            var triangles = mesh.triangles;
+            var normals = mesh.normals;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                int a = triangles[i], b = triangles[i + 1], c = triangles[i + 2];
+                var n = Vector3.Cross(vertices[b] - vertices[a], vertices[c] - vertices[a]);
+                if (!(Vector3.Dot(n, normals[a]) > 0 && Vector3.Dot(n, normals[b]) > 0 &&
+                      Vector3.Dot(n, normals[c]) > 0))
+                    Assert.Fail($"{mesh.name} 삼각형 {i / 3}의 면적 또는 법선 방향을 확인하세요.");
+            }
+        }
+
+        [Test]
+        public void DistrictChangesRoofWhenProfileChangesAndSharesOneShellAcrossSixStations()
+        {
+            var parent = new GameObject("DistrictRoof");
+            try
+            {
+                var shader = Shader.Find("Universal Render Pipeline/Lit");
+                var shapes = new System.Collections.Generic.List<Vector3[]>();
+                for (int i = 1; i <= OfficialCourses.Count; ++i)
+                {
+                    var theme = (CourseTheme)i;
+                    using var sky = new CourseSkyline(parent.transform, shader, theme);
+                    for (int j = -1; j < ChallengeCourses.Count + KineticCourses.Count; ++j)
+                    {
+                        var map = j == -1 ? OfficialCourses.Create(theme) :
+                            j < ChallengeCourses.Count ? ChallengeCourses.Create(j) :
+                            KineticCourses.Create(j - ChallengeCourses.Count);
+                        if (map.Theme != theme) continue;
+                        sky.Tick(map, 0, true);
+                        var shells = sky.Root.GetComponentsInChildren<MeshFilter>().Where(p => p.name == "District").ToArray();
+                        Assert.AreEqual(6, shells.Length);
+                        var mesh = shells[0].sharedMesh;
+                        Assert.IsTrue(shells.All(p => p.sharedMesh == mesh));
+                        var points = mesh.vertices;
+                        Assert.IsFalse(shapes.Any(p => p.SequenceEqual(points)), map.Name);
+                        shapes.Add(points);
+                        CheckSurface(mesh);
+                        sky.Tick(map, 1, false);
+                        sky.Tick(map, 2, true);
+                        Assert.AreSame(mesh, shells[0].sharedMesh);
+                    }
+                }
+                Assert.AreEqual(12, shapes.Count);
+            }
+            finally { Object.Destroy(parent); }
         }
 
         [Test]

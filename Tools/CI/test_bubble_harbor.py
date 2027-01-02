@@ -1,4 +1,4 @@
-"""Unity와 Blender가 없어도 BAY1 좌표 변환과 도색 경계, 회전 여유를 검사한다."""
+"""Unity와 Blender가 없어도 BAY2 마감, 좌표 변환과 도색 경계, 회전 여유를 검사한다."""
 from pathlib import Path
 import math
 import struct
@@ -8,10 +8,22 @@ MODEL = Path(__file__).resolve().parents[2] / "Assets/_Project/Art/Resources/Fac
 
 
 class BubbleHarborKit(unittest.TestCase):
+    def test_glass_and_hull_keep_blender_viewport_finishes(self):
+        with MODEL.open("rb") as stream:
+            self.assertEqual(stream.read(4), b"BAY2")
+            stream.read(16 * 3)
+            for slot in range(16):
+                roughness, metal = struct.unpack("BB", stream.read(2))
+                # Ink, Lens, Surf가 광택이 높은 세 열이다. 나머지는 선체 도료다.
+                expected = .23 if slot in (0, 11, 12) else .34
+                self.assertAlmostEqual(roughness / 255, expected, delta=.5 / 255)
+                self.assertEqual(metal, 0)
+
     def test_paint_winding_and_clearance(self):
         with MODEL.open("rb") as stream:
-            self.assertEqual(stream.read(4), b"BAY1")
+            self.assertEqual(stream.read(4), b"BAY2")
             self.assertEqual(len({stream.read(3) for _ in range(16)}), 16)
+            stream.read(16 * 2)
             total = 0
             for name in ("Skipper", "Bell", "Pump", "Impeller"):
                 count, faces = struct.unpack("<HH", stream.read(4))

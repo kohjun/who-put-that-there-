@@ -123,14 +123,15 @@ namespace WhoPutThatThere
             float radius = Mathf.Sqrt(u * u + v * v);
             if (radius < 13)
             {
-                int h = 128 + Mathf.RoundToInt(8 * Mathf.Cos(radius * Mathf.PI / 13));
-                if (radius > 10) return (0xC3E6F6, h);
-                if (radius > 6 && u < 0 && v > 0) return (0xFFFFFF, h);
-                return (0xE3FBFF, h);
+                int h = 128 + Mathf.RoundToInt(13 * Mathf.Cos(radius * Mathf.PI / 13));
+                // 이중 물결 테두리와 초승달 모양의 볼록 인쇄. 바닥색을 곱해도 하이라이트를 남긴다.
+                if (radius > 11) return (0x9BCBEC, h);
+                if (radius > 8 && (u < -2 && v > 0 || v < -5 && u > 0)) return (0xFFFFFF, 149);
+                return radius > 8 ? (0xD2F6FF, 133) : (0xE3FBFF, h);
             }
-            if ((u - 14) * (u - 14) + (v - 12) * (v - 12) < 19) return (0xFFFFFF, 132);
+            if ((u - 14) * (u - 14) + (v - 12) * (v - 12) < 19) return (0xFFFFFF, 144);
             float swell = y + 9 * Mathf.Sin(x * (Mathf.PI / 64));
-            return (Mathf.Repeat(swell, 64) < 19 ? 0xD4ECFA : 0xF7FDFF, 128);
+            return (Mathf.Repeat(swell, 64) < 19 ? 0xC5E8F7 : 0xF7FDFF, 128);
         }
 
         private static (int, int) Circuit(int x, int y)

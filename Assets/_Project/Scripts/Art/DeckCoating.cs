@@ -72,7 +72,7 @@ namespace WhoPutThatThere
             paint.SetFloat("_OcclusionStrength", .82f);
             Detail(paint, VisualBudget.Economy);
             paint.SetTexture("_BumpMap", surface.relief);
-            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .23f : .41f);
+            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .43f : .47f);
             return enamel[(theme, profile, source)] = paint;
         }
 
@@ -114,19 +114,20 @@ namespace WhoPutThatThere
             return texture;
         }
 
-        // 원판의 평균 잉크색을 유지하면서 명암만 약 1/3로 줄인다. 캐시에 처음 넣을 때만
+        // 평균색과 백색을 섞어서 바탕을 정한 뒤 무늬를 한 번만 누른다. 캐시에 처음 넣을 때만
         // 처리한다. 사용자 도색, 이륙선, 장치와 모서리 띠는 이 과정에 들어오지 않는다.
-        internal static void SoftenPrint(Color32[] pixels)
+        internal static void SoftenPrint(Color32[] pixels, float white = 0f)
         {
             int r = 0, g = 0, b = 0;
             foreach (var p in pixels) { r += p.r; g += p.g; b += p.b; }
             var paper = new Color32((byte)(r / pixels.Length), (byte)(g / pixels.Length),
                 (byte)(b / pixels.Length), 255);
+            paper = Color32.Lerp(paper, new Color32(255, 255, 255, 255), white);
             for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = Color32.Lerp(paper, pixels[i], .34f);
+                pixels[i] = Color32.Lerp(paper, pixels[i], .42f);
         }
 
-        // R 금속도, G 틈새 차폐, A 광택. 움푹 팬 곳은 빛을 덜 받고, 돌출된 테두리는 더 매끈하다.
+        // R 금속도, G 틈새 차폐, B 볼록부 잉크, A 광택. 움푹 팬 곳은 빛을 덜 받고, 돌출된 테두리는 더 매끈하다.
         internal static Color32 Finish(CourseTheme theme, int height, int mean)
         {
             int seam = Mathf.Max(0, mean - height);
@@ -136,7 +137,8 @@ namespace WhoPutThatThere
             {
                 CourseTheme.Bubble => 221, CourseTheme.Midnight => 214, CourseTheme.Candy => 174, _ => 193
             };
-            return new Color32((byte)alloy, (byte)Mathf.Max(115, 255 - 3 * seam - 2 * cavity), 0,
+            return new Color32((byte)alloy, (byte)Mathf.Max(115, 255 - 2 * seam - cavity),
+                (byte)Mathf.Clamp((height - 130) * 13, 0, 255),
                 (byte)Mathf.Clamp(gloss + (height - 128) * 3 - seam, 78, 255));
         }
 
@@ -152,18 +154,8 @@ namespace WhoPutThatThere
                 int i = y * Size + x;
                 color[i] = DeckPrint.Sample(theme, profile, x, y, out relief[i]);
             }
-            SoftenPrint(color);
-            // 야시장과 과자 공장 등 색 잉크가 진한 무늬는 흰 바탕을 더 남긴다.
-            // 상판의 안료를 두 번 곱해 탁해지거나 홈이 검은 선으로 보이지 않게 한다.
-            if (theme is not (CourseTheme.Bubble or CourseTheme.Sky))
-            {
-                var paper = new Color32(255, 255, 255, 255);
-                for (int i = 0; i < color.Length; ++i)
-                {
-                    color[i] = Color32.Lerp(color[i], paper, .45f);
-                    relief[i] = (byte)(128 + (relief[i] - 128) / 2);
-                }
-            }
+            // 명암 범위와 배경의 흰색 비율을 분리한다. 높이와 광택은 13개 원판의 깊이를 그대로 쓴다.
+            SoftenPrint(color, theme is CourseTheme.Bubble or CourseTheme.Sky ? 0 : .57f);
             // 안료와 분리한 높이 지도에서 경계를 넘으면 맞은편 픽셀을 읽는다. BC5·RGBA 모두에 맞춘 XYZ 법선.
             for (int y = 0; y < Size; ++y)
             for (int x = 0; x < Size; ++x)

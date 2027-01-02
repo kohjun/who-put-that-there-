@@ -13,7 +13,7 @@ namespace WhoPutThatThere
         private readonly Transform[] stations = new Transform[Count];
         private readonly Transform[] movers = new Transform[Count];
         private readonly Vector3[] homes = new Vector3[Count];
-        private readonly Mesh body, detail;
+        private Mesh body, detail;
         private readonly Material material;
         private readonly Texture2D palette;
         private readonly CourseTheme theme;
@@ -61,23 +61,39 @@ namespace WhoPutThatThere
             material.SetTexture("_BaseMap", palette);
             material.SetFloat("_Smoothness", .32f);
             Weather(CourseProfile.Standard);
-            if (style != CourseTheme.Sky)
-            {
-                var fixedPart = new ToyMould();
-                var mobilePart = new ToyMould();
-                DistrictModels.Fill(style, fixedPart, mobilePart);
-                body = fixedPart.Finish("District");
-                detail = mobilePart.Finish("Mobile");
-                for (int i = 0; i < Count; ++i)
-                {
-                    stations[i] = Part(Root, body);
-                    movers[i] = Part(stations[i], detail);
-                }
-            }
+            if (style != CourseTheme.Sky) SetStation(CourseProfile.Standard);
             panorama = new DistrictPanorama(Root, style, Part);
             if (style == CourseTheme.Sky)
                 panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133),
                     Vector3.zero, CourseProfile.Standard);
+        }
+
+        // 같은 팔레트라도 경주 지형이 바뀌면 지붕과 하부 골조를 교체한다.
+        // 장식과 회전축 노드는 유지하고 여섯 역이 두 메시를 계속 공유한다.
+        private void SetStation(CourseProfile profile)
+        {
+            var shell = new ToyMould();
+            var mobile = new ToyMould();
+            DistrictModels.Fill(theme, shell, mobile, profile);
+            var nextBody = shell.Finish("District");
+            var nextDetail = mobile.Finish("Mobile");
+            for (int i = 0; i < Count; ++i)
+            {
+                if (stations[i])
+                {
+                    stations[i].GetComponent<MeshFilter>().sharedMesh = nextBody;
+                    movers[i].GetComponent<MeshFilter>().sharedMesh = nextDetail;
+                }
+                else
+                {
+                    stations[i] = Part(Root, nextBody);
+                    movers[i] = Part(stations[i], nextDetail);
+                }
+            }
+            if (body) Object.Destroy(body);
+            if (detail) Object.Destroy(detail);
+            body = nextBody;
+            detail = nextDetail;
         }
 
         private void Weather(CourseProfile profile)
@@ -125,7 +141,9 @@ namespace WhoPutThatThere
                 high = Mathf.Max(high, t.Height + t.Rise);
             }
             var start = layout.Tiles.Find(t => t.Kind == TileKind.Start);
-            Weather(CourseTerrain.ProfileFor(layout));
+            var next = CourseTerrain.ProfileFor(layout);
+            if (Profile != next) SetStation(next);
+            Weather(next);
             var berth = panorama.Arrange(new Vector3(x0, low, z0), new Vector3(x1, high, z1),
                 new Vector3(start.X, start.Height, start.Z), Profile);
             for (int i = 0; i < Count; i++)
@@ -133,6 +151,14 @@ namespace WhoPutThatThere
                 int side = i % 2 == 0 ? 1 : -1;
                 bool end = i >= 4;
                 float t = i * .23f + (side == 1 ? .08f : .13f);
+                // 수직 코스는 층별로 역을 묶고, 긴 직선과 환승역은 양쪽 건물을 한 쌍씩 마주 놓는다.
+                if (!end)
+                {
+                    if (Profile is CourseProfile.Ascent or CourseProfile.Descent)
+                        t = (i < 2 ? .19f : .74f) + side * .085f;
+                    else if (Profile is CourseProfile.Sprint or CourseProfile.Transit)
+                        t = (i < 2 ? .26f : .69f) + side * .035f;
+                }
                 // 결승 너머의 역은 정면에서 비켜 놓고, 첫 발판 옆의 역은 원근감을 위해 뒤로 물린다.
                 float x = end ? (side == 1 ? x0 - 9 : x1 + 9)
                     : side > 0 ? x1 + 29 - i : x0 - 25 - i * 2;
@@ -140,6 +166,12 @@ namespace WhoPutThatThere
                 float progress = end ? side > 0 ? 1 : 0 : t;
                 if (theme == CourseTheme.Scrap) progress = 1 - progress;
                 float h = Mathf.Lerp(low, high, progress);
+                if (!end && (i == 0 || i == 3))
+                {
+                    // 먼 쪽 건물은 낮게 묶어 전경과 다음 착지선 사이에 하늘을 남긴다.
+                    x += side * (theme == CourseTheme.Bubble ? 7 : 12);
+                    h -= theme == CourseTheme.Candy ? 2 : 5;
+                }
                 var station = stations[i];
                 station.localPosition = panorama.ClearSight(berth.ClearSight(new Vector3(x, h - 5 + i * 7 % 11, z)));
                 float yaw = end ? (side == 1 ? 180 : 0) : -side * 90;

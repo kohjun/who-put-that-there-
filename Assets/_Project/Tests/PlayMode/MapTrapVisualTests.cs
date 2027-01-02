@@ -98,12 +98,18 @@ namespace WhoPutThatThere.Tests
                 terrain.Apply(map);
                 terrain.Apply(map);
                 var filter = scene.GetComponentsInChildren<MeshFilter>().Single(f => f.name == "TrapHead");
+                var contacts = scene.transform.Find("CourseWorkshop/TrapFootShade").GetComponent<MeshFilter>();
+                Assert.AreEqual(60, contacts.sharedMesh.vertexCount);
+                Assert.Less(contacts.sharedMesh.bounds.size.x, 2f);
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.On, filter.GetComponent<Renderer>().shadowCastingMode);
                 shell = filter.sharedMesh;
                 enamel = filter.GetComponent<MeshRenderer>().sharedMaterial;
                 paint = enamel.GetTexture("_BaseMap");
                 terrain.Preview(trap, true);
                 var preview = scene.transform.Find("CourseWorkshop/Preview/TrapHead").GetComponent<MeshFilter>();
                 Assert.That(preview.sharedMesh, Is.SameAs(shell));
+                Assert.AreEqual(UnityEngine.Rendering.ShadowCastingMode.Off, preview.GetComponent<Renderer>().shadowCastingMode);
+                Assert.AreEqual(60, contacts.sharedMesh.vertexCount);
                 Assert.That(preview.GetComponent<MeshRenderer>().sharedMaterial, Is.Not.SameAs(enamel));
                 Assert.That(Vector3.Distance(preview.transform.forward, Vector3.right), Is.LessThan(.001f));
                 terrain.HidePreview();
@@ -111,12 +117,15 @@ namespace WhoPutThatThere.Tests
                 Assert.That(terrain.Pick(ray, true), Is.EqualTo(2));
                 Assert.That(terrain.Pick(ray), Is.EqualTo(3));
                 terrain.SetCeiling(3);
+                Assert.AreEqual(0, contacts.sharedMesh.vertexCount);
                 Assert.That(filter.gameObject.activeInHierarchy, Is.False);
                 terrain.SetCeiling(4);
+                Assert.AreEqual(60, contacts.sharedMesh.vertexCount);
                 Assert.That(filter.gameObject.activeInHierarchy, Is.True);
                 map.Tiles[3] = CourseTile.At(TileKind.Flag, 0, 20, 4);
                 terrain.Apply(map);
                 Assert.That(filter.gameObject.activeInHierarchy, Is.False);
+                Assert.IsFalse(contacts.GetComponent<Renderer>().enabled);
                 terrain.Restore();
             }
             finally

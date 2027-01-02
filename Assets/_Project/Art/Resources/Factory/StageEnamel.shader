@@ -27,14 +27,19 @@ Shader "WhoPutThatThere/StageEnamel"
             #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE _MAIN_LIGHT_SHADOWS_SCREEN
             #pragma multi_compile_fragment _ _SHADOWS_SOFT
             #pragma multi_compile_local_fragment _ _EMISSION
+            #pragma multi_compile_local _ _BAY_FINISH
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "FactoryLight.hlsl"
 
             struct InputStage
             {
                 float3 local : POSITION;
                 float3 normal : NORMAL;
                 float2 uv : TEXCOORD0;
+                #if defined(_BAY_FINISH)
+                    half4 finish : COLOR;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
             struct Shell
@@ -44,6 +49,9 @@ Shader "WhoPutThatThere/StageEnamel"
                 half3 normal : TEXCOORD1;
                 float2 uv : TEXCOORD2;
                 half fog : TEXCOORD3;
+                #if defined(_BAY_FINISH)
+                    half2 coat : TEXCOORD4;
+                #endif
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -59,6 +67,13 @@ Shader "WhoPutThatThere/StageEnamel"
                 o.normal = TransformObjectToWorldNormal(v.normal);
                 o.uv = TRANSFORM_TEX(v.uv, _BaseMap);
                 o.fog = ComputeFogFactor(o.clip.z);
+                #if defined(_BAY_FINISH)
+                    // Blender 거칠기 0.34인 선체는 기존 광택 0.46을 유지하고,
+                    // 0.23인 센서 유리는 반사 띠가 좁고 또렷해지게 한다.
+                    half slope = v.finish.r * 3.2h;
+                    half variance = slope * slope;
+                    o.coat = half2(.08h + .92h / (1 + variance * variance), v.finish.g);
+                #endif
                 return o;
             }
 
@@ -70,23 +85,23 @@ Shader "WhoPutThatThere/StageEnamel"
                 half3 v = GetWorldSpaceNormalizeViewDir(i.world);
                 half3 dye = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
                 Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
-                half shade = smoothstep(-.63h, .91h, dot(sun.direction,n));
-                half3 lift = SampleSH(half3(0,1,0));
-                half light = saturate(shade * sun.shadowAttenuation * sun.distanceAttenuation * (sun.color.g * 1.65h));
-                half3 bounce = lerp(half3(.69h,.56h,.74h),half3(.74h,.81h,.95h),saturate(.5h + n.y * .5h));
-                half3 tone = lerp(bounce, half3(1.06h,1.04h,1.02h), light);
-                // 16색 기계 팔레트와 8색 무대 팔레트 모두 같은 명암 폭 안에서 읽히게 한다.
-                tone *= .9h + .14h * saturate(lift);
-                #if !defined(UNITY_COLORSPACE_GAMMA)
-                    tone *= tone;
+                half light;
+                half3 tone = FactoryTone(n, sun, light);
+                half polish = _Smoothness;
+                half metal = _Metallic;
+                half width = .22h;
+                #if defined(_BAY_FINISH)
+                    polish = i.coat.x;
+                    metal = i.coat.y;
+                    width = lerp(.36h, .06h, polish);
                 #endif
                 half3 r = reflect(-v,n);
-                half ridge = 1 - smoothstep(.035h,.22h,abs(r.y - .48h));
+                half ridge = 1 - smoothstep(.035h, width, abs(r.y - .48h));
                 half edge = 1 - saturate(dot(n,v));
                 half soft = saturate(dot(r, sun.direction));
-                half spot = pow(soft, 9 + 60 * _Smoothness);
-                half coat = ridge * (.06h + .13h * _Smoothness + .44h * _Metallic);
-                coat += (edge * edge * .09h + spot * .38h * light) * _Smoothness;
+                half spot = pow(soft, 9 + 60 * polish);
+                half coat = ridge * (.06h + .13h * polish + .44h * metal);
+                coat += (edge * edge * .09h + spot * .38h * light) * polish;
                 half3 paint = lerp(dye * tone, half3(1,.97h,.9h), saturate(coat));
                 #if defined(_EMISSION)
                     half3 led = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;

@@ -53,6 +53,7 @@ namespace WhoPutThatThere
         private TileKind kind;
         private Kit kit;
         private Lamp light;
+        internal Transform Socket => joint.parent;
 
         internal MapTrapModel(Transform parent)
         {
@@ -80,6 +81,8 @@ namespace WhoPutThatThere
             kit = source;
             head.sharedMesh = kit.Head(kind);
             headPaint.sharedMaterial = borderPaint.sharedMaterial = preview ? preview : kit.Paint;
+            // 움직이는 본체만 투영한다. 밝은 경고선과 설치 미리보기는 그림자를 만들지 않는다.
+            headPaint.shadowCastingMode = preview ? ShadowCastingMode.Off : ShadowCastingMode.On;
             joint.gameObject.SetActive(true);
             rim.gameObject.SetActive(true);
             float radius = MapTrapRules.Radius(kind);

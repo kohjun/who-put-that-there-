@@ -35,92 +35,202 @@ namespace WhoPutThatThere
             Badge(theme, profile, p + back * .02f, right, down, .38f);
         }
 
-        // 두께가 다른 기둥은 안쪽으로 접어 하단이 넓은 판처럼 보이지 않게 한다.
-        // 충돌이 없는 하부여서 상판의 기존 사각형 판정과 그림자 패스를 유지한다.
+        // CourseSeams가 아래 길이 없는 8m 이상 광장에만 허용한 공간이다.
+        // 최대 6m 아래까지, 양쪽 4m 안에서 하나의 메시와 네 색을 그대로 쓴다.
         private void Plinth(CourseTheme theme, CourseProfile profile)
         {
-            const int count = 16;
-            bool gear = theme == CourseTheme.Clockwork;
-            bool towers = profile == CourseProfile.Transit;
-            Vector3 Point(int i, float r, float depth)
+            bool transit = profile == CourseProfile.Transit;
+            bool sprint = profile == CourseProfile.Sprint;
+            bool foundry = profile == CourseProfile.Descent;
+            bool paired = theme == CourseTheme.Express || (theme == CourseTheme.Midnight && transit)
+                || (theme == CourseTheme.Scrap && !foundry);
+            bool station = theme == CourseTheme.Express && transit;
+            int count = paired || theme == CourseTheme.Midnight ? 16 : 24;
+            var contour = new Vector3[count];
+            for (int i = 0; i < count; ++i)
             {
-                float a = i * (Mathf.PI * 2f / count);
-                float x = Mathf.Sin(a), z = Mathf.Cos(a);
-                if (theme is CourseTheme.Midnight or CourseTheme.Express)
-                    r *= .78f / Mathf.Max(Mathf.Abs(x), Mathf.Abs(z));
-                if (gear && i % 4 >= 2) r *= .87f;
-                return new Vector3(x * r, -depth, z * r);
+                float angle = i * (Mathf.PI * 2 / count);
+                float x = Mathf.Sin(angle), z = Mathf.Cos(angle);
+                float radius = theme switch
+                {
+                    CourseTheme.Candy => .94f + .06f * Mathf.Cos(6 * angle),
+                    CourseTheme.Clockwork when i % 4 >= 2 => .81f,
+                    CourseTheme.Midnight => .86f / Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)),
+                    CourseTheme.Express when station => .90f / Mathf.Max(Mathf.Abs(x), Mathf.Abs(z)),
+                    CourseTheme.Scrap => Polygon(angle, paired ? 8 : 6),
+                    _ => 1
+                };
+                contour[i] = new Vector3(x * radius, 0, z * radius);
             }
 
-            float width = 3.31f, drop = .78f;
-            void Ring(int paint, float next, float depth, bool lights = false)
+            // 위·아래 단의 정점을 공유한다. 평행한 두 엔진이나 탑 사이로 하늘이 보인다.
+            int previous = -1;
+            float drop = 0;
+            Vector3 axis = zero;
+            void Ring(int paint, float radius, float depth, float stretch = 1, int panel = -1)
             {
+                int ring = points.Count;
                 for (int i = 0; i < count; ++i)
                 {
+                    var p = contour[i] * radius;
+                    p.z *= stretch;
+                    points.Add(axis + p + down * depth);
+                    if (previous < 0) continue;
                     int j = (i + 1) % count;
-                    int color = lights && (i + (towers ? 1 : 0)) % 3 != 0 ? Mark : paint;
-                    Quad(color, Point(i, width, drop), Point(i, next, depth),
-                        Point(j, next, depth), Point(j, width, drop));
+                    var f = faces[panel >= 0 && (i / 2 & 1) != 0 ? panel : paint];
+                    f.Add(previous + i); f.Add(ring + i); f.Add(ring + j);
+                    f.Add(previous + i); f.Add(ring + j); f.Add(previous + j);
                 }
-                width = next;
+                previous = ring;
                 drop = depth;
             }
 
-            Ring(Ink, 3.29f, 1.09f);
-            Ring(Rim, 3.18f, 1.28f);
-            switch (theme)
+            void Cap(bool bottom)
             {
-                case CourseTheme.Candy:
-                    // 크림을 받치는 콘. 짧은 맛과 교차전의 긴 줄무늬를 구분한다.
-                    Ring(Mark, 2.88f, 1.46f);
-                    Ring(Top, 2.54f, 1.77f);
-                    Ring(Rim, 2.46f, 1.95f);
-                    Ring(Top, 1.65f, 3.3f, profile == CourseProfile.Sprint);
-                    Ring(Mark, 1.55f, 3.54f);
-                    Ring(Rim, .36f, 5.51f);
-                    break;
-                case CourseTheme.Clockwork:
-                    Ring(Top, 2.4f, 1.49f);
-                    Ring(Ink, 1.52f, 1.64f);
-                    Ring(Rim, 1.52f, 3.24f, towers);
-                    Ring(Ink, 2.10f, 3.38f);
-                    Ring(Rim, 2.10f, 3.94f);
-                    Ring(Mark, 1.91f, 4.12f);
-                    Ring(Ink, 1.46f, 4.28f);
-                    Ring(Top, .86f, 5.89f);
-                    break;
-                case CourseTheme.Bubble:
-                    // 부표의 물속 둥근 공기통과 밸브
-                    Ring(Mark, 3.35f, 1.88f);
-                    Ring(Top, 3.24f, 2.50f);
-                    Ring(Top, 2.92f, 3.03f);
-                    Ring(Top, 2.28f, 3.56f);
-                    Ring(Mark, 1.23f, 4.05f);
-                    Ring(Ink, 1.04f, 4.17f);
-                    Ring(Rim, 1.03f, 4.62f);
-                    break;
-                case CourseTheme.Midnight:
-                case CourseTheme.Express:
-                    Ring(Ink, 2.97f, 1.58f);
-                    for (int floor = 0; floor < (towers ? 4 : 3); ++floor)
-                    {
-                        Ring(Ink, width, drop + .47f, true);
-                        Ring(Rim, width + .08f, drop + .15f);
-                        Ring(Ink, width - .24f, drop + .22f);
-                    }
-                    Ring(Rim, .82f, 5.64f);
-                    break;
-                default:
-                    Ring(Ink, 2.84f, 1.58f);
-                    Ring(Rim, 2.37f, 2.11f);
-                    Ring(Ink, 2.1f, 3.98f, profile == CourseProfile.Descent);
-                    Ring(Mark, 1.97f, 4.21f);
-                    Ring(Rim, 1.92f, 4.54f);
-                    Ring(Ink, 1.32f, 5.2f);
-                    break;
+                int center = points.Count;
+                points.Add(axis + down * drop);
+                for (int i = 0; i < count; ++i)
+                {
+                    int a = previous + i, b = previous + (i + 1) % count;
+                    faces[Ink].Add(center);
+                    faces[Ink].Add(bottom ? b : a);
+                    faces[Ink].Add(bottom ? a : b);
+                }
             }
-            for (int i = 0; i < count; ++i)
-                FanFace(Ink, down * drop, Point(i + 1, width, drop), Point(i, width, drop));
+
+            for (int side = paired ? -1 : 0; side <= 1; side += 2)
+            {
+                previous = -1;
+                axis = right * (side * 1.95f);
+                // 작은 광장에서도 기둥 끝은 상판에 묻힌다. 양 끝을 막아 아래 시점의 틈을 없앤다.
+                Ring(Ink, paired ? .53f : 1.8f, .41f);
+                Cap(false);
+                switch (theme)
+                {
+                    case CourseTheme.Candy:
+                        // 주름진 크림이 둥근 볼을 감싸고 아래로 모여드는 콘.
+                        Ring(Ink, 2.58f, .61f);
+                        Ring(Ink, 2.86f, 1.11f);
+                        Ring(Rim, 3.22f, 1.35f);
+                        Ring(Mark, 3.38f, 1.72f);
+                        Ring(Mark, 3.14f, 2.08f);
+                        Ring(Top, 2.45f, 2.33f);
+                        Ring(Ink, 2.27f, 2.45f);
+                        Ring(Rim, 2.34f, 2.62f);
+                        Ring(Top, sprint ? 1.58f : .64f, 5.03f, panel: sprint ? Rim : -1);
+                        Ring(Mark, sprint ? 1.52f : .55f, 5.26f);
+                        Ring(Rim, .24f, 5.77f);
+                        break;
+                    case CourseTheme.Clockwork:
+                        // 상부 톱니와 추 사이의 축을 드러낸다. 대회전은 아래쪽 관성륜이 더 크다.
+                        Ring(Ink, 2.68f, .62f);
+                        Ring(Ink, 2.86f, 1.12f);
+                        Ring(Rim, 3.43f, 1.31f);
+                        Ring(Rim, 3.43f, 1.95f, panel: Top);
+                        Ring(Mark, 3.15f, 2.12f);
+                        Ring(Ink, 1.03f, 2.34f);
+                        if (profile == CourseProfile.Ascent)
+                        {
+                            // 도약탑에서는 솟아오르는 원뿔 추를 본뜬 길쭉한 첨탑을 쓴다.
+                            Ring(Rim, .78f, 3.26f);
+                            Ring(Mark, 1.06f, 3.49f);
+                            Ring(Top, 1.04f, 3.76f);
+                            Ring(Rim, .59f, 4.16f);
+                            Ring(Ink, .53f, 4.8f);
+                            Ring(Mark, .45f, 5.06f);
+                            Ring(Rim, .16f, 5.92f);
+                            break;
+                        }
+                        Ring(Rim, 1.04f, 3.89f);
+                        Ring(Ink, 1.2f, 3.98f);
+                        Ring(Rim, transit ? 3.08f : 1.86f, 4.18f);
+                        Ring(Top, transit ? 3.08f : 1.86f, 4.88f, panel: Rim);
+                        Ring(Mark, 1.68f, 5.18f);
+                        Ring(Ink, .93f, 5.44f);
+                        Ring(Rim, .73f, 5.9f);
+                        break;
+                    case CourseTheme.Bubble:
+                        // 부표의 목, 배가 부른 압력통, 구명환 띠와 공기 밸브.
+                        Ring(Ink, 2.11f, .64f);
+                        Ring(Ink, 2.06f, 1.24f);
+                        Ring(Mark, 2.54f, 1.38f);
+                        Ring(Top, 3.07f, 1.77f);
+                        Ring(Top, 3.43f, 2.33f);
+                        Ring(Mark, 3.55f, 2.76f);
+                        Ring(Rim, 3.55f, 3.05f, panel: Mark);
+                        Ring(Top, 3.37f, 3.56f);
+                        Ring(Top, 2.83f, 4.05f);
+                        Ring(Top, 2.08f, 4.36f);
+                        Ring(Mark, 1.03f, 4.54f);
+                        Ring(Ink, .89f, 4.7f);
+                        Ring(Rim, .91f, 5.01f);
+                        Ring(Ink, .72f, 5.12f);
+                        break;
+                    case CourseTheme.Midnight:
+                        // 한밤의 층층 등탑과 빌딩숲의 높이가 다른 쌍둥이 탑.
+                        float width = paired ? 1.84f : 3.69f;
+                        int floors = paired && side < 0 ? 2 : 4;
+                        Ring(Ink, width, .63f);
+                        Ring(Ink, width, 1.14f);
+                        for (int floor = 0; floor < floors; ++floor)
+                        {
+                            Ring(Rim, width, drop + .16f);
+                            Ring(Ink, width * .91f, drop + .14f);
+                            Ring(Ink, width * .91f, drop + .51f, panel: Mark);
+                            width *= .87f;
+                            Ring(Top, width, drop + .16f);
+                        }
+                        Ring(Ink, .56f, drop + .57f);
+                        break;
+                    case CourseTheme.Express:
+                        // 환승역은 긴 창과 하부 대차가 있는 두 객차를 매단다.
+                        if (station)
+                        {
+                            Ring(Ink, 1.09f, .67f, 1.75f);
+                            Ring(Ink, 1.26f, 1.44f, 1.75f);
+                            Ring(Rim, 1.79f, 1.87f, 1.88f);
+                            Ring(Top, 1.88f, 2.25f, 1.88f);
+                            Ring(Ink, 1.88f, 3.22f, 1.88f, Mark);
+                            Ring(Top, 1.88f, 3.68f, 1.88f);
+                            Ring(Rim, 1.72f, 4.05f, 1.88f);
+                            Ring(Ink, 1.12f, 4.32f, 2.08f);
+                            Ring(Rim, 1.12f, 4.98f, 2.08f);
+                            Ring(Ink, .79f, 5.19f, 2.06f);
+                            break;
+                        }
+                        // 구름 특급은 나란한 두 추진기의 흡기 후드와 뒤로 벌어지는 벨.
+                        const float length = 1.86f;
+                        Ring(Ink, 1.48f, .66f, length);
+                        Ring(Ink, 1.52f, 1.21f, length);
+                        Ring(Rim, 1.73f, 1.49f, length);
+                        Ring(Top, 1.8f, 1.9f, length);
+                        Ring(Top, 1.72f, 2.67f, length);
+                        Ring(Mark, 1.51f, 2.98f, length);
+                        Ring(Rim, 1.23f, 3.32f, length);
+                        Ring(Ink, .89f, 3.65f);
+                        Ring(Top, .89f, 4.06f);
+                        Ring(Rim, 1.5f, 4.81f);
+                        Ring(Mark, 1.53f, 5.07f);
+                        Ring(Ink, 1.26f, 5.13f);
+                        break;
+                    default:
+                        // 고철 산맥은 전자석 두 극, 급강하는 열이 새는 육각 용광로.
+                        float size = foundry ? 3.48f : 1.75f;
+                        Ring(Ink, size, .61f);
+                        Ring(Ink, size, 1.25f);
+                        Ring(Rim, size, 1.58f);
+                        Ring(Ink, size * .8f, 2.02f);
+                        Ring(foundry ? Rim : Ink, size * .8f, 3.72f, panel: foundry ? Mark : Top);
+                        Ring(Ink, size * .92f, 3.99f);
+                        Ring(Rim, size, 4.23f);
+                        Ring(Rim, size, 4.76f);
+                        Ring(Mark, size * .96f, 4.92f);
+                        Ring(Ink, size * (foundry ? .42f : .9f), 5.38f);
+                        break;
+                }
+
+                Cap(true);
+            }
         }
     }
 }

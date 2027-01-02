@@ -11,7 +11,8 @@ namespace WhoPutThatThere
         // GameObject.layer는 비트마스크가 아니라 레이어 인덱스를 받는다.
         private static readonly int SceneryLayer = LayerMask.NameToLayer("Ignore Raycast");
         private readonly Transform port, trim;
-        private readonly Mesh hull, markings, dispatch;
+        private readonly Mesh[] hulls = new Mesh[6];
+        private readonly Mesh markings, dispatch;
         private readonly Texture2D palette;
         private readonly Material enamel, atlas;
         private readonly List<(Transform node, Vector3 rest)> islands = new List<(Transform, Vector3)>();
@@ -49,7 +50,6 @@ namespace WhoPutThatThere
             palette.Apply(false, true);
             enamel = Paint(StageEnamel.Select(shader), palette, .43f);
             atlas = Paint(StageEnamel.Select(shader), sheet, .32f);
-            hull = MakeHull();
             port = Node(horizon, "Harbour");
             markings = MakeTrim(launch.parent);
             trim = Draw(launch, "DeckDetails", markings);
@@ -64,15 +64,19 @@ namespace WhoPutThatThere
 
             void Dock(float x, float y, float z, float yaw, float scale)
             {
-                var dock = Draw(port, "AirDock", hull);
+                int id = islands.Count;
+                hulls[id] = MakeHull(id);
+                var dock = Draw(port, "AirDock", hulls[id]);
                 dock.SetLocalPositionAndRotation(new Vector3(x, y, z), Quaternion.Euler(0, yaw, 0));
                 dock.localScale = Vector3.one * scale;
                 islands.Add((dock, dock.localPosition));
-                Mount(dock, model, new Vector3(-4, 0, 1), 4);
-                Mount(dock, bridge, new Vector3(4, 0, 1), 4);
-                Mount(dock, cargo, new Vector3(-5, 0, -4.55f), 2.1f);
-                Mount(dock, cargo, new Vector3(-2.6f, 0, -4.55f), 2.1f);
-                Mount(dock, mill, new Vector3(7, 0, -3), 4.7f);
+                // 작업동과 터널은 맞닿게 놓고 맞은편 끝에는 풍력기를 둔다.
+                int side = id % 2 == 0 ? 1 : -1;
+                Mount(dock, model, new Vector3(-4 * side, .12f, 1), 4);
+                Mount(dock, bridge, new Vector3(4 * side, 0, 1), 4);
+                Mount(dock, cargo, new Vector3(CargoX(id), .12f, -4.55f), 2.1f);
+                Mount(dock, cargo, new Vector3(CargoX(id) + 2.4f, .12f, -4.55f), 2.1f);
+                Mount(dock, mill, new Vector3(7 * side, .12f, -3), 3.5f + id % 3 * .6f);
             }
         }
 
@@ -146,7 +150,7 @@ namespace WhoPutThatThere
         {
             if (port) Object.Destroy(port.gameObject);
             if (trim) Object.Destroy(trim.gameObject);
-            Object.Destroy(hull);
+            foreach (var hull in hulls) Object.Destroy(hull);
             Object.Destroy(markings);
             if (dispatch) Object.Destroy(dispatch);
             Object.Destroy(palette);
@@ -154,24 +158,67 @@ namespace WhoPutThatThere
             Object.Destroy(atlas);
         }
 
-        private static Mesh MakeHull()
+        private static float CargoX(int id) => id % 2 == 0 ? -7 + id : 3 - id;
+
+        // 정비소, 관측소, 보일러실. 선착장마다 원근과 풍력기 반대편의 지붕선을 다르게 만든다.
+        private static Mesh MakeHull(int id)
         {
             var m = new ToyMould();
+            int side = id % 2 == 0 ? 1 : -1;
+            int kind = id % 3;
+            int accent = kind == 0 ? Gold : kind == 1 ? Mint : Orange;
             m.Box(Ivory, new Vector3(0, -.52f, 0), new Vector3(22, 1.04f, 13), rounded: true);
-            m.Box(Mint, new Vector3(0, -1.38f, 0), new Vector3(21.4f, .89f, 12.6f), rounded: true);
-            m.Box(Ink, new Vector3(0, -2.36f, 0), new Vector3(19, 1.18f, 11.3f), rounded: true);
-            m.Box(Blue, new Vector3(0, -3.4f, 0), new Vector3(16, .96f, 8.8f), rounded: true);
+            m.Bolster(accent, new Vector3(0, -1.38f, 0), new Vector3(21.4f, .89f, 12.6f));
+            m.Bolster(Ink, new Vector3(0, -2.36f, 0), new Vector3(19, 1.18f, 11.3f));
+            // FBX 하단의 짙은 받침과 터널 바닥의 빈 공간을 잇는 두 교각.
+            var shop = new Vector3(-4 * side, 0, 1);
+            m.Box(Blue, shop, new Vector3(9.5f, .24f, 8.8f));
+            m.Box(Ink, new Vector3(CargoX(id) + 1.2f, 0, -4.55f), new Vector3(5, .24f, 2.48f));
+            m.Bezel(Ink, new Vector3(7 * side, 0, -3), 1.98f, 0, .12f, sides: 12);
+            int engines = kind == 0 ? 2 : kind == 1 ? 1 : 3;
+            for (int i = 0; i < engines; ++i)
+            {
+                float x = (i - (engines - 1) * .5f) * (engines == 3 ? 6 : 10);
+                float r = engines == 1 ? 4.3f : engines == 2 ? 2.92f : 2.28f;
+                m.Lathe(new Vector3(x, -2.6f, 0), 12, (-r * 1.35f, 0, Aqua),
+                    (-r * 1.23f, .58f*r, Aqua), (-r, .86f*r, Blue), (-.8f*r, .92f*r, accent),
+                    (-.42f*r, .92f*r, Ink), (0, r, Blue));
+            }
             for (int s = -1; s <= 1; s += 2)
             {
-                m.Ring(Ink, new Vector3(s * 5, -4.1f, 0), 2.7f, 0, 1.4f);
-                m.Ring(Orange, new Vector3(s * 5, -4.5f, 0), 2.79f, 0, .55f);
-                m.Ring(Aqua, new Vector3(s * 5, -5, 0), 2.23f, 0, .51f);
-                for (int x = -4; x <= 4; ++x)
-                    m.Box(Ice, new Vector3(x * 1.77f, -2.34f, s * 5.64f), new Vector3(1.17f, .48f, .14f));
-                m.Ring(Ink, new Vector3(s * 9, 1.85f, 4), .14f, 0, 3.7f, sides: 8);
-                m.Ring(Gold, new Vector3(s * 9, 3.97f, 4), .4f, 0, .6f, sides: 8);
+                m.Box(Mint, new Vector3(4*side + 2.68f*s, .46f, 1), new Vector3(1, .94f, 3.76f));
+                for (int x = -2; x <= 2; ++x)
+                    m.Box(Ice, new Vector3(x * 3.32f, -2.34f, s * 5.64f), new Vector3(2.6f, .48f, .14f));
             }
-            return m.Finish("FloatingDrydock");
+
+            float h = id < 3 ? 11.5f : 8.8f;
+            if (kind == 0)
+            {
+                for (int s = -1; s <= 1; s += 2)
+                {
+                    var foot = shop + new Vector3(5.25f*s, 0, 2.4f);
+                    m.Cord(Blue, foot, foot + Vector3.up * h, 1.5f);
+                    m.Cord(accent, foot + Vector3.up*(h-3), foot + new Vector3(-s*3, h, 0), .8f);
+                }
+                m.Bolster(accent, shop + new Vector3(0, h, 2.4f), new Vector3(14, 1.8f, 2));
+                m.Cord(Ink, shop + new Vector3(0, h, 2.4f), shop + new Vector3(0, h-2.4f, 2.4f), .4f);
+                m.Hoop(Orange, shop + new Vector3(0, h-2.9f, 2.4f), .67f, .24f, 12);
+            }
+            else if (kind == 1)
+            {
+                m.Lathe(shop, 16, (3, 3.5f, Blue), (4.6f, 3.5f, Blue), (h-2, 2.8f, Ink),
+                    (h-1, 4.4f, Mint), (h+.8f, 4.4f, Ice), (h+1, 4.3f, Ivory),
+                    (h+3, 3, Blue), (h+3.6f, 0, Blue));
+                m.Cord(Ink, shop + Vector3.up*(h+3), shop + Vector3.up*(h+6), .4f);
+                m.Oval(Gold, shop + Vector3.up*(h+6), Vector3.one*.95f);
+            }
+            else for (int s = -1; s <= 1; s += 2)
+            {
+                float top = h + 2*s;
+                m.Lathe(shop + Vector3.right*(s*2.2f), 12, (3, 1.88f, Blue), (top-2, 1.28f, Mint),
+                    (top-1, 1.61f, Ivory), (top, 1.7f, Orange), (top+.1f, 1, Gold), (top-2, 0, Ink));
+            }
+            return m.Finish("FloatingDrydock_" + id);
         }
 
         // 점프 구간에서는 비행 엔진의 빛, 넓은 구역에서는 대형 실린더와 버팀대를 볼 수 있다.

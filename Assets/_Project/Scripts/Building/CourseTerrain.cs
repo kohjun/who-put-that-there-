@@ -154,6 +154,7 @@ namespace WhoPutThatThere
         private readonly List<KineticDeck> machines = new List<KineticDeck>();
         private readonly List<MapTrapModel> traps = new List<MapTrapModel>();
         private MapTrapModel.Kit trapKit;
+        private TrapFootShade contacts;
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
         private CourseTheme theme;
@@ -248,6 +249,8 @@ namespace WhoPutThatThere
                 pieces[i].Root.gameObject.SetActive(false);
             }
             activeCount = layout.Tiles.Count;
+            if (changed && traps.Count > 0) contacts ??= new TrapFootShade(root);
+            if (changed) contacts?.Refresh(traps);
             if (changed) Physics.SyncTransforms();
         }
 
@@ -303,7 +306,11 @@ namespace WhoPutThatThere
                 piece.Root.gameObject.SetActive(visible);
                 changed = true;
             }
-            if (changed) Physics.SyncTransforms();
+            if (changed)
+            {
+                contacts?.Refresh(traps);
+                Physics.SyncTransforms();
+            }
         }
 
         public int Pick(Ray ray, bool groundOnly = false, float maxHeight = float.PositiveInfinity)
@@ -583,6 +590,7 @@ namespace WhoPutThatThere
             Restore();
             if (root) Object.Destroy(root.gameObject);
             if (blades) Object.Destroy(blades);
+            contacts?.Dispose();
             trapKit?.Dispose();
             foreach (var mesh in meshes.Values) Object.Destroy(mesh);
             coating.Dispose();

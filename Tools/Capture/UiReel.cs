@@ -121,6 +121,65 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 같은 틱에서 평균색, 인쇄 단독, 요철·도막 단독을 비교한다. 20/22/23은 항상 두 기능을 모두 켠 원본.
+        private void StudyFinish(int first)
+        {
+            var paints = new Dictionary<Material, Texture>();
+            foreach (var renderer in trial.Course.GetComponentsInChildren<MeshRenderer>())
+            {
+                var m = renderer.sharedMaterial;
+                if (!m || !m.name.StartsWith("Stamped", StringComparison.Ordinal) ||
+                    m.shader.name != "WhoPutThatThere/BuoyVinyl" || !m.IsKeywordEnabled("_NORMALMAP") ||
+                    !m.IsKeywordEnabled("_METALLICSPECGLOSSMAP")) continue;
+                paints[m] = m.GetTexture("_BaseMap");
+            }
+            Assert.IsNotEmpty(paints, "주행판 도료나 상세 마감이 적용되지 않았습니다.");
+            var mean = RenderTexture.GetTemporary(1, 1, 0, RenderTextureFormat.ARGB32);
+            var old = RenderTexture.active;
+            try
+            {
+                // 한 코스의 모든 칠은 같은 인쇄판을 쓴다. 마지막 밉 한 픽셀로 색조를 보존한다.
+                Texture sheet = null;
+                foreach (var entry in paints)
+                {
+                    if (!sheet) sheet = entry.Value;
+                    Assert.AreSame(sheet, entry.Value);
+                }
+                Graphics.Blit(sheet, mean);
+                RenderTexture.active = old;
+                for (int mode = 0; mode < 3; ++mode)
+                {
+                    foreach (var entry in paints)
+                    {
+                        var m = entry.Key;
+                        m.SetTexture("_BaseMap", mode == 1 ? entry.Value : mean);
+                        if (mode == 2)
+                        {
+                            m.EnableKeyword("_NORMALMAP");
+                            m.EnableKeyword("_METALLICSPECGLOSSMAP");
+                        }
+                        else
+                        {
+                            m.DisableKeyword("_NORMALMAP");
+                            m.DisableKeyword("_METALLICSPECGLOSSMAP");
+                        }
+                    }
+                    Save($"{first + mode:D2}_Drive");
+                }
+            }
+            finally
+            {
+                foreach (var entry in paints)
+                {
+                    entry.Key.SetTexture("_BaseMap", entry.Value);
+                    entry.Key.EnableKeyword("_NORMALMAP");
+                    entry.Key.EnableKeyword("_METALLICSPECGLOSSMAP");
+                }
+                RenderTexture.active = old;
+                RenderTexture.ReleaseTemporary(mean);
+            }
+        }
+
         private void Save(string name, bool publish = true)
         {
             shot = name;
@@ -527,6 +586,7 @@ namespace WhoPutThatThere.Tests
                 Assert.IsTrue(host.Runner(0), map.Name);
                 Assert.AreEqual(RoomState.Racing, host.Room.State);
                 Save($"{20+i:D2}_Drive");
+                if (i is 0 or 2 or 3) StudyFinish(i == 0 ? 84 : i == 2 ? 87 : 90);
                 if (i == 2)
                 {
                     Photograph("81_Drive");

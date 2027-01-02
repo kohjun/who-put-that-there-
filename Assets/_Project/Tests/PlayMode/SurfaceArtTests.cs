@@ -72,6 +72,9 @@ namespace WhoPutThatThere.Tests
             Assert.AreEqual(0, DeckCoating.Anisotropy(false, "Mesa llvmpipe (LLVM)"));
             var channel = DeckCoating.Finish(CourseTheme.Bubble, 102, 128);
             var shell = DeckCoating.Finish(CourseTheme.Bubble, 145, 123);
+            Assert.Zero(channel.b);
+            Assert.Greater(shell.b, 0);
+            Assert.Zero(DeckCoating.Finish(CourseTheme.Bubble, 128, 128).b);
             Assert.Less(channel.g, shell.g);
             Assert.Less(channel.a, shell.a);
             Assert.Less(shell.r, DeckCoating.Finish(CourseTheme.Clockwork, 145, 123).r);
@@ -163,6 +166,9 @@ namespace WhoPutThatThere.Tests
 
                 float spread = Spread(pixels);
                 var original = Mean(pixels);
+                var bleached = (Color32[])pixels.Clone();
+                DeckCoating.SoftenPrint(bleached, .57f);
+                Assert.That(Spread(bleached), Is.InRange(.39f * spread, .45f * spread), map.Name);
                 DeckCoating.SoftenPrint(pixels);
                 var softened = Mean(pixels);
                 for (int channel = 0; channel < 3; channel++)
