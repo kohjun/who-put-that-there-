@@ -36,6 +36,7 @@ Shader "WhoPutThatThere/BuoyVinyl"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FactoryLight.hlsl"
+            #include "HallLighting.hlsl"
 
             #if defined(_METALLICSPECGLOSSMAP)
                 TEXTURE3D(_WpttCanopy);
@@ -111,7 +112,7 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 half3 shade = FactoryTone(n, sun, light);
                 half up = saturate(n.y);
                 // 압인된 볼록부는 안료 위에 밝은 잉크가 얇게 남아 진한 바탕에서도 읽힌다.
-                half3 paint = lerp(dye, half3(.98h,.99h,1.0h), .18h * inlay);
+                half3 paint = lerp(dye, half3(.98h,.99h,1.0h), .024h * inlay);
                 #if defined(_METALLICSPECGLOSSMAP)
                     // 직사광과 간접광을 분리한다. 위층이 하늘을 가려도 도로의 경고선은 남긴다.
                     UNITY_BRANCH if (_WpttCanopyStrength > 0)
@@ -142,6 +143,7 @@ Shader "WhoPutThatThere/BuoyVinyl"
                     film += up * up * contact * (.26h + .74h * light) * sheen;
                 #endif
                 half3 color = lerp(body, half3(.94h,.99h,1.0h), saturate(film));
+                color = HallBounce(i.world, n, reflection, gloss, color);
                 return half4(MixFog(color, i.fog), 1.0h);
             }
             ENDHLSL

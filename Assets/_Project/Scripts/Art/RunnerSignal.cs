@@ -45,7 +45,7 @@ namespace WhoPutThatThere
                 bool skinned = body.TryGetComponent<WindupRig>(out var rig);
                 if (skinned)
                 {
-                    if (sphere != rig.Skin.visor) return null;
+                    if (!WindupInk.StockVisor(sphere, rig.Skin)) return null;
                     sphere = rig.Skin.signal;
                     ink = rig.Skin.ink;
                     gold = rig.Skin.honey;

@@ -59,7 +59,7 @@ namespace WhoPutThatThere
                 var b = Soffit(i + 1);
                 var c = new Vector3(a.x, center.y - .44f, a.z);
                 var d = new Vector3(b.x, center.y - .44f, b.z);
-                int paint = i is 3 or 4 ? trim : i % 2 == 0 ? 1 : 2;
+                int paint = i is 3 or 4 ? trim : 1;
                 Facet(paint, a + offset, b + offset, d + offset, c + offset);
                 Facet(paint, b - offset, a - offset, c - offset, d - offset);
                 Facet(0, a - offset, b - offset, b + offset, a + offset);

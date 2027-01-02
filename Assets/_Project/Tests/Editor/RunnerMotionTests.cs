@@ -36,6 +36,30 @@ namespace WhoPutThatThere.Tests
             Assert.That(RunnerMotion.TerrainFold(upper, lower, before, -.03f).Knee, Is.Zero);
         }
 
+        [TestCase(false, 1f)]
+        [TestCase(true, 1f)]
+        [TestCase(true, 1.27f)]
+        [TestCase(true, 1.52f)]
+        public void TwoBoneContactReachesWithoutFoldingBackwards(bool arm, float stretch)
+        {
+            float upper = arm ? .1334f : .08316f;
+            float lower = arm ? .2476f : .07854f;
+            const double rad = Math.PI / 180;
+            for (int angle = 1; angle <= (arm ? 81 : 77); angle += 2)
+            {
+                double down = stretch * (upper + lower * Math.Cos(angle * rad));
+                double ahead = lower * Math.Sin(angle * rad);
+                float reach = (float)Math.Sqrt(down * down + ahead * ahead);
+                var solved = RunnerMotion.BendTo(upper, lower, reach, stretch, arm);
+                Assert.That(solved.Hinge, Is.EqualTo(arm ? -angle : angle).Within(.01f));
+                Assert.That(Math.Tan(solved.Root * rad), Is.EqualTo((arm ? -ahead : ahead) / down).Within(.0001));
+            }
+            var close = RunnerMotion.BendTo(upper, lower, 0, stretch, arm);
+            Assert.That(close.Hinge, Is.EqualTo(arm ? -82 : 78).Within(.01f));
+            Assert.Zero(RunnerMotion.BendTo(upper, lower, 10, stretch, arm).Hinge);
+            Assert.Zero(RunnerMotion.BendTo(upper, 0, .1f, stretch, arm).Root);
+        }
+
         [TestCase(-1)]
         [TestCase(1)]
         public void HandsShareLandingWeightThenReleaseAfterFeet(int sign)

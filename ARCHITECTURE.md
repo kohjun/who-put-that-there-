@@ -1,5 +1,14 @@
 # Who Put That There? 구조
 
+## 0.60 캐릭터와 건물의 표시 경로
+
+- Blender 원본은 [WindupHero.blend](Tools/Art/Direction/WindupHero.blend)다. [내보내기 도구](Tools/Art/BlenderWindup.py)가 바인드 자세, 관절 가중치, 팔레트 번호와 정점별 틈새 차폐를 WPT2에 쓴다. 기존 WPT1은 초기 프리팹과 대체 외장에 계속 사용한다.
+- `WindupInk`는 기본 스킨이 일치하고 표준 셰이더를 지원할 때 [WindupHero](Assets/_Project/Scripts/Art/WindupHero.cs)에서 근거리와 원거리의 프레임, 작업복, 공통 바이저를 읽는다. 15본의 이름, 피벗과 바인드 행렬을 확인하고 하나라도 유효하지 않으면 기존 경로로 돌아간다. 원래 프리팹, 사용자 교체 메시, 관절 이름을 저장 시 변경하지 않는다. 근거리 메시는 손목과 발목을 포함해 최대 2개의 본에 영향을 받는다. 실제 경기에는 기존 표정과 꾸미기 코드를 사용한다.
+- [LimbIK](Assets/_Project/Scripts/Art/LimbIK.cs)는 어깨와 팔꿈치, 허벅지와 무릎의 두 관절 각도를 푼다. `GloveContact`, `BootContact`가 충돌면을 읽고 `RunnerVisual`이 애니메이션과 합성한다. 발판이 갑자기 바뀌면 지지점을 놓는다. `ImpactRig`의 관절 제한과 회복도 시각 효과에만 적용한다.
+- [PassageSite](Assets/_Project/Scripts/Building/PassageSite.cs)는 수신한 레이아웃과 주변 원본 타일에서 통로를 판정한다. 위치와 효과는 기존 `CourseCodec`, `LandmarkSignal`과 호스트 틱에서 구한다. `ThroughHall`은 기존 경기장 팔레트로 지붕, 양쪽 날개와 움직이는 간판을 그린다. 실제 바닥과 물리 판정은 기존 주행 지형이 맡는다. 건물 외벽에 새 충돌이나 장치 설치 금지 구역은 없다. 편집 중에는 숨기고 재진입할 때 주변 구조를 다시 확인한다.
+- [HallLighting](Assets/_Project/Scripts/Art/HallLighting.cs)은 코스 루트와 입출구 높이차를 반영한 행렬, 테마별 색을 공통 셰이더에 전달한다. 조명은 공간 안에서 부드럽게 전환한다. 성능 우선에서는 채광창 반사 계산을 건너뛴다. 한 번에 한 경기장의 전역값만 유지한다.
+- [CourseSight](Assets/_Project/Scripts/Camera/CourseSight.cs)는 경기 카메라 렌더 전후에 추적 대상과 렌즈 사이의 비충돌 장식만 숨겼다가 복구한다. 체크포인트와 장치, 벽과 난간은 이 목록에서 제외한다. 프리뷰와 다른 카메라에 상태를 남기지 않는다. 건물의 시야 절개는 지붕과 좌우 날개를 따로 처리한다.
+
 ## 0.59 로봇 관절과 코스의 깊이
 
 - 원본 `Windup.bytes`와 프리팹의 본 15개, 바인드 포즈는 유지한다. `WindupInk.Quality`는 표준 스킨에만 `WindupTrim`의 근거리와 원거리 외장을 공유한다. 팔꿈치와 무릎 연결부를 두 본으로 혼합하고 단단한 부품은 한 본에 고정한다. 성능 우선에서 원본 메시와 Bone1로 복원한다. 임의로 교체한 스킨은 변형하지 않는다.

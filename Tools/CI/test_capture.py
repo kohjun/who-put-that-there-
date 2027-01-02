@@ -228,3 +228,20 @@ class CaptureTests(unittest.TestCase):
         self.assertEqual([key for key, _, fps, _ in clips if fps == 30], ["Bounce_", "Brace_"])
         self.assertEqual([key for key, *_ in clips[:3]], ["Act_", "Pack_", "Boot_"])
         self.assertEqual(sum(count * 30 // fps for _, count, fps, _ in clips), 1390)
+
+    def test_060_preserves_matched_views_and_records_all_passages(self):
+        def load(name):
+            spec = importlib.util.spec_from_file_location(name, CAPTURE / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        compare, routes = load("Compare035"), load("Routes")
+        self.assertEqual(compare.VERSIONS[compare.VERSIONS.index("060") - 1], "059")
+        self.assertEqual(list(compare.highlights("059")), list(compare.highlights("060")))
+        self.assertEqual([clip[3] for clip in routes.PASSAGES], ["Sky Factory", *compare.TRACKS])
+        self.assertEqual(len({key for key, *_ in routes.PASSAGES}), 13)
+        self.assertEqual(sum(n for _, n, _, _ in routes.PASSAGES), 780)
+        for key, _, rate, _ in routes.PASSAGES:
+            self.assertRegex(key, r"^(Works|Parade)1[3-9]_$")
+            self.assertEqual(rate, 30)

@@ -51,7 +51,7 @@ namespace WhoPutThatThere
             if (Count == 0 || !Input.GetKeyDown(KeyCode.F10)) return;
             // F10의 기존 열 순서를 사용하는 기록표도 그대로 쓸 수 있다.
             GUIUtility.systemCopyBuffer = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift)
-                ? rendering.Append(Snapshot(room), scale, SystemInfo.graphicsDeviceName)
+                ? GraphicsFootprint.Capture().Append(rendering.Append(Snapshot(room), scale, SystemInfo.graphicsDeviceName))
                 : Snapshot(room);
             copiedUntil = Time.unscaledTime + 1.5f;
         }

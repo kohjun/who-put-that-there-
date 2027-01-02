@@ -31,6 +31,7 @@ Shader "WhoPutThatThere/StageEnamel"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
             #include "FactoryLight.hlsl"
+            #include "HallLighting.hlsl"
 
             struct InputStage
             {
@@ -103,6 +104,7 @@ Shader "WhoPutThatThere/StageEnamel"
                 half coat = ridge * (.06h + .13h * polish + .44h * metal);
                 coat += (edge * edge * .09h + spot * .38h * light) * polish;
                 half3 paint = lerp(dye * tone, half3(1,.97h,.9h), saturate(coat));
+                paint = HallBounce(i.world, n, r, polish, paint);
                 #if defined(_EMISSION)
                     half3 led = SAMPLE_TEXTURE2D(_EmissionMap, sampler_EmissionMap, i.uv).rgb * _EmissionColor.rgb;
                     paint += (1 - saturate(paint)) * led;

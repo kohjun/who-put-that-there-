@@ -138,28 +138,10 @@ namespace WhoPutThatThere
             Cap(Top, false);
             if (wide)
             {
-                // 12mm 홈보다 깊게 파지 않아 주행 중 발이 뜨지 않는다.
-                Band(1 - apron * .85f, -.009f, Rim, Top, 6, lip: 1, landing: true);
-                switch (theme)
-                {
-                    case CourseTheme.Clockwork:
-                        Band(1 - apron * .43f, -.004f, Top, Rim, 2, lip: 1, landing: true);
-                        Band(1 - apron * .24f, .003f, Rim, Top, 6, lip: 1, landing: true);
-                        break;
-                    case CourseTheme.Candy:
-                        Band(1 - apron * .24f, .004f, Rim, Top, profile == CourseProfile.Sprint ? 2 : 4,
-                            lip: 1, landing: true);
-                        break;
-                    case CourseTheme.Express:
-                        Band(1 - apron * .24f, .004f, Top, Rim, 6, lip: 1, landing: true);
-                        break;
-                    case CourseTheme.Midnight:
-                        Band(1 - apron * .24f, -.004f, Top, lip: 1);
-                        break;
-                    default:
-                        Band(1 - apron * .24f, .004f, Top, Rim, 3, lip: 1, landing: true);
-                        break;
-                }
+                // 외곽의 착지선만 남긴다. 터널이나 부채꼴 다이얼 안쪽 홈은 상판색으로 이어 준다.
+                Band(1 - apron * .85f, -.009f, Top, lip: 1);
+                if (theme == CourseTheme.Clockwork) Band(1 - apron * .43f, -.004f, Top, lip: 1);
+                Band(1 - apron * .24f, .004f, Top, lip: 1);
                 Band(1, 0, Top, lip: 1);
             }
             Band(1, .005f, Mark, lip: .63f, landing: true);

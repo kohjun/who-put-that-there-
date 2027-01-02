@@ -14,8 +14,8 @@ namespace WhoPutThatThere
             {
                 var shell = down * 3.7f + back * 1.5f;
                 var tip = shell + At(20 * i) * (10.3f - Mathf.Abs(i));
-                m.Spar(i % 2 == 0 ? 5 : 6, shell, tip, 2.03f);
-                m.Oval(i % 2 == 0 ? 5 : 6, tip, one * 1.43f);
+                m.Spar(5, shell, tip, 2.03f);
+                m.Oval(6, tip, one * 1.43f);
                 m.Spar(4, shell + forward, tip + forward, .45f);
             }
             for (int s = -1; s <= 1; s += 2)
@@ -175,7 +175,7 @@ namespace WhoPutThatThere
             {
                 var d = At(i * 45);
                 rotor.Spar(3, zero, d * 4.8f, .87f);
-                rotor.Bolster(i % 2 == 0 ? 5 : 7, d * 5.41f, new Vector3(2.12f, 1.98f, 1.44f),
+                rotor.Bolster(5, d * 5.41f, new Vector3(2.12f, 1.98f, 1.44f),
                     forward * (45 * i + 18));
             }
             Pin(rotor, 4);

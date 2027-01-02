@@ -15,6 +15,7 @@ namespace WhoPutThatThere
         private LandmarkTrail trail;
         private Camera lens;
         private RunnerShade shade;
+        private readonly CourseSight sight = new();
         private readonly DeckShelter shelter = new();
         private bool racing, grounded;
         private RunnerPose previous;
@@ -42,6 +43,7 @@ namespace WhoPutThatThere
         {
             if (!practice || !practice.Runner)
             {
+                sight.Stop();
                 shelter.Dispose();
                 return;
             }
@@ -65,6 +67,13 @@ namespace WhoPutThatThere
             // 설치·편집 중 숨긴 층과 이전 방의 차폐는 다음 주행에 남기지 않는다.
             var live = room != null && room.State is RoomState.Countdown or RoomState.Racing;
             shelter.Show(live ? room.Layout : null, practice.Course ? practice.Course.transform : null);
+
+            if (live && practice.Course)
+            {
+                var runner = multiplayer.Spectating < 0 ? practice.Runner.transform : multiplayer.Runner(multiplayer.Spectating);
+                sight.Track(lens, practice.Course.Terrain, runner);
+            }
+            else sight.Stop();
 
             if (show && lens && factory.District != null)
             {
@@ -167,6 +176,7 @@ namespace WhoPutThatThere
         {
             trail?.Hide();
             bell?.Hide();
+            sight.Stop();
             factory?.Restore();
             shelter.Dispose();
             shade?.Hide();

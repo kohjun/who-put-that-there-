@@ -59,7 +59,7 @@ class VerifyTests(unittest.TestCase):
         jpg = "WPTT JPG 0709 | draw 135 read 4 save 5 ms"
         ride = "WPTT Relay 열차 | 3명 28m | 확인 61/70건 | 평균 56/68ms"
         grid = "WPTT Grid | SW 16 Full | 720p 20 P50 80.10ms P95 110.15ms"
-        hd = grid.replace("720p", "1080p")
+        hd = grid.replace("720p", "1080p") + " | driver NA MiB textures 130.01 MiB"
         render = "WPTT Render | SW 2 Eco | 720p 20 P50 83.04ms P95 114.90ms"
         ET.SubElement(case, "output").text = f"token\n{sample} private\nWPTT TCP | 초대코드\n{race}\n{lag}\n{corrected} secret\n{peak} private\n{visible} private\n{ride}\n{render} ignored\n{grid}\n{hd}\n{jpg}"
         ET.ElementTree(root).write(self.xml, encoding="utf-8")

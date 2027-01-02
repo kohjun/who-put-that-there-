@@ -329,7 +329,7 @@ namespace WhoPutThatThere
             float reach = (float)Math.Sqrt(upper * upper + lower * lower + 2 * upper * lower * Math.Cos(angle));
             float oldThigh = (float)Math.Atan2(lower * Math.Sin(angle), upper + lower * Math.Cos(angle));
             var target = BendTo(upper, lower, Math.Max(0, reach - rise));
-            return (target.Thigh - oldThigh / radians, target.Knee - angle / radians);
+            return (target.Root - oldThigh / radians, target.Hinge - angle / radians);
         }
 
         // 다리를 지지 방향으로 압축할 때 두 관절이 구부러질 각도다. 두 마디의 실제 길이를 쓰고
@@ -342,13 +342,25 @@ namespace WhoPutThatThere
             return BendTo(upper, lower, reach);
         }
 
-        private static (float Thigh, float Knee) BendTo(float upper, float lower, float reach)
+        // 장갑은 어깨의 세로축만 늘어난다. 팔을 접으면 아래팔의 앞쪽 성분은 늘어나지 않으므로
+        // 길이 전체에 배율을 곱하면 손바닥이 접촉면을 뚫는다. 마디를 더한 뒤 세로축 배율을 적용한다.
+        // 거리² = (늘림 × (위팔 + 아래팔 × cos))² + (아래팔 × sin)²
+        internal static (float Root, float Hinge) BendTo(float upper, float lower, float reach,
+            float stretch = 1, bool elbow = false)
         {
-            float cosine = (reach * reach - upper * upper - lower * lower) / (2 * upper * lower);
-            float knee = (float)Math.Acos(Math.Clamp(cosine, .208f, 1f));
-            float thigh = (float)Math.Atan2(lower * Math.Sin(knee), upper + lower * Math.Cos(knee));
-            const float degrees = 180 / (float)Math.PI;
-            return (thigh * degrees, knee * degrees);
+            if (upper < .0001f || lower < .0001f || stretch < 1 || reach >= (upper + lower) * stretch)
+                return default;
+            float scale2 = stretch * stretch;
+            float a = (scale2 - 1) * lower * lower;
+            float b = scale2 * upper * lower;
+            float c = scale2 * upper * upper + lower * lower - reach * reach;
+            // 배율이 1일 때도 식을 바꾸지 않도록 양의 근을 유리화한다.
+            float cosine = -c / (b + (float)Math.Sqrt(Math.Max(0, b * b - a * c)));
+            // 팔꿈치는 82도, 무릎은 78도 이내만 쓴다. 물리 관절의 끝까지 꺾지 않는다.
+            float hinge = (float)Math.Acos(Math.Clamp(cosine, elbow ? .1392f : .208f, 1f));
+            float root = (float)Math.Atan2(lower * Math.Sin(hinge), stretch * (upper + lower * Math.Cos(hinge)));
+            float degrees = (elbow ? -180f : 180f) / (float)Math.PI;
+            return (root * degrees, hinge * degrees);
         }
 
         // 발 쪽으로 전달된 수평 충격의 토크를 한 바퀴 연출로 제한한다.

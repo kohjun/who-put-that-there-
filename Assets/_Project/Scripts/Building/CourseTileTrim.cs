@@ -155,7 +155,8 @@ namespace WhoPutThatThere
         {
             var x = Cross(up, n);
             Vector3 edge = n * (depth * .5f);
-            int bays = Mathf.Clamp(Mathf.RoundToInt((width - .42f) / 1.4f), 1, theme == CourseTheme.Clockwork ? 6 : 8);
+            // 폭이 넓어져도 옆면의 창과 축을 촘촘하게 복제하지 않는다.
+            int bays = Mathf.Clamp(Mathf.RoundToInt((width - .42f) / 3f), 1, 4);
             float pitch = (width - .42f) / bays;
             switch (theme)
             {
@@ -172,31 +173,27 @@ namespace WhoPutThatThere
                     for (int i = 0; i < bays; i++)
                     {
                         var p = edge + x * ((i + .5f - bays * .5f) * pitch) - n * .037f - up * .593f;
-                        float size = i % 2 == 0 ? .396f : .31f;
-                        Disc(i % 2 == 0 ? Rim : Top, p, x, up, size, 24, .18f, true);
+                        const float size = .36f;
+                        Disc(Rim, p, x, up, size, 16, .18f, true);
                         Disc(Ink, p + n * .012f, x, up, size * .53f, 10);
                         Disc(Mark, p + n * .023f, x, up, size * .19f, 6);
                     }
                     break;
                 case CourseTheme.Bubble:
-                    // 가로 튜브를 감싼 흰색 띠와 둥근 옆면
+                    // 띠를 여러 번 감지 않고 한 줄의 둥근 튜브로 끝낸다.
                     var center = edge - n * .366f - up * .54f;
-                    int parts = Mathf.Min(7, bays * 2 + 1);
-                    float length = (width - .75f) / parts;
-                    for (int i = 0; i < parts; i++)
+                    float length = width - .75f;
+                    var start = center - x * (length * .5f);
+                    for (int j = 0; j < 10; j++)
                     {
-                        var start = center + x * (length * (i - parts * .5f));
-                        for (int j = 0; j < 10; j++)
-                        {
-                            float a = j * Mathf.PI / 5;
-                            float b = (j + 1) * Mathf.PI / 5;
-                            var p = start + .35f * (n * Mathf.Cos(a) + up * Mathf.Sin(a));
-                            var q = start + .35f * (n * Mathf.Cos(b) + up * Mathf.Sin(b));
-                            Quad(i % 2 == 0 ? Rim : Mark, p, p + x * length, q + x * length, q);
-                        }
+                        float a = j * Mathf.PI / 5;
+                        float b = (j + 1) * Mathf.PI / 5;
+                        var p = start + .35f * (n * Mathf.Cos(a) + up * Mathf.Sin(a));
+                        var q = start + .35f * (n * Mathf.Cos(b) + up * Mathf.Sin(b));
+                        Quad(Rim, p, p + x * length, q + x * length, q);
                     }
                     for (int sign = -1; sign <= 1; sign += 2)
-                        Disc(Rim, center + x * (sign * length * parts / 2), up, n * sign, .35f);
+                        Disc(Mark, center + x * (sign * length / 2), up, n * sign, .35f);
                     break;
                 case CourseTheme.Midnight:
                     for (int i = 0; i < bays; i++)
@@ -204,12 +201,7 @@ namespace WhoPutThatThere
                         var wall = edge + x * (pitch * (i + .5f - bays * .5f)) - n * .029f;
                         float h = .538f + (i % 3) * .091f;
                         Rail(Ink, wall - n * .09f - up * (.27f + h / 2), x * (pitch * .445f), up * (h / 2), .18f);
-                        for (int j = 0; j < 3; ++j)
-                        {
-                            var pane = wall - up * (.365f + .16f * j) + n * .009f;
-                            Face((i + j) % 3 == 0 ? Top : Mark, pane, x * (pitch * .335f), up * .042f);
-                        }
-                        Face(Rim, wall + n * .01f - up * .766f, x * (pitch * .35f), up * .018f);
+                        Face(Mark, wall - up * .527f + n * .009f, x * (pitch * .32f), up * .123f);
                     }
                     break;
                 case CourseTheme.Express:

@@ -107,8 +107,10 @@ namespace WhoPutThatThere.Tests
                 RenderTexture.active = resolved;
                 photo.ReadPixels(new Rect(0, 0, width, height), 0, 0, false);
                 File.WriteAllBytes($"{Folder}/{name}.png", photo.EncodeToPNG());
+                // CI 알림 한도에 맞춰 해상도 대조 표본만 요약하고 모든 원본의 값은 감사 파일에 보관한다.
+                string group = name[0] is '8' or '9' ? "Photo" : "Study";
                 File.AppendAllText(Folder + "/audit.txt", FormattableString.Invariant(
-                    $"Photo {name} {width}x{height} target {samples} MSAA {frame.antiAliasing} {QualitySettings.activeColorSpace} scale {VisualBudget.Scale:F2}\n"));
+                    $"{group} {name} {width}x{height} target {samples} MSAA {frame.antiAliasing} {QualitySettings.activeColorSpace} scale {VisualBudget.Scale:F2}\n"));
             }
             finally
             {
@@ -276,7 +278,7 @@ namespace WhoPutThatThere.Tests
         }
 
         // 소프트웨어 렌더러에서 3D 시상식과 90장 시점 검사를 포함한 전체 원본을 기록한다.
-        [UnityTest, Timeout(1200000)]
+        [UnityTest, Timeout(1800000)]
         public IEnumerator CaptureGameViews()
         {
             oldLanguage = UiLanguage.English;
@@ -350,6 +352,7 @@ namespace WhoPutThatThere.Tests
             build.CenterView(new Vector3(-6, 8, 60), 31, -26);
             Both("04_Editor");
             yield return RideCourses();
+            yield return RecordPassages();
             host.Leave();
             yield return null;
             yield return PlayRound(false);
@@ -881,6 +884,79 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 편집 치수를 바꾼 비교 장면과 분리해 출고 코스 그대로 F5 주행한다.
+        // 입구에 한 번 배치한 다음부터는 60 Hz의 실제 주행 입력으로만 움직인다.
+        private IEnumerator RecordPassages()
+        {
+            var build = host.GetComponent<BuildController>();
+            var motor = trial.Runner;
+            var input = motor.GetComponent<LocalPlayerInput>();
+            var camera = lens.GetComponent<RaceCamera>();
+            var root = trial.Course.transform;
+            float dt = Time.captureDeltaTime;
+            for (int i = 0; i <= OfficialCourses.Count + ChallengeCourses.Count + KineticCourses.Count; ++i)
+            {
+                int extra = i - OfficialCourses.Count - 1;
+                var map = extra < 0 ? OfficialCourses.Create((CourseTheme)i) :
+                    extra < ChallengeCourses.Count ? ChallengeCourses.Create(extra) :
+                    KineticCourses.Create(extra - ChallengeCourses.Count);
+                Assert.True(build.Lab.Replace(map, false), $"통로 {i}");
+                yield return null;
+                yield return null;
+                Assert.True(host.ToggleLabPlay());
+                for (int f = 0; f < 4; ++f) yield return null;
+                Assert.True(PassageSite.TryFind(host.Room.Layout, out var site), $"원본 코스 {i}");
+                var hall = root.Find("ThroughHall");
+                Assert.IsTrue(hall && hall.gameObject.activeInHierarchy, $"건물 {i}");
+                float field = lens.fieldOfView;
+                try
+                {
+                    host.CaptureInterval = Time.captureDeltaTime = NetworkRace.Step;
+                    input.enabled = camera.enabled = false;
+                    motor.Respawn(root.TransformPoint(site.Entrance + Vector3.up * .08f), root.rotation);
+                    yield return null;
+                    // 출입구 정면과 지붕을 먼저 기록하고 같은 주자의 등 뒤에서 문 안으로 따라간다.
+                    var aim = root.TransformPoint(site.Entrance + Vector3.up * (site.Ceiling * .68f));
+                    var arm = root.rotation * new Vector3(site.Width * .27f, 1.45f, -Mathf.Max(15f, site.Width * .93f));
+                    lens.fieldOfView = 57;
+                    lens.transform.SetPositionAndRotation(aim + arm, Quaternion.LookRotation(-arm));
+                    Photograph($"{52+i:D2}_Drive");
+                    lens.fieldOfView = 64;
+                    var key = i < 7 ? $"Works{i+13:D2}" : $"Parade{i+6:D2}";
+                    for (int n = 0; n < 120; n++)
+                    {
+                        Vector3 feet = root.InverseTransformPoint(motor.transform.position);
+                        float along = (feet.z - site.Entrance.z) / site.Length;
+                        var follow = site.Point(along + 1.35f / site.Length);
+                        var direction = new Vector3(follow.x - feet.x, 0, 1.35f).normalized;
+                        // 짧은 부두와 수직 코스는 출구 직후가 절벽이므로 문을 넘자마자 감속한다.
+                        bool brake = feet.z >= site.Exit.z - .21f;
+                        input.RecordMovement(new PlayerCommand(brake ? Vector3.zero : root.rotation * direction,
+                            site.Length > 10, false, false));
+                        yield return null;
+                        if ((n & 1) == 0) continue;
+                        var focus = motor.transform.position + root.up * 1.22f;
+                        float side = Mathf.Lerp(.9f, -.4f, Mathf.SmoothStep(0, 1, n / 119f));
+                        var eye = focus + root.rotation * new Vector3(side, .93f, -4.55f);
+                        lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus + root.forward * 2.6f - eye));
+                        Photo($"{key}_{n/2:D3}");
+                        if (n == 77) Photograph($"{32+i:D2}_Drive");
+                    }
+                }
+                finally
+                {
+                    input.RecordMovement(default);
+                    Time.captureDeltaTime = dt;
+                    host.CaptureInterval = 0;
+                    lens.fieldOfView = field;
+                    input.enabled = camera.enabled = true;
+                }
+                Assert.True(host.ToggleLabPlay());
+                yield return null;
+                yield return null;
+            }
+        }
+
         // 시작 위치만 맞춘 뒤 호스트의 실제 이동 입력과 충돌 판정으로 주행한다.
         private IEnumerator RecordRun(int i)
         {
@@ -936,7 +1012,7 @@ namespace WhoPutThatThere.Tests
                     if (n / 2 == (i == 1 ? 59 : i == 2 ? 20 : 62)) Photograph($"{94+i}_Course");
                     if (i == 2 && n / 2 == 20)
                     {
-                        // 오른쪽 열기구에 가려진 발 디딤은 같은 틱의 반대편에서도 확인한다.
+                        // 열기구 사이를 지나는 발 디딤을 같은 틱의 반대편에서도 확인한다.
                         var side = focus + new Vector3(-5, 4, -6);
                         lens.transform.SetPositionAndRotation(side, Quaternion.LookRotation(focus + Vector3.forward - side));
                         Photograph("13_Course");
@@ -1298,8 +1374,10 @@ namespace WhoPutThatThere.Tests
                         foreach (var guest in guests) guest.Poll(host.CaptureInterval);
                         yield return null;
                         // 두 해상도가 같은 16인 틱을 그린다. 측정 때문에 레이스를 더 진행하지 않는다.
-                        for (int i = 0; i < buffers.Length; ++i)
+                        // 첫 렌더의 고정 비용이 한 해상도에만 포함되지 않게 프레임마다 순서를 바꾼다.
+                        for (int pass = 0; pass < buffers.Length; ++pass)
                         {
+                            int i = (k + 5 + pass) % buffers.Length;
                             var active = RenderTexture.active;
                             var buffer = buffers[i];
                             lens.targetTexture = buffer;
@@ -1322,11 +1400,12 @@ namespace WhoPutThatThere.Tests
                     Assert.AreEqual(16, host.Room.Count);
                     string mode = eco ? "Eco" : "Full";
                     string device = software ? "SW" : "GPU";
+                    var memory = GraphicsFootprint.Capture();
                     for (int i = 0; i < buffers.Length; ++i)
                     {
                         var times = samples[i];
                         Array.Sort(times);
-                        Debug.Log(FormattableString.Invariant($"WPTT Grid | {device} 16 {mode} | {buffers[i].height}p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms"));
+                        Debug.Log(FormattableString.Invariant($"WPTT Grid | {device} 16 {mode} | {buffers[i].height}p 20 P50 {times[9]:F2}ms P95 {times[18]:F2}ms | driver {memory.Driver} MiB textures {memory.Textures} MiB"));
                     }
                 }
             }

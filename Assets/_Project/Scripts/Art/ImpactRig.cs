@@ -12,7 +12,7 @@ namespace WhoPutThatThere
         private readonly Rigidbody[] bodies, parents;
         private readonly Quaternion[] lastHit, locomotion;
         private readonly Vector3[] releaseSpin;
-        private float released, lastStun;
+        private float released, planted, lastStun;
         private bool recovering, displayed;
         public bool Active => root && root.activeSelf;
         internal bool Articulated => bodies.Length > 5;
@@ -94,8 +94,8 @@ namespace WhoPutThatThere
                 var followThrough = chained ? body.angularVelocity * .32f : Vector3.zero;
                 var offset = parent.rotation * bones[i].localPosition;
                 body.position = parent.position + offset;
-                body.rotation = parent.rotation * Quaternion.RotateTowards(Quaternion.identity,
-                    bones[i].localRotation, i == 0 ? 18 : i >= 5 ? 29 : 48);
+                body.rotation = parent.rotation * LimitHinge(i, Quaternion.RotateTowards(Quaternion.identity,
+                    bones[i].localRotation, i == 0 ? 18 : i >= 5 ? 29 : 48));
                 var lever = Quaternion.Inverse(orientation) * (body.rotation * body.centerOfMass);
                 var reaction = Swing(i, localKick, lever);
                 body.angularVelocity = Vector3.ClampMagnitude(followThrough + orientation * reaction, body.maxAngularVelocity);
@@ -153,6 +153,20 @@ namespace WhoPutThatThere
             return Mathf.SmoothStep(0, 1, remaining / seconds);
         }
 
+        // 빠른 연쇄 피격과 보간에서 물리 관절 한계를 잠시 넘는 경우가 있다.
+        // X축 굽힘과 옆 흔들림을 분리해서 반대로 접힌 팔꿈치나 무릎을 다음 자세로 넘기지 않는다.
+        internal static Quaternion LimitHinge(int bone, Quaternion pose)
+        {
+            if (bone is not (5 or 6 or 9 or 10)) return pose;
+            float length = Mathf.Sqrt(pose.w * pose.w + pose.x * pose.x);
+            if (length < .00001f) return Quaternion.identity;
+            var twist = new Quaternion(pose.x / length, 0, 0, pose.w / length);
+            var swing = pose * Quaternion.Inverse(twist);
+            float angle = Mathf.DeltaAngle(0, 2 * Mathf.Atan2(twist.x, twist.w) * Mathf.Rad2Deg);
+            float flex = bone < 9 ? Mathf.Clamp(angle, -85, 0) : Mathf.Clamp(angle, 0, 82);
+            return Quaternion.RotateTowards(Quaternion.identity, swing, 9) * Quaternion.AngleAxis(flex, Vector3.right);
+        }
+
         public void Blend(float amount, float remaining = 1f)
         {
             lastStun = remaining;
@@ -160,7 +174,8 @@ namespace WhoPutThatThere
             for (int i = 0; i < bones.Length; ++i)
             {
                 var local = Quaternion.Inverse(parents[i].transform.rotation) * bodies[i].transform.rotation;
-                bones[i].localRotation = Quaternion.Slerp(bones[i].localRotation, local, amount * ReleaseWeight(i, remaining));
+                bones[i].localRotation = LimitHinge(i,
+                    Quaternion.Slerp(bones[i].localRotation, local, amount * ReleaseWeight(i, remaining)));
             }
         }
 
@@ -172,7 +187,7 @@ namespace WhoPutThatThere
             // 무릎과 팔꿈치에는 관절 한계를 넘길 수 있는 추가 회전을 넣지 않는다.
             for (int i = 0; i < bones.Length; ++i)
             {
-                lastHit[i] = bones[i].localRotation;
+                lastHit[i] = LimitHinge(i, bones[i].localRotation);
                 releaseSpin[i] = Vector3.zero;
                 if (!airborne || i is 5 or 6 or 9 or 10) continue;
                 var parent = parents[i];
@@ -182,7 +197,7 @@ namespace WhoPutThatThere
                     * ReleaseWeight(i, lastStun);
             }
             Release();
-            released = 0;
+            released = planted = 0;
             recovering = true;
         }
 
@@ -193,10 +208,14 @@ namespace WhoPutThatThere
             displayed = false;
         }
 
-        internal void Settle(float dt)
+        internal void Settle(float dt, bool grounded = false)
         {
             if (!recovering) return;
-            released += Mathf.Max(0, dt);
+            dt = Mathf.Max(0, dt);
+            released += dt;
+            // 반동이 끝나 바닥을 다시 딛는 동안 무릎과 발목은 더 빨리 지지 자세로 복귀한다.
+            // 플랫폼 끝에서 다시 낙하해도 이미 돌려준 관절을 물리 자세로 되감지 않는다.
+            if (grounded) planted += dt * .65f;
             if (RunnerMotion.ResidualPose(7, released) == 0)
             {
                 recovering = false;
@@ -205,11 +224,19 @@ namespace WhoPutThatThere
             for (int i = 0; i < bones.Length; ++i)
             {
                 locomotion[i] = bones[i].localRotation;
-                float weight = RunnerMotion.ResidualPose(i, released);
+                bool leg = i is 3 or 4 or >= 9;
+                float weight = RunnerMotion.ResidualPose(i, leg ? released + planted : released);
                 var carry = lastHit[i];
                 var spin = releaseSpin[i];
                 if (weight > 0 && spin.sqrMagnitude > .0001f)
+                {
                     carry = Quaternion.AngleAxis(released * spin.magnitude * Mathf.Rad2Deg, spin) * carry;
+                    if (grounded && leg)
+                    {
+                        lastHit[i] = carry;
+                        releaseSpin[i] = Vector3.zero;
+                    }
+                }
                 bones[i].localRotation = Quaternion.Slerp(locomotion[i], carry, weight);
             }
             displayed = true;

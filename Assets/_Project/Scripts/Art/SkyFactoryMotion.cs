@@ -9,6 +9,8 @@ namespace WhoPutThatThere
         private readonly Transform horizon, launch;
         private readonly FactoryDocks docks;
         private readonly StartingDock wings = new();
+        private readonly ThroughHall passage = new();
+        private readonly Camera raceLens;
         private readonly FactoryPanels panels;
         private readonly FactoryDaylight daylight;
         private readonly Shader enamel;
@@ -22,6 +24,7 @@ namespace WhoPutThatThere
 
         public SkyFactoryMotion(Transform course, Camera lens = null)
         {
+            raceLens = lens;
             horizon = course.Find("07_Horizon");
             var goal = course.Find("06_Packing/FinishPlaza/WindUpGear");
             if (goal && !goal.GetComponentInChildren<Collider>(true))
@@ -88,7 +91,12 @@ namespace WhoPutThatThere
             if (showFactory && enamel && horizon && skyPort == null)
                 skyPort = new CourseSkyline(horizon, enamel, CourseTheme.Sky, daylight);
             skyPort?.Tick(null, time, showFactory, signal);
-            if (horizon) wings.Tick(horizon.parent, District, layout, original ? showFactory : !building);
+            if (horizon)
+            {
+                bool foreground = original ? showFactory : !building;
+                wings.Tick(horizon.parent, District, layout, foreground);
+                passage.Tick(horizon.parent, raceLens, District, layout, foreground, signal ?? LandmarkSignal.Ambient(time));
+            }
             if (!showHorizon) return;
             for (int i = 0; i < gears.Count; ++i)
             {
@@ -121,6 +129,7 @@ namespace WhoPutThatThere
 
         public void Restore()
         {
+            passage.Dispose();
             wings.Dispose();
             skyline?.Dispose();
             skyline = null;

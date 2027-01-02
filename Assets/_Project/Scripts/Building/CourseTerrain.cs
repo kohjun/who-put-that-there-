@@ -15,6 +15,7 @@ namespace WhoPutThatThere
             public readonly MeshFilter Filter;
             public readonly MeshRenderer Renderer;
             public readonly BoxCollider Floor;
+            public MeshRenderer Rotor => rotor;
             private MeshRenderer rotor;
             private MeshCollider surface;
             private Bounds pickBounds;
@@ -156,6 +157,7 @@ namespace WhoPutThatThere
         private readonly List<MapTrapModel> traps = new List<MapTrapModel>();
         private MapTrapModel.Kit trapKit;
         private TrapFootShade contacts;
+        internal List<Renderer> Decorations { get; } = new();
         private readonly List<Piece> spinners = new List<Piece>();
         private Mesh blades;
         private CourseTheme theme;
@@ -197,7 +199,7 @@ namespace WhoPutThatThere
                 {
                     // 원경은 빌드 카메라 진입/복귀에 맞춰 SkyFactoryMotion에서 별도로 관리한다.
                     if (!child.gameObject.activeSelf || child.name == "07_Horizon" || child.name == "CourseSkyline" ||
-                        child.name == "BubbleHarbor" || child.name == "StartingDock") continue;
+                        child.name == "BubbleHarbor" || child.name == "StartingDock" || child.name == "ThroughHall") continue;
                     hidden.Add(child.gameObject);
                     child.gameObject.SetActive(false);
                 }
@@ -207,6 +209,7 @@ namespace WhoPutThatThere
 
             // 같은 프레임의 놓기와 되돌리기 사이에도 이전 콜라이더가 남지 않도록 풀을 재사용한다.
             course.Terrain = this;
+            Decorations.Clear();
             spinners.Clear();
             machines.Clear();
             traps.Clear();
@@ -223,6 +226,7 @@ namespace WhoPutThatThere
                 if (i == pieces.Count) pieces.Add(new Piece(root, true));
                 var piece = pieces[i];
                 if (tile.Kind == TileKind.Pinwheel) spinners.Add(piece);
+                if (tile.Kind is >= TileKind.Flag and <= TileKind.Balloon) Decorations.Add(piece.Renderer);
                 // 장치만 편집하거나 일부 조각만 바뀌었으면 나머지 메시와 물리 변환을 건드리지 않는다.
                 var pattern = seams.Mould(tile);
                 if (!reskin && i < activeCount && piece.Tile.Equals(tile) && piece.Pattern == pattern)
@@ -250,6 +254,8 @@ namespace WhoPutThatThere
                 pieces[i].Root.gameObject.SetActive(false);
             }
             activeCount = layout.Tiles.Count;
+            // 회전 날개는 Show에서 처음 만들어진다. 비활성으로 재활용하는 부품은 등록하지 않는다.
+            foreach (var piece in spinners) if (piece.Rotor) Decorations.Add(piece.Rotor);
             if (changed && traps.Count > 0) contacts ??= new TrapFootShade(root);
             if (changed) contacts?.Refresh(traps);
             if (changed) Physics.SyncTransforms();
@@ -361,6 +367,7 @@ namespace WhoPutThatThere
             course.Configure(originalSpawn, originalGoal);
             foreach (var obj in hidden) if (obj) obj.SetActive(true);
             hidden.Clear();
+            Decorations.Clear();
             spinners.Clear();
             for (int i = 0; i < activeCount; ++i) pieces[i].Root.gameObject.SetActive(false);
             activeCount = 0;

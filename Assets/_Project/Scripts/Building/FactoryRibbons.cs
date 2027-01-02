@@ -35,7 +35,7 @@ namespace WhoPutThatThere
             return new FactoryRibbons(launch, orange, mint, frame, white);
         }
 
-        private static bool DefaultDeck(Transform root, float z, float w, float d)
+        internal static bool DefaultDeck(Transform root, float z, float w, float d)
         {
             var deck = root.Find("Deck");
             return root.localPosition == new Vector3(0, 0, z) && root.localRotation == Quaternion.identity &&

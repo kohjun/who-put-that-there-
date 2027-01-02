@@ -14,7 +14,7 @@ TRACKS = (
 )
 
 
-VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '048', '055', '056', '057', '058', '059')
+VERSIONS = ('034', '035', '036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '047', '048', '055', '056', '057', '058', '059', '060')
 
 
 def shots(release="035"):
@@ -131,7 +131,7 @@ FULL_HD = {'81_Drive', '82_Course', *(key for _, key in PHOTOS)}
 
 
 def highlights(release):
-    if release == '059':
+    if release in ('059', '060'):
         for label, key in PHOTOS:
             yield '근접 비교', label, key, True
         yield from highlights('058')
@@ -231,7 +231,7 @@ def generate(before, after, directory, release='035', compact=False, gallery=Fal
     template = Path(__file__).with_name(layout).read_text(encoding='utf-8')
     template = template.replace('OLDTAG', previous).replace('NEWTAG', release)
     template = template.replace('OLDVER', '0.' + previous[1:]).replace('NEWVER', '0.' + release[1:])
-    if release == '059' and compact:
+    if release in ('059', '060') and compact:
         template = template.replace('22_Drive-1', '93_Wave-1')
     elif release == '058' and compact:
         template = template.replace('22_Drive-1', 'Run1_059-1')
@@ -284,8 +284,8 @@ if __name__ == '__main__':
     parser.add_argument('after', type=Path, help='새 버전 PNG 폴더')
     parser.add_argument('directory', type=Path, help='HTML과 ZIP을 기록할 폴더')
     args = parser.parse_args()
-    if args.highlights and args.release not in ('046', '047', '055', '056', '057', '058', '059'):
-        parser.error('--highlights 옵션은 --release 046, 047, 055, 056, 057, 058, 059에서 지원합니다.')
+    if args.highlights and args.release not in ('046', '047', '055', '056', '057', '058', '059', '060'):
+        parser.error('--highlights 옵션은 --release 046, 047, 055, 056, 057, 058, 059, 060에서 지원합니다.')
     if args.gallery and (int(args.release) < 47 or args.before is not None):
         parser.error('--gallery에는 047 이상 버전과 촬영 원본, 출력 폴더만 지정하세요.')
     if not args.gallery and args.before is None:

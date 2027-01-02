@@ -8,7 +8,11 @@ namespace WhoPutThatThere
     internal sealed class WindupInk : System.IDisposable
     {
         private static Material ink, frame, suit;
-        private static Mesh trimmed, trimmedFar, shell, shellFar;
+        private static Mesh trimmed, trimmedFar, shell, shellFar, visor;
+        private static bool standard;
+        internal bool HeroGloves { get; private set; }
+        internal static bool StockVisor(Mesh mesh, WindupSkin skin) =>
+            mesh && (mesh == skin.visor || skin == stock && mesh == visor);
         private static WindupSkin stock;
         private static int users;
         private readonly Renderer[] parts;
@@ -24,6 +28,7 @@ namespace WhoPutThatThere
                 if (line && line.isSupported)
                     ink = new Material(line) { name = "WindupInk", hideFlags = HideFlags.HideAndDontSave };
                 stock = Resources.Load<WindupSkin>(WindupSkin.Resource);
+                standard = WindupHero.Standard(stock);
                 var finish = Resources.Load<Shader>("VFX/WindupFinish");
                 if (stock && stock.Ready && finish && finish.isSupported)
                 {
@@ -91,10 +96,33 @@ namespace WhoPutThatThere
 
         private void Quality(bool economy)
         {
+            // 처음 고품질 외장이 필요할 때만 파일을 읽는다. 실패하면 0.59 외장을 유지한다.
+            if (!economy && standard && skin == stock && frame && suit && !trimmed && !shell)
+            {
+                var asset = Resources.Load<TextAsset>(WindupHero.Resource);
+                var hero = asset ? WindupHero.Read(stock, asset.bytes) : null;
+                if (hero != null)
+                {
+                    trimmed = hero[0];
+                    shell = hero[1];
+                    trimmedFar = hero[2];
+                    shellFar = hero[3];
+                    visor = hero[4];
+                }
+                else Debug.LogWarning("WindupHero.bytes를 읽을 수 없어 이전 태엽 외장을 사용합니다.");
+            }
+            bool nearHands = false, farHands = false;
             foreach (var r in parts)
             {
                 if (!r || !skin) continue;
                 var current = r.sharedMaterial;
+                if (visor && r is MeshRenderer && r.name == "Visor" && r.TryGetComponent<MeshFilter>(out var pane))
+                {
+                    bool apply = !economy && skin == stock && (current == skin.paint || current == frame)
+                        && r.sharedMaterials.Length == 1;
+                    if (apply && pane.sharedMesh == skin.visor) pane.sharedMesh = visor;
+                    else if (!apply && pane.sharedMesh == visor) pane.sharedMesh = skin.visor;
+                }
                 // 꾸미기 전시대는 이미 장식한 주자를 복제하기도 한다. 교체한 도료와
                 // 절약 모드에서는 공용 메시를 반환하고 원래 외장으로 복원한다.
                 if (r is SkinnedMeshRenderer previous && (economy || skin != stock || current != frame))
@@ -124,7 +152,7 @@ namespace WhoPutThatThere
                 {
                     var model = body.sharedMesh;
                     bool main = original == skin.paint;
-                    if (coat && main && frame && (model == skin.frame || model == skin.frameFar))
+                    if (standard && coat && main && frame && (model == skin.frame || model == skin.frameFar))
                     {
                         bool distant = model == skin.frameFar;
                         if (distant && !trimmedFar) trimmedFar = WindupTrim.Make(skin, true);
@@ -137,7 +165,7 @@ namespace WhoPutThatThere
                             body.sharedMesh = model = tailored;
                         }
                     }
-                    if (coat && !main && suit)
+                    if (standard && coat && !main && suit)
                     {
                         if (model == skin.suit)
                         {
@@ -149,6 +177,11 @@ namespace WhoPutThatThere
                             if (!shellFar) shellFar = WindupShell.Make(skin, true);
                             if (shellFar) body.sharedMesh = model = shellFar;
                         }
+                    }
+                    if (main && visor)
+                    {
+                        nearHands |= model == trimmed;
+                        farHands |= model == trimmedFar;
                     }
                     near = model && model.subMeshCount == 1 &&
                         (main ? model == skin.frame || model == trimmed : model == skin.suit || model == shell);
@@ -166,6 +199,7 @@ namespace WhoPutThatThere
                 if (desired == current && lined == outline) continue;
                 r.sharedMaterials = outline ? new[] { desired, ink } : new[] { desired };
             }
+            HeroGloves = nearHands && farHands;
         }
 
         public void Dispose()
@@ -177,7 +211,9 @@ namespace WhoPutThatThere
             if (trimmedFar) Object.Destroy(trimmedFar);
             if (shell) Object.Destroy(shell);
             if (shellFar) Object.Destroy(shellFar);
-            trimmed = trimmedFar = shell = shellFar = null;
+            if (visor) Object.Destroy(visor);
+            trimmed = trimmedFar = shell = shellFar = visor = null;
+            standard = false;
             if (ink) Object.Destroy(ink);
             if (frame) Object.Destroy(frame);
             if (suit) Object.Destroy(suit);

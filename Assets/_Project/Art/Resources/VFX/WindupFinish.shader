@@ -32,6 +32,8 @@ Shader "WhoPutThatThere/WindupFinish"
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
 
+            #include "../Factory/HallLighting.hlsl"
+
             struct RobotInput
             {
                 float3 positionOS : POSITION;
@@ -39,6 +41,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 float2 uv : TEXCOORD0;
                 float2 shell : TEXCOORD1;
                 float2 pattern : TEXCOORD2;
+                float2 cavity : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -50,6 +53,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 half4 face : TEXCOORD2;
                 half4 fillAndFog : TEXCOORD3;
                 half4 shell : TEXCOORD4;
+                half cavity : TEXCOORD5;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -63,6 +67,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 o.normal = TransformObjectToWorldNormal(v.normalOS);
                 o.face = half4(v.uv, v.positionOS.xy);
                 o.shell = half4(v.shell, v.pattern);
+                o.cavity = saturate(v.cavity.x);
                 // 전시대의 따뜻한 보조 조명은 정점에서 계산한다. 코스에는 주자마다 조명을 붙이지 않는다.
                 half3 fill = 0;
                 #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
@@ -250,6 +255,9 @@ Shader "WhoPutThatThere/WindupFinish"
                 half underGlass = 1.0h - smoothstep(-.258h,-.155h,i.face.w - .31h * i.face.z * i.face.z);
                 color += glass * (GlassReflection(i.face.zw, r) * .54h + .065h * smoothstep(.04h,.24h,i.face.w)) * dome;
                 color += glass * underGlass * half3(.012h,.054h,.092h);
+                // Blender에서 구운 틈새는 LED 발광에 영향을 주지 않는다. UV4가 없는 기존 부품의 값은 0이다.
+                color *= 1.0h - i.cavity * half3(.46h,.42h,.35h);
+                color = HallBounce(i.world, n, r, smoothness * (1.0h - glass) * (1.0h - .85h * rubber), color);
                 color += led * .92h;
                 // 밝은 실외와 전시대의 조명이 겹쳐도 가장 밝은 채널부터 부드럽게 압축한다.
                 half3 excess = max(0, color - .78h);

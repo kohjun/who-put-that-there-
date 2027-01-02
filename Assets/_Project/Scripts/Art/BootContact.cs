@@ -2,12 +2,12 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
-    // 캐릭터를 이동시키지 않는 표시용 2절 다리 해법. 보간을 마친 모델의 발마다 한 번만 조사한다.
+    // 캐릭터를 이동시키지 않는 표시용 발 접촉. 가까운 표시 모델만 보간 뒤에 조사한다.
     internal struct BootContact
     {
-        private Transform hip, knee, ankle;
+        private Transform hip, knee, ankle, platform;
         private Quaternion hipBase, kneeBase, ankleBase;
-        private Vector3 socket, normal;
+        private Vector3 socket, normal, anchor, drift;
         private float level, weight, rise;
         private bool applied, tracking;
 
@@ -23,7 +23,7 @@ namespace WhoPutThatThere
             ankle.localRotation = ankleBase;
         }
 
-        internal void Probe(Transform sole, float floor, int mask, float stance, float follow)
+        internal void Probe(Transform sole, float floor, int mask, float stance, float follow, bool moving = false)
         {
             if (stance < .01f)
             {
@@ -32,14 +32,59 @@ namespace WhoPutThatThere
             }
             var start = sole.position;
             start.y = floor + .29f;
-            bool support = Physics.Raycast(start, Vector3.down, out var hit, .54f, mask,
-                QueryTriggerInteraction.Ignore) && hit.normal.y >= .68f;
+            bool support = Ground(start, mask, out var hit);
+            Vector3 plane = hit.normal;
+            float height = hit.point.y;
+            if (!support || moving)
+            {
+                // 허공에 내딛은 발은 뒤꿈치가 남았는지, 이동 중에는 앞코에 계단이 걸리는지 본다.
+                // 질주 중에도 한 발당 최대 두 번만 조사한다. 같은 경사면은 두 번 기울이지 않는다.
+                var forward = Vector3.ProjectOnPlane(sole.forward, Vector3.up).normalized;
+                var offset = forward * (support ? .135f : -.105f);
+                if (Ground(start + offset, mask, out var edge))
+                {
+                    if (!support)
+                    {
+                        support = true;
+                        hit = edge;
+                        plane = edge.normal;
+                        height = edge.point.y + Vector3.Dot(plane, offset) / plane.y;
+                    }
+                    else
+                    {
+                        float step = edge.point.y - height + Vector3.Dot(plane, offset) / plane.y;
+                        if (step > .008f && step <= .19f)
+                        {
+                            height += step * .36f;
+                            plane = Vector3.RotateTowards(plane, -forward, Mathf.Min(.48f, step * 3.4f), 0);
+                            plane = Vector3.RotateTowards(Vector3.up, plane, .82f, 0);
+                        }
+                    }
+                }
+            }
+            drift = Vector3.zero;
+            if (support && stance > .4f)
+            {
+                // 지지점은 움직이는 발판 좌표로 기억한다. 보간 중 발만 미끄러지지 않도록
+                // 약 3cm까지 붙들고, 발을 떼거나 면이 바뀌거나 순간이동하면 바로 놓는다.
+                var surface = hit.collider.transform;
+                if (platform == surface)
+                {
+                    var offset = surface.TransformPoint(anchor) - start;
+                    offset.y = 0;
+                    if (offset.sqrMagnitude < .04f)
+                        drift = Vector3.ClampMagnitude(offset, .028f) * Mathf.SmoothStep(0, 1, (stance - .4f) * 2);
+                }
+                platform = surface;
+                anchor = surface.InverseTransformPoint(new Vector3(start.x, height, start.z) + drift);
+            }
+            else platform = null;
             if (support)
             {
                 // 세계 높이를 저장하면 승강기에서 발이 뒤늦게 따라온다. 매번 주자의 발밑을 원점으로 둔다.
                 float blend = tracking ? follow : 1f;
-                level = Mathf.Lerp(level, hit.point.y - floor, blend);
-                normal = Vector3.Lerp(normal, hit.normal, blend).normalized;
+                level = Mathf.Lerp(level, height - floor, blend);
+                normal = Vector3.Lerp(normal, plane, blend).normalized;
                 weight = stance;
             }
             else weight = Mathf.Min(stance, weight * (1 - follow));
@@ -66,9 +111,13 @@ namespace WhoPutThatThere
             var matrix = sole.localToWorldMatrix;
             Vector3 extent = matrix.transpose.MultiplyVector(normal);
             var contact = new Vector3(start.x, floor + level, start.z);
-            float depth = Vector3.Dot(contact - sole.position, normal) + .5f * extent.magnitude;
+            float depth = Vector3.Dot(contact - sole.position - drift, normal) + .5f * extent.magnitude;
             rise = Mathf.Clamp(depth / normal.y, -.16f, .2f);
         }
+
+        private static bool Ground(Vector3 start, int mask, out RaycastHit hit) =>
+            Physics.Raycast(start, Vector3.down, out hit, .54f, mask, QueryTriggerInteraction.Ignore)
+                && hit.normal.y >= .68f;
 
         internal static float Pelvis(in BootContact left, in BootContact right)
         {
@@ -83,62 +132,17 @@ namespace WhoPutThatThere
         internal void Plant(float pelvis)
         {
             if (!applied) return;
-            float lift = (rise - pelvis) * weight;
-            if (Mathf.Abs(lift) < .001f) return;
+            float lift = rise - pelvis;
+            if ((lift * lift + drift.sqrMagnitude) * weight * weight < .000001f) return;
             var foot = ankle.rotation;
-            float oldY = ankle.position.y;
-            if (lift > 0)
-            {
-                float bend = Mathf.DeltaAngle(0, kneeBase.eulerAngles.x);
-                var fold = RunnerMotion.TerrainFold(knee.localPosition.magnitude, ankle.localPosition.magnitude,
-                    bend, lift / Mathf.Max(.5f, hip.parent.lossyScale.y));
-                hip.localRotation = hipBase * Quaternion.Euler(-fold.Thigh, 0, 0);
-                knee.localRotation = kneeBase * Quaternion.Euler(fold.Knee, 0, 0);
-                ankle.rotation = foot;
-                ankle.localRotation = Quaternion.RotateTowards(Quaternion.identity, ankle.localRotation, 65);
-            }
+            var from = ankle.position;
+            // 올라갈 때뿐 아니라 내려갈 때도 다리를 펴서 전후·좌우 목표 위치를 함께 맞춘다.
+            LimbIK.Solve(ankle, from + drift + Vector3.up * lift, weight);
+            ankle.rotation = foot;
+            ankle.localRotation = Quaternion.RotateTowards(Quaternion.identity, ankle.localRotation, 65);
             // 짧은 금속 다리는 늘리지 않고 남은 단차만 몸통 안쪽의 고관절 레일로 흡수한다.
-            float travel = Mathf.Clamp(lift - (ankle.position.y - oldY), -.054f, .064f);
+            float travel = Mathf.Clamp(lift * weight - (ankle.position.y - from.y), -.054f * weight, .064f * weight);
             hip.position += Vector3.up * travel;
-        }
-    }
-
-    // 손바닥은 기상 초반에만 바닥을 짚는다. 태엽 모델의 장갑은 손목 아래 9.5cm에 중심이 있다.
-    internal struct GloveContact
-    {
-        private Transform shoulder;
-        private Quaternion rotation;
-        private Vector3 scale;
-
-        internal void Restore()
-        {
-            if (!shoulder) return;
-            shoulder.localRotation = rotation;
-            shoulder.localScale = scale;
-            shoulder = null;
-        }
-
-        internal void Brace(Transform wrist, Vector3 reach, float floor, int mask, float weight)
-        {
-            if (weight < .08f) return;
-            var arm = wrist.parent.parent;
-            var start = arm.position + reach;
-            start.y = floor + .3f;
-            if (!Physics.Raycast(start, Vector3.down, out var hit, .55f, mask, QueryTriggerInteraction.Ignore)
-                || hit.normal.y < .68f) return;
-
-            shoulder = arm;
-            rotation = arm.localRotation;
-            scale = arm.localScale;
-            float load = Mathf.SmoothStep(0, 1, weight * 1.8f);
-            var target = hit.point + hit.normal * .14f - arm.position;
-            var palm = wrist.TransformPoint(Vector3.down * .095f) - arm.position;
-            if (palm.sqrMagnitude < .0001f || target.sqrMagnitude < .0001f) return;
-            float stretch = Mathf.Clamp(scale.y * target.magnitude / palm.magnitude, .95f, 1.52f);
-            arm.localScale = new Vector3(scale.x, Mathf.Lerp(scale.y, stretch, load), scale.z);
-            palm = wrist.TransformPoint(Vector3.down * .095f) - arm.position;
-            var aim = Quaternion.FromToRotation(palm, target);
-            arm.rotation = Quaternion.Slerp(Quaternion.identity, aim, load) * arm.rotation;
         }
     }
 }

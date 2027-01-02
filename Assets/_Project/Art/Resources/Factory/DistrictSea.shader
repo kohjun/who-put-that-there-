@@ -59,7 +59,7 @@ Shader "WhoPutThatThere/DistrictSea"
             half4 Frag(Varyings input) : SV_Target
             {
                 float t = _Time.y;
-                float2 p = input.world.xz / (_Style < .5 ? 96 : (_Style < 1.5 ? 46 : 53));
+                float2 p = input.world.xz / (_Style < .5 ? 124 : (_Style < 1.5 ? 87 : 106));
                 float2 drift = float2(.0061, -.0047) * t;
                 // 주기로 저장한 높이장의 수직 기울기를 따라 흐르는 좌표. 저사양은 한 번만 읽는다.
                 half4 swell = SAMPLE_TEXTURE2D(_Field, sampler_Field, p + drift);
@@ -105,7 +105,7 @@ Shader "WhoPutThatThere/DistrictSea"
                     half foamCut = .018h + .096h * smoothstep(.48h, .68h, swell.b);
                     half aa = clamp(fwidth(ripple.a), .008h, .054h);
                     half foam = 1 - smoothstep(foamCut - aa, foamCut + aa, ripple.a);
-                    color = lerp(color, _Bank.rgb, (.07h + .39h * smoothstep(.4h, .75h, density)) * foam * (1 - fresnel));
+                    color = lerp(color, _Bank.rgb, (.04h + .17h * smoothstep(.4h, .75h, density)) * foam * (1 - fresnel));
                     half glint = saturate(dot(ray, _Key.xyz));
                     half crest = smoothstep(.62h, .70h, density + slope.y * .25h);
                     half sparkle = smoothstep(.975h, .997h, glint);
@@ -122,7 +122,7 @@ Shader "WhoPutThatThere/DistrictSea"
                     // 강철 제철소를 내려다볼 때 저 멀리 있는 틈의 명암을 낮춰 착지면을 분리한다.
                     float3 delta = input.world - GetCameraPositionWS();
                     half haze = smoothstep(900., 16900., dot(delta, delta));
-                    color = lerp(lerp(magma, rock, crust), _Crest.rgb, haze * .47h);
+                    color = lerp(lerp(magma, rock, crust), _Crest.rgb, .44h + haze * .32h);
                 }
                 return half4(MixFog(saturate(color), input.fog), 1);
             }

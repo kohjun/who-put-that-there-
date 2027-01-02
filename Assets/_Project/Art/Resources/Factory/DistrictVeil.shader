@@ -23,6 +23,7 @@ Shader "WhoPutThatThere/DistrictVeil"
             #pragma multi_compile_instancing
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "HallLighting.hlsl"
 
             struct Attributes
             {
@@ -89,6 +90,8 @@ Shader "WhoPutThatThere/DistrictVeil"
                 half sunPower = dot(sun.color, half3(.25h, .62h, .13h));
                 half3 keyTint = clamp(sun.color / max(.01h, sunPower), .8h, 1.2h);
                 shade *= lerp(reflected, lerp(1.0h, keyTint, .37h), wrap * saturate(2.0h * sunPower));
+                // 지붕과 열주도 기존 지역 팔레트를 공유한다. 넓은 원경은 정점 조명만 계산한다.
+                shade = HallBounce(world, n, reflect(-view, n), _Smoothness, shade);
                 o.paint = shade * (1 - mist);
                 o.reflection = lerp(sheen, haze, mist);
                 return o;

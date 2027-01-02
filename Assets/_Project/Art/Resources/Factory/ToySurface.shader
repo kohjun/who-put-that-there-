@@ -35,6 +35,7 @@ Shader "WhoPutThatThere/ToySurface"
             // 그림자와 깊이 패스에도 같은 UnityPerMaterial 배치를 사용한다.
             #include "Packages/com.unity.render-pipelines.universal/Shaders/LitInput.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+            #include "HallLighting.hlsl"
 
             struct ToyInput
             {
@@ -132,6 +133,7 @@ Shader "WhoPutThatThere/ToySurface"
                 half spot = pow(nh, 12.h + 55.h * gloss) * (.075h + .093h * gloss);
                 color += (spot + glint * (.087h + .27h * gloss)) * light * saturate(nl * 3.h)
                     * lerp(1.h, paint, metal * .63h);
+                color = HallBounce(i.world, n, r, gloss, color);
                 #if defined(_EMISSION)
                     color += paint * _EmissionColor.rgb * .43h;
                 #endif

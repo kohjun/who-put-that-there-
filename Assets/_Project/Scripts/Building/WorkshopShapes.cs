@@ -188,7 +188,7 @@ namespace WhoPutThatThere
             Block(Mark, 0, 1.54f, 0, .69f, .69f, .14f, .1f);
             for (int i = -1; i <= 1; i += 2)
                 Block(Ink, i * .23f, 2.08f, 0, .05f, .05f, .54f, .01f);
-            // 열기구의 단면을 따라 12개의 색띠를 연결한다.
+            // 기구는 한 가지 색으로 감싸고 꼭대기에만 밝은 캡을 얹는다.
             float[] radii = { .001f, .32f, .83f, .95f, .81f, .46f, .001f };
             float[] heights = { 1.97f, 2f, 2.64f, 3.12f, 3.59f, 3.9f, 4f };
             for (int i = 0; i < 12; ++i)
@@ -199,7 +199,7 @@ namespace WhoPutThatThere
                 {
                     var bottom = Vector3.up * heights[j];
                     var top = Vector3.up * heights[j + 1];
-                    Quad(j == 0 ? Ink : i % 2 == 0 ? Top : Mark, bottom + a * radii[j], bottom + b * radii[j],
+                    Quad(j == 0 ? Ink : j == heights.Length - 2 ? Mark : Top, bottom + a * radii[j], bottom + b * radii[j],
                         top + b * radii[j + 1], top + a * radii[j + 1]);
                 }
             }

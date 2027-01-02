@@ -92,7 +92,7 @@ namespace WhoPutThatThere
                 first = m.VertexCount;
                 m.Bolster(0, p, new Vector3(3.75f, 3.12f, 3.6f));
                 m.Bolster(6, p + Vector3.up * .26f, new Vector3(3.84f, 1.5f, 3.69f));
-                int color = i % 2 == 0 ? 7 : 5;
+                const int color = 5;
                 m.Bolster(color, p + Vector3.down * .96f, new Vector3(4, 1.51f, 4));
                 m.Bolster(color, p + Vector3.up * 1.43f, new Vector3(4, .76f, 3.94f));
                 rig.Add(m, first, LandmarkJoint.Cabin, p, i);

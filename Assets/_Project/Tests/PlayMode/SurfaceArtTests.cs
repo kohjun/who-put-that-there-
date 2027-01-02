@@ -215,12 +215,12 @@ namespace WhoPutThatThere.Tests
                 var original = Mean(pixels);
                 var bleached = (Color32[])pixels.Clone();
                 DeckCoating.SoftenPrint(bleached, .57f);
-                Assert.That(Spread(bleached), Is.InRange(.39f * spread, .45f * spread), map.Name);
+                Assert.That(Spread(bleached), Is.InRange(.09f * spread - 3, .09f * spread + 3), map.Name);
                 DeckCoating.SoftenPrint(pixels);
                 var softened = Mean(pixels);
                 for (int channel = 0; channel < 3; channel++)
                     Assert.That(softened[channel], Is.EqualTo(original[channel]).Within(2), map.Name);
-                Assert.That(Spread(pixels), Is.InRange(.25f * spread, .45f * spread), map.Name);
+                Assert.That(Spread(pixels), Is.InRange(.09f * spread - 3, .09f * spread + 3), map.Name);
                 Assert.IsFalse(samples.Any(old => old.SequenceEqual(pixels)), map.Name);
                 samples.Add(pixels);
             }

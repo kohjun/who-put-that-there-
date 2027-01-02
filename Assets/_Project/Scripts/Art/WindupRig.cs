@@ -2,7 +2,7 @@ using UnityEngine;
 
 namespace WhoPutThatThere
 {
-    // Blender 원본은 단일 본으로 묶는다. WindupInk가 표준 외장에만 두 본 스키닝을 적용한다.
+    // 두 Blender 외장이 15본을 공유한다. 절약 모드에서는 원래 단일 본 스킨을 유지한다.
     [DisallowMultipleComponent]
     public sealed class WindupRig : MonoBehaviour
     {
@@ -32,6 +32,7 @@ namespace WhoPutThatThere
         }
 
         public WindupSkin Skin => skin;
+        internal bool HeroGloves => ink != null && ink.HeroGloves;
         internal Transform LeftSole => leftSole;
         internal Transform RightSole => rightSole;
         internal Transform Hand(bool left) => joints[left ? 9 : 10];
@@ -179,7 +180,7 @@ namespace WhoPutThatThere
             if (!checkedVisor)
             {
                 var visor = joints[1].Find("Visor");
-                stockVisor = visor && visor.TryGetComponent<MeshFilter>(out var mesh) && mesh.sharedMesh == skin.visor
+                stockVisor = visor && visor.TryGetComponent<MeshFilter>(out var mesh) && WindupInk.StockVisor(mesh.sharedMesh, skin)
                     && WindupWardrobe.KnownEyes(skin, eyes.sharedMesh);
                 checkedVisor = true;
             }

@@ -8,7 +8,7 @@ namespace WhoPutThatThere
     internal sealed class DeckCoating : System.IDisposable
     {
         private const int Size = 128;
-        internal static float PrintScale(CourseTheme theme) => theme == CourseTheme.Sky ? .5f : .625f;
+        internal static float PrintScale(CourseTheme theme) => theme == CourseTheme.Sky ? .25f : .3125f;
         private readonly Dictionary<(CourseTheme, CourseProfile), (Texture2D print, Texture2D relief, Texture2D finish)> sheets = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material), Material> enamel = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, Material[]), Material[]> palettes = new();
@@ -57,7 +57,7 @@ namespace WhoPutThatThere
                 paint.SetColor("_BaseColor", dye);
             }
             paint.SetTexture("_BaseMap", surface.print);
-            // 2.5m마다 반복하던 판을 넓혀 원거리에서 선이 모여 회색으로 보이지 않게 한다.
+            // 주행면의 반복 주기를 두 배로 늘린다. 원형 광장은 중앙에 원판을 한 번만 맞춘다.
             float scale = PrintScale(theme);
             paint.SetTextureScale("_BaseMap", source.GetTextureScale("_BaseMap") * scale);
             paint.SetFloat("_Smoothness", theme switch
@@ -69,10 +69,10 @@ namespace WhoPutThatThere
             // URP Lit은 금속도 맵을 쓸 때 _Metallic을 곱하지 않는다. 마스크 R에 재질별 값을 직접 기록한다.
             paint.SetTexture("_MetallicGlossMap", surface.finish);
             paint.SetTexture("_OcclusionMap", surface.finish);
-            paint.SetFloat("_OcclusionStrength", .82f);
+            paint.SetFloat("_OcclusionStrength", .22f);
             Detail(paint, VisualBudget.Economy);
             paint.SetTexture("_BumpMap", surface.relief);
-            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .43f : .47f);
+            paint.SetFloat("_BumpScale", theme == CourseTheme.Bubble ? .095f : .13f);
             return enamel[(theme, profile, source)] = paint;
         }
 
@@ -124,7 +124,7 @@ namespace WhoPutThatThere
                 (byte)(b / pixels.Length), 255);
             paper = Color32.Lerp(paper, new Color32(255, 255, 255, 255), white);
             for (int i = 0; i < pixels.Length; i++)
-                pixels[i] = Color32.Lerp(paper, pixels[i], .42f);
+                pixels[i] = Color32.Lerp(paper, pixels[i], .09f);
         }
 
         // R 금속도, G 틈새 차폐, B 볼록부 잉크, A 광택. 움푹 팬 곳은 빛을 덜 받고, 돌출된 테두리는 더 매끈하다.
@@ -154,7 +154,7 @@ namespace WhoPutThatThere
                 int i = y * Size + x;
                 color[i] = DeckPrint.Sample(theme, profile, x, y, out relief[i]);
             }
-            // 명암 범위와 배경의 흰색 비율을 분리한다. 높이와 광택은 13개 원판의 깊이를 그대로 쓴다.
+            // 명암 범위와 배경의 흰색 비율을 분리한다. 멀리서도 상판 색이 먼저 보이도록 서로 다른 원판의 색차만 9% 남긴다.
             SoftenPrint(color, theme is CourseTheme.Bubble or CourseTheme.Sky ? 0 : .57f);
             // 안료와 분리한 높이 지도에서 경계를 넘으면 맞은편 픽셀을 읽는다. BC5·RGBA 모두에 맞춘 XYZ 법선.
             for (int y = 0; y < Size; ++y)

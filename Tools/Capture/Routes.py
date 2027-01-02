@@ -115,9 +115,34 @@ PERFORMANCE = (
 )
 
 
+# gallery의 Works00~12와 Parade00~12는 기존 원경 자료다. 각 묶음의 13번부터
+# 같은 이름 순서로 공식 7개와 도전·동적 6개 코스의 새 문 안쪽을 따로 저장한다.
+PASSAGES = tuple(
+    (f'Works{i+13}_' if i < 7 else f'Parade{i+6}_', 60, 30, label)
+    for i, label in enumerate((
+        'Sky Factory', '사탕 조립소', '태엽 시계탑', '비눗방울 만', '한밤의 작업장', '구름 특급', '고철 산맥',
+        '천공 도약탑', '용광로 급강하', '사탕 교차전', '태엽 대회전', '하늘 환승역', '와르르 빌딩숲',
+    ))
+)
+
+
+def interiors(source, target):
+    # 경기 화면에는 텍스트를 겹치지 않는다. 상단 여백에만 촬영 위치를 적는다.
+    inputs, filters = [], []
+    font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
+    for i, (key, count, rate, label) in enumerate(PASSAGES):
+        inputs.extend(sequence(source, key, count, rate))
+        filters.append(f'[{i}:v]pad=1280:780:0:60:color=0x102746,'
+                       f"drawtext=fontfile='{font}':fontsize=28:fontcolor=white:x=(w-tw)/2:"
+                       f"y=(60-th)/2:text='{label}'[cut{i}]")
+    cuts = ''.join(f'[cut{i}]' for i in range(len(PASSAGES)))
+    filters.append(cuts + f'concat=n={len(PASSAGES)}:v=1:a=0,fps=30')
+    encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
+
+
 def review(source, target, release='056'):
     inputs, filters = [], []
-    clips = {'057': SURFACES, '058': MOTION, '059': PERFORMANCE}.get(release, REVIEW)
+    clips = {'057': SURFACES, '058': MOTION, '059': PERFORMANCE, '060': PERFORMANCE}.get(release, REVIEW)
     rate = 15 if release in ('057', '058') else 30
     for i, (key, count, fps, _) in enumerate(clips):
         inputs.extend(sequence(source, key, count, fps))
@@ -155,9 +180,9 @@ def action_compare(before, after, output, release="041"):
     if release == '058':
         clips = MOTION
         versions = ('0.57', '0.58')
-    if release == '059':
+    if release in ('059', '060'):
         clips = PERFORMANCE
-        versions = ('0.58', '0.59')
+        versions = (f'0.{int(release)-1}', f'0.{int(release)}')
     rate = 15 if release in ('057', '058') else 30
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
@@ -169,7 +194,7 @@ def action_compare(before, after, output, release="041"):
                 f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
                 f"text='{label}    {name}'[side{index}]")
         filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps={rate}[pair{i}]')
-    if release in ('042', '043', '044', '045', '046', '055', '056', '057', '058', '059'):
+    if release in ('042', '043', '044', '045', '046', '055', '056', '057', '058', '059', '060'):
         pairs = ''.join(f'[pair{i}]' for i in range(len(clips)))
         filters.append(pairs + f'concat=n={len(clips)}:v=1:a=0,fps={rate}')
     else:
@@ -321,14 +346,16 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059', '060'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059'):
-        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57, 0.58 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058', '059', '060'):
+        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57, 0.58, 0.59, 0.60 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    if args.release in ('055', '056', '057', '058', '059'):
+    if args.release == '060':
+        interiors(args.source, prefix.with_name(prefix.name + '_Interiors.mp4'))
+    if args.release in ('055', '056', '057', '058', '059', '060'):
         review(args.source, prefix.with_name(prefix.name + '_Run.mp4'), args.release)
         if args.previous:
             action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), args.release)
