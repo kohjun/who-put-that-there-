@@ -76,6 +76,32 @@ namespace WhoPutThatThere.Tests
             try
             {
                 Assert.IsTrue(WindupHero.Standard(skin));
+                var uv = frame.uv;
+                uv[0].y = .25f;
+                frame.uv = uv;
+                Assert.IsFalse(WindupHero.Standard(skin));
+                uv[0].y = .5f;
+                frame.uv = uv;
+                var normals = frame.normals;
+                normals[1] *= -1;
+                frame.normals = normals;
+                Assert.IsFalse(WindupHero.Standard(skin));
+                normals[1] *= -1;
+                frame.normals = normals;
+                var faces = frame.triangles;
+                (faces[0], faces[1]) = (faces[1], faces[0]);
+                frame.triangles = faces;
+                Assert.IsFalse(WindupHero.Standard(skin));
+                (faces[0], faces[1]) = (faces[1], faces[0]);
+                frame.triangles = faces;
+                var bind = frame.bindposes;
+                var first = bind[0];
+                bind[0] = Matrix4x4.Translate(Vector3.up);
+                frame.bindposes = bind;
+                Assert.IsFalse(WindupHero.Standard(skin));
+                bind[0] = first;
+                frame.bindposes = bind;
+                Assert.IsTrue(WindupHero.Standard(skin));
                 var points = frame.vertices;
                 points[2] += .01f * Vector3.right;
                 frame.vertices = points;

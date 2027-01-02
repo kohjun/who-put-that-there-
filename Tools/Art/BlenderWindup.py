@@ -10,12 +10,13 @@ import argparse
 import io
 import math
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import struct
 import sys
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 PROJECT = Path(__file__).resolve().parents[2] / 'Assets/_Project'
 SOURCE = PROJECT / 'Models/Windup.bytes'
@@ -473,13 +474,78 @@ def export(path):
         output.write(buffer.getvalue())
 
 
+def verify(path):
+    # 원본을 저장하지 않는 배치 검수다. 현재 .blend를 다시 내보내고 실제 체크인한 WPT2와 대조한다.
+    if not bpy.app.background:
+        raise RuntimeError('블렌더를 -b 옵션으로 실행하세요.')
+    with TemporaryDirectory() as directory:
+        fresh = Path(directory) / path.name
+        export(fresh)
+        if fresh.read_bytes() != path.read_bytes():
+            raise ValueError('현재 블렌더 원본과 배포용 메시가 일치하지 않습니다.')
+
+    models = {}
+    with path.open('rb') as f:
+        f.seek(12 + 28 * len(JOINTS))
+        for part in PARTS:
+            _, count, length = struct.unpack('<16sII', f.read(24))
+            models[part] = [struct.unpack('<6f5B', f.read(29)) for _ in range(count)]
+            f.seek(2 * length, 1)
+            for obj in bpy.data.collections[part].objects:
+                obj.hide_set(False)
+    armature = bpy.data.objects['Windup']
+
+    def check(label):
+        bpy.context.view_layer.update()
+        graph = bpy.context.evaluated_depsgraph_get()
+        pose = armature.evaluated_get(graph).pose
+        transforms = [pose.bones[n].matrix @ armature.data.bones[n].matrix_local.inverted() for n in JOINTS]
+        maximum = 0
+        for part, data in models.items():
+            index = 0
+            for obj in sorted(bpy.data.collections[part].objects, key=lambda item: item.name):
+                mesh = obj.evaluated_get(graph)
+                for vertex in mesh.data.vertices:
+                    row = data[index]
+                    p = Vector(row[:3])
+                    if part == 'Visor':
+                        p += PIVOTS[1]
+                    p = blender(p)
+                    a, b, weight = row[7], row[8], row[9] / 256
+                    expected = (transforms[a] @ p) * (1 - weight) + (transforms[b] @ p) * weight
+                    maximum = max(maximum, (mesh.matrix_world @ vertex.co - expected).length)
+                    index += 1
+            if index != len(data):
+                raise ValueError(f'{part} 정점 수가 다릅니다.')
+        print(f'{label} 정점 {sum(map(len, models.values()))}개 최대 차이 {maximum * 1000:.6f} mm')
+        if maximum >= .0005:
+            raise ValueError(f'{label} 스키닝 오차가 0.5 mm 이상입니다.')
+
+    for frame in (1, 10, 16, 24, 31, 35, 48, 55, 61):
+        bpy.context.scene.frame_set(frame)
+        check(f'손인사 {frame}프레임')
+    # 별도 배치 프로세스에서만 애니메이션 연결을 풀고 양팔과 무릎을 동시에 접는다.
+    armature.animation_data_clear()
+    for angle in (0, 20, 41, 58, 71, 79, 82):
+        for bone in armature.pose.bones:
+            i = JOINTS.index(bone.name)
+            sign = -1 if i in (7, 8) else 1 if i in (11, 12) else 0
+            basis = bone.bone.matrix_local.to_3x3()
+            bend = Matrix.Rotation(math.radians(angle * sign), 3, 'X')
+            bone.rotation_euler = (basis.inverted() @ bend @ basis).to_euler()
+        check(f'굽힘 {angle}도')
+
+
 if __name__ == '__main__':
     args = argparse.ArgumentParser()
     mode = args.add_mutually_exclusive_group(required=True)
     mode.add_argument('--create', type=Path)
     mode.add_argument('--export', type=Path)
+    mode.add_argument('--verify', type=Path)
     options = args.parse_args(sys.argv[sys.argv.index('--') + 1:])
     if options.create:
         create(options.create.resolve())
+    elif options.verify:
+        verify(options.verify.resolve())
     else:
         export(options.export.resolve())

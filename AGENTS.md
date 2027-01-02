@@ -133,6 +133,12 @@
 - 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
 
+## 0.60 전신 모델과 통과 구간 검사
+
+- [Blender 검수](SETUP.md#060-전신-모델과-통과-구간)를 재현한다. WPT1을 자동으로 다시 굽거나 프리팹의 참조를 바꾸지 않는다. WPT2는 새 외장만 담는다. `WindupHeroTests`에서 직접 편집한 메시와 품질 전환 복구를 확인한다.
+- `ThroughHallTests`, `PresentationReadabilityTests`, `RunnerVisualPlayTests`로 입구와 출구의 실제 주행판, 편집 후 복원, 카메라, 원격 팔과 발의 표시를 확인한다. 상판을 수정할 때 주행 중 위험 표식과 장식용 무늬를 구분한다.
+- [촬영 시퀀스](Tools/Capture/README.md#060-공식-코스-통과-장면)는 편집본과 공식 원본을 구분한다. 원본에만 있는 새 통로를 과거 촬영과 같은 구도로 묶지 않는다. 소프트웨어 렌더 시간은 프레임 속도나 하드웨어 GPU 성능으로 환산하지 않는다.
+
 ## 0.59 스키닝과 대형 건물 검사
 
 - 표준 외장의 두 거리 단계에 같은 본 순서와 바인드 포즈를 유지한다. 커스텀 재질과 성능 우선에서 원본 복귀를 확인한다. `WindupTrimTests`와 `WindupFinishTests`에서 양쪽 관절과 화질 전환을 검사한다.

@@ -62,6 +62,14 @@ namespace WhoPutThatThere.Tests
                 Assert.That(Local(site.Center + Vector3.up * site.Ceiling).y, Is.EqualTo(1).Within(.001f));
                 Assert.That(Local(site.Center + Vector3.right * (site.Width * .5f)).x, Is.EqualTo(1).Within(.001f));
                 Assert.AreEqual(1f, Shader.GetGlobalVector("_WpttHallFill").w);
+                Assert.True(PassageSite.TryFind(ChallengeCourses.Create(0), out var tower));
+                var ramp = HallLighting.Frame(root, tower);
+                for (int i = 0; i <= 12; ++i)
+                {
+                    var point = root.TransformPoint(tower.Point(i / 12f));
+                    Vector4 p = ramp * new Vector4(point.x, point.y, point.z, 1);
+                    Assert.That(Mathf.Max(p.y, p.w), Is.EqualTo(0).Within(.0001f));
+                }
             }
             finally
             {

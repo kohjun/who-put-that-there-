@@ -123,14 +123,8 @@ namespace WhoPutThatThere
                 if (kind == TileKind.Plaza && d >= 4) Chevron(0, d * .5f - 1.35f, w < 4 ? .65f : 1);
                 if (!tile.IsGate) LandingLips(w, d, pattern);
                 for (int side = -1; side <= 1; side += 2)
-                {
                     Stripe(Rim, side * (w / 2 - .21f), 0, .14f, d - 1.5f);
-                    if (!tile.IsGate) continue;
-                    Stripe(Ink, side * 4, -2.2f, .19f, 8);
-                    for (int i = 0; i < 4; i++)
-                    for (int j = 0; j < 2; j++)
-                        Stripe(Mark, side * (1 + 2 * j), -1.55f * i - .48f, .93f, .11f);
-                }
+                if (tile.IsGate) GridMarks(CourseTheme.Sky, profile);
             }
         }
 

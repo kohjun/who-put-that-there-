@@ -70,12 +70,50 @@ def check_photos(folder):
         print(f'{key}  {expected}  중앙 RGB 평균 절대 차이 {distance[expected]:.2f}')
 
 
+
+def print_edges(folder, start, index):
+    # 같은 자세와 같은 요철에서 인쇄를 평균색으로 바꿨을 때 사라지는 이웃 픽셀의 색차만 잰다.
+    # 카메라 구도가 바뀌면 단순한 전후 차이에 건물, 그림자나 캐릭터가 함께 들어간다.
+    ink = floor(folder, index) - floor(folder, start + 2)
+    return .5 * sum(float(np.abs(np.diff(ink, axis=axis)).mean()) for axis in (0, 1))
+
+
+def check_passages(folder, previous=None):
+    from Routes import PASSAGES, sequence
+
+    def photo(path, size):
+        with Image.open(path, formats=['PNG']) as frame:
+            if frame.size != size:
+                raise ValueError(f'{path} 원본 크기 불일치')
+            pixels = np.asarray(frame.convert('RGB').resize((128, 72), Image.Resampling.BOX), dtype=np.float32)
+            if pixels.max() - pixels.min() < 5:
+                raise ValueError(f'{path}에 화면이 기록되지 않았습니다.')
+            return pixels
+
+    for i, (prefix, count, rate, label) in enumerate(PASSAGES):
+        sequence(folder, prefix, count, rate)
+        entrance = photo(folder / f'{52+i:02}_Drive.png', (1920, 1080))
+        interior = photo(folder / f'{32+i:02}_Drive.png', (1920, 1080))
+        frames = [photo(folder / 'film' / f'{prefix}{n:03}.png', (1280, 720)) for n in (0, 38, 59)]
+        if np.array_equal(frames[0], frames[2]) or np.array_equal(entrance, interior):
+            raise ValueError(f'{label} 입구와 주행 장면이 같습니다.')
+        # 77틱 직후 기록한 1080p와 같은 시점인 38번 720p를 비교한다.
+        print(f'{label}  {prefix}038  해상도 간 평균 RGB 차이 {np.abs(interior - frames[1]).mean():.2f}')
+    if previous:
+        for start, index, name in STUDIES:
+            a, b = (print_edges(source, start, index) for source in (previous, folder))
+            print(f'{name}  하단 인쇄의 이웃 픽셀 색차  이전 {a:.3f}  현재 {b:.3f}')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--previous', type=Path)
     parser.add_argument('--photos', action='store_true', help='0.58에서 추가한 1080p 일곱 장의 크기와 구도 확인')
+    parser.add_argument('--passages', action='store_true', help='0.60 통로 13곳의 사진과 주행 시퀀스 확인')
     args = parser.parse_args()
     check(args.folder, args.previous)
     if args.photos:
         check_photos(args.folder)
+    if args.passages:
+        check_passages(args.folder, args.previous)

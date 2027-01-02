@@ -132,15 +132,14 @@ namespace WhoPutThatThere
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var badge = right * (5.72f * sign) + forward * 1.37f;
-                Disc(Mark, badge + up * .015f, right, back, 1.28f, 32);
-                Disc(Ink, badge + up * .022f, right, back, 1.13f, 32);
-                Badge(CourseTheme.Bubble, profile, badge + up * .022f, right, back, 1.05f);
+                Disc(Ink, badge + up * .022f, right, back, .91f, 32);
+                Badge(CourseTheme.Bubble, profile, badge + up * .022f, right, back, .83f);
 
                 Vector3 Wake(float t, float edge)
                 {
                     float x = .96f + t * 5.32f;
                     float z = 5.6f - 2.32f * t + .76f * t * t;
-                    return new Vector3(sign * x, .024f, z + edge * (.48f - .41f * t));
+                    return new Vector3(sign * x, .024f, z + edge * (.29f - .24f * t));
                 }
                 for (int i = 0; i < 12; ++i)
                 {

@@ -9,7 +9,8 @@ half3 HallBounce(float3 world, half3 normal, half3 reflection, half polish, half
 {
     UNITY_BRANCH if (_WpttHallFill.w > 0)
     {
-        float3 p = mul(_WpttHallFromWorld, float4(world, 1)).xyz;
+        float4 floorSpace = mul(_WpttHallFromWorld, float4(world, 1));
+        float3 p = float3(floorSpace.x, max(floorSpace.y, floorSpace.w), floorSpace.z);
         float edge = max(max(abs(p.x),abs(p.z)), abs(p.y - .44) * 1.6);
         UNITY_BRANCH if (edge < 1.1)
         {
@@ -23,7 +24,8 @@ half3 HallBounce(float3 world, half3 normal, half3 reflection, half polish, half
             half paneLight = 0;
             UNITY_BRANCH if (_WpttHallFill.w > .75h)
             {
-                float3 ray = mul((float3x3)_WpttHallFromWorld, reflection);
+                float4 ray = mul(_WpttHallFromWorld, float4(reflection, 0));
+                ray.y = floorSpace.w > floorSpace.y ? ray.w : ray.y;
                 float2 pane = p.xz + ray.xz * (1 - p.y) / max(.025, ray.y);
                 half radius = (half)max(abs(pane.x) * 2.8, abs(pane.y) * 1.36);
                 half blur = lerp(.76h,.15h,polish);

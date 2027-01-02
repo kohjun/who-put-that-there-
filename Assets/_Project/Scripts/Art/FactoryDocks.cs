@@ -257,21 +257,18 @@ namespace WhoPutThatThere
                 Engine(m, center, size);
                 if (deck.parent.name == "LaunchPlaza" && size.x >= 12 && size.z >= 8)
                 {
-                    // 기존 출발 차선 사이에만 체커를 넣고 점프선과 화살표는 비운다.
-                    for (int i = 0; i < 20; ++i)
-                    for (int j = 0; j < 2; ++j)
-                        m.Box((i + j) % 2 == 0 ? Ink : Ivory, center + new Vector3((i - 9.5f) * .51f,
-                            .002f, 1.44f + j * .51f), new Vector3(.51f, .011f, .51f));
-                    for (int s = -1; s <= 1; s += 2)
+                    // 원본 Sky Factory도 편집기와 같은 4×4 자리 표시를 쓴다.
+                    // 사용자가 줄인 발판에서는 끝을 넘어갈 수 있는 뒤쪽 줄을 생략한다.
+                    m.Box(Ivory, center + new Vector3(0, .006f, 1.7f), new Vector3(8.5f, .012f, .16f));
+                    for (int x = 0; x < 4; ++x)
+                    for (int z = 0; z < 4; ++z)
                     {
-                        m.Box(Orange, center + new Vector3(0, .002f, 1.695f + .57f * s),
-                            new Vector3(10.2f, .011f, .115f));
-                        for (int arm = -1; arm <= 1; arm += 2)
-                            m.Box(Mint, center + new Vector3(s * 3.51f + arm * .55f, .003f, -1.5f),
-                                new Vector3(1.09f, .012f, .26f), new Vector3(0, arm * 31, 0));
+                        var mark = CourseTileMesh.StartMark(x, z);
+                        if (-mark.z + .07f < size.z * .5f)
+                            m.Box(Ivory, center + mark, new Vector3(.74f, .01f, .138f));
                     }
                 }
-                int count = Mathf.Clamp(Mathf.RoundToInt(size.z / 3), 2, 5);
+                int count = Mathf.Clamp(Mathf.RoundToInt(size.z / 6), 1, 3);
                 float step = (size.z - 1.5f) / count;
                 for (int s = -1; s <= 1; s += 2)
                 {

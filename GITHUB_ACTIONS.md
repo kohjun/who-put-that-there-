@@ -1,5 +1,17 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.60 통과 구간과 화면 측정
+
+**Actions → Unity Windows → Run workflow → main**에서 **Unity 테스트 통과 후 Windows x64 빌드**를 끄고 `capture_ui`만 체크한다. `test_relay`와 `capture`는 끈다. 이 조합은 Unity 에디터에서 두 테스트 어셈블리를 실행하고 Play Mode 이미지를 저장한다. 명령줄에서는 다음과 같다.
+
+```sh
+gh workflow run unity-windows.yml --ref main -f build_windows=false -f capture=false -f test_relay=false -f capture_ui=true
+```
+
+- `WPTT Grid`에 드라이버와 텍스처 메모리의 Unity 계측값을 추가했다. 0 또는 음수는 `NA`다. 항목 간 중복이 있을 수 있어 더하거나 기기의 전체 그래픽 메모리 사용률로 읽지 않는다. 16슬롯을 연결한 하나의 에디터에서 두 해상도의 버퍼를 모두 유지한 상태다.
+- 13개 코스 각각 입구와 내부를 1080p로 찍고 30Hz의 2초 주행을 따로 저장한다. `Game-UI` 아티팩트에는 단일 폴더로, `gallery/<실행 번호>` 브랜치에는 연속 프레임이 `film` 폴더로 나뉘어 저장된다. [캡처 검증](Tools/Capture/README.md#060-촬영본-대조)에서 원본 파일 누락과 규격을 별도로 확인한다.
+- Unity 검사에 실패해도 부분 사진이 보관될 수 있다. 사진 존재와 테스트 결과를 분리해서 확인한다. **두 테스트 어셈블리의 실제 실행과 통과 확인**에서 EditMode와 PlayMode를 모두 확인하고 **Windows x64 빌드**는 건너뛴 것을 확인한다.
+
 ## 0.59 코스 건물과 16인 렌더링 측정
 
 **Actions → Unity Windows → Run workflow**에서 브랜치 **main**을 선택한다. 기본 체크된 **Unity 테스트 통과 후 Windows x64 빌드**를 해제한다. `capture_ui`만 켜고 `capture`, `test_relay`, `build_windows`를 끈다. 작업명에 Windows가 있어도 빌드 단계가 **Skipped**인지 별도로 확인한다.

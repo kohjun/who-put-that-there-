@@ -10,6 +10,38 @@ namespace WhoPutThatThere.Tests
     public sealed class FactorySceneryTests
     {
         [Test]
+        public void SkyLaunchUsesTheSameSingleColourGridWithoutAnOverlay()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Environment/SkyFactory.prefab");
+            var course = Object.Instantiate(prefab);
+            try
+            {
+                using var motion = new SkyFactoryMotion(course.transform);
+                motion.Tick(0, false);
+                var trim = course.transform.Find("01_Launch/DeckDetails");
+                var mesh = trim.GetComponent<MeshFilter>().sharedMesh;
+                var v = mesh.vertices;
+                var uv = mesh.uv;
+                bool InGrid(Vector3 p) => p.y > 0 && Mathf.Abs(p.x) < 4 && p.z < 0 && p.z > -6;
+                var marks = new System.Collections.Generic.HashSet<Vector3>();
+                for (int k = 0; k < v.Length; ++k)
+                {
+                    if (!InGrid(v[k])) continue;
+                    Assert.AreEqual(5.5f / 8, uv[k].x);
+                    int x = Mathf.RoundToInt((v[k].x + 3) / 2);
+                    int z = Mathf.RoundToInt((-v[k].z - .53f) / 1.55f);
+                    var origin = CourseTileMesh.StartMark(x, z);
+                    Assert.Less(Vector3.Distance(v[k], origin), .4f);
+                    marks.Add(origin);
+                }
+                Assert.AreEqual(RoomSession.Capacity, marks.Count);
+                var rail = trim.Find("DispatchLine").GetComponent<MeshFilter>().sharedMesh;
+                Assert.IsFalse(rail.vertices.Any(InGrid));
+            }
+            finally { Object.Destroy(course); }
+        }
+
+        [Test]
         public void DocksSharePaintAndHideWithoutChangingTheCourse()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Environment/SkyFactory.prefab");

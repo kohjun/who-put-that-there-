@@ -118,8 +118,7 @@ namespace WhoPutThatThere
                     Block(Ink, x, .44f, 0, .36f, .76f, .42f, .08f);
                     Block(Rim, x, 3.43f, 0, .24f, .24f, 3, .055f);
                     Block(Top, x, 3.55f, 0, .36f, .36f, .4f, .08f);
-                    for (int stripe = 0; stripe < 4; ++stripe)
-                        Block(Mark, x, .72f + stripe * .48f, 0, .27f, .27f, .18f, .05f);
+                    Block(Mark, x, 2.88f, 0, .27f, .27f, .2f, .05f);
                 }
                 for (int i = 0; i < 2; ++i)
                 {

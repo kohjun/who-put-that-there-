@@ -157,7 +157,7 @@ namespace WhoPutThatThere
             if (tile.Kind == TileKind.Step || w < 4 || d < 4) return;
             // 넓은 조각의 양옆에만 한 줄로 배열한다. 표식과 함정을 놓을 중앙은 비운다.
             bool station = profile == CourseProfile.Transit;
-            int segments = Mathf.Clamp(Mathf.RoundToInt(d * .34f), 2, 5);
+            int segments = Mathf.Clamp(Mathf.RoundToInt(d / 6f), 1, 3);
             float pitch = (d - 1.44f) / segments;
             for (int sign = -1; sign <= 1; sign += 2)
             {
@@ -179,12 +179,8 @@ namespace WhoPutThatThere
                             Disc(Rim, glaze + up * .016f, right, back, i % 2 == 0 ? .166f : .105f, 10);
                             break;
                         case CourseTheme.Clockwork:
-                            Face(Ink, p, right * .158f, back * (pitch * .44f));
-                            for (int j = -1; j <= 1; ++j)
-                            {
-                                var q = p + up * .014f + back * (j * pitch * .25f);
-                                Face(j == 0 ? Mark : Rim, q, right * (j == 0 ? .13f : .065f), back * .045f);
-                            }
+                            Face(Ink, p, right * .082f, back * (pitch * .38f));
+                            Face(Mark, p + up * .014f, right * .08f, back * .06f);
                             if (station) Disc(Mark, p - right * (sign * .348f), right, back, .091f, 8);
                             else if (profile == CourseProfile.Ascent)
                                 Face(Rim, p - right * (sign * .351f), right * .083f, back * .306f + right * (sign * .063f));
@@ -211,8 +207,7 @@ namespace WhoPutThatThere
                         case CourseTheme.Express:
                             if (station)
                             {
-                                for (int j = -1; j <= 1; ++j)
-                                    Disc(Mark, p + forward * (j * pitch * .3f), right, back, .084f, 8);
+                                Disc(Mark, p, right, back, .095f, 10);
                             }
                             else Face(Rim, p, right * .072f, back * (pitch * .36f));
                             break;

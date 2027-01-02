@@ -171,6 +171,20 @@ namespace WhoPutThatThere.Tests
                     Assert.That(sign.localPosition, Is.EqualTo(rest));
                     Assert.That(sign.localRotation, Is.EqualTo(angle));
                     Assert.AreEqual(1, course.transform.Cast<Transform>().Count(t => t.name == "ThroughHall"));
+                    if (s.Power == LandmarkPower.Bubble)
+                    {
+                        int index = map.Tiles.FindIndex(t => t.Kind == TileKind.Plaza && t.X == 0 && t.Z == 10);
+                        var original = map.Tiles[index];
+                        var moved = original;
+                        moved.X += 20;
+                        map.Tiles[index] = moved;
+                        motion.Tick(2, false, map);
+                        Assert.False(hall.gameObject.activeSelf);
+                        Assert.AreEqual(Vector4.zero, Shader.GetGlobalVector("_WpttHallFill"));
+                        map.Tiles[index] = original;
+                        motion.Tick(2, false, map);
+                        Assert.True(hall.gameObject.activeSelf);
+                    }
                 }
             }
             finally

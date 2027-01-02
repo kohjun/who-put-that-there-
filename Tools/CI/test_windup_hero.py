@@ -60,16 +60,24 @@ class WindupHero(unittest.TestCase):
             for _ in range(15):
                 key, count, length = read(f, '16sII')
                 name = key.rstrip(b'\0').decode()
-                total = 0
+                keys = []
                 for _ in range(count):
-                    x, y, z, _, _, _, slot, joint = read(f, '6fBB')
+                    x, y, z, nx, ny, nz, slot, joint = read(f, '6fBB')
                     # WindupBaker.ReadMesh와 같은 UV 중심값. 바이저에는 본 채널이 없다.
                     u = (slot + .5) / 16
                     value = 0
-                    for v in (x, y, z, u*16 - .5, joint if name != 'Visor' else 0):
-                        value = (value * 31 ^ int(v * 4096)) & 0xffffffff
-                    total = (total + value) & 0xffffffff
-                f.seek(length * 2, 1)
+                    for v in (int(x * 4096), int(y * 4096), int(z * 4096),
+                              round(nx * 128), round(ny * 128), round(nz * 128),
+                              int((u * 16 - .5) * 4096), joint * 4096 if name != 'Visor' else 0):
+                        value = (value * 31 ^ v) & 0xffffffff
+                    keys.append(value)
+                total = sum(keys)
+                def face(a, b, c):
+                    return ((a * 31 ^ b) * 31 ^ c) & 0xffffffff
+                for _ in range(length // 3):
+                    a, b, c = (keys[i] for i in read(f, '3H'))
+                    total += min(face(a, b, c), face(b, c, a), face(c, a, b))
+                total &= 0xffffffff
                 if name in self.meshes:
                     self.assertIn(f'{count}, {length}, 0x{total:08x}', code, name)
 

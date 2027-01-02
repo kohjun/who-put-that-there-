@@ -31,38 +31,27 @@ namespace WhoPutThatThere
             Badge(theme, profile, origin, right, down, .92f);
         }
 
-        // 16명 출발선의 크기와 간격은 고정하고 실루엣만 각 공장의 제품을 따라간다.
+        // 실제 출발 간격은 그대로 두고 발밑에는 작은 단색 표식만 한 번 새긴다.
+        internal static Vector3 StartMark(int column, int row) =>
+            right * (2 * column - 3) + back * (.53f + 1.55f * row) + up * .018f;
+
         private void GridMarks(CourseTheme theme, CourseProfile profile)
         {
             for (int i = 0; i < 4; ++i)
             for (int j = 0; j < 4; ++j)
             {
-                var p = right * (2 * i - 3) + back * (.53f + 1.55f * j);
-                var baseLine = p + up * .014f;
-                var edge = p + up * .024f;
+                var p = StartMark(i, j);
                 if (theme == CourseTheme.Bubble || theme == CourseTheme.Candy && profile != CourseProfile.Sprint)
-                {
-                    // 두께가 다른 타원 두 겹으로 물방울과 젤리를 찍는다.
-                    Disc(Rim, baseLine, right, back * .36f, .66f, 18);
-                    Disc(Mark, edge, right, back * .28f, .51f, 18);
-                }
+                    Disc(Mark, p, right, back * .26f, .38f, 12);
                 else if (theme == CourseTheme.Express || theme == CourseTheme.Midnight)
                 {
-                    for (int s = -1; s <= 1; s += 2)
+                    for (int sign = -1; sign <= 1; sign += 2)
                     {
-                        var wing = right * .33f + back * (s * .14f);
-                        Face(Ink, baseLine + wing * s, wing, back * .16f);
-                        Face(Mark, edge + wing * (.85f * s), wing * .85f, back * .085f);
+                        var wing = right * .21f + back * (sign * .084f);
+                        Face(Mark, p + wing * sign, wing, back * .063f);
                     }
                 }
-                else
-                {
-                    Face(Rim, baseLine, right * .65f, back * .177f);
-                    Face(Mark, edge, right * .47f, back * .081f);
-                    if (theme == CourseTheme.Clockwork)
-                        for (int s = -1; s <= 1; s += 2)
-                            Face(Rim, baseLine + forward * (.216f * s), right * .14f, back * .039f);
-                }
+                else Face(Mark, p, right * .37f, back * .069f);
             }
         }
 
@@ -71,14 +60,12 @@ namespace WhoPutThatThere
             for (int sign = -1; sign <= 1; sign += 2)
             {
                 var p = right * (6f * sign) + forward * 1.51f;
-                Disc(Mark, p + up * .015f, right, back, .96f, 24);
-                Disc(Ink, p + up * .022f, right, back, .85f, 24);
-                Badge(theme, profile, p + up * .022f, right, back, .79f);
-                // 화살표의 하단만 어둡게 눌러 발밑과 출구 중앙을 비운다.
+                Disc(Ink, p + up * .022f, right, back, .73f, 24);
+                Badge(theme, profile, p + up * .022f, right, back, .66f);
+                // 출구 양옆의 짧은 사선으로 출발 방향을 알린다.
                 var stripe = right * (sign * 3.5f) + forward * 4.65f;
-                var u = right * 1.5f + back * (sign * .58f);
-                Face(Ink, stripe + up * .014f + back * .105f, u, back * .29f);
-                Face(Mark, stripe + up * .023f, u, back * .31f);
+                var u = right * 1.15f + back * (sign * .46f);
+                Face(Mark, stripe + up * .023f, u, back * .19f);
             }
         }
 

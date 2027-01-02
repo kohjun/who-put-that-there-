@@ -75,6 +75,35 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void LaunchGridKeepsOneSmallLayerAtEveryPlayerSlot()
+        {
+            for (int i = 0; i <= OfficialCourses.Count; ++i)
+            {
+                var mesh = new CourseTileMesh().Make(CourseTile.At(TileKind.Start, 0, 0), (CourseTheme)i);
+                try
+                {
+                    var vertices = mesh.vertices;
+                    var marked = new HashSet<int>();
+                    for (int part = 0; part < mesh.subMeshCount; ++part)
+                    foreach (int index in mesh.GetTriangles(part))
+                    {
+                        var p = vertices[index];
+                        if (p.y <= .001f || Mathf.Abs(p.x) > 3.85f || p.z > -.21f || p.z < -5.5f) continue;
+                        int x = Mathf.RoundToInt((p.x + 3) / 2);
+                        int z = Mathf.RoundToInt((-p.z - .53f) / 1.55f);
+                        Assert.AreEqual(3, part, ((CourseTheme)i).ToString());
+                        Assert.That(Mathf.Abs(p.x - 2 * x + 3), Is.LessThan(.45f));
+                        Assert.That(Mathf.Abs(p.z + .53f + 1.55f * z), Is.LessThan(.25f));
+                        Assert.That(p.y, Is.EqualTo(.018f).Within(.0001f));
+                        marked.Add(x + 4 * z);
+                    }
+                    Assert.AreEqual(RoomSession.Capacity, marked.Count, ((CourseTheme)i).ToString());
+                }
+                finally { Object.Destroy(mesh); }
+            }
+        }
+
+        [Test]
         public void LaunchAndFinishShareTheirCourseSymbolAndKeepTheViewOpen()
         {
             var badges = new List<Vector3[]>();

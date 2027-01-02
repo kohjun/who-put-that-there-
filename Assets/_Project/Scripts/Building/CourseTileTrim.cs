@@ -107,8 +107,6 @@ namespace WhoPutThatThere
             {
                 Stripe(Rim, 0, 2.5f, 8.48f, .3f);
                 GridMarks(theme, profile);
-                for (int side = -1; side <= 1; side += 2)
-                    Stripe(Rim, side * 4.33f, -1.4f, .2f, 9.5f);
             }
         }
 

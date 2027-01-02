@@ -11,11 +11,19 @@ namespace WhoPutThatThere
         // 입구와 출구를 -1, +1로 맞춘다. 바닥 아래층에 색이 새지 않도록 경사를 먼저 뺀다.
         internal static Matrix4x4 Frame(Transform course, PassageSite site)
         {
-            var local = Matrix4x4.Translate(-Vector3.Lerp(site.Entrance, site.Exit, .5f));
+            var middle = Vector3.Lerp(site.Entrance, site.Exit, .5f);
+            // 천공 도약탑은 오르막이 끝난 뒤 평지로 이어진다. 두 면 위의 높이를 함께 전달한다.
+            bool landing = site.Power == LandmarkPower.Moon;
+            if (landing) middle.y = site.Center.y;
+            var local = Matrix4x4.Translate(-middle);
             var slope = Matrix4x4.identity;
-            slope.m12 = (site.Entrance.y - site.Exit.y) / site.Length;
+            slope.m12 = 2 * (site.Entrance.y - middle.y) / site.Length;
             var scale = Matrix4x4.Scale(new Vector3(2f / site.Width, 1f / site.Ceiling, 2f / site.Length));
-            return scale * slope * local * course.worldToLocalMatrix;
+            var frame = scale * slope * local * course.worldToLocalMatrix;
+            // x,z는 평면 좌표, y는 경사 기준 높이, w는 평지 기준 높이다.
+            var flat = Matrix4x4.Translate(Vector3.down * site.Exit.y) * course.worldToLocalMatrix;
+            frame.SetRow(3, landing ? flat.GetRow(1) / site.Ceiling : frame.GetRow(1));
+            return frame;
         }
 
         internal static void Bind(Transform course, PassageSite site)

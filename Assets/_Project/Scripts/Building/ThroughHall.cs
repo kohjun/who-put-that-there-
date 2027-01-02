@@ -10,8 +10,24 @@ namespace WhoPutThatThere
         private Transform root;
         private CourseLayout source;
         private PassageSite site;
-        private bool checkedSite, valid, economy, lighting;
+        private bool checkedSite, valid, economy, lighting, checkedQuality;
         private int count;
+        private CourseTheme sourceTheme;
+        private bool custom;
+        private readonly CourseTile[] previous = new CourseTile[CourseLayout.MaxTiles];
+
+        // 같은 편집 사본에서 개수는 유지한 채 타일을 옮기는 경우도 잡는다.
+        // 비싼 배치·겹침 검사는 내용이 바뀐 경우에만 다시 수행한다.
+        private bool Changed(CourseLayout map)
+        {
+            if (source != map) return true;
+            if (map == null) return false;
+            if (custom != map.IsCustom || sourceTheme != map.Theme || count != map.Tiles.Count) return true;
+            for (int i = 0; i < count; ++i)
+                if (!previous[i].Equals(map.Tiles[i])) return true;
+            return false;
+        }
+
         private readonly MeshRenderer[] sections = new MeshRenderer[4];
         private readonly MeshFilter[] filters = new MeshFilter[4];
         private static readonly string[] names = { "Vault", "West", "East", "Sign" };
@@ -27,11 +43,21 @@ namespace WhoPutThatThere
             }
 
             int tiles = map?.Tiles.Count ?? 0;
-            if (!checkedSite || source != map || count != tiles || economy != VisualBudget.Economy)
+            if (tiles > previous.Length)
+            {
+                Hide();
+                checkedSite = false;
+                return;
+            }
+            if (!checkedSite || checkedQuality != VisualBudget.Economy || Changed(map))
             {
                 source = map;
                 count = tiles;
+                custom = map?.IsCustom == true;
+                sourceTheme = map?.Theme ?? CourseTheme.Sky;
+                map?.Tiles.CopyTo(previous);
                 checkedSite = true;
+                checkedQuality = VisualBudget.Economy;
                 valid = PassageSite.TryFind(map, out var next) &&
                     (next.Theme != CourseTheme.Sky || DefaultSorter(world));
                 if (!valid)
@@ -39,7 +65,7 @@ namespace WhoPutThatThere
                     Hide();
                     return;
                 }
-                if (!root || site.Power != next.Power || economy != VisualBudget.Economy)
+                if (!root || site.Power != next.Power || economy != checkedQuality)
                 {
                     site = next;
                     economy = VisualBudget.Economy;

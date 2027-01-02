@@ -14,22 +14,28 @@ namespace WhoPutThatThere
         private static readonly string[] Names = { "Frame", "Suit", "FrameFar", "SuitFar", "Visor" };
 
         // 원본과 같은 이름과 정점 수로 수정한 메시도 보호한다. Unity가 정점을 정렬해도
-        // 같은 결과를 얻도록 각 정점의 위치, 팔레트와 본을 먼저 조합한 뒤 합한다.
+        // 같은 결과를 얻도록 각 정점의 위치, 법선, 팔레트, 본과 방향이 있는 면을 조합한다.
         // WPT1의 기준값은 Tools/CI/test_windup_hero.py에서 다시 계산한다.
         internal static bool Standard(WindupSkin skin) => skin && skin.Ready &&
-            Standard(skin.frame, 0, 2018, 11052, 0xa0fbc3c4) &&
-            Standard(skin.suit, 1, 640, 3528, 0xf56b8542) &&
-            Standard(skin.frameFar, 2, 856, 4080, 0xb19440cf) &&
-            Standard(skin.suitFar, 3, 240, 1128, 0x000cc20c) &&
-            Standard(skin.visor, 4, 320, 1764, 0xfea35838);
+            Standard(skin.pivots, skin.frame, 0, 2018, 11052, 0x42403dfa) &&
+            Standard(skin.pivots, skin.suit, 1, 640, 3528, 0x665f2b20) &&
+            Standard(skin.pivots, skin.frameFar, 2, 856, 4080, 0xa7accb3b) &&
+            Standard(skin.pivots, skin.suitFar, 3, 240, 1128, 0x49f0679c) &&
+            Standard(skin.pivots, skin.visor, 4, 320, 1764, 0x84b19a8c);
 
-        private static bool Standard(Mesh mesh, int part, int count, uint indices, uint expected)
+        private static bool Standard(Vector3[] pivots, Mesh mesh, int part, int count, uint indices, uint expected)
         {
             if (!mesh.isReadable || mesh.name != Names[part] || mesh.vertexCount != count ||
-                mesh.subMeshCount != 1 || mesh.GetIndexCount(0) != indices || mesh.blendShapeCount != 0 ||
+                mesh.subMeshCount != 1 || mesh.GetTopology(0) != MeshTopology.Triangles || mesh.GetIndexCount(0) != indices || mesh.blendShapeCount != 0 ||
                 mesh.bindposeCount != (part == 4 ? 0 : 15) || mesh.HasVertexAttribute(VertexAttribute.Tangent) ||
                 mesh.HasVertexAttribute(VertexAttribute.TexCoord1) || mesh.HasVertexAttribute(VertexAttribute.Color))
                 return false;
+            if (part != 4)
+            {
+                var bind = mesh.bindposes;
+                for (int i = 0; i < bind.Length; ++i)
+                    if (bind[i] != Matrix4x4.Translate(-pivots[i])) return false;
+            }
             var points = mesh.vertices;
             var normals = mesh.normals;
             var uv = mesh.uv;
@@ -37,12 +43,25 @@ namespace WhoPutThatThere
             if (normals.Length != count || uv.Length != count || part != 4 && bones.Length != count) return false;
             static uint Mix(uint acc, float v) => unchecked(acc * 31 ^ (uint)(int)(v * 4096));
             static uint Point(uint acc, Vector3 v) => Mix(Mix(Mix(acc, v.x), v.y), v.z);
+            static uint Normal(uint acc, float v) => unchecked(acc * 31 ^ (uint)(int)Math.Round(v * 128));
+            static uint Face(uint a, uint b, uint c) => unchecked((a * 31 ^ b) * 31 ^ c);
             uint total = 0;
+            var keys = new uint[count];
             for (int i = 0; i < count; ++i)
             {
                 if (part != 4 && bones[i].weight0 != 1) return false;
-                uint row = Point(0, points[i]);
-                total = unchecked(total + Mix(Mix(row, uv[i].x * 16 - .5f), part == 4 ? 0 : bones[i].boneIndex0));
+                if (uv[i].y != .5f) return false;
+                var n = normals[i];
+                uint row = Normal(Normal(Normal(Point(0, points[i]), n.x), n.y), n.z);
+                keys[i] = Mix(Mix(row, uv[i].x * 16 - .5f), part == 4 ? 0 : bones[i].boneIndex0);
+                total = unchecked(total + keys[i]);
+            }
+            // 삼각형 순서와 첫 꼭짓점은 달라질 수 있지만, 면을 뒤집거나 다른 곳에 연결하면 보호한다.
+            var triangles = mesh.triangles;
+            for (int i = 0; i < triangles.Length; i += 3)
+            {
+                uint a = keys[triangles[i]], b = keys[triangles[i + 1]], c = keys[triangles[i + 2]];
+                total = unchecked(total + Math.Min(Face(a, b, c), Math.Min(Face(b, c, a), Face(c, a, b))));
             }
             return total == expected;
         }
