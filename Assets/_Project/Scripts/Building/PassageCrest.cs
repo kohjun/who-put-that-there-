@@ -6,144 +6,190 @@ namespace WhoPutThatThere
     // 입구마다 하나의 큰 형상만 남긴다. 문장, 지붕과 기둥 모두 코스 팔레트를 공유한다.
     internal static class PassageCrest
     {
-        private static Vector3 Head(PassageSite site) =>
-            new Vector3(0, site.Ceiling + 1.35f, -site.Length * .5f - .52f);
+        private static Vector3 Head(PassageSite site)
+        {
+            float h = site.Power switch
+            {
+                LandmarkPower.Rush => 3.68f,
+                LandmarkPower.Pause or LandmarkPower.Spring or LandmarkPower.Bubble => 2.1f,
+                LandmarkPower.Moon => 2.43f,
+                _ => 1.35f
+            };
+            return new Vector3(0, site.Ceiling + h, -site.Length * .5f - .97f);
+        }
 
         internal static void Crown(ToyMould m, PassageSite site, int shell, int trim, bool economy)
         {
             var p = Head(site);
-            int segments = economy ? 12 : 24;
+            int segments = economy ? 14 : 28;
+            float depth = site.Length * .5f;
             switch (site.Power)
             {
                 case LandmarkPower.Wings:
-                    // 화물 분류장 정면에 날개가 달린 터빈이 걸린다.
-                    m.Hoop(0, p, 2.28f, .52f, segments);
-                    m.Hoop(trim, p + back * .32f, 2.35f, .32f, segments);
+                    // 격납고 지붕을 가로질러 기수와 두 날개가 이어진다.
+                    m.Hoop(0, p, 2.62f, .72f, segments);
+                    m.Hoop(trim, p + back * .4f, 2.68f, .46f, segments);
                     for (int i = -1; i <= 1; i += 2)
-                        m.Bolster(6, p + right * (i * 5.52f) + up * .32f,
-                            new Vector3(7.4f, 1.46f, .88f), forward * (i * 11));
+                        m.Bolster(6, p + right * (i * 8.45f) + up * .76f + forward * .52f,
+                            new Vector3(12.78f, 2.02f, 3.85f), forward * (i * 10));
                     break;
                 case LandmarkPower.Spring:
-                    // 윗면은 두툼한 크림, 아랫면은 둥근 도넛이다.
-                    m.Hoop(5, p, 1.73f, .94f, segments);
-                    m.Hoop(6, p + back * .4f, 1.73f, .74f, segments, -24, 228);
+                    m.Hoop(5, p, 2.14f, 1.09f, segments);
+                    m.Hoop(6, p + back * .45f, 2.14f, .91f, segments, -24, 228);
                     break;
                 case LandmarkPower.Pause:
-                    m.Ring(0, p, 2.22f, 0, .81f, right * 90, segments);
-                    m.Ring(6, p + back * .46f, 1.96f, 0, .21f, right * 90, segments);
-                    m.Hoop(trim, p + back * .48f, 2.05f, .24f, segments);
-                    m.Spar(0, p + back * .66f, p + new Vector3(-.86f, .47f, -.66f), .24f);
+                    // 회중시계 전체를 지붕 안에 묻어 박공과 탑이 한 덩어리로 보인다.
+                    m.Ring(0, p, 2.86f, 0, 1.42f, right * 90, segments);
+                    m.Ring(6, p + back * .74f, 2.57f, 0, .24f, right * 90, segments);
+                    m.Hoop(trim, p + back * .64f, 2.59f, .32f, segments);
+                    m.Spar(0, p + back * .97f, p + new Vector3(-1.23f, .67f, -.97f), .3f);
                     break;
                 case LandmarkPower.Bubble:
-                    // 고래의 이마와 지붕이 이어지고 지느러미 사이로 바깥길이 열린다.
-                    var brow = p + forward * 1.93f + up * .38f;
-                    m.Oval(shell, brow, new Vector3(7.18f, 2.34f, 3.31f), segments, 12);
+                    // 고래의 배가 실제 천장이다. 머리와 꼬리 사이로 이어지는 등은
+                    // 지붕 전체를 덮고, 옆구리의 열린 공간은 섬으로 빠지는 출구가 된다.
+                    var brow = p + forward * 4.64f;
+                    m.Oval(shell, brow, new Vector3(10.94f, 3.72f, 5.84f), segments, 14);
+                    m.Oval(6, brow - up * 2.05f, new Vector3(9.82f, 1.54f, 5.19f), segments, 10);
+                    m.Oval(shell, brow + forward * 4.37f, new Vector3(9.36f, 3.15f, 5.12f), segments, 10);
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        var eye = p + new Vector3(side * 3.64f, .27f, -.86f);
-                        m.Oval(0, eye, new Vector3(.58f, .77f, .41f), 12);
+                        var eye = brow + new Vector3(side * 5.26f, 0, -5.04f);
+                        m.Oval(0, eye, new Vector3(.73f, .93f, .5f), 14);
                         if (!economy)
-                            m.Oval(6, eye + new Vector3(-.12f, .32f, -.33f), one * .15f, 8);
+                            m.Oval(6, eye + new Vector3(-.14f, .37f, -.4f), one * .17f, 8);
+                        m.Bolster(shell, brow + new Vector3(side * 2.18f, 2.28f, 7.67f),
+                            new Vector3(5.83f, 1.7f, 2.16f), forward * (side * 29));
                     }
                     break;
                 case LandmarkPower.Comet:
-                    // 손잡이와 하나의 음량 표시창으로 읽히는 라디오.
-                    m.Hoop(trim, p + forward * 1.46f - up, 3.54f, .45f, segments, 0, 180);
-                    m.Bolster(0, p - up * .29f, new Vector3(6.8f, 3.47f, 1.26f));
-                    m.Bolster(5, p - up * .29f + back * .5f, new Vector3(6.02f, 2.8f, .61f));
+                    // 스피커 박스와 한 덩어리인 방송실. 위로 손잡이의 빈 공간을 남긴다.
+                    m.Bolster(shell, up * (p.y + .16f), new Vector3(17.83f, 5.32f, site.Length));
+                    m.Hoop(trim, p + forward * 4.2f, 5.59f, .72f, segments, 0, 180);
+                    m.Bolster(0, p + forward * .41f, new Vector3(7.64f, 4.2f, 2.14f));
+                    m.Bolster(5, p + back * .53f, new Vector3(6.62f, 3.31f, .77f));
                     break;
                 case LandmarkPower.Chute:
-                    m.Bolster(6, p, new Vector3(5.8f, 3.44f, .94f));
+                    m.Bolster(6, p + forward * 1.1f, new Vector3(8.72f, 5.19f, 3.48f));
                     for (int side = -1; side <= 1; side += 2)
-                        m.Cord(2, p + new Vector3(side * 2.61f, 1.28f, -.49f),
-                            p + new Vector3(0, -.4f, -.49f), .21f);
+                        m.Cord(2, p + new Vector3(side * 3.87f, 1.91f, -.65f),
+                            p + new Vector3(0, -.48f, -.65f), .39f);
                     break;
                 case LandmarkPower.Magnet:
-                    m.Hoop(0, p, 1.86f, .72f, segments, 0, 180);
-                    m.Hoop(3, p + back * .21f, 1.86f, .62f, segments, 0, 180);
+                    // 자석 양극 자체가 광산의 문기둥이 된다.
+                    var magnet = p + down * 4.07f;
+                    m.Hoop(shell, magnet, 6.19f, 1.64f, segments, 0, 180);
                     for (int side = -1; side <= 1; side += 2)
-                        m.Bolster(6, p + new Vector3(side * 1.86f, -.62f, 0), one * 1.37f);
+                        m.Bolster(6, magnet + right * (side * 6.19f), new Vector3(3.26f, 2.12f, 3.16f));
                     break;
                 case LandmarkPower.Moon:
-                    m.Oval(5, p + forward * 1.51f, new Vector3(2.93f, 2.87f, 2.7f), segments, 10);
-                    m.Hoop(0, p - forward * .19f, 2.59f, .19f, segments);
+                    m.Oval(1, p + forward * 6.67f, new Vector3(6.47f, 3.56f, 6.48f), segments, 12);
+                    m.Oval(5, p + forward * 1.63f, new Vector3(3.95f, 3.63f, 3.56f), segments, 10);
+                    m.Hoop(0, p - forward * .19f, 3.59f, .33f, segments);
                     break;
                 case LandmarkPower.Plunge:
-                    m.Lathe(p + forward * 2, segments, (-1.23f, 1.56f, 0), (0, 2.55f, 0),
-                        (1, 2.66f, shell), (1.38f, 2.31f, trim), (1.38f, 0, 5));
+                    // 가마솥의 완만한 아랫면이 양쪽 주물 지붕으로 이어진다.
+                    m.Lathe(p + forward * (depth + .97f), segments, (-1.3f, 3.12f, 0),
+                        (.26f, 5.96f, shell), (2.48f, 6.48f, shell), (3.1f, 6.79f, trim),
+                        (3.69f, 6.18f, trim), (3.58f, 0, 5));
                     break;
                 case LandmarkPower.Rush:
+                    // 세 주행로와 바깥 리본을 한 번에 감싸는 대형 사탕 포장지.
                     for (int side = -1; side <= 1; side += 2)
                     {
-                        var fold = p + right * (side * 3.34f);
-                        m.Bolster(trim, fold + up * .69f, new Vector3(3.35f, 1.81f, 1.54f), forward * (side * 32));
-                        m.Bolster(trim, fold - up * .69f, new Vector3(3.35f, 1.81f, 1.54f), forward * (side * -32));
+                        var fold = p + right * (side * 12.32f) + forward * .46f;
+                        m.Bolster(trim, fold + up * 1.44f, new Vector3(12.52f, 4.39f, 4.82f), forward * (side * 19));
+                        m.Bolster(trim, fold - up * 1.44f, new Vector3(12.52f, 4.39f, 4.82f), forward * (side * -19));
                     }
                     break;
                 case LandmarkPower.Brake:
-                    m.Lathe(p + forward * .83f, segments, (-1.12f, 2.15f, 0), (-.68f, 2.42f, trim),
-                        (.12f, 1.85f, trim), (2.44f, 1.27f, 4), (2.77f, 0, 4));
-                    m.Hoop(0, p + forward * .83f + up * 2.85f, .69f, .24f, segments);
+                    m.Lathe(p + forward * 2.34f, segments, (-1.46f, 0, 0), (-1.38f, 3.54f, 0),
+                        (-.78f, 3.83f, trim), (.16f, 2.95f, trim), (3.52f, 2.13f, 4), (4.09f, 0, 4));
+                    m.Hoop(0, p + forward * 2.34f + up * 4.2f, 1.02f, .38f, segments);
                     break;
                 case LandmarkPower.Depart:
-                    m.Bolster(shell, p + up * .76f + forward * 1.16f, new Vector3(8.75f, 5.7f, 5.5f));
-                    m.Bolster(0, p + up * 1.15f + back * 1.46f, new Vector3(7.21f, 2.61f, .76f));
-                    m.Bolster(6, p + up * 1.15f + back * 1.77f, new Vector3(.26f, 2.6f, .32f));
+                    // 붉은 객차 앞면과 양쪽 승강장이 같은 높이에서 연결된다.
+                    m.Bolster(shell, p + up * .87f + forward * 3.72f, new Vector3(13.62f, 6.65f, 9.91f));
+                    m.Bolster(0, p + up * 1.34f + back * 1.22f, new Vector3(11.47f, 3.35f, .76f));
+                    m.Bolster(6, p + up * 1.34f + back * 1.54f, new Vector3(.38f, 3.3f, .38f));
                     break;
                 case LandmarkPower.Brace:
-                    // 인양 중인 블록을 지탱하는 좌우가 다른 크레인.
-                    m.Bolster(6, p + new Vector3(2, 2.82f, .22f), new Vector3(site.Width * .93f, .82f, 1));
-                    m.Bolster(3, p + new Vector3(6.73f, 2.93f, .22f), new Vector3(2.7f, 2.25f, 2.21f));
+                    m.Bolster(6, p + new Vector3(1.5f, 3.88f, .22f), new Vector3(site.Width * 1.24f, 1.18f, 1.43f));
+                    m.Bolster(3, p + new Vector3(7.92f, 4.01f, .22f), new Vector3(3.53f, 3.17f, 3.21f));
                     break;
             }
         }
 
         internal static void Tower(ToyMould m, PassageSite s, int side, Vector3 p, int shell, int trim, bool economy)
         {
-            int count = economy ? 10 : 16;
+            int count = economy ? 12 : 20;
             var outward = right * side;
             var front = back * (s.Length * .5f);
             switch (s.Power)
             {
                 case LandmarkPower.Wings:
-                case LandmarkPower.Plunge:
-                    float h = side == -1 ? 5 : 3.5f;
-                    m.Lathe(p, count, (0, 1.1f, 0), (h - .58f, 1.24f, shell), (h, 1.6f, trim),
-                        (h + .53f, 1.4f, trim), (h + .45f, 0, 0));
+                    m.Lathe(p, count, (-1.2f, 1.86f, 0), (3.96f, 2.14f, shell),
+                        (4.35f, 2.55f, trim), (5.41f, 2.36f, trim), (5.23f, 0, 0));
                     break;
                 case LandmarkPower.Spring:
-                    m.Oval(side == -1 ? 4 : 5, p + up, new Vector3(1.59f, 2.8f, 1.82f), count, 8);
+                    var gum = p + front * .62f;
+                    m.Oval(side == -1 ? 4 : 5, gum + up * 2.62f, new Vector3(2.68f, 4.81f, 3.5f), count, 12);
                     break;
                 case LandmarkPower.Pause:
-                case LandmarkPower.Moon:
-                    m.Lathe(p, count, (0, 1, 0), (2.64f, 1.07f, 6), (2.76f, 1.95f, trim),
-                        (3.11f, 1.98f, trim), (6.17f, 0, shell));
-                    m.Oval(trim, p + up * 6, one * .45f);
+                    var castle = p + front * .72f;
+                    m.Lathe(castle, count, (-1.56f, 0, 0), (-1.48f, 2.65f, trim),
+                        (4.81f, 2.5f, 6), (5.04f, 2.91f, trim), (5.59f, 2.88f, trim), (9.84f, 0, shell));
+                    m.Oval(trim, castle + up * 9.67f, one * .64f);
                     break;
                 case LandmarkPower.Bubble:
-                case LandmarkPower.Chute:
-                case LandmarkPower.Rush:
-                    m.Bolster(trim, p + outward * .98f + up * 1.12f,
-                        new Vector3(4.14f, 1.48f, 3.74f), new Vector3(0, 0, side * 31));
+                    // 통통한 지느러미는 하늘 쪽으로 뻗어 옆 섬을 가리지 않는다.
+                    m.Oval(shell, p - outward * .56f + front * .43f + up * 3.42f,
+                        new Vector3(2.16f, 2.21f, 3.52f), count, 10);
+                    m.Bolster(3, p + outward * .43f + front * .43f + up * 2.86f,
+                        new Vector3(6.88f, 2.23f, 5.56f), forward * (side * 39));
                     break;
                 case LandmarkPower.Comet:
-                case LandmarkPower.Brake:
-                    var speaker = p + front + up * 1.31f;
-                    m.Ring(0, speaker, 1.81f, 0, 1.14f, right * 90, count);
-                    m.Hoop(trim, speaker + back * .52f, 1.61f, .21f, count);
-                    m.Oval(shell, speaker + back * .52f, new Vector3(.94f, .94f, .52f), count, 6);
+                    var speaker = p + front + up * 2.23f + back * .61f;
+                    m.Bolster(1, p + up * 1.88f, new Vector3(5.68f, 7.2f, s.Length + .86f));
+                    m.Ring(0, speaker, 2.78f, 0, 1.46f, right * 90, count);
+                    m.Hoop(trim, speaker + back * .68f, 2.48f, .32f, count);
+                    m.Oval(shell, speaker + back * .68f, new Vector3(1.78f, 1.78f, .82f), count, 8);
+                    break;
+                case LandmarkPower.Chute:
+                    m.Bolster(6, p + up * 2.32f + outward * .34f,
+                        new Vector3(6.08f, 1.86f, 5.37f), forward * (side * 41));
                     break;
                 case LandmarkPower.Magnet:
-                    m.Bolster(0, p + up * 1.42f, new Vector3(2, 4.77f, 2), forward * (side * 23));
-                    m.Cord(trim, p + up * 3.4f - outward * .82f, p + up * 4.33f - outward * 2.87f, 1.28f);
+                    m.Bolster(0, p + up * 1.23f, new Vector3(4.42f, 5.17f, 6.83f), forward * (side * 16));
+                    break;
+                case LandmarkPower.Moon:
+                    m.Lathe(p, count, (-1.17f, 1.72f, 0), (2.44f, 2.13f, 1), (2.74f, 2.6f, trim), (3.31f, 2.51f, trim));
+                    m.Oval(5, p + up * 3, new Vector3(2.45f, 2.37f, 2.45f), count, 8);
+                    break;
+                case LandmarkPower.Plunge:
+                    float h = side == -1 ? 6.44f : 4.22f;
+                    var kiln = p + front * .41f;
+                    m.Lathe(kiln, count, (-1.22f, 1.97f, 0), (h - 1.25f, 1.48f, shell),
+                        (h - .54f, 2.23f, trim), (h + .38f, 2.15f, trim), (h + .31f, 0, 0));
+                    break;
+                case LandmarkPower.Rush:
+                    m.Bolster(trim, p + up * 3.61f + outward * .55f,
+                        new Vector3(4.26f, 10.31f, 7.31f), forward * (side * -11));
+                    break;
+                case LandmarkPower.Brake:
+                    m.Lathe(p, count, (-1.52f, 0, 0), (-1.45f, 2.21f, trim),
+                        (2.76f, 2.26f, 1), (3.25f, 2.57f, trim), (4.61f, 2.53f, trim), (4.61f, 0, 4));
                     break;
                 case LandmarkPower.Depart:
-                    m.Bolster(4, p + up * .78f, new Vector3(1.15f, 1.66f, s.Length + 1.62f));
+                    m.Bolster(4, p + up * .56f, new Vector3(3.84f, 3.76f, s.Length + 1.83f));
                     break;
                 case LandmarkPower.Brace:
                     if (side == 1)
-                        m.Bolster(6, p + up * 2.35f + front, new Vector3(1.28f, 5, 1.42f));
-                    else m.Bolster(0, p + up, new Vector3(1.73f, 4.52f, 1.94f));
+                        m.Bolster(6, p + up * 2.59f + front, new Vector3(1.92f, 6.29f, 1.78f));
+                    else
+                    {
+                        m.Bolster(0, p + up * 1.73f, new Vector3(5.43f, 6.22f, s.Length + .77f));
+                        m.Bolster(2, p + up * 5.94f, new Vector3(4.37f, 3.31f, s.Length - 1.42f));
+                    }
                     break;
             }
         }
@@ -157,8 +203,8 @@ namespace WhoPutThatThere
                     for (int i = 0; i < 3; ++i)
                     {
                         float a = 120f * i;
-                        m.Bolster(6, Quaternion.Euler(0, 0, a) * right * .93f,
-                            new Vector3(1.58f, .67f, .49f), forward * (a + 14));
+                        m.Bolster(6, Quaternion.Euler(0, 0, a) * right * 1.05f,
+                            new Vector3(1.81f, .84f, .55f), forward * (a + 14));
                     }
                     m.Oval(7, zero, one * .53f);
                     break;
@@ -168,7 +214,7 @@ namespace WhoPutThatThere
                     break;
                 case LandmarkPower.Pause:
                 case LandmarkPower.Comet:
-                    m.Cord(0, zero, up * 1.45f, .31f);
+                    m.Cord(0, zero, up * (s.Power == LandmarkPower.Pause ? 2.12f : 1.45f), .31f);
                     m.Oval(7, zero, one * .37f);
                     break;
                 case LandmarkPower.Bubble:
@@ -180,15 +226,15 @@ namespace WhoPutThatThere
                     }
                     break;
                 case LandmarkPower.Moon:
-                    m.Hoop(4, zero, 2.65f, .21f, 24);
-                    m.Oval(6, up * 2.65f, one * .72f, 12, 8);
+                    m.Hoop(4, zero, 3.52f, .32f, 24);
+                    m.Oval(6, up * 3.52f, one * .9f, 12, 8);
                     break;
                 case LandmarkPower.Rush:
-                    m.Oval(6, zero, new Vector3(2.91f, 1.96f, 1.58f), 20, 10);
+                    m.Oval(6, zero, new Vector3(8.74f, 4.96f, 3.56f), 20, 10);
                     break;
                 case LandmarkPower.Brace:
-                    m.Cord(0, zero, down * 1.31f, .16f);
-                    m.Bolster(7, down * 1.93f, one * 1.68f);
+                    m.Cord(0, zero, down * 1.86f, .26f);
+                    m.Bolster(7, down * 2.67f, one * 2.63f);
                     break;
                 case LandmarkPower.Depart:
                     m.Bolster(6, zero, new Vector3(4.2f, .7f, .46f));
@@ -211,17 +257,17 @@ namespace WhoPutThatThere
             {
                 case LandmarkPower.Wings: angle = t * 88; break;
                 case LandmarkPower.Spring: angle = sway * 8; break;
-                case LandmarkPower.Pause: angle = -6 * Mathf.Floor(t) - 6 * Mathf.SmoothStep(0, 1, Mathf.Repeat(t, 1) * 6); break;
-                case LandmarkPower.Bubble: pivot += forward * 2.77f + up * (2.42f + .32f * sway); break;
+                case LandmarkPower.Pause: pivot.z -= .24f; angle = -6 * Mathf.Floor(t) - 6 * Mathf.SmoothStep(0, 1, Mathf.Repeat(t, 1) * 6); break;
+                case LandmarkPower.Bubble: pivot += forward * 5.61f + up * (3.37f + .32f * sway); break;
                 case LandmarkPower.Comet: pivot -= up; angle = 43 * sway; break;
                 case LandmarkPower.Chute: pivot.y -= .36f; pivot.z -= .15f * sway; break;
                 case LandmarkPower.Magnet: pivot.y -= .59f + .33f * sway; break;
-                case LandmarkPower.Moon: pivot.z -= .73f; angle = t * 32; break;
-                case LandmarkPower.Plunge: pivot += forward * 3.04f + up * (2.52f + 1.04f * sway); break;
+                case LandmarkPower.Moon: pivot.z -= .37f; angle = t * 32; break;
+                case LandmarkPower.Plunge: pivot += forward * (site.Length * .5f + 2.01f) + up * (4.51f + .91f * sway); break;
                 case LandmarkPower.Rush: angle = sway * 9; break;
-                case LandmarkPower.Brake: pivot += forward * 1.76f - up * 1.42f; pivot.x = .73f * sway; break;
+                case LandmarkPower.Brake: pivot += forward * 3.38f - up * 1.75f; pivot.x = .73f * sway; break;
                 case LandmarkPower.Depart: pivot += down * .63f + back * .57f; pivot.x = .42f * sway; break;
-                case LandmarkPower.Brace: pivot += up * 2.61f + forward * 1.25f; angle = 14 * sway; break;
+                case LandmarkPower.Brace: pivot += up * 3.85f + forward * 1.25f; angle = 14 * sway; break;
             }
         }
     }

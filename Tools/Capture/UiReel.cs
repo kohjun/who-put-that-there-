@@ -884,6 +884,34 @@ namespace WhoPutThatThere.Tests
             }
         }
 
+        // 입구 높이 비율 하나로 모든 구도를 결정하면 움직이는 간판과 탑 끝이 잘린다.
+        // 투영된 모든 정점이 16:9 안쪽에 들어오는 가장 가까운 카메라 위치를 구한다.
+        private void FramePassage(Transform hall, PassageSite site)
+        {
+            lens.fieldOfView = 52;
+            float pitch = site.Power == LandmarkPower.Magnet ? 29 : site.Power == LandmarkPower.Pause ? 7 : 14;
+            float yaw = site.Power is LandmarkPower.Rush or LandmarkPower.Wings ? -13 : -24;
+            var rotation = hall.rotation * Quaternion.Euler(pitch, yaw, 0);
+            var inverse = Quaternion.Inverse(rotation);
+            float tanY = Mathf.Tan(lens.fieldOfView * Mathf.Deg2Rad * .5f) * .90f;
+            float tanX = tanY * (16f / 9);
+            var lo = Vector2.one * float.PositiveInfinity;
+            var hi = Vector2.one * float.NegativeInfinity;
+            foreach (var part in hall.GetComponentsInChildren<MeshFilter>())
+            {
+                foreach (var vertex in part.sharedMesh.vertices)
+                {
+                    var p = inverse * (part.transform.TransformPoint(vertex) - hall.position);
+                    lo = Vector2.Min(lo, new Vector2(p.x + tanX * p.z, p.y + tanY * p.z));
+                    hi = Vector2.Max(hi, new Vector2(p.x - tanX * p.z, p.y - tanY * p.z));
+                }
+            }
+            Vector2 centre = (lo + hi) * .5f;
+            float z = Mathf.Min((lo.x - hi.x) / (2 * tanX), (lo.y - hi.y) / (2 * tanY));
+            var eye = hall.position + rotation * new Vector3(centre.x, centre.y, z);
+            lens.transform.SetPositionAndRotation(eye, rotation);
+        }
+
         // 편집 치수를 바꾼 비교 장면과 분리해 출고 코스 그대로 F5 주행한다.
         // 입구에 한 번 배치한 다음부터는 60 Hz의 실제 주행 입력으로만 움직인다.
         private IEnumerator RecordPassages()
@@ -916,12 +944,11 @@ namespace WhoPutThatThere.Tests
                     motor.Respawn(root.TransformPoint(site.Entrance + Vector3.up * .08f), root.rotation);
                     yield return null;
                     // 출입구 정면과 지붕을 먼저 기록하고 같은 주자의 등 뒤에서 문 안으로 따라간다.
-                    var aim = root.TransformPoint(site.Entrance + Vector3.up * (site.Ceiling * .68f));
-                    var arm = root.rotation * new Vector3(site.Width * .27f, 1.45f, -Mathf.Max(15f, site.Width * .93f));
-                    lens.fieldOfView = 57;
-                    lens.transform.SetPositionAndRotation(aim + arm, Quaternion.LookRotation(-arm));
+                    FramePassage(hall, site);
+                    yield return null;
+                    FramePassage(hall, site);
                     Photograph($"{52+i:D2}_Drive");
-                    lens.fieldOfView = 64;
+                    lens.fieldOfView = 72;
                     var key = i < 7 ? $"Works{i+13:D2}" : $"Parade{i+6:D2}";
                     for (int n = 0; n < 120; n++)
                     {
@@ -936,11 +963,14 @@ namespace WhoPutThatThere.Tests
                         yield return null;
                         if ((n & 1) == 0) continue;
                         var focus = motor.transform.position + root.up * 1.22f;
-                        float side = Mathf.Lerp(.9f, -.4f, Mathf.SmoothStep(0, 1, n / 119f));
-                        var eye = focus + root.rotation * new Vector3(side, .93f, -4.55f);
-                        lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(focus + root.forward * 2.6f - eye));
+                        // 입구에서는 상부와 양옆을 담고 주행이 진행되면 다시 발판 쪽으로 기울인다.
+                        float t = Mathf.SmoothStep(0, 1, n / 110f);
+                        var offset = Vector3.Lerp(new Vector3(1.28f, .74f, -5.6f), new Vector3(-.4f, 1.04f, -4.55f), t);
+                        var eye = focus + root.rotation * offset;
+                        var aim = focus + root.forward * 2.6f + root.up * (1.75f * (1 - t));
+                        lens.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(aim - eye));
                         Photo($"{key}_{n/2:D3}");
-                        if (n == 77) Photograph($"{32+i:D2}_Drive");
+                        if (n == 13) Photograph($"{32+i:D2}_Drive");
                     }
                 }
                 finally

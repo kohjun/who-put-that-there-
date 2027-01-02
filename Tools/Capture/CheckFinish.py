@@ -70,7 +70,6 @@ def check_photos(folder):
         print(f'{key}  {expected}  중앙 RGB 평균 절대 차이 {distance[expected]:.2f}')
 
 
-
 def print_edges(folder, start, index):
     # 같은 자세와 같은 요철에서 인쇄를 평균색으로 바꿨을 때 사라지는 이웃 픽셀의 색차만 잰다.
     # 카메라 구도가 바뀌면 단순한 전후 차이에 건물, 그림자나 캐릭터가 함께 들어간다.
@@ -94,11 +93,15 @@ def check_passages(folder, previous=None):
         sequence(folder, prefix, count, rate)
         entrance = photo(folder / f'{52+i:02}_Drive.png', (1920, 1080))
         interior = photo(folder / f'{32+i:02}_Drive.png', (1920, 1080))
-        frames = [photo(folder / 'film' / f'{prefix}{n:03}.png', (1280, 720)) for n in (0, 38, 59)]
+        frames = [photo(folder / 'film' / f'{prefix}{n:03}.png', (1280, 720)) for n in (0, 6, 59)]
         if np.array_equal(frames[0], frames[2]) or np.array_equal(entrance, interior):
             raise ValueError(f'{label} 입구와 주행 장면이 같습니다.')
-        # 77틱 직후 기록한 1080p와 같은 시점인 38번 720p를 비교한다.
-        print(f'{label}  {prefix}038  해상도 간 평균 RGB 차이 {np.abs(interior - frames[1]).mean():.2f}')
+        # 13번 틱 직후 기록한 1080p와 같은 시점인 6번 720p를 비교한다.
+        # 화면 상단의 한시적 맵 이름과 왼쪽 발동 안내는 고해상도 사진에 포함되지 않는다.
+        delta = [np.abs(interior[12:, 36:] - frame[12:, 36:]).mean() for frame in frames]
+        if delta[1] >= min(delta[0], delta[2]):
+            raise ValueError(f'{label} 내부 사진과 {prefix}006의 촬영 시점을 확인하세요.')
+        print(f'{label}  {prefix}006  해상도 간 평균 RGB 차이 {delta[1]:.2f}')
     if previous:
         for start, index, name in STUDIES:
             a, b = (print_edges(source, start, index) for source in (previous, folder))

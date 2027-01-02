@@ -6,7 +6,6 @@ namespace WhoPutThatThere
     // 날개 두 개와 지붕은 카메라가 주자와 마주 보는 쪽만 걷어낼 수 있게 분리한다.
     internal static class PassageModel
     {
-        private const float Beam = .68f;
         private static (int shell, int lining, int trim) Paint(LandmarkPower power) => power switch
         {
             LandmarkPower.Wings => (2, 5, 4),
@@ -38,17 +37,44 @@ namespace WhoPutThatThere
             var (shell, lining, trim) = Paint(s.Power);
             float half = s.Width * .5f + 1.04f, depth = s.Length * .5f;
             float y = s.Ceiling, rise = Rise(s);
-            bool gable = s.Power is LandmarkPower.Pause or LandmarkPower.Magnet or LandmarkPower.Brace;
             int sections = economy ? 12 : 24;
-            // 두 채광면 사이에 실제로 하늘이 열린 틈을 남긴다.
-            for (int side = -1; side <= 1; side += 2)
+            // 주행면의 유효 높이는 그대로 두고, 지붕 윗면으로 건물의 부피를 만든다.
+            // 일체형 객차와 라디오, 계단식 사무실은 수평 천장을 공유한다.
+            switch (s.Power)
             {
-                m.Vault(shell, lining, half, y, rise, side * (depth + .2f) * .5f,
-                    depth - .62f, .48f, gable, sections);
-                m.Vault(trim, 6, half + .13f, y - .19f, rise, side * depth,
-                    1.14f, .94f, gable, sections);
-                if (!economy)
-                    m.Vault(shell, 6, half - .05f, y - .12f, rise, side * .55f, .28f, .32f, gable, sections);
+                case LandmarkPower.Depart:
+                case LandmarkPower.Comet:
+                case LandmarkPower.Brace:
+                    m.Bolster(shell, up * (y + .92f), new Vector3(2 * half + .6f, 2.12f, s.Length));
+                    m.Bolster(lining, up * y, new Vector3(2 * half - .64f, .66f, s.Length - .82f));
+                    break;
+                case LandmarkPower.Pause:
+                    // 급경사 박공과 벽돌 층을 분리해 시계 뒤로 집의 윤곽이 이어진다.
+                    m.Vault(6, lining, half, y, rise, 0, s.Length, 3.6f, true, sections);
+                    m.Vault(shell, shell, half + .79f, y + 3.32f, rise + .38f, 0,
+                        s.Length + 1.28f, .92f, true, sections);
+                    break;
+                case LandmarkPower.Bubble:
+                case LandmarkPower.Moon:
+                case LandmarkPower.Plunge:
+                    m.Vault(shell, lining, half, y, rise, 0, s.Length, 1.57f, false, sections);
+                    break;
+                case LandmarkPower.Spring:
+                    m.Vault(shell, lining, half, y, rise, 0, s.Length, 3.08f, false, sections);
+                    m.Vault(6, 6, half + .59f, y + 2.22f, rise, 0, s.Length + 1.21f, 1.47f, false, sections);
+                    break;
+                default:
+                    // 공장과 역은 가운데를 열어서 실제 하늘을 보이게 한다.
+                    bool gable = s.Power == LandmarkPower.Chute;
+                    float thick = s.Power == LandmarkPower.Rush ? 4.4f : 2.42f;
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        m.Vault(shell, lining, half, y, rise, side * (depth + .2f) * .5f,
+                            depth - .44f, thick, gable, sections);
+                        m.Vault(trim, 6, half + .13f, y - .19f, rise, side * depth,
+                            1.03f, .94f, gable, sections);
+                    }
+                    break;
             }
             PassageCrest.Crown(m, s, shell, trim, economy);
             return m.Finish("PassageVault_" + s.Power);
@@ -82,6 +108,13 @@ namespace WhoPutThatThere
                     new Vector3(.66f, .29f, s.Length - .87f));
             }
 
+            if (s.Power == LandmarkPower.Wings)
+            {
+                // 공장 분류 광장 바깥은 항공기 격납고의 양쪽 외벽이다.
+                m.Bolster(shell, new Vector3(side * (half + 2.41f), eave * .41f, 0),
+                    new Vector3(3.28f, eave + .84f, s.Length - .31f));
+            }
+
             if (Free(map, s, x, 0, end))
             {
                 // 주행 경계 너머의 열린 창이다. 낮은 창턱 너머로 실제 주변 경관이 보인다.
@@ -96,8 +129,6 @@ namespace WhoPutThatThere
             float first = -s.Length;
             for (int sign = -1; sign <= 1; sign += 2)
             {
-                float z = end * sign;
-                var head = new Vector3(x, eave, z);
                 // 합류로 위를 막지 않게 가장 가까운 빈 자리를 찾는다. 폭이 좁은 승강장과
                 // 양옆 계단 사이 1m 틈에는 가느다란 강철 지주를 쓴다.
                 if (FindPier(map, s, x, sign, first, out float at, out float radius))
@@ -106,27 +137,36 @@ namespace WhoPutThatThere
                     float pavement = s.Point(.5f + at / s.Length).y - s.Center.y;
                     var foot = new Vector3(x, pavement, at);
                     var cap = new Vector3(x, eave - 1, at);
-                    m.Cord(shell, foot - up * 1.23f, cap, radius * 1.75f);
+                    bool slab = s.Power is LandmarkPower.Pause or LandmarkPower.Comet or LandmarkPower.Depart
+                        or LandmarkPower.Brace or LandmarkPower.Chute or LandmarkPower.Magnet or LandmarkPower.Brake;
+                    if (slab)
+                    {
+                        float run = radius;
+                        while (run < 2.15f && Free(map, s, x, at, run + .28f - radius, radius + .04f))
+                            run += .28f;
+                        // 좁은 승강장은 양쪽에 여백이 확인되는 방향으로만 벽체를 넓힌다.
+                        float cross = radius;
+                        if (radius < .5f)
+                            for (float dx = .29f; dx < .95f; dx += .29f)
+                            {
+                                if (!Free(map, s, x - dx, at, run - radius, radius + .04f) ||
+                                    !Free(map, s, x + dx, at, run - radius, radius + .04f)) break;
+                                cross = radius + dx;
+                            }
+                        int wall = s.Power == LandmarkPower.Pause ? 6 :
+                            s.Power is LandmarkPower.Depart or LandmarkPower.Brake ? 0 : shell;
+                        m.Bolster(wall, (foot + cap) * .5f,
+                            new Vector3(cross * 1.92f, cap.y - pavement + 2, 1.94f * run));
+                    }
+                    else
+                        m.Cord(shell, foot - up * 1.23f, cap, radius * 1.9f);
                     m.Bolster(trim, foot - up * .41f, new Vector3(radius * 2, 1.4f, radius * 2));
-                    m.Bolster(lining, cap - up * .88f, new Vector3(radius * 2, 1.47f, radius * 2));
                     // S자 길의 빈 곳에 바닥처럼 보이는 가로보가 생기지 않도록 생략한다.
                     if (s.Power != LandmarkPower.Comet)
                     {
                         var joint = foot - up * 1.16f;
                         m.Spar(0, joint, new Vector3(0, joint.y, joint.z), radius * 1.16f);
                     }
-                    if (!economy)
-                        m.Bolster(6, new Vector3(x - side * radius * .82f, (eave + pavement) * .37f, at),
-                            new Vector3(.23f, 1.36f, radius * .39f));
-                }
-                // 전면 관람석의 큰 통창 하나. 외곽이 서로 겹치지 않게 깊이를 분리한다.
-                var pane = lounge + forward * (sign * (end + 1.01f));
-                m.Bolster(0, pane, new Vector3(2.73f, 1.15f, .44f));
-                if (!economy)
-                {
-                    m.Bolster(lining, pane + forward * (.19f * sign), new Vector3(2.31f, .79f, .17f));
-                    var endCap = head + forward * (sign * .79f);
-                    m.Spar(trim, endCap - up * 1.4f, endCap - right * (2.46f * side) + up * .29f, Beam);
                 }
             }
             PassageCrest.Tower(m, s, side, cornice, shell, trim, economy);

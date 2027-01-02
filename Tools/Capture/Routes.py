@@ -127,16 +127,23 @@ PASSAGES = tuple(
 
 
 def interiors(source, target):
-    # 경기 화면에는 텍스트를 겹치지 않는다. 상단 여백에만 촬영 위치를 적는다.
+    # 입구 사진 1.5초를 보여 준 다음 실제 주행 2초를 붙인다. 정지 화면과 주행을 구분한다.
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
     for i, (key, count, rate, label) in enumerate(PASSAGES):
+        image = source / f'{52+i:02}_Drive.png'
+        if not image.is_file():
+            raise ValueError(f'{image} 입구 사진이 없습니다.')
+        inputs.extend(['-framerate', rate, '-i', image])
         inputs.extend(sequence(source, key, count, rate))
-        filters.append(f'[{i}:v]pad=1280:780:0:60:color=0x102746,'
-                       f"drawtext=fontfile='{font}':fontsize=28:fontcolor=white:x=(w-tw)/2:"
-                       f"y=(60-th)/2:text='{label}'[cut{i}]")
-    cuts = ''.join(f'[cut{i}]' for i in range(len(PASSAGES)))
-    filters.append(cuts + f'concat=n={len(PASSAGES)}:v=1:a=0,fps=30')
+        for part, caption in enumerate(('입구 사진', '주행')):
+            n = i * 2 + part
+            still = 'scale=1280:720:flags=lanczos,tpad=stop_mode=clone:stop=44,' if part == 0 else ''
+            filters.append(f'[{n}:v]{still}setsar=1,format=yuv420p,pad=1280:780:0:60:color=0x102746,'
+                           f"drawtext=fontfile='{font}':fontsize=28:fontcolor=white:x=(w-tw)/2:"
+                           f"y=(60-th)/2:text='{label}    {caption}'[cut{n}]")
+    cuts = ''.join(f'[cut{i}]' for i in range(len(filters)))
+    filters.append(cuts + f'concat=n={len(filters)}:v=1:a=0,fps=30')
     encode(target, *inputs, '-filter_complex', ';'.join(filters), '-an')
 
 
