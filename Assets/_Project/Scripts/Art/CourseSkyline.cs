@@ -10,6 +10,7 @@ namespace WhoPutThatThere
     {
         private const int Count = 6;
         private readonly DistrictPanorama panorama;
+        private readonly LaunchPavilion pavilion;
         private readonly Transform[] stations = new Transform[Count];
         private readonly Transform[] movers = new Transform[Count];
         private readonly Vector3[] homes = new Vector3[Count];
@@ -63,9 +64,13 @@ namespace WhoPutThatThere
             Weather(CourseProfile.Standard);
             if (style != CourseTheme.Sky) SetStation(CourseProfile.Standard);
             panorama = new DistrictPanorama(Root, style, Part);
+            pavilion = new LaunchPavilion(style, Root, Part);
             if (style == CourseTheme.Sky)
+            {
+                pavilion.Arrange(null, CourseProfile.Standard);
                 panorama.Arrange(new Vector3(-18, -3, -16), new Vector3(18, 8, 133),
                     Vector3.zero, CourseProfile.Standard);
+            }
         }
 
         // 같은 팔레트라도 경주 지형이 바뀌면 지붕과 하부 골조를 교체한다.
@@ -180,6 +185,7 @@ namespace WhoPutThatThere
                 station.localScale = Vector3.one * (theme == CourseTheme.Bubble ? .78f * size : .89f * size);
                 homes[i] = station.localPosition;
             }
+            pavilion.Arrange(layout, Profile);
             positioned = layout;
         }
 
@@ -198,6 +204,7 @@ namespace WhoPutThatThere
             var pulse = signal ?? LandmarkSignal.Ambient(time);
             if (pulse.Networked) time = pulse.Seconds;
             panorama.Tick(time, pulse);
+            pavilion.Tick(pulse);
             if (theme == CourseTheme.Sky) return;
             if (theme == CourseTheme.Clockwork)
             {
@@ -241,6 +248,7 @@ namespace WhoPutThatThere
                 Object.Destroy(Root.gameObject);
             }
             heart?.Dispose();
+            pavilion.Dispose();
             panorama.Dispose();
             Object.Destroy(body);
             Object.Destroy(detail);

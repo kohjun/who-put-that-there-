@@ -52,8 +52,9 @@ namespace WhoPutThatThere
                 }
             }
 
-            public void Show(CourseTile tile, Mesh mesh, Mesh blades, Material[] palette, MapTrapModel.Kit kit)
+            public void Show(CourseTile tile, (Mesh model, Mesh surface) pair, Mesh blades, Material[] palette, MapTrapModel.Kit kit)
             {
+                var mesh = pair.model;
                 if (Mechanism != null && (Tile.Kind != tile.Kind || Tile.Rotation != tile.Rotation))
                     ClearMechanism();
                 if (Floor && tile.IsKinetic && Mechanism == null) Mechanism = new KineticDeck(Root, tile);
@@ -68,7 +69,7 @@ namespace WhoPutThatThere
                         if (tile.IsShaped)
                         {
                             if (!surface) surface = Root.gameObject.AddComponent<MeshCollider>();
-                            surface.sharedMesh = mesh;
+                            surface.sharedMesh = pair.surface;
                             surface.enabled = true;
                         }
                         else if (surface)
@@ -160,7 +161,7 @@ namespace WhoPutThatThere
         private CourseTheme theme;
         private CourseProfile profile;
         private readonly CourseSeams seams = new();
-        private readonly Dictionary<(CourseTheme, CourseProfile, TileKind, byte, byte, byte), Mesh> meshes = new();
+        private readonly Dictionary<(CourseTheme, CourseProfile, TileKind, byte, byte, byte), (Mesh model, Mesh surface)> meshes = new();
         private readonly Dictionary<(CourseTheme, CourseProfile, int), Material[]> themedPaint = new();
         private readonly Dictionary<TileKind, Material[]> colors = new Dictionary<TileKind, Material[]>();
         private readonly List<Material> paints = new List<Material>();
@@ -453,13 +454,19 @@ namespace WhoPutThatThere
             foreach (var key in new List<(CourseTheme, CourseProfile, TileKind, byte, byte, byte)>(meshes.Keys))
             {
                 var entry = meshes[key];
-                if (held.Contains(entry)) continue;
+                if (held.Contains(entry.model)) continue;
                 meshes.Remove(key);
-                Object.Destroy(entry);
+                Release(entry);
             }
         }
 
-        private Mesh MeshFor(CourseTile tile, byte pattern)
+        private static void Release((Mesh model, Mesh surface) pair)
+        {
+            if (pair.surface) Object.Destroy(pair.surface);
+            Object.Destroy(pair.model);
+        }
+
+        private (Mesh model, Mesh surface) MeshFor(CourseTile tile, byte pattern)
         {
             // 이음 방향과 금형까지 같으면 회전·높이·좌표에 관계없이 메시 한 벌을 공유한다.
             bool plain = tile.IsProp && tile.Kind != TileKind.Checkpoint;
@@ -470,7 +477,12 @@ namespace WhoPutThatThere
             {
                 tile.Rotation = tile.X = tile.Z = tile.Height = 0;
                 if (meshes.Count >= 256) TrimCache();
-                meshes[key] = mesh = new CourseTileMesh().Make(tile, style, trim, pattern);
+                // 곡선과 섬의 충돌체는 기존 정점과 삼각형 순서를 그대로 쓴다.
+                // 렌더러와 설치 미리보기만 같은 외피를 참조하며 두 메시의 수명은 같다.
+                var original = new CourseTileMesh().Make(tile, style, trim, pattern);
+                meshes[key] = mesh = tile.IsShaped
+                    ? (new CourseTileMesh().MakeShell(tile, style, trim), original)
+                    : (original, null);
             }
             return mesh;
         }
@@ -592,7 +604,7 @@ namespace WhoPutThatThere
             if (blades) Object.Destroy(blades);
             contacts?.Dispose();
             trapKit?.Dispose();
-            foreach (var mesh in meshes.Values) Object.Destroy(mesh);
+            foreach (var mesh in meshes.Values) Release(mesh);
             coating.Dispose();
             foreach (var material in paints) Object.Destroy(material);
         }

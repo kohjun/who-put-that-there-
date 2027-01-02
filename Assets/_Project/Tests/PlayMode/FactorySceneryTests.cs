@@ -25,7 +25,8 @@ namespace WhoPutThatThere.Tests
                 var docks = horizon.Find("Harbour");
                 var trim = launch.Find("DeckDetails");
                 var foundry = horizon.Find("SkyFoundry");
-                Assert.That(foundry.GetComponentsInChildren<MeshFilter>(true).Count(p => p.name != "DistrictSea"), Is.EqualTo(18));
+                Assert.That(foundry.GetComponentsInChildren<MeshFilter>(true).Count(p => p.name != "DistrictSea"), Is.EqualTo(19));
+                Assert.IsNotNull(foundry.Find("LaunchPavilion"));
                 Assert.That(foundry.GetComponentsInChildren<Collider>(true), Is.Empty);
                 Assert.That(trim.GetComponent<MeshFilter>().sharedMesh.bounds.min.y, Is.LessThan(-2));
                 Assert.That(docks.childCount, Is.EqualTo(6));
@@ -94,14 +95,15 @@ namespace WhoPutThatThere.Tests
                 Assert.That(horizon.gameObject.activeSelf, Is.False);
                 Assert.That(district.GetComponentsInChildren<Collider>(true), Is.Empty);
                 var parts = district.GetComponentsInChildren<MeshFilter>(true).Where(p => p.name != "DistrictSea").ToArray();
-                Assert.That(parts.Length, Is.EqualTo(30));
+                Assert.That(parts.Length, Is.EqualTo(31));
+                Assert.AreEqual(1, parts.Count(p => p.name == "LaunchPavilion"));
                 Assert.That(parts.All(p => p.sharedMesh.vertexCount > 0), Is.True);
                 var icon = parts.Single(p => p.name == "CourseLandmark");
                 StringAssert.StartsWith("Landmark_" + theme, icon.sharedMesh.name);
                 Assert.That(parts.Single(p => p.name == "SkyParade").sharedMesh.name, Does.StartWith("Parade_" + theme));
                 Assert.That(parts.Count(p => p.name == "ParcelAirship"), Is.EqualTo(2));
-                Assert.That(parts.Where(p => p.name != "SkyParade").Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(10));
-                Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(11));
+                Assert.That(parts.Where(p => p.name != "SkyParade").Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(11));
+                Assert.That(parts.Select(p => p.sharedMesh).Distinct().Count(), Is.EqualTo(12));
                 Assert.That(parts.Sum(p => p.sharedMesh.vertexCount), Is.LessThan(100000));
                 Assert.That(parts.All(p => p.gameObject.layer == LayerMask.NameToLayer("Ignore Raycast")), Is.True);
                 Assert.That(parts.Select(p => p.GetComponent<MeshRenderer>().sharedMaterial).Distinct().Count(), Is.EqualTo(1));

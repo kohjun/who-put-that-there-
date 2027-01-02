@@ -18,19 +18,65 @@ namespace WhoPutThatThere
 
         // 한 발이 땅을 밀면 반대쪽 장갑을 길게 내민다. 같은 보폭의 앞선 위상과
         // 뒤처진 위상을 써서 보간 주기가 다른 원격 주자도 손과 발이 엇갈리지 않는다.
-        internal static RobotAct Stride(float swing, float crossing, float drive)
+        internal static RobotAct Stride(float swing, float crossing, float drive, float turn = 0, float acceleration = 0)
         {
             float lead = .84f * swing + .54f * crossing;
             float follow = .91f * swing - .41f * crossing;
             float pulse = (2f * swing * swing - 1f) * drive;
             float left = Mathf.Max(0, -lead) * drive, right = Mathf.Max(0, lead) * drive;
+            // 회전 바깥쪽 장갑으로 균형을 잡는다. 감속할 때는 양팔을 앞으로 내민다.
+            float corner = turn * Mathf.Min(1, drive);
+            float brake = Mathf.Max(0, -acceleration) * Mathf.Min(1, drive * 2);
+            float outsideLeft = Mathf.Max(0, corner), outsideRight = Mathf.Max(0, -corner);
             return new RobotAct
             {
-                Left = 10 * right + 3 * left, Right = 10 * left + 3 * right,
-                LeftReach = .16f * left, RightReach = .16f * right,
-                LeftPitch = -9 * left, RightPitch = -9 * right,
-                Twist = -5 * lead * drive, Tilt = -6 * follow * drive,
-                Nodding = 4 * pulse, Crouch = .018f * pulse
+                Left = 16 * right + 4 * left + 19 * outsideLeft + 9 * brake,
+                Right = 16 * left + 4 * right + 19 * outsideRight + 9 * brake,
+                LeftReach = .16f * left + .11f * outsideLeft,
+                RightReach = .16f * right + .11f * outsideRight,
+                LeftPitch = -13 * left - 24 * brake, RightPitch = -13 * right - 24 * brake,
+                LeftWrist = 13 * follow * drive, Wrist = -13 * follow * drive,
+                Twist = -6 * lead * drive, Tilt = -7 * follow * drive - 5 * corner,
+                Nodding = 4 * pulse + 6 * brake, Crouch = .018f * pulse + .035f * brake,
+                Look = 9 * corner, Glance = .42f * corner, EyeLift = -.18f * pulse
+            };
+        }
+
+        // 지지발 판정은 현재 보폭을 쓰는데 관절은 지수 보간을 거쳐 늦게 닿았다.
+        // 보간 필터의 위상 지연만큼 고관절과 무릎의 목표각만 앞당긴다.
+        // 한 프레임에 반 주기 이상 건너뛴 경우 방향을 추측하지 않는다.
+        internal static float LegLead(float cycles, float blend)
+        {
+            if (cycles <= 0 || cycles >= .5f || blend <= 0 || blend >= 1) return 0;
+            float omega = cycles * (2 * Mathf.PI);
+            float decay = 1 - blend;
+            return Mathf.Min(.8f, Mathf.Atan2(decay * Mathf.Sin(omega), 1 - decay * Mathf.Cos(omega)));
+        }
+
+        // 마지막으로 지면을 밀어낸 발의 반대편 무릎을 올린다. 도약 때 장갑을 먼저
+        // 뻗고, 정점에서는 발끝을 펴면서 천천히 아래를 본다. 착지 예비 동작에 양보한다.
+        internal static RobotAct Airborne(float rise, float launch, float prepare, float response, float side)
+        {
+            float weight = (1 - prepare) * response;
+            float arc = (1 - rise * rise) * weight;
+            float push = launch * weight;
+            float lead = 15 * push + 6 * arc;
+            float reach = .15f * arc;
+            float sweep = 10 * arc + 2 * push;
+            float curl = 12 * push + 6 * arc;
+            return new RobotAct
+            {
+                LeftReach = reach + .08f * (1 - side) * push,
+                RightReach = reach + .08f * (1 + side) * push,
+                Left = sweep - side * lead, Right = sweep + side * lead,
+                LeftPitch = side * lead, RightPitch = -side * lead,
+                LeftWrist = -curl, Wrist = curl, Step = side * (8 * arc + 10 * push),
+                Twist = side * (11 * push + 7 * arc),
+                Tilt = side * (9 * push - 6 * arc),
+                Nodding = -8 * push + 7 * arc,
+                Crouch = .028f * arc - .021f * push,
+                Glance = .22f * side * arc,
+                EyeRoll = -side * 4 * arc
             };
         }
 

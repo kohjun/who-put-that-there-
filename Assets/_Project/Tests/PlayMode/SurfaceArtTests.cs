@@ -10,6 +10,53 @@ namespace WhoPutThatThere.Tests
     public sealed class SurfaceArtTests
     {
         [Test]
+        public void FurnacePlatesInterlockAcrossRowsAndKeepAWarmBevel()
+        {
+            byte Height(int x, int y)
+            {
+                DeckPrint.Sample(CourseTheme.Scrap, CourseProfile.Descent, x, y, out var h);
+                return h;
+            }
+            // 정중앙의 이음새가 옆 타일의 안쪽에 닿아야 한다. 가로로 이어진 홈은 위험 띠로 읽힌다.
+            for (int y = 0; y < 64; ++y)
+            {
+                int depressed = 0;
+                for (int x = 0; x < 32; ++x)
+                {
+                    byte value = Height(x, y);
+                    Assert.AreEqual(value, Height(x + 16, y + 32));
+                    Assert.AreEqual(value, Height(x + 64, y + 64));
+                    if (value < 120) depressed++;
+                }
+                Assert.Less(depressed, 16, $"홈이 이어지는 줄 {y}");
+            }
+            Assert.That(Height(16, 16), Is.EqualTo(129));
+            Assert.That(Height(3, 16), Is.GreaterThan(130));
+        }
+
+        [TestCase(20f, 14f)]
+        [TestCase(2.4f, 16f)]
+        [TestCase(3.6f, 5.5f)]
+        public void FactoryPressHasOneTopAndAContinuousSteppedEdge(float width, float length)
+        {
+            var mesh = new CourseTileMesh().FactoryPanel(new Vector3(width, .68f, length));
+            try
+            {
+                var v = mesh.vertices;
+                var triangles = mesh.triangles;
+                Assert.AreEqual(1, v.Count(p => p.x == 0 && p.z == 0 && p.y > 0));
+                Assert.Less((mesh.bounds.size - Vector3.one).sqrMagnitude, 1e-9f);
+                for (int i = 0; i < triangles.Length; i += 3)
+                {
+                    var a = v[triangles[i]];
+                    var normal = Vector3.Cross(v[triangles[i+1]] - a, v[triangles[i+2]] - a);
+                    Assert.Greater(normal.sqrMagnitude, 1e-13f);
+                }
+            }
+            finally { Object.Destroy(mesh); }
+        }
+
+        [Test]
         public void RoundedPanelsKeepTheSurfaceAndOnlyReplaceStockDecks()
         {
             var source = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/_Project/Prefabs/Environment/SkyFactory.prefab");

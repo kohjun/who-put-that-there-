@@ -294,6 +294,7 @@ namespace WhoPutThatThere
             if (gesture == RobotGesture.Victory && pose.Velocity == System.Numerics.Vector3.Zero)
                 pose.Grounded = true;
             float threshold = tumbleSpeed > 0 && impactResponse > 0 ? tumbleSpeed : float.PositiveInfinity;
+            float previousPhase = motion.Phase;
             bool reset = motion.Step(pose, dt, strideLength, threshold);
             if (reset)
             {
@@ -327,6 +328,9 @@ namespace WhoPutThatThere
             float phase = motion.Phase * (2f * Mathf.PI);
             float swing = Mathf.Sin(phase) * pace;
             float crossing = Mathf.Cos(phase);
+            float legPhase = phase;
+            // 공중에서는 이동 위상이 멈춘다. 도약 뒤에도 같은 쪽 다리를 앞으로 둔다.
+            float leadKnee = rig ? Mathf.Clamp(crossing * 2f, -1f, 1f) : 1f;
             float turn = motion.Turn;
             float landing = motion.Landing;
             if (motion.ContactForce > 0) Cushion(motion.ContactForce);
@@ -334,7 +338,11 @@ namespace WhoPutThatThere
             float recovery = motion.Recovery;
             keyAngle = Mathf.Repeat(keyAngle + speed * dt * keyDegreesPerMetre, 360f);
             float windup = winding.Step(dt, 205, 48) + motion.Launch * 36f - landing * 23f + motion.GetUp * 24f;
-            key.localRotation = Quaternion.Euler(0, 0, keyAngle + windup * springResponse);
+            // 급출발할 때 태엽과 안테나가 뒤처지고 멈추면 살짝 앞질러 간다.
+            // 누적 회전량은 바꾸지 않아 정속으로 돌아오면 다시 같은 위치를 가리킨다.
+            float drag = rig && motion.Grounded && !motion.Stunned && !motion.Diving && pose.TrapTicks == 0
+                ? motion.Drive : 0;
+            key.localRotation = Quaternion.Euler(0, 0, keyAngle + (windup - 14 * drag) * springResponse);
 
             // 급출발과 급정지에는 서로 반대 방향의 기울기를 주고, 시선은 회전을 앞선다.
             float pitch = Mathf.Min(speed * 1.25f, 12f) + motion.Drive * driveLean +
@@ -410,14 +418,14 @@ namespace WhoPutThatThere
                 arm = -32f + rise * 13f - recovery * 37f;
                 spread = 99f + rise * 22f;
                 hip = -pitch + rise * 8f;
-                kick = 24f + rise * 16f;
+                kick = leadKnee * (24f + rise * 16f);
                 squash = -Mathf.Max(0, rise) * .038f - .061f * motion.Launch;
                 // 도약 직후 무릎을 모으면서 팔을 당긴 다음 정점에서 활짝 편다.
                 float tuck = jumpTuck * motion.Launch;
                 hip -= tuck;
                 arm -= tuck * 2f;
                 spread -= tuck;
-                kick -= tuck * .62f;
+                kick -= leadKnee * tuck * .62f;
                 float wind = Mathf.Clamp01((motion.FallSpeed - 10f) / 17f) * fallFlail;
                 armSwing = Mathf.Sin(time * 16f + breathPhase) * wind;
                 kick += Mathf.Cos(time * 14f + breathPhase) * wind * .65f;
@@ -425,7 +433,7 @@ namespace WhoPutThatThere
                 armSwing *= 1 - prepare;
                 arm -= prepare * 29;
                 spread = Mathf.Lerp(spread, 42, prepare);
-                kick = Mathf.Lerp(kick, 5, prepare);
+                kick = Mathf.Lerp(kick, 5 * leadKnee, prepare);
                 hip -= prepare * 16;
                 pitch += prepare * 9;
                 squash += prepare * .032f;
@@ -445,7 +453,14 @@ namespace WhoPutThatThere
                 float lean = run * (3f + 4f * swing * swing);
                 pitch += lean;
                 hip -= lean;
-                kick += 10 * swing * run;
+                if (rig && pace > 0 && !reset && pose.TrapTicks <= 0)
+                {
+                    float cycles = Mathf.Repeat(motion.Phase - previousPhase, 1);
+                    float stride = (1 - Mathf.Clamp01(landing + recovery + motion.GetUp)) * (1 - Mathf.Abs(motion.Slip));
+                    legPhase += RobotAct.LegLead(cycles, blend) * stride;
+                    kick = Mathf.Sin(legPhase) * pace * (49 + 10 * run);
+                }
+                else kick += 10 * swing * run;
                 squash += run * .039f * (swing * swing - crossing * crossing);
                 // 높은 곳에서 떨어져 기절이 동시에 풀려도 접히는 각도를 중첩하지 않는다.
                 float bend = Mathf.Max(motion.HardLanding * heavyLandingBend, motion.GetUp * standBend);
@@ -502,22 +517,12 @@ namespace WhoPutThatThere
                     if (free && !still)
                     {
                         float drive = pace * (.35f + .65f * sprint) * springResponse;
-                        act = RobotAct.Stride(swing, crossing, drive);
+                        act = RobotAct.Stride(swing, crossing, drive, turn, motion.Drive);
                     }
                     else if (!motion.Grounded && motion.AirBrace <= 0)
                     {
-                        // 상승할 때 한쪽 장갑을 먼저 당기고 정점에서 두 팔을 넓게 편다.
-                        // 착지 예비 동작과 충돌하지 않도록 지면 접근 시 천천히 해제한다.
                         float rise = Mathf.Clamp(pose.Velocity.Y / 9f, -1, 1);
-                        float arc = (1 - rise * rise) * (1 - prepare) * springResponse;
-                        float push = motion.Launch * (1 - prepare) * springResponse;
-                        act.LeftReach = .14f * arc + .11f * push;
-                        act.RightReach = .14f * arc;
-                        act.Left = 11 * arc + 9 * push;
-                        act.Right = 11 * arc - 13 * push;
-                        act.Tilt = 8 * push - 4 * arc;
-                        act.Nodding = -7 * push + 4 * arc;
-                        act.Crouch = .028f * arc - .021f * push;
+                        act = RobotAct.Airborne(rise, motion.Launch, prepare, springResponse, leadKnee);
                     }
                 }
             }
@@ -635,7 +640,7 @@ namespace WhoPutThatThere
             leftArm.localScale = Vector3.Lerp(leftArm.localScale, Vector3.Scale(leftArmScale, leftReach), blend);
             rightArm.localScale = Vector3.Lerp(rightArm.localScale, Vector3.Scale(rightArmScale, rightReach), blend);
             if (rig)
-                rig.Animate(motion, pace, phase, swing, kick,
+                rig.Animate(motion, pace, legPhase, swing, kick,
                     wristPitch.Step(dt, 258, 32), wristRoll.Step(dt, 232, 28), blend, act, prepare, kneeBend);
             if (RagdollActive)
             {
@@ -692,7 +697,7 @@ namespace WhoPutThatThere
             // 관절 및 발 높이 보정 뒤 신호등을 갱신해야 몸이 넘어져도 별이 머리 위에 남는다.
             float sway = mastRoll.Step(dt, 184, 46) + turn * 19f - swing * 6f;
             float lag = mastPitch.Step(dt, 184, 44) - pace * 17f - motion.Launch * 12f + landing * 29f
-                - reach * 17f + pushUp * 15f;
+                - reach * 17f + pushUp * 15f - drag * 12f;
             if (rig)
                 rig.Accessory((ornament.Step(dt, 243, 11) + lag * .21f - act.Nodding * .25f) * springResponse,
                     (sway * .35f - act.Tilt * .4f) * springResponse);

@@ -44,6 +44,29 @@ namespace WhoPutThatThere.Tests
         }
 
         [Test]
+        public void RenderTimingRejectsStaleSnapshotsMissingValuesAndWarmup()
+        {
+            var samples = new RenderSamples();
+            samples.Restart();
+            string Export() => samples.Append("role\nHost", .75f, "Test\tGPU\n");
+            for (ulong i = 1; i <= 30; ++i)
+                samples.Record(new FrameTiming { frameStartTimestamp = i, gpuFrameTime = 200 });
+            StringAssert.EndsWith("0\tNA\tNA\t0\tNA\tNA", Export());
+            for (ulong i = 31; i <= 50; ++i)
+            {
+                samples.Record(new FrameTiming { frameStartTimestamp = i, gpuFrameTime = i - 30, cpuMainThreadFrameTime = 7 });
+                samples.Record(new FrameTiming { frameStartTimestamp = i, gpuFrameTime = 999 });
+            }
+            samples.Record(new FrameTiming { frameStartTimestamp = 51, gpuFrameTime = double.NaN, cpuMainThreadFrameTime = -1 });
+            StringAssert.EndsWith("20\t7.00\t7.00\t20\t10.00\t19.00", Export());
+            string[] rows = Export().Split('\n');
+            Assert.AreEqual(2, rows.Length);
+            Assert.AreEqual(rows[0].Split('\t').Length, rows[1].Split('\t').Length);
+            for (int i = 0; i < 180; ++i) samples.Record(default);
+            StringAssert.EndsWith("0\tNA\tNA\t0\tNA\tNA", Export());
+        }
+
+        [Test]
         public void FrameTailIncludesSpikesAndExpiresWhenTheWindowRolls()
         {
             var meter = new FrameMeter();

@@ -11,7 +11,8 @@ namespace WhoPutThatThere
             // 주행 카메라 가까이 확대되는 곡선은 픽셀 안 네 지점의 면적을 평균한다.
             // 밉과 텍스처 크기는 고정한다. 마감 경계의 높이도 같은 위치에서 읽는다.
             if (theme is CourseTheme.Clockwork or CourseTheme.Bubble ||
-                theme == CourseTheme.Candy && profile == CourseProfile.Sprint)
+                theme == CourseTheme.Candy && profile == CourseProfile.Sprint ||
+                theme == CourseTheme.Scrap && profile == CourseProfile.Descent)
             {
                 int r = 0, g = 0, b = 0, h = 0;
                 for (int i = 0; i < 4; i++)
@@ -22,6 +23,7 @@ namespace WhoPutThatThere
                     {
                         CourseTheme.Clockwork => Clock(u, v, profile),
                         CourseTheme.Bubble => Foam(u, v),
+                        CourseTheme.Scrap => Furnace(u, v),
                         _ => Taffy(u, v)
                     };
                     r += ink >> 16;
@@ -38,7 +40,6 @@ namespace WhoPutThatThere
                 CourseTheme.Midnight when profile == CourseProfile.Transit => Roof(x, y),
                 CourseTheme.Midnight => Circuit(x, y),
                 CourseTheme.Express => Rail(x, y, profile == CourseProfile.Transit),
-                CourseTheme.Scrap when profile == CourseProfile.Descent => Furnace(x, y),
                 CourseTheme.Scrap => Steel(x, y),
                 _ => Glaze(x, y)
             };
@@ -173,13 +174,18 @@ namespace WhoPutThatThere
             return (x < 64 ? 0xAAE9FF : 0xF7FDFF, 128);
         }
 
-        private static (int, int) Furnace(int x, int y)
+        // 인접한 두 줄의 육각형 중 가까운 셀을 선택한다. 한 줄에서 잘라내면
+        // 꼭짓점이 다음 줄과 맞물리지 않아 어두운 띠가 도로를 가로지른다.
+        private static (int, int) Furnace(float x, float y)
         {
-            int u = ((x + (y / 32 % 2) * 16) & 31) - 16, v = (y & 31) - 16;
-            int hex = Mathf.Max(Mathf.Abs(u) * 2, Mathf.Abs(u) + Mathf.Abs(v) * 2);
-            if (hex >= 31) return (0xAE4931, 91);
-            if (hex >= 27) return (0xFFDF91, 121);
-            return hex >= 24 ? (0xFFFFCA, 139) : (0xFFF1C5, 129);
+            float u = Mathf.Abs(x % 32 - 16);
+            float v = Mathf.Abs((y + 16) % 64 - 32);
+            float Edge(float a, float b) => Mathf.Max(a, .5f * a + .75f * b);
+            float radius = Mathf.Min(Edge(u, v), Edge(16 - u, 32 - v));
+            if (radius > 14.7f) return (0xE59755, 113);
+            if (radius > 13.3f) return (0xFFDC95, 124);
+            if (radius > 11.8f) return (0xFFFFDC, 138);
+            return (0xFFF0BF, 129);
         }
 
         private static (int, int) Steel(int x, int y)

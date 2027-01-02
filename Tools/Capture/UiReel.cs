@@ -586,6 +586,7 @@ namespace WhoPutThatThere.Tests
                 Assert.IsTrue(host.Runner(0), map.Name);
                 Assert.AreEqual(RoomState.Racing, host.Room.State);
                 Save($"{20+i:D2}_Drive");
+                if (i == 7) Photograph("99_Drive");
                 if (i is 0 or 2 or 3) StudyFinish(i == 0 ? 84 : i == 2 ? 87 : 90);
                 if (i == 2)
                 {
@@ -647,6 +648,7 @@ namespace WhoPutThatThere.Tests
                         t.SetPositionAndRotation(aim + offset, Quaternion.LookRotation(-offset));
                         lens.fieldOfView = 47;
                         Save(i == 0 ? "14_Wave" : "15_Cheer");
+                        Photograph(i == 0 ? "93_Wave" : "94_Cheer");
                         if (i == 0)
                         {
                             yield return RecordAct(actor, aim, offset);
@@ -921,6 +923,8 @@ namespace WhoPutThatThere.Tests
                         File.WriteAllBytes($"{Folder}/Run{i}_{n/2:D3}.png", image.EncodeToPNG());
                     }
                     finally { RenderTexture.active = old; }
+                    // 기존 720p 영상의 한 프레임과 같은 자세에서 1080p 외피도 검수한다.
+                    if (n / 2 == (i == 1 ? 59 : i == 2 ? 20 : 62)) Photograph($"{94+i}_Course");
                     if (i == 1 && n < 120)
                     {
                         var arm = motor.transform.rotation * new Vector3(3.4f, .95f, 1.15f);
@@ -1350,6 +1354,7 @@ namespace WhoPutThatThere.Tests
                         lens.transform.SetPositionAndRotation(focus + arm, Quaternion.LookRotation(-arm));
                         lens.fieldOfView = 52;
                         Photo($"Pack_{(tick-12)/2:D3}");
+                        if (tick == 36) Photograph("98_Course");
                     }
                 }
                 Assert.AreEqual(16, host.Room.Count);

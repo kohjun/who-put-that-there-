@@ -90,7 +90,7 @@ Shader "WhoPutThatThere/ToySurface"
                 #else
                     float4 shadow = TransformWorldToShadowCoord(i.world);
                 #endif
-                Light key = GetMainLight(shadow);
+                Light key = GetMainLight(shadow, i.world, half4(1,1,1,1));
                 half3 light = min(1.25h, key.color * key.distanceAttenuation) * key.shadowAttenuation;
                 half3 paint = lerp(_BaseColor.rgb, _SpecColor.rgb, _SpecColor.a);
                 half gloss = _Smoothness;

@@ -78,8 +78,14 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 UNITY_SETUP_INSTANCE_ID(i);
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 half3 n = SafeNormalize(i.normal);
+                // 128² 원판의 한 픽셀이 화면보다 훨씬 작아질 때만 날카로운 요철과 잉크를 덜어낸다.
+                // 근경의 착지선과 단색 안내물에는 이 처리를 적용하지 않는다.
+                #if defined(_NORMALMAP) || defined(_METALLICSPECGLOSSMAP)
+                    float2 footprint = fwidth(i.uv) * 128.0;
+                    half reliefWeight = 1.0h - .85h * smoothstep(1.5, 7.0, max(footprint.x, footprint.y));
+                #endif
                 #if defined(_NORMALMAP)
-                    half3 relief = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale);
+                    half3 relief = SampleNormal(i.uv, TEXTURE2D_ARGS(_BumpMap, sampler_BumpMap), _BumpScale * reliefWeight);
                     half3 t = SafeNormalize(i.tangent.xyz - dot(n, i.tangent.xyz) * n);
                     n = SafeNormalize(n * relief.z + t * relief.x + cross(n, t) * i.tangent.w * relief.y);
                 #endif
@@ -89,11 +95,11 @@ Shader "WhoPutThatThere/BuoyVinyl"
                 #if defined(_METALLICSPECGLOSSMAP)
                     half4 finish = SAMPLE_TEXTURE2D(_MetallicGlossMap, sampler_MetallicGlossMap, i.uv);
                     gloss *= finish.a;
-                    contact = lerp(1.0h, finish.g, .56h * _OcclusionStrength);
-                    inlay = finish.b;
+                    contact = lerp(1.0h, finish.g, .56h * _OcclusionStrength * reliefWeight);
+                    inlay = finish.b * reliefWeight;
                 #endif
                 half3 dye = _BaseColor.rgb * SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb;
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                Light sun = FactorySun(i.world);
                 half light;
                 half3 shade = FactoryTone(n, sun, light);
                 half up = saturate(n.y);

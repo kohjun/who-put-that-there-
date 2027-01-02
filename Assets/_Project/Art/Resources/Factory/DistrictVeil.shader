@@ -77,6 +77,18 @@ Shader "WhoPutThatThere/DistrictVeil"
                     sheen = half3(.82h,.93h,1) * edge * edge * (.055h + .09h * wrap);
                     sheen += half3(1,.96h,.88h) * gloss * (.48h + .39h * smoothstep(.974h,.998h,shine));
                 }
+                // 가까운 역의 처마 밑과 돌출된 기계가 같은 하늘을 반사하되,
+                // 먼 풍경과 밝은 착지면의 분리는 기존 해무에 맡긴다.
+                half3 bounce = saturate(SampleSH(n));
+                #ifndef UNITY_COLORSPACE_GAMMA
+                    bounce = LinearToSRGB(bounce);
+                #endif
+                half exposed = smoothstep(-.85h, .44h, n.y);
+                half3 reflected = lerp(half3(.62h,.54h,.72h), half3(.83h,.85h,.89h), exposed)
+                    + .27h * bounce;
+                half sunPower = dot(sun.color, half3(.25h, .62h, .13h));
+                half3 keyTint = clamp(sun.color / max(.01h, sunPower), .8h, 1.2h);
+                shade *= lerp(reflected, lerp(1.0h, keyTint, .37h), wrap * saturate(2.0h * sunPower));
                 o.paint = shade * (1 - mist);
                 o.reflection = lerp(sheen, haze, mist);
                 return o;

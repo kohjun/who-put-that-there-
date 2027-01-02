@@ -9,7 +9,9 @@ namespace WhoPutThatThere
         // 같은 고리의 정점을 공유하므로 네 재질 경계에서도 하이라이트가 끊기지 않는다.
         private void HarborCushion(CourseTile tile, byte pattern)
         {
-            const int arc = 8, stride = arc + 1, count = stride * 4;
+            const int arc = 8;
+            int ribs = Mathf.Max(tile.Breadth, tile.Length) >= 6 ? 8 : 1;
+            int stride = arc + ribs, count = stride * 4;
             float x = tile.Breadth * .5f, z = tile.Length * .5f;
             float span = Mathf.Min(x, z);
             float band = Mathf.Clamp(span * .25f, .28f, tile.IsGate ? 1.02f : .92f);
@@ -41,6 +43,30 @@ namespace WhoPutThatThere
                         float pz = cz - Mathf.Cos(angle) * r;
                         bool seam = (joinedX && x - Mathf.Abs(px) < .4f) || (joinedZ && z - Mathf.Abs(pz) < .4f);
                         points.Add(new Vector3(px, seam ? Mathf.Min(height, 0) : height, pz));
+                    }
+                    for (int j = 1; j < ribs; ++j) points.Add(zero);
+                }
+
+                // 넓은 변의 두 매듭을 안쪽으로 당겨 공기주머니 세 칸이 보이게 한다.
+                // 맞닿은 변은 직선으로 두고, 바깥 꼭짓점과 변 중앙의 폭은 유지한다.
+                for (int side = 0; side < 4; ++side)
+                {
+                    int a = first + side * stride + arc;
+                    int b = first + ((side + 1) & 3) * stride;
+                    float spanAlong = (side & 1) == 0 ? z : x;
+                    bool cinch = !Linked(side + 3) && spanAlong >= 3;
+                    for (int j = 1; j < ribs; ++j)
+                    {
+                        var p = Vector3.LerpUnclamped(points[a], points[b], j / (float)ribs);
+                        if (cinch)
+                        {
+                            float pinch = (j & 3) == 0 ? 0 : (j & 1) == 0 ? 1 : .4f;
+                            float scale = 1 - pinch * Mathf.Clamp01(-p.y * 4) * Mathf.Min(.1f, .34f / Mathf.Max(x, z));
+                            p.x *= scale;
+                            p.z *= scale;
+                            if (p.y < 0) p.y *= 1 - pinch * .29f;
+                        }
+                        points[a + j] = p;
                     }
                 }
                 return first;
@@ -74,6 +100,8 @@ namespace WhoPutThatThere
                     int color = paint;
                     if (Linked(side) && y >= 0) color = Top;
                     else if (paint == Rim && step >= arc / 4 && step < 3 * arc / 4) color = Mark;
+                    else if (paint == Rim && !Linked(side) && step >= arc + 3 && step < arc + 5 &&
+                        ((side & 1) == 0 ? x : z) >= 4) color = Mark;
                     var indices = faces[color];
                     indices.Add(upper + i); indices.Add(lower + i); indices.Add(lower + j);
                     indices.Add(upper + i); indices.Add(lower + j); indices.Add(upper + j);

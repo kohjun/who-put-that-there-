@@ -84,7 +84,7 @@ Shader "WhoPutThatThere/StageEnamel"
                 half3 n = SafeNormalize(i.normal);
                 half3 v = GetWorldSpaceNormalizeViewDir(i.world);
                 half3 dye = SAMPLE_TEXTURE2D(_BaseMap, sampler_BaseMap, i.uv).rgb * _BaseColor.rgb;
-                Light sun = GetMainLight(TransformWorldToShadowCoord(i.world));
+                Light sun = FactorySun(i.world);
                 half light;
                 half3 tone = FactoryTone(n, sun, light);
                 half polish = _Smoothness;

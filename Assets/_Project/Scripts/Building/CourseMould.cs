@@ -7,9 +7,10 @@ namespace WhoPutThatThere
     {
         // 평면과 곡면에서 같은 조각의 인쇄 밀도를 유지한다. 실제 판정 사각형은 바꾸지 않는다.
         // 대형 발판은 모서리와 위·아래 어깨에만 분할을 추가한다.
-        private void Mould(int color, float width, float depth, float y, float height, float radius)
+        private void Mould(int color, float width, float depth, float y, float height, float radius, bool press = false)
         {
-            const int perimeter = 16;
+            int divisions = press ? 4 : 3;
+            int perimeter = (divisions + 1) * 4;
             float halfX = width * .5f, halfZ = depth * .5f;
             radius = Mathf.Min(radius, Mathf.Min(halfX, halfZ) * .49f);
             float lip = Mathf.Min(.125f, Mathf.Min(radius * .6f, height * .42f));
@@ -22,9 +23,9 @@ namespace WhoPutThatThere
                 {
                     float x = (corner < 2 ? -1 : 1) * (halfX - radius);
                     float z = (corner == 0 || corner == 3 ? -1 : 1) * (halfZ - radius);
-                    for (int step = 0; step <= 3; ++step)
+                    for (int step = 0; step <= divisions; ++step)
                     {
-                        float a = (corner * 3 + step) * (Mathf.PI / 6);
+                        float a = (corner * divisions + step) * (Mathf.PI / (2 * divisions));
                         points.Add(new Vector3(x - Mathf.Sin(a) * (radius - shrink), y - drop,
                             z - Mathf.Cos(a) * (radius - shrink)));
                     }
@@ -54,6 +55,32 @@ namespace WhoPutThatThere
                 }
             }
 
+            if (press)
+            {
+                // 출발대와 점프대는 겹친 두 상자 대신 한 장을 접은 모양이다. 중앙에서
+                // 바깥쪽으로 눌린 홈, 둥근 테두리, 잠금 턱을 거쳐 아래 범퍼에 닿는다.
+                float seat = Mathf.Min(.31f, radius * .81f);
+                Cap(seat, 0, false);
+                int edge = Loop(seat, 0);
+                void Fold(float inset, float drop)
+                {
+                    int next = Loop(seat * inset, drop);
+                    Stitch(edge, next);
+                    edge = next;
+                }
+                Fold(.75f, .044f);
+                Fold(.47f, .007f);
+                Fold(.15f, .033f);
+                Fold(0, .114f);
+                Fold(.08f, .229f);
+                Fold(.52f, .315f);
+                Fold(.29f, .409f);
+                Fold(.30f, .556f);
+                Fold(.63f, height);
+                Cap(seat * .63f, height, true);
+                return;
+            }
+
             // 평평한 면은 정점을 별도 유지해 넓은 상판에 법선 보간 얼룩이 생기지 않도록 한다.
             Cap(lip, 0, false);
             int top = Loop(lip, 0);
@@ -72,13 +99,10 @@ namespace WhoPutThatThere
         internal Mesh FactoryPanel(Vector3 size)
         {
             float span = Mathf.Min(size.x, size.z);
-            // 기본 공장의 넓은 판은 모서리 받침과 중앙 금형을 분리한다. 광장 리벳과
-            // 출발 위치는 원래 자리에 두고 아래 두 겹의 섀시도 금형을 따라 둥글게 깎는다.
+            // 리벳을 지지하고 설치 가능한 모서리에 빈틈이 생기지 않게 외부 반경을 제한한다.
             if (Mathf.Approximately(size.y, .68f) && span >= 1.6f)
             {
-                float top = size.y * .5f;
-                Mould(Top, size.x, size.z, top - .022f, .144f, .39f);
-                Mould(Top, size.x - .154f, size.z - .154f, top, size.y, span * .24f);
+                Mould(Top, size.x, size.z, size.y * .5f, size.y, Mathf.Min(.63f, span * .2f), true);
                 printX = printZ = 1 / (DeckCoating.PrintScale(CourseTheme.Sky) * Mathf.Clamp(span * 1.2f, 5, 11));
             }
             else Mould(Top, size.x, size.z, size.y * .5f, size.y, span * .23f);

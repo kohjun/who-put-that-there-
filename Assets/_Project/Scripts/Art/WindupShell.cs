@@ -13,13 +13,17 @@ namespace WhoPutThatThere
             if (!source.isReadable || source.name != (far ? "SuitFar" : "Suit") ||
                 source.vertexCount != (far ? 240 : 640) || source.subMeshCount != 1 ||
                 source.GetIndexCount(0) != (far ? 1128 : 3528) || source.blendShapeCount != 0 ||
-                source.bindposeCount != 15 || source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent))
+                source.bindposeCount != 15 || source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.TexCoord1) ||
+                source.HasVertexAttribute(UnityEngine.Rendering.VertexAttribute.Tangent))
                 return null;
 
             var points = source.vertices;
             var normals = source.normals;
             var weights = source.boneWeights;
             if (weights.Length != points.Length || normals.Length != points.Length) return null;
+            // 외피 성형선의 높이와 깊이는 관절이 움직이기 전 좌표로 보관한다.
+            // 머리는 x가 2~4, 몸통은 0이다. 원본 팔레트와 거리별 스킨 가중치를 유지한다.
+            var shell = new Vector2[points.Length];
             for (int i = 0; i < points.Length; i++)
             {
                 int bone = weights[i].boneIndex0;
@@ -31,6 +35,7 @@ namespace WhoPutThatThere
                 var radii = head ? new Vector3(.569f, .439f, .465f) : new Vector3(.347f, .278f, .299f);
                 float blend = Mathf.SmoothStep(1, 0, Mathf.InverseLerp(0, head ? .338f : .244f, p.z));
                 Round(ref p, ref normals[i], center, radii, blend);
+                if (head) shell[i] = new Vector2(3 + (p.y - center.y) / radii.y, (p.z - center.z) / radii.z);
                 points[i] = p;
             }
             var mesh = Object.Instantiate(source);
@@ -38,6 +43,7 @@ namespace WhoPutThatThere
             mesh.hideFlags = HideFlags.HideAndDontSave;
             mesh.vertices = points;
             mesh.normals = normals;
+            mesh.uv2 = shell;
             mesh.RecalculateBounds();
             return mesh;
         }

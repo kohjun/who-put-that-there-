@@ -37,6 +37,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 float3 positionOS : POSITION;
                 float3 normalOS : NORMAL;
                 float2 uv : TEXCOORD0;
+                float2 shell : TEXCOORD1;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -47,6 +48,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 half3 normal : TEXCOORD1;
                 half4 face : TEXCOORD2;
                 half4 fillAndFog : TEXCOORD3;
+                half2 shell : TEXCOORD4;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
             };
 
@@ -59,6 +61,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 o.positionCS = TransformWorldToHClip(o.world);
                 o.normal = TransformObjectToWorldNormal(v.normalOS);
                 o.face = half4(v.uv, v.positionOS.xy);
+                o.shell = v.shell;
                 // 전시대의 따뜻한 보조 조명은 정점에서 계산한다. 코스에는 주자마다 조명을 붙이지 않는다.
                 half3 fill = 0;
                 #if defined(_ADDITIONAL_LIGHTS) || defined(_ADDITIONAL_LIGHTS_VERTEX)
@@ -96,7 +99,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 #else
                     float4 shadow = TransformWorldToShadowCoord(i.world);
                 #endif
-                Light key = GetMainLight(shadow);
+                Light key = GetMainLight(shadow, i.world, half4(1,1,1,1));
                 half3 paint = _BaseColor.rgb;
                 half3 led = 0;
                 half smoothness = _Smoothness;
@@ -104,6 +107,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 half glass = 0;
                 half brass = 0;
                 half rubber = 0;
+                half porcelain = 0;
                 #if defined(_METALLICSPECGLOSSMAP)
                     // WindupBaker의 16칸 팔레트. 두 LOD와 꾸미기 부품에 동일한 재질을 사용한다.
                     half2 uv = i.face.xy;
@@ -113,6 +117,7 @@ Shader "WhoPutThatThere/WindupFinish"
                     half slot = floor(uv.x * 16.0h);
                     glass = 1.0h - step(.5h, abs(slot - 10.0h));
                     rubber = 1.0h - step(.5h, abs(slot));
+                    porcelain = 1.0h - step(.5h, abs(slot - 2.0h));
                     brass = 1.0h - step(.5h, abs(abs(slot - 2.0h) - 1.0h));
                     smoothness *= finish.a;
                     metal = max(finish.r * (1.0h - glass), brass * .53h);
@@ -138,8 +143,15 @@ Shader "WhoPutThatThere/WindupFinish"
                 half3 irradiance = .23h + indirect + diffuse * direct + i.fillAndFog.rgb * .31h;
                 irradiance += half3(.28h,.24h,.17h) * side;
                 #if !defined(_METALLICSPECGLOSSMAP)
-                    // 머리와 작업복이 맞닿는 곳의 접촉 음영. 몸통과 턱에만 적용한다.
-                    irradiance *= .76h + .24h * smoothstep(.035h, .19h, abs(i.face.w + .094h));
+                    // 머리를 돌려도 턱과 하부 캡은 외피에 붙어 있어야 한다.
+                    half helmet = step(1.5h, i.shell.x);
+                    half latitude = i.shell.x - 3.0h;
+                    half join = latitude + .41h + .16h * i.shell.y;
+                    half chin = lerp(smoothstep(-.24h,-.085h,i.face.w), 1.0h - smoothstep(-.98h,-.53h,latitude), helmet);
+                    irradiance *= 1.0h - .26h * chin;
+                    half lip = helmet * (1.0h - smoothstep(-.18h,.018h,join));
+                    irradiance *= lerp(half3(1,1,1), half3(.74h,.73h,.91h), lip);
+                    smoothness -= .14h * lip;
                 #endif
                 // 밝은 면, 반그늘, 깊은 그늘의 경계를 완만하게 둔다. 화면 아래를 향한
                 // 면만 더 차갑게 칠해 역광의 로봇과 어두운 색 작업복도 구분되게 한다.
@@ -156,7 +168,7 @@ Shader "WhoPutThatThere/WindupFinish"
                 // 띠가 따라 흐르도록 화면 좌표나 프레임 수 대신 반사 방향으로 계산한다.
                 half horizonLine = 1.0h - smoothstep(.016h, .28h, abs(r.y + .05h));
                 half3 alloy = paint * (room + .62h * diffuse * direct + .3h);
-                alloy *= 1.0h - brass * .28h * horizonLine;
+                alloy *= 1.0h - brass * .52h * horizonLine;
                 half3 base = lerp(diffusePaint, alloy, metal);
                 half3 specularTint = lerp(half3(1,1,1), paint, metal);
                 half3 h = SafeNormalize(v + key.direction);
@@ -177,8 +189,10 @@ Shader "WhoPutThatThere/WindupFinish"
                     swatch *= half2(2.9h,6.2h);
                     half varnish = 1.0h - smoothstep(.09h,1.3h,dot(swatch,swatch));
                     color += half3(1,.96h,.91h) * fabric * varnish * (.05h + .105h * coat) * smoothstep(.12h,.55h,nv);
-                    color += ribbon * (.012h + .055h * coat + .28h * brass) * (1.0h - glass - rubber) *
+                    color += ribbon * (.012h + .055h * coat + .44h * brass) * (1.0h - glass - rubber) *
                         lerp(specularTint, half3(1,.9h,.6h), brass) * smoothstep(.08h,.38h,n.y);
+                    // 장갑과 신발에는 넓고 약한 반사를 주고 그늘에는 푸른 회광을 둔다.
+                    color += porcelain * (.13h * varnish * half3(1,.98h,.88h) + .095h * (1.0h - top) * dome);
                 #else
                     // 둥근 도막 위에 큰 반사판 하나를 비춘다. 카메라 가장자리에서도
                     // 입사각에 따라 움직이도록 화면 UV 대신 시선과 표면 법선을 사용한다.
@@ -189,7 +203,19 @@ Shader "WhoPutThatThere/WindupFinish"
                     half box = 1.0h - smoothstep(.15h, 1.26h, d);
                     half halo = saturate(1.0h - .125h * d);
                     half facing = smoothstep(.14h, .57h, nv);
-                    color += half3(1, .95h, .89h) * facing * (.235h * box + .081h * halo * halo);
+                    half core = 1.0h - smoothstep(.035h,.37h,d);
+                    color += half3(1, .95h, .89h) * facing * (.22h * box + .27h * core + .064h * halo * halo);
+                    // 상단은 맑은 도막, 하단은 사출 캡이다. 얇은 이음새와 립은
+                    // 한 픽셀보다 작아지면 함께 줄여 달리는 원격 주자의 깜박임을 막는다.
+                    half footprint = max(.001h, fwidth(join));
+                    half detail = helmet * facing * (1.0h - smoothstep(.055h,.185h,footprint));
+                    half width = .031h + .48h * footprint;
+                    half seam = 1.0h - smoothstep(.006h,width,abs(join));
+                    half bevel = 1.0h - smoothstep(.006h,width,abs(join - .042h));
+                    color *= 1.0h - .37h * detail * seam;
+                    color += (.064h + .12h * side) * detail * bevel * lerp(dome, paint, .4h);
+                    half shoulder = smoothstep(.51h,.96h,viewN.x) * smoothstep(-.13h,.48h,viewN.y);
+                    color += dome * shoulder * (.27h + .18h * coat) * facing;
                     // 옆면의 차가운 빛과 밑면의 회광이 역광에서도 몸통을 분리한다.
                     half bounce = saturate(-viewN.y) * (1.0h - top);
                     color += half3(.072h,.044h,.064h) * bounce * bounce;
@@ -199,7 +225,10 @@ Shader "WhoPutThatThere/WindupFinish"
                 // 곡면 외곽부의 차가운 역광과 반대편의 넓은 반사판으로 실루엣을 분리한다.
                 half kicker = saturate(dot(viewN, half3(.92h,.39h,0)));
                 color += dome * kicker * kicker * edge * (.19h + .26h * coat - .14h * rubber);
-                color += glass * (GlassReflection(i.face.zw, r) * .41h + .045h * smoothstep(.05h,.24h,i.face.w)) * dome;
+                // 유리의 아래 가장자리에서 지면 빛이 돌아온다. 표정이 놓이는 중앙부는 어둡게 유지한다.
+                half underGlass = 1.0h - smoothstep(-.258h,-.155h,i.face.w - .31h * i.face.z * i.face.z);
+                color += glass * (GlassReflection(i.face.zw, r) * .54h + .065h * smoothstep(.04h,.24h,i.face.w)) * dome;
+                color += glass * underGlass * half3(.012h,.054h,.092h);
                 color += led * .92h;
                 // 밝은 실외와 전시대의 조명이 겹쳐도 가장 밝은 채널부터 부드럽게 압축한다.
                 half3 excess = max(0, color - .78h);

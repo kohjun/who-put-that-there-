@@ -84,6 +84,9 @@ namespace WhoPutThatThere
                 {
                     var point = Vector3.LerpUnclamped(cuff[i], loop[i], shape);
                     float lift = Mathf.Max(0, -.2f - level) * scallop[i];
+                    // 열린 가장자리의 홈은 테마 외곽을 따라간다. 이음부의 높이는 그대로 둔다.
+                    if (level < 0 && level >= -.2f && (pattern & (1 << ((i + 6) / 12 % 4))) == 0)
+                        lift += level * .68f * scallop[i];
                     points.Add(Vector3.Scale(point, size) + up * (level + lift));
                 }
                 return start;
@@ -123,10 +126,12 @@ namespace WhoPutThatThere
 
             Cap(Top, false);
             Band(1, .005f, Mark, lip: .63f, landing: true);
-            Band(1, .003f, Rim, shape: .12f, lip: .25f);
-            Band(1, -.034f, Rim, shape: 0, lip: .1f);
-            Band(1, -.11f, Rim, shape: 0, lip: .022f);
-            Band(1, -.2f, Rim, shape: 0);
+            // 넓은 몰딩을 평면으로 덮지 않고 안쪽 골과 둥근 어깨로 연결한다.
+            Band(1, -.048f, Rim, shape: .73f, lip: .46f);
+            Band(1, .004f, Rim, shape: .29f, lip: .27f);
+            Band(1, -.029f, Rim, shape: .09f, lip: .13f);
+            Band(1, -.105f, Rim, shape: 0, lip: .026f);
+            Band(1, -.17f, Rim, shape: 0);
             switch (theme)
             {
                 case CourseTheme.Candy:

@@ -22,6 +22,10 @@ namespace WhoPutThatThere
                 var eye = new Vector3(.15f * side, 0, .014f);
                 // 바깥 눈꼬리부터 안쪽까지 좌우를 반전한다. 광원 반사는 같은 방향에 둔다.
                 Vector3 Point(float x, float y, float z = 0) => eye + new Vector3(side * x, y, z);
+                // 기쁜 순간에만 바이저의 바깥쪽 두 곳에 짧은 분홍 표시등을 켠다.
+                // 같은 표정 메시 안에 넣어 로봇마다 렌더러나 재질을 늘리지 않는다.
+                if (mood is RobotMood.Laugh or RobotMood.Wink)
+                    m.Iris(Rose, Point(.064f, -.073f, .003f), .038f, .017f, 12);
                 switch (mood)
                 {
                     case RobotMood.Wink:
@@ -34,10 +38,12 @@ namespace WhoPutThatThere
                         {
                             m.Iris(Light, eye, .055f, .089f);
                             m.Iris(Highlight, Point(.023f, .042f, .004f), .021f, .027f);
+                            m.Iris(Glass, Point(-.005f, -.009f, .002f), .024f, .044f);
+                            m.Iris(Highlight, Point(.008f, .017f, .005f), .012f, .015f, 10);
                         }
                         break;
                     case RobotMood.Laugh:
-                        m.Lid(Light, Point(-.064f, -.015f), Point(-.013f, .121f), Point(.071f, -.021f), .024f);
+                        m.Lid(Light, Point(-.071f, -.012f), Point(-.01f, .139f), Point(.077f, -.019f), .026f);
                         break;
                     case RobotMood.Star:
                         m.Iris(Gold, eye, .103f, .103f, 10, .56f);
