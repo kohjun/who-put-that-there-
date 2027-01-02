@@ -187,3 +187,22 @@ class CaptureTests(unittest.TestCase):
         halls = {key: title for key, _, _, title in routes.SURFACES if key.startswith("Hall")}
         self.assertTrue(halls["Hall0_"].startswith(compare.TRACKS[0]))
         self.assertTrue(halls["Hall2_"].startswith(compare.TRACKS[4]))
+
+    def test_058_uses_the_previous_raw_sequences_and_never_pairs_new_portraits(self):
+        def load(name):
+            spec = importlib.util.spec_from_file_location(name, CAPTURE / (name + ".py"))
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            return module
+
+        compare, routes = load("Compare035"), load("Routes")
+        self.assertEqual(compare.VERSIONS[compare.VERSIONS.index("058") - 1], "057")
+        slides = list(compare.highlights("058"))
+        self.assertEqual(len(slides), 40)
+        self.assertEqual(len({key for _, _, key, both in slides if both}), len(slides))
+        self.assertEqual([label for group, label, _, _ in slides if group == "출발 시점"],
+                         [label for group, label, _, _ in slides if group == "지형 보기"])
+        self.assertTrue(all(key.startswith("film/") or int(key[:2]) <= 82 for _, _, key, _ in slides))
+        self.assertEqual({fps for _, _, fps, _ in routes.MOTION}, {15})
+        self.assertEqual(sum(count for _, count, _, _ in routes.MOTION), 635)
+        self.assertEqual(len(set(k for k, *_ in routes.MOTION)), len(routes.MOTION))

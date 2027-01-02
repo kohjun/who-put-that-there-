@@ -1,4 +1,4 @@
-"""0.57 주행판을 같은 카메라에서 찍은 네 장으로 점검한다. 분포 폭은 품질 점수가 아니다."""
+"""같은 카메라에서 찍은 마감별 사진과 해상도별 사진을 점검한다. 분포 폭은 품질 점수가 아니다."""
 import argparse
 from pathlib import Path
 
@@ -38,9 +38,44 @@ def check(folder, previous=None):
             print(f'{i}_Drive  이전 {spread(floor(previous, i)):.2f}  현재 {spread(floor(folder, i)):.2f}')
 
 
+# 0.58에서 한 틱에 두 번 렌더한 사진만 묶는다. 다른 버전의 캡처를 섞지 않는다.
+PHOTOS = (
+    ('93_Wave', '14_Wave'), ('94_Cheer', '15_Cheer'),
+    ('95_Course', 'film/Run1_059'), ('96_Course', 'film/Run2_020'),
+    ('97_Course', 'film/Run3_062'), ('98_Course', 'film/Pack_012'),
+    ('99_Drive', '27_Drive'),
+)
+
+
+def check_photos(folder):
+    def center(key, size):
+        file = folder / f'{key}.png'
+        with Image.open(file, formats=['PNG']) as image:
+            if image.size != size:
+                raise ValueError(f'{file} {size[0]}×{size[1]} 원본이 필요합니다.')
+            # 경기 HUD가 없는 화면 중앙만 축소해서 대조한다.
+            region = image.convert('RGB').resize((160, 90), Image.Resampling.BOX).crop((40, 20, 120, 70))
+            pixels = np.asarray(region, dtype=np.float32)
+            if np.all(pixels == pixels[0, 0]):
+                raise ValueError(f'{file} 중앙이 단색입니다.')
+            return pixels
+
+    references = {key: center(key, (1280, 720)) for _, key in PHOTOS}
+    for key, expected in PHOTOS:
+        high = center(key, (1920, 1080))
+        distance = {name: np.abs(high - pixels).mean() for name, pixels in references.items()}
+        closest = min(distance, key=distance.get)
+        if closest != expected or list(distance.values()).count(distance[closest]) != 1:
+            raise ValueError(f'{key}의 구도가 {expected}에 대응하는지 확인하세요. 가장 가까운 장면 {closest}')
+        print(f'{key}  {expected}  중앙 RGB 평균 절대 차이 {distance[expected]:.2f}')
+
+
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('folder', type=Path)
     parser.add_argument('--previous', type=Path)
+    parser.add_argument('--photos', action='store_true', help='0.58에서 추가한 1080p 일곱 장의 크기와 구도 확인')
     args = parser.parse_args()
     check(args.folder, args.previous)
+    if args.photos:
+        check_photos(args.folder)

@@ -8,6 +8,12 @@
 
 ## 아트 디렉션
 
+**0.58**에서 나선 경사로와 곡선 도로, 원형 섬의 가장자리와 밑판을 입체로 바꿨습니다. 코스마다 움직이는 건물 한 동이 추가됐습니다. 태엽 로봇은 방향을 바꿀 때 바깥쪽 팔을 내밀고 착지하기 전에 두 무릎을 굽힙니다.
+
+[0.58 전후 비교 영상](Tools/Art/Direction/WPTT058Review.mp4)　[주행 영상](Tools/Art/Direction/WPTT058Run.mp4)　[화면 비교 12쪽](Tools/Art/Direction/WPTT058Design.pdf)　[3D 모델 20종](Tools/Art/Direction/WPTT058Models.zip)　[Unity에서 확인하기](SETUP.md#058-지형과-로봇-확인)　[촬영 조건](DESIGN_REVIEW.md#0580-주행로와-태엽-로봇)
+
+[![태엽 시계탑에서 나선 경사로를 달리는 모습](https://raw.githubusercontent.com/kohjun/who-put-that-there-/gallery/53290905733/95_Course.png)](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)
+
 **0.57**에서는 비눗방울 만의 기포 무늬와 사탕 조립소의 웨하스처럼 코스마다 다른 바닥 마감이 주행 중에도 보입니다. 공식 코스의 발판 아래와 주변 건물을 다시 모델링했고, 항구 조형물에는 Blender에서 지정한 재질의 거칠기가 적용됩니다.
 
 [0.57 전후 비교 영상](Tools/Art/Direction/WPTT057Review.mp4)　[0.57 주행 영상](Tools/Art/Direction/WPTT057Run.mp4)　[화면과 측정 결과 10쪽](Tools/Art/Direction/WPTT057Design.pdf)　[Unity에서 확인하기](SETUP.md#057-주행판과-항구-확인)　[촬영 조건](DESIGN_REVIEW.md#0570-주행판과-구조물)
@@ -34,7 +40,7 @@
 
 ## 현재 개발 버전
 
-**0.57.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
+**0.58.0 개발본**은 Unity 에디터에서 시험할 수 있습니다. 게임 빌드는 보류 중이며 기존 0.10.0 Windows ZIP에는 이번 변경이 포함되지 않습니다. [게임 빌드 없이 시험하기](SETUP.md#설치-코인-대전과-새-코스-시험하기)
 
 **0.49~0.55**에서 비눗방울 만의 구조 잠수정, 등부표와 펌프를 제작했습니다. 태엽 로봇과 장치 25종의 외장, 코스 조명과 상판, 홈과 시상식 연출을 개선했습니다. [비눗방울 만 실행 방법](SETUP.md#055-비눗방울-만-열기)과 [소스 보관 범위](SETUP.md#github에서-복원되는-범위)를 확인하세요.
 

@@ -133,6 +133,12 @@
 - 호스트 접촉 판정과 참가자 입력 재실행이 같은 틱을 사용해야 한다. 16인 스냅샷의 4096바이트 제한과 맵 형식 1~7의 호환을 유지한다. 0.32에서 사용한 방 통신은 `0x57501600`이다.
 - `MapTrapLayoutTests`, `MapTrapRulesTests`, `CreditMatchTests`와 PlayMode의 `KineticRaceTests`·`KineticPaletteTests`·`MapTrapVisualTests`·`MapTrapFeedbackTests`를 함께 실행한다. [촬영](Tools/Capture/README.md)과 Windows 빌드를 구분한다.
 
+## 0.58 주행 지형과 태엽 로봇 검사
+
+- 곡선과 나선은 `CourseShoulders`의 단면과 `CurvedPath`의 판정을 분리하고 나선 윗면의 삼각형을 같은 대각선으로 나눈다. 모서리 네 점의 위치가 같아도 삼각형이 다르면 발이 바닥에 묻힐 수 있다. 테마 전환과 설치 미리보기, 좁은 다리 이음새도 `CourseShoulderTests`로 확인한다.
+- `PavilionTests`에서 13개 위치, 응원과 복귀, 사용자가 길을 낸 경우를 확인한다. `WindupActingTests`는 원격 관절과 양방향 회전까지 검사한다. 외형에 맞춰 호스트의 캡슐이나 방 패킷을 바꾸지 않는다.
+- [촬영 검사](Tools/Capture/README.md#058-주행과-로봇-비교)에서 93~99번은 0.58의 추가 사진이다. 직전 버전과 직접 비교할 때는 양쪽에 있는 파일을 사용한다. GPU 표본이 없는 경우 `NA`를 유지한다.
+
 ## 0.57 표면과 모델 검증
 
 - [제작 기준](ART_DIRECTION.md#057-바닥에서-읽는-경로)과 [검수 도구](Tools/Capture/README.md#057-주행면과-구조물-비교)를 따른다. 마감 비교용 84~92번은 같은 틱의 재질 대조군이다. 이전 버전 화면으로 쓰지 않는다.

@@ -1,5 +1,9 @@
 # Who Put That There? GitHub Actions 실행 안내
 
+## 0.58 지형과 캐릭터 촬영
+
+**Actions → Unity Windows → Run workflow**에서 `main`과 `capture_ui`만 선택하고 `build_windows`, `capture`, `test_relay`는 끈다. [Unity 검사 기록](https://github.com/kohjun/who-put-that-there-/actions/runs/53290905733)과 [원본](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)을 참고한다. [검사 명령](Tools/Capture/README.md#058-주행과-로봇-비교)으로 같은 순간의 720p와 1080p, 직전 버전과의 차이를 따로 확인할 수 있다. 실제 GPU 시간은 [에디터에서 기록](SETUP.md#프레임과-위치-보정-기록하기)한다.
+
 ## 0.57 마감 비교 촬영
 
 **Actions → Unity Windows → Run workflow**에서 브랜치 `main`을 고른다. `capture_ui`만 켜고 `capture`, `build_windows`, `test_relay`를 끈다. [0.57 실행](https://github.com/kohjun/who-put-that-there-/actions/runs/53287332443)에서는 [촬영 브랜치](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)에 720p 대조군 9장을 포함해 PNG 2,018장을 기록했다. 같은 틱에서 재질만 바꾼 84~92번 화면과 20, 22, 23번 원본을 [마감 검사기](Tools/Capture/README.md#057-주행면과-구조물-비교)로 확인한다. 이전 실행의 81~83번 촬영 조건도 유지한다.

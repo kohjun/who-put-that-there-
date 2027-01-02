@@ -1,5 +1,31 @@
 # Who Put That There? 플레이 촬영
 
+## 0.58 주행과 로봇 비교
+
+[이전 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)을 `TestResults/before`, [현재 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53290905733)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`을 유지한다. 저장소 루트에서 다음 명령을 실행한다.
+
+```sh
+python3 -B Tools/Capture/CheckFinish.py --photos TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/CheckHud.py TestResults/after
+python3 -B Tools/Capture/CheckOutlines.py --release 058 TestResults/after --previous TestResults/before
+python3 -B Tools/Capture/Compare035.py --release 058 --highlights TestResults/before TestResults/after TestResults/review
+python3 -B Tools/Capture/Routes.py --release 058 --previous TestResults/before TestResults/after TestResults/review
+```
+
+- 전후 비교는 같은 이름의 40쌍이다. HTML을 열면 나선형 경사로부터 보인다. ZIP은 버전별 폴더에 80개 원본을 담는다. `81_Drive`와 `82_Course`는 양쪽 1080p, 나머지는 양쪽 720p다.
+- `--photos`는 0.58의 1080p 원본 일곱 장을 같은 틱의 720p 원본과 대조한다. 각 화면을 160×90으로 줄이고 HUD가 없는 중앙 80×50 영역의 RGB 평균 절대 차이가 가장 작은 조합이 아래 표와 일치하는지 본다. 구도가 뒤바뀌었는지 확인하는 검사다.
+- `UiReel.Tune`으로 수정한 사본에는 21~23, 41~43, 81~83과 95~97이 포함된다. 93~99는 HUD를 제외했다. [주행 영상](../Art/Direction/WPTT058Run.mp4)과 [전후 영상](../Art/Direction/WPTT058Review.mp4)은 초당 15장으로 635장씩 연결했다. 영상은 무음이며 프레임을 추가하거나 보간하지 않는다.
+
+| 1080p 카메라 | 같은 순간의 720p 화면 |
+| --- | --- |
+| 93_Wave | 14_Wave |
+| 94_Cheer | 15_Cheer |
+| 95_Course | film/Run1_059 |
+| 96_Course | film/Run2_020 |
+| 97_Course | film/Run3_062 |
+| 98_Course | film/Pack_012 |
+| 99_Drive | 27_Drive |
+
 ## 0.57 주행면과 구조물 비교
 
 [이전 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53170923866)을 `TestResults/before`, [현재 촬영](https://github.com/kohjun/who-put-that-there-/tree/gallery/53287332443)을 `TestResults/after`에 둔다. 두 폴더 모두 `film`을 유지한다. 저장소 루트에서 다음 명령을 실행한다.

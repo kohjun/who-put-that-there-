@@ -1,5 +1,13 @@
 # Who Put That There? 구조
 
+## 0.58 주행면과 표시 모델
+
+- `CourseTerrain`은 곡선 도로, 원형 섬, 나선 경사로의 `MeshCollider`에 기존 물리 메시를 연결한다. `CourseTileMesh.MakeShell`이 같은 경로에서 단면을 이어 별도 표시 메시를 만든다. 미리보기와 본체가 표시 메시를 재사용한다. `CourseCushion`, `CourseIslands`, `CourseMould`는 일반 발판의 테마와 이음새에 따라 옆면을 만든다.
+- `CourseSkyline → LaunchPavilion → PavilionModel`로 가까운 건물을 고른다. 코스마다 추가 렌더러 하나가 고정 부분과 가동부를 함께 그린다. `LandmarkMotion`은 기존 `LandmarkSignal`로 자세를 다시 계산한다. 배치점과 타일 사이에 수평 여유가 부족하거나 성능 우선이면 보이지 않는다. 표시를 꺼도 능력과 판정은 계속 작동한다.
+- `RunnerVisual`은 기존 주행 상태와 보간된 원격 상태에서 회전, 제동, 착지 준비를 얻어 `RobotAct`로 보낸다. `LegLead`는 달릴 때 관절 보간으로 늦어지는 발을 보정한다. `WindupShell`이 두 단계의 머리 메시 모두에 변형 전 좌표를 넣어 `WindupFinish`의 이음선이 표정과 함께 움직인다. 발 위치나 재질을 방으로 보내지 않는다.
+- `FactoryLight.hlsl`은 주광과 표면 법선 방향의 간접광을 함께 사용한다. 바닥, 건물, 로봇이 URP 주광 그림자의 거리 감쇠를 따른다. `BuoyVinyl`은 픽셀당 텍셀 수에 따라 법선과 미세 마감의 영향을 줄인다.
+- `FrameMeter`에서 프레임 간격과 `FrameTimingManager`의 메인 스레드 및 GPU 시간을 구분한다. 계측 표시가 켜져 있을 때만 수집한다. [기존 기록과 확장 기록](SETUP.md#프레임과-위치-보정-기록하기)을 구분해 복사한다.
+
 ## 0.57 주행판과 환경 모델
 
 - `DeckPrint → DeckCoating → BuoyVinyl` 순으로 128×128 반복 무늬, 법선, 마감 지도를 공급한다. 원판과 바탕을 한 번만 섞고 높이는 별도로 보존한다. 마감 RGBA는 금속도, 틈새 차폐, 볼록부 잉크, 광택이다. URP Lit 대체 경로에는 R을, 전용 셰이더에는 같은 재질별 금속도 상수를 쓴다. 성능 우선은 인쇄만 읽는다.

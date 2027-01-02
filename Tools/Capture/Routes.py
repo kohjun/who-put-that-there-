@@ -91,10 +91,24 @@ SURFACES = (
 )
 
 
+# 0.58 비교 순서. 촬영본을 다시 자르지 않고 손짓·점프도 원래 속도로 보여준다.
+MOTION = (
+    ('Pack_', 24, 15, 'Sky Factory 단체 출발'),
+    ('Boot_', 60, 15, '태엽 시계탑 달리기'),
+    ('Run1_', 132, 15, '나선 경사로'),
+    ('Run2_', 50, 15, '비눗방울 만 원형 섬'),
+    ('Reef_', 60, 15, '산호길'),
+    ('Bell_', 48, 15, '복어 발판과 공중 도약'),
+    ('Run3_', 90, 15, '한밤의 작업장 곡선'),
+    ('Chase_', 45, 15, '와르르 빌딩숲 추적 시점'),
+    ('Act_', 126, 15, '태엽 로봇의 인사와 환호'),
+)
+
+
 def review(source, target, release='056'):
     inputs, filters = [], []
-    clips = SURFACES if release == '057' else REVIEW
-    rate = 15 if release == '057' else 30
+    clips = {'057': SURFACES, '058': MOTION}.get(release, REVIEW)
+    rate = 15 if release in ('057', '058') else 30
     for i, (key, count, fps, _) in enumerate(clips):
         inputs.extend(sequence(source, key, count, fps))
         filters.append(f'[{i}:v]fps={rate}[cut{i}]')
@@ -128,7 +142,10 @@ def action_compare(before, after, output, release="041"):
     if release == '057':
         clips = SURFACES
         versions = ('0.56', '0.57')
-    rate = 15 if release == '057' else 30
+    if release == '058':
+        clips = MOTION
+        versions = ('0.57', '0.58')
+    rate = 15 if release in ('057', '058') else 30
     inputs, filters = [], []
     font = Path(__file__).resolve().parents[2] / 'Assets/_Project/Art/Fonts/Pretendard-Bold.ttf'
     for i, (key, count, fps, name) in enumerate(clips):
@@ -139,7 +156,7 @@ def action_compare(before, after, output, release="041"):
                 f"drawtext=fontfile='{font}':fontsize=28:fontcolor=0x11294E:x=(w-tw)/2:y=(64-th)/2:"
                 f"text='{label}    {name}'[side{index}]")
         filters.append(f'[side{2*i}][side{2*i+1}]hstack=inputs=2,fps={rate}[pair{i}]')
-    if release in ('042', '043', '044', '045', '046', '055', '056', '057'):
+    if release in ('042', '043', '044', '045', '046', '055', '056', '057', '058'):
         pairs = ''.join(f'[pair{i}]' for i in range(len(clips)))
         filters.append(pairs + f'concat=n={len(clips)}:v=1:a=0,fps={rate}')
     else:
@@ -291,14 +308,14 @@ if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('source', type=Path, help='촬영 원본과 film 폴더가 있는 경로')
     cli.add_argument('destination', type=Path)
-    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057'], required=True)
+    cli.add_argument('--release', choices=['036', '037', '038', '039', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058'], required=True)
     cli.add_argument('--previous', type=Path, help='직전 버전의 촬영 원본 폴더')
     args = cli.parse_args()
-    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057'):
-        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57 비교에만 사용할 수 있습니다.')
+    if args.previous and args.release not in ('038', '040', '041', '042', '043', '044', '045', '046', '055', '056', '057', '058'):
+        cli.error('--previous는 0.38, 0.40, 0.41, 0.42, 0.43, 0.44, 0.45, 0.46, 0.55, 0.56, 0.57, 0.58 비교에만 사용할 수 있습니다.')
     args.destination.mkdir(parents=True, exist_ok=True)
     prefix = args.destination / ('WPTT' + args.release)
-    if args.release in ('055', '056', '057'):
+    if args.release in ('055', '056', '057', '058'):
         review(args.source, prefix.with_name(prefix.name + '_Run.mp4'), args.release)
         if args.previous:
             action_compare(args.previous, args.source, prefix.with_name(prefix.name + '_Compare.mp4'), args.release)
