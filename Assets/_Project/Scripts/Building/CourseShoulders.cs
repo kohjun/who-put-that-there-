@@ -132,7 +132,9 @@ namespace WhoPutThatThere
                             10 when rib => Rim,
                             _ => Ink
                         };
-                        Sheet(paint, u + j, u + j + 1, v + j + 1, v + j);
+                        // 나선의 네 모서리는 한 평면에 놓이지 않는다. 판정과 같은
+                        // 대각선으로 나눠 경사 중앙에서도 바닥이 발을 가리지 않게 한다.
+                        Sheet(paint, u + j + 1, v + j + 1, v + j, u + j);
                     }
                 }
                 if (island)
